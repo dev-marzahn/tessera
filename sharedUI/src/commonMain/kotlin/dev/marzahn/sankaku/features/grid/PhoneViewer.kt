@@ -340,6 +340,10 @@ fun SharedTransitionScope.PhoneViewer(
   var sheetDragged by remember(opening) { mutableStateOf(false) }
   val sheetDrag = remember(sheet, opening) { SheetDrag(sheet) { sheetDragged = true } }
   val sheetDragState = rememberDraggableState(sheetDrag::dragBy)
+  SideEffect {
+    sheet.gate(closing)
+    dismiss.gate(closing)
+  }
   val controlsShown = controlsShown(progress, sheetDragged, closing, leaving)
   val bounds = spatialBoundsTransform(slow = !closing)
 
@@ -410,7 +414,7 @@ fun SharedTransitionScope.PhoneViewer(
   }
 
   fun toggleChrome() {
-    if (closing || zoom.zoomed) return
+    if (zoom.zoomed) return
     tapHidden = !tapHidden
     if (tapHidden) sheet.animateTo(0f)
   }
@@ -495,8 +499,8 @@ fun SharedTransitionScope.PhoneViewer(
       .focusRequester(keyFocus)
       .focusable()
       .onGloballyPositioned { viewerBox[0] = it }
-      .pointerInput(closing, opening) {
-        if (!closing) handOnBarDrags(dragAt = { currentBarDragAt(it) }, onDragging = { barDragging = it })
+      .pointerInput(opening) {
+        handOnBarDrags(dragAt = { currentBarDragAt(it) }, onDragging = { barDragging = it })
       },
   ) {
     val height = constraints.maxHeight.toFloat()
@@ -601,7 +605,7 @@ fun SharedTransitionScope.PhoneViewer(
           .draggable(
             pictureDragState,
             Orientation.Vertical,
-            enabled = !closing && !zoom.zoomed,
+            enabled = !zoom.zoomed,
             onDragStarted = { start -> pictureDrag.start(toViewer(imageBox, start)) },
             onDragStopped = { velocity -> pictureDrag.stop(velocity) },
           ),
@@ -865,7 +869,7 @@ fun SharedTransitionScope.PhoneViewer(
         .height(with(density) { height.toDp() })
         .clip(RoundedCornerShape(topStart = lerp(SHEET_CORNER, 0.dp, fullFraction), topEnd = lerp(SHEET_CORNER, 0.dp, fullFraction)))
         .background(MaterialTheme.colorScheme.surfaceContainerLow)
-        .viewerSheet(sheet, enabled = !closing),
+        .viewerSheet(sheet),
     ) {
       SheetHeader(
         post = post,
@@ -897,7 +901,6 @@ fun SharedTransitionScope.PhoneViewer(
         modifier = Modifier.draggable(
           sheetDragState,
           Orientation.Vertical,
-          enabled = !closing,
           onDragStopped = { sheetDrag.stop(it) },
         ),
       )

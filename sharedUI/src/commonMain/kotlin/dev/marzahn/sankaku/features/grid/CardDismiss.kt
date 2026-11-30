@@ -24,10 +24,24 @@ internal class CardDismiss(private val scope: CoroutineScope, private val spec: 
 
   val atRest: Boolean get() = offset == 0f
 
+  private var held = false
+
+  private var closing = false
+
+  fun gate(closing: Boolean) {
+    if (closing == this.closing) return
+    this.closing = closing
+    if (closing && held) springBack()
+  }
+
   fun dragBy(dy: Float) {
+    if (closing) return
     job?.cancel()
+    held = true
     offset = (offset + dy).coerceAtLeast(0f)
   }
+
+  fun letGo(): Boolean = held.also { held = false }
 
   fun pullTo(px: Float) {
     job?.cancel()
@@ -35,6 +49,7 @@ internal class CardDismiss(private val scope: CoroutineScope, private val spec: 
   }
 
   fun springBack() {
+    held = false
     job?.cancel()
     job = scope.launch {
       animate(offset, 0f, animationSpec = spec) { value, _ ->
