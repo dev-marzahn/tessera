@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -51,6 +52,35 @@ class CardDismissTest {
     runOnIdle { dismiss.springBack() }
     mainClock.advanceTimeBy(500)
     assertEquals(0f, runOnIdle { dismiss.offset })
+  }
+
+  @Test
+  fun closingSpringsBackACardHeldByADragAndRefusesFurtherDrags() = runComposeUiTest {
+    lateinit var dismiss: CardDismiss
+    setContent { dismiss = rememberCardDismiss(opening = 1, spec) }
+
+    runOnIdle {
+      dismiss.dragBy(200f)
+      dismiss.gate(closing = true)
+      dismiss.dragBy(100f)
+    }
+    waitForIdle()
+    assertEquals(0f, runOnIdle { dismiss.offset })
+    assertFalse(runOnIdle { dismiss.letGo() }, "the finger's lift let go of a card the close already released")
+  }
+
+  @Test
+  fun closingLeavesACardNoDragHoldsWhereItIs() = runComposeUiTest {
+    lateinit var dismiss: CardDismiss
+    setContent { dismiss = rememberCardDismiss(opening = 1, spec) }
+
+    runOnIdle {
+      dismiss.dragBy(200f)
+      assertTrue(dismiss.letGo())
+      dismiss.gate(closing = true)
+    }
+    waitForIdle()
+    assertEquals(200f, runOnIdle { dismiss.offset })
   }
 
   @Test
