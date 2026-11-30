@@ -38,14 +38,9 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.searchTags
 import dev.marzahn.sankaku.platformIsTouch
 import dev.marzahn.sankaku.auth.AuthSession
-import dev.marzahn.sankaku.auth.AuthState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.flow.StateFlow
 import dev.marzahn.sankaku.features.grid.SearchSummary
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.data.TagsRepository
@@ -125,18 +120,6 @@ fun TopBar(
 }
 
 @Composable
-internal fun rememberSessionExpired(state: StateFlow<AuthState>): Boolean {
-  var expired by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(state) {
-    state.collect {
-      if (it == AuthState.SignedOut(AuthState.SignedOut.Reason.Expired)) expired = true
-      if (it is AuthState.SignedIn) expired = false
-    }
-  }
-  return expired
-}
-
-@Composable
 private fun RefreshButton(refresh: GridRefresh = koinInject()) {
   val running by refresh.running.collectAsStateWithLifecycle()
   val turn = remember { Animatable(0f) }
@@ -168,14 +151,15 @@ internal fun menuDescription(badge: MenuBadge): String = when (badge) {
 enum class MenuBadge { None, Update, Expired }
 
 @Composable
-internal fun rememberMenuBadge(session: AuthSession = koinInject(), updates: UpdateCheck = koinInject()): MenuBadge {
-  val expired = platformIsTouch && rememberSessionExpired(session.state)
+internal fun rememberMenuBadge(sessionExpired: Boolean, updates: UpdateCheck = koinInject()): MenuBadge {
   val update by updates.available.collectAsStateWithLifecycle()
-  return when {
-    expired -> MenuBadge.Expired
-    update != null -> MenuBadge.Update
-    else -> MenuBadge.None
-  }
+  return menuBadge(platformIsTouch && sessionExpired, updateAvailable = update != null)
+}
+
+internal fun menuBadge(sessionExpired: Boolean, updateAvailable: Boolean): MenuBadge = when {
+  sessionExpired -> MenuBadge.Expired
+  updateAvailable -> MenuBadge.Update
+  else -> MenuBadge.None
 }
 
 @Composable
