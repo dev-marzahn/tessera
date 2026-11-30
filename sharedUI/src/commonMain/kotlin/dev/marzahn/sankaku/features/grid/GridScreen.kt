@@ -540,7 +540,7 @@ fun GridScreen(
                 hiddenId = if (viewerIndex != null) sharedId else null,
                 sharedId = sharedId,
                 viewerClosing = viewerIndex == null,
-                cursor = cursor,
+                cursor = cursor.takeIf { viewerIndex == null },
                 onOpen = ::openViewer,
                 onOpenInNewTab = ::openInTab,
                 onToggleFavourite = { post, viaDoubleTap ->
@@ -649,6 +649,7 @@ fun GridScreen(
               onKeep = ::keepFromViewer,
               canUnkeep = ::canUnkeep,
               onUnkeep = { unkeep(it) },
+              queueFrom = tabEntry?.tab?.id,
             )
           }
           return@ViewerVisibility

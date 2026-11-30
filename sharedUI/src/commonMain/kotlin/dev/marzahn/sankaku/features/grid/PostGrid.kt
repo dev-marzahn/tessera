@@ -243,6 +243,7 @@ fun SharedTransitionScope.PostGrid(
     }
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
+    val inViewer = post.id == hiddenId
     val atCursor = index == cursor
     val openInTab = post.id in openInTabs || isKeptCopy(post)
     val unkeeps = openInTab && canUnkeep(post)
@@ -305,7 +306,7 @@ fun SharedTransitionScope.PostGrid(
         }
         .drawWithContent { clipAbove(state.clipLine(item)) { this@drawWithContent.drawContent() } },
     ) {
-      AnimatedVisibility(visible = post.id != hiddenId, enter = EnterTransition.None, exit = ExitTransition.None) {
+      AnimatedVisibility(visible = !inViewer, enter = EnterTransition.None, exit = ExitTransition.None) {
         val corner by transition.animateDp({ cornerSpec }) { if (it == EnterExitState.Visible) CELL_CORNER else VIEWER_CORNER }
         val sharing = sharingConfig(post.id == sharedId)
         Surface(
