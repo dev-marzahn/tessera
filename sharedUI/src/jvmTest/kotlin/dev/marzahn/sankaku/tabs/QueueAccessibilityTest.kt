@@ -117,21 +117,4 @@ class QueueAccessibilityTest {
       }
     }
   }
-
-  @Test
-  fun aMoveSaysWhereTheItemWentSinceFocusStaysOnThePlace() = runComposeUiTest {
-    tabs.open(Route.Grid(listOf("a")), background = true)
-    tabs.open(Route.Grid(listOf("b")), background = true)
-    show()
-    mainClock.autoAdvance = false
-
-    onNodeWithText("A").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
-      .first { it.label == "Move down" }.action()
-    mainClock.advanceTimeBy(100)
-
-    val live = onAllNodes(SemanticsMatcher("polite live region") { it.config.contains(SemanticsProperties.LiveRegion) })
-      .fetchSemanticsNodes()
-      .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
-    assertTrue("A moved to item 3 of 3" in live, "$live")
-  }
 }

@@ -222,21 +222,12 @@ class QueueBacklogTest {
   }
 
   @Test
-  fun anOpenFoldsKeptPostsMoveAsBeforeAndFindListsThemFolded() = runComposeUiTest {
+  fun findListsAFoldsKeptPosts() = runComposeUiTest {
     tabs.open(Route.Grid(listOf("artist_x")), background = false)
     keep("p1")
     keep("p2")
     show()
 
-    onNodeWithContentDescription("2 not seen").performSemanticsAction(SemanticsActions.Expand)
-    waitForIdle()
-    val row = onNodeWithText("Post p1", useUnmergedTree = true).fetchSemanticsNode()
-    val parent = generateSequence(row) { it.parent }.first { it.config.getOrNull(SemanticsActions.CustomActions) != null }
-    parent.config[SemanticsActions.CustomActions].first { it.label == "Move down" }.action()
-    waitForIdle()
-    assertEquals(listOf("Post p2", "Post p1"), tabs.tabs.value.filter { it.kind.isKept }.map { it.title })
-
-    onNodeWithContentDescription("2 not seen").performSemanticsAction(SemanticsActions.Collapse)
     onNodeWithContentDescription("Find in queue").performClick()
     waitForIdle()
     onNode(hasSetTextAction()).performTextInput("p2")
@@ -254,30 +245,6 @@ class QueueBacklogTest {
 
     onNodeWithText("Post p2").assertExists()
     onNodeWithContentDescription("2 not seen").fetchSemanticsNode().config[SemanticsActions.Collapse]
-  }
-
-  @Test
-  fun theChipsListOnlyTheNewOrTheStartedSources() = runComposeUiTest {
-    val fresh = source("artist_new", SourcePreview(thumbs(9), about = 85, loaded = 30))
-    val started = source("artist_started", SourcePreview(thumbs(9), about = 240, loaded = 60), index = 37)
-    show()
-
-    onNodeWithText("New · 1").performClick()
-    waitForIdle()
-    onNodeWithText(fresh.title).assertExists()
-    onNodeWithText(started.title).assertDoesNotExist()
-    onNodeWithText("Browse").assertDoesNotExist()
-
-    onNodeWithText("Started · 1").performClick()
-    waitForIdle()
-    onNodeWithText(fresh.title).assertDoesNotExist()
-    onNodeWithText(started.title).assertExists()
-
-    onNodeWithText("All").performClick()
-    waitForIdle()
-    onNodeWithText(fresh.title).assertExists()
-    onNodeWithText(started.title).assertExists()
-    onNodeWithText("Browse").assertExists()
   }
 
   @Test

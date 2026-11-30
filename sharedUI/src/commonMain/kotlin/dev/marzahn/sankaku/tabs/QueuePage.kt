@@ -20,7 +20,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -86,12 +85,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -108,7 +105,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.fonts.icons.arrow_back
 import com.google.fonts.icons.arrow_upward
@@ -118,7 +114,6 @@ import dev.marzahn.sankaku.platformUses24HourClock
 import kotlinx.coroutines.launch
 import com.google.fonts.icons.check
 import com.google.fonts.icons.close
-import com.google.fonts.icons.drag_handle
 import com.google.fonts.icons.expand_more
 import com.google.fonts.icons.more_vert
 import com.google.fonts.icons.play_arrow
@@ -217,11 +212,9 @@ fun QueuePage(
   }
   val folds = open.takeIf { finding == null && folding }
   val rows = queueRows(tabs, closed, inline, finding, gOnly, filter, folds, seenSince, post)
-  val movable = finding == null && filter == QueueFilter.All
-  val listedSource = { tab: TabState -> !(gOnly && isAdult(tab, post(tab))) }
   val newSources = newSources(tabs, gOnly).size
-  val startedSources = tabs.count { isStartedSource(it) && listedSource(it) }
   val keptPosts = remember(tabs, gOnly, known) { keptListed(tabs, gOnly, post) }
+  val unseenKept = keptPosts.count { waitsUnseen(it, seenSince) }
   val goThroughKept = { at: TabState? ->
     val start = at ?: keptRunStart(keptPosts, seenSince)
     controller.startKeptRun(keptPosts.map { it.id }, start.id)
@@ -249,8 +242,6 @@ fun QueuePage(
     LaunchedEffect(followingTab.id, gOnly) { newsState.value = following.load(followingTab) }
   }
   val followingNews = newsState.value
-  val rowHeight = with(LocalDensity.current) { ROW_HEIGHT.toPx() }
-  val reorder = remember { Reorder() }
   var showCurrent by remember { mutableIntStateOf(0) }
   LaunchedEffect(showCurrent) {
     if (showCurrent == 0) return@LaunchedEffect
@@ -308,31 +299,12 @@ fun QueuePage(
   }
   var bottomRoom by remember { mutableStateOf(if (lineButtons.isNotEmpty()) BOTTOM_LINE_ROOM else 0.dp) }
 
-  var moved by remember { mutableStateOf("") }
-  LaunchedEffect(moved) {
-    if (moved.isNotEmpty()) {
+  var announcement by remember { mutableStateOf("") }
+  LaunchedEffect(announcement) {
+    if (announcement.isNotEmpty()) {
       delay(ANNOUNCEMENT_MILLIS)
-      moved = ""
+      announcement = ""
     }
-  }
-
-  fun step(id: TabId, down: Boolean): Int? {
-    interact()
-    val before = currentRows.indexOfFirst { it.isTab(id) }
-    fun rowsNow() = queueRows(controller.tabs.value, closed, inline, finding, gOnly, filter, folds, seenSince, post)
-    var moves = controller.moveInQueue(id, down) ?: return null
-    var rowsAfter = rowsNow()
-    while (moves != 0 && rowsAfter.indexOfFirst { it.isTab(id) } == before) {
-      moves = controller.moveInQueue(id, down) ?: break
-      rowsAfter = rowsNow()
-    }
-    moved = when (val row = rowsAfter.firstOrNull { it.isTab(id) }) {
-      is QueueRow.Item -> row.shownNumber?.let { "${row.tab.title} moved to item $it of ${numberedBlocks(controller.tabs.value)}" }
-        ?: "${row.tab.title} moved ${if (down) "down" else "up"}"
-      is QueueRow.ClosedBlock -> "${row.title} moved ${if (down) "down" else "up"}"
-      else -> moved
-    }
-    return rowsAfter.indexOfFirst { it.isTab(id) } - before
   }
 
   BoxWithConstraints(
@@ -351,19 +323,18 @@ fun QueuePage(
     val sideColumn = query == null && maxHeight < SIDE_COLUMN_MAX_HEIGHT && maxWidth >= SIDE_COLUMN_MIN_WIDTH
     val sideScroll = rememberScrollState()
     val listBottom = if (sideColumn) 0.dp else bottomRoom
-    LiveAnnouncement(moved)
+    LiveAnnouncement(announcement)
     val controls: @Composable () -> Unit = {
       if (counts != null) TodayStrip(counts, goneThrough, seenToday)
       QueueChips(
         filter,
         keptPosts.size,
-        newSources,
-        startedSources,
+        unseenKept,
+        later.size,
         onFilter = {
           filter = it
           cueAbove = false
         },
-        later = later.size,
       )
       if (filter == QueueFilter.Kept && keptPosts.isNotEmpty()) {
         GoThroughKeptButton(keptPosts.size, onClick = { goThroughKept(null) })
@@ -403,7 +374,7 @@ fun QueuePage(
       Box(modifier.testTag(QUEUE_PAGE_LIST_TAG).onPlaced { onListTop(with(density) { it.positionInRoot().y.toDp() }) }) {
         QueueItems(
           onOpenKept = when {
-            filter == QueueFilter.Kept && keptPosts.isNotEmpty() -> ({ goThroughKept(it) })
+            (filter == QueueFilter.Kept || filter == QueueFilter.Unseen) && keptPosts.isNotEmpty() -> ({ goThroughKept(it) })
             filter == QueueFilter.Later && later.isNotEmpty() -> ({ tab -> if (tab.later) goThroughLater(tab) else goThroughLater(null) })
             else -> null
           },
@@ -412,7 +383,6 @@ fun QueuePage(
           active = active,
           listed = if (query == null) closedListed else ClosedRows(emptyList(), 0),
           finding = finding,
-          movable = movable,
           gOnly = gOnly,
           previews = previews,
           tagType = controller.tagType,
@@ -421,15 +391,12 @@ fun QueuePage(
             open = if (head in open) open - head else open + head
           },
           list = list,
-          reorder = reorder,
-          rowHeight = rowHeight,
           bottomRoom = listBottom,
-          onAnnounce = { moved = it },
+          onAnnounce = { announcement = it },
           controller = controller,
           seenSince = seenSince,
           rating = { tab -> postRating(tab, post(tab)) },
           blurAdult = blurAdult,
-          step = ::step,
           onClose = { id ->
             interact()
             undo.close(id, Closing.OnQueuePage)
@@ -784,21 +751,17 @@ private fun QueueItems(
   active: TabId,
   listed: ClosedRows,
   finding: String?,
-  movable: Boolean,
   gOnly: Boolean,
   previews: SourcePreviews?,
   tagType: (String) -> TagType?,
   onToggleFold: (TabId) -> Unit,
   list: LazyListState,
-  reorder: Reorder,
-  rowHeight: Float,
   bottomRoom: Dp,
   onAnnounce: (String) -> Unit,
   controller: TabsController,
   seenSince: (TabState) -> Boolean,
   rating: (TabState) -> Rating?,
   blurAdult: Boolean,
-  step: (TabId, down: Boolean) -> Int?,
   onClose: (TabId) -> Unit,
   firstShow: (Long) -> Boolean,
   onUndo: (ClosedTab) -> Unit,
@@ -806,42 +769,10 @@ private fun QueueItems(
   onReopen: (ClosedTab) -> Unit,
   onDismiss: () -> Unit,
 ) {
-  val currentRows by rememberUpdatedState(rows)
-  val currentStep by rememberUpdatedState(step)
-  val handleFor: (TabId) -> Modifier = { id ->
-    Modifier.pointerInput(id) {
-      detectVerticalDragGestures(
-        onDragStart = {
-          currentRows.firstOrNull { it.isTab(id) }?.let { reorder.start(id, rowKey(it), list) }
-        },
-        onDragEnd = reorder::release,
-        onDragCancel = reorder::release,
-        onVerticalDrag = { change, dy ->
-          change.consume()
-          reorder.drag(dy)
-        },
-      )
-    }
-  }
   val now = remember(rows) { Clock.System.now() }
   val zone = remember { TimeZone.currentSystemDefault() }
   val hours24 = platformUses24HourClock()
   val keptOf = { at: Instant? -> at?.let { keptWords(it, now, zone, hours24) } }
-  val density = LocalDensity.current
-  LaunchedEffect(reorder.drags) {
-    val id = reorder.dragging ?: return@LaunchedEffect
-    with(density) {
-      reorder.run(
-        list = list,
-        rows = { currentRows },
-        rowKey = ::rowKey,
-        step = { down -> currentStep(id, down) },
-        rowHeight = rowHeight,
-        edge = DRAG_SCROLL_EDGE.toPx(),
-        speed = DRAG_SCROLL_SPEED.toPx(),
-      )
-    }
-  }
   LazyColumn(state = list, contentPadding = PaddingValues(bottom = bottomRoom), modifier = Modifier.fillMaxWidth()) {
     if (finding != null && rows.none { it is QueueRow.Item }) {
       item(key = NO_MATCH) {
@@ -857,20 +788,12 @@ private fun QueueItems(
       when (row) {
         is QueueRow.Inline -> inlineUndoRow(row.closed, firstShow, onUndo)
         is QueueRow.ClosedBlock -> item(key = rowKey(row)) {
-          PinWhile(reorder.dragging == row.head)
           ClosedBlockRow(
             row = row,
             kept = keptOf(row.lastKept),
             blurAdult = blurAdult,
             onToggleFold = { onToggleFold(row.head) },
-            onMoveUp = if (movable && controller.canMoveInQueue(row.head, down = false)) ({ step(row.head, false) }) else null,
-            onMoveDown = if (movable && controller.canMoveInQueue(row.head, down = true)) ({ step(row.head, true) }) else null,
-            handle = if (movable) handleFor(row.head) else null,
-            modifier = if (reorder.dragging == row.head) {
-              Modifier.lifted(reorder, list, held = true)
-            } else {
-              Modifier.animateItem()
-            },
+            modifier = Modifier.animateItem(),
           )
         }
         is QueueRow.HiddenByGOnly -> item(key = rowKey(row)) {
@@ -878,8 +801,6 @@ private fun QueueItems(
         }
         is QueueRow.Item -> item(key = rowKey(row)) {
           val tab = row.tab
-          val dragged = reorder.dragging?.let { it == tab.id || (row.indented && it == tab.head) } == true
-          PinWhile(reorder.dragging == tab.id)
           val source = !row.indented && hasPreview(tab.top)
           var loads by remember(tab.id) { mutableIntStateOf(0) }
           if (source && previews != null) {
@@ -916,21 +837,14 @@ private fun QueueItems(
                 onOpenKept(tab)
               } else {
                 controller.endKeptRun()
-                controller.jumpTo(tab.id)
+                controller.showAtStart(tab.id)
                 onDismiss()
               }
             },
             onClose = { onClose(tab.id) },
             closable = controller.canClose(tab),
-            onMoveUp = if (movable && controller.canMoveInQueue(tab.id, down = false)) ({ step(tab.id, false) }) else null,
-            onMoveDown = if (movable && controller.canMoveInQueue(tab.id, down = true)) ({ step(tab.id, true) }) else null,
-            handle = if (movable) handleFor(tab.id) else null,
             closeLabel = closeLabel(tab, controller.keptPostsOf(tab)),
-            modifier = if (dragged) {
-              Modifier.lifted(reorder, list, held = reorder.dragging == tab.id)
-            } else {
-              Modifier.animateItem()
-            },
+            modifier = Modifier.animateItem(),
           )
         }
       }
@@ -971,9 +885,6 @@ private fun ClosedBlockRow(
   kept: String?,
   blurAdult: Boolean,
   onToggleFold: () -> Unit,
-  onMoveUp: (() -> Unit)?,
-  onMoveDown: (() -> Unit)?,
-  handle: Modifier?,
   modifier: Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -991,13 +902,7 @@ private fun ClosedBlockRow(
         }
       }
       .heightIn(min = ROW_HEIGHT)
-      .semantics(mergeDescendants = true) {
-        heading()
-        customActions = listOfNotNull(
-          onMoveUp?.let { move -> CustomAccessibilityAction("Move up") { move(); true } },
-          onMoveDown?.let { move -> CustomAccessibilityAction("Move down") { move(); true } },
-        )
-      }
+      .semantics(mergeDescendants = true) { heading() }
       .padding(start = 8.dp, end = SCRUBBER_WIDTH),
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -1019,13 +924,7 @@ private fun ClosedBlockRow(
       )
       if (fold != null) FoldLine(fold, blurAdult, onToggleFold, Modifier.padding(top = 4.dp).fillMaxWidth())
     }
-    if (handle != null) {
-      Box(handle.size(48.dp).semantics { contentDescription = "Move" }, contentAlignment = Alignment.Center) {
-        Icon(drag_handle, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
-      }
-    } else {
-      Spacer(Modifier.width(12.dp))
-    }
+    Spacer(Modifier.width(12.dp))
   }
 }
 
@@ -1059,9 +958,6 @@ private fun QueueItemRow(
   onOpen: () -> Unit,
   onClose: () -> Unit,
   closable: Boolean,
-  onMoveUp: (() -> Unit)?,
-  onMoveDown: (() -> Unit)?,
-  handle: Modifier?,
   closeLabel: String,
   modifier: Modifier,
 ) {
@@ -1110,8 +1006,6 @@ private fun QueueItemRow(
           customActions = listOfNotNull(
             CustomAccessibilityAction(closeLabel) { closeTab(); true }.takeIf { closable },
             if (seen) CustomAccessibilityAction(MARK_UNSEEN) { onMarkUnseen(); true } else null,
-            onMoveUp?.let { move -> CustomAccessibilityAction("Move up") { move(); true } },
-            onMoveDown?.let { move -> CustomAccessibilityAction("Move down") { move(); true } },
           )
         }
         .padding(start = 8.dp, end = SCRUBBER_WIDTH, top = 4.dp, bottom = 4.dp),
@@ -1177,13 +1071,7 @@ private fun QueueItemRow(
           if (fold != null) FoldLine(fold, blurAdult, onToggleFold, Modifier.padding(top = 4.dp, bottom = 4.dp).fillMaxWidth())
         }
       }
-      if (handle != null) {
-        Box(handle.size(48.dp).semantics { contentDescription = "Move" }, contentAlignment = Alignment.Center) {
-          Icon(drag_handle, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
-        }
-      } else {
-        Spacer(Modifier.width(12.dp))
-      }
+      Spacer(Modifier.width(12.dp))
     }
   }
 }
@@ -1449,20 +1337,3 @@ private fun rowKey(row: QueueRow): Any = when (row) {
   is QueueRow.Inline -> "$CLOSED_PREFIX$INLINE_PREFIX${row.closed.key}"
   is QueueRow.HiddenByGOnly -> HIDDEN_BY_G_ONLY
 }
-
-@Composable
-private fun Modifier.lifted(reorder: Reorder, list: LazyListState, held: Boolean): Modifier {
-  val page = MaterialTheme.colorScheme.surfaceContainerLow
-  return zIndex(1f)
-    .then(if (held) Modifier.onPlaced { reorder.placed(it.positionInParent().y) } else Modifier)
-    .graphicsLayer {
-      translationY = reorder.offset(list)
-      shadowElevation = DRAGGED_ELEVATION.toPx()
-    }
-    .background(page)
-}
-
-private val DRAGGED_ELEVATION = 6.dp
-
-private val DRAG_SCROLL_EDGE = 64.dp
-private val DRAG_SCROLL_SPEED = 1200.dp

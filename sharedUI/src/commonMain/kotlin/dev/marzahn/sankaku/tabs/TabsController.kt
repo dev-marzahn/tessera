@@ -412,23 +412,20 @@ class TabsController(
 
   private val droppedFrom = mutableStateMapOf<TabId, Set<TabId>>()
 
-  var laterStreak by mutableIntStateOf(0)
-    private set
-
   private var justOpened by mutableStateOf<TabId?>(null)
+
+  private val laterFrom = mutableMapOf<TabId, TabId>()
 
   fun startKeptRun(ids: List<TabId>, at: TabId) {
     if (ids.isEmpty()) return
     val later = _tabs.value.filter { it.id in ids && it.later }.mapTo(mutableSetOf()) { it.id }
     keptRun = KeptRun(KeptRunKind.Kept, ids, decided = later)
-    laterStreak = 0
     activate(at)
   }
 
   fun startLaterRun(ids: List<TabId>, at: TabId? = null) {
     val first = at?.takeIf { it in ids } ?: ids.firstOrNull() ?: return
     keptRun = KeptRun(KeptRunKind.Later, ids)
-    laterStreak = 0
     activate(first)
   }
 
@@ -466,7 +463,6 @@ class TabsController(
     if (!tab.kind.isKept) return
     tab.markLater()
     keptRun?.takeIf { !it.over && tab.id in it }?.let { keptRun = it.copy(decided = it.decided + tab.id) }
-    laterStreak++
   }
 
   fun movedOn() {
@@ -632,10 +628,22 @@ class TabsController(
       return source
     }
     val tab = newTab(routes, foundOn = foundOnFor(routes.lastOrNull()))
-    insertSource(tab, routes.lastOrNull(), default = endOfSession(all))
+    val at = if (background) laterPlace(all, tab.id) else endOfSession(all)
+    insertSource(tab, routes.lastOrNull(), default = at)
     if (!background) show(tab)
     return null
   }
+
+  private fun laterPlace(all: List<TabState>, opened: TabId): Int {
+    val from = activeTab.head
+    laterFrom[opened] = from
+    var at = blockEnd(all, activeIndex(all)) + 1
+    while (at < all.size && openedForLaterFrom(all[at].head, from)) at = blockEnd(all, at) + 1
+    return at
+  }
+
+  private fun openedForLaterFrom(head: TabId, from: TabId): Boolean =
+    generateSequence(laterFrom[head]) { laterFrom[it] }.any { it == from }
 
   private fun foundOnFor(route: Route?, typed: Boolean = false): FoundOn? {
     if (typed || sourceKeyOf(route) == null) return null
@@ -683,10 +691,14 @@ class TabsController(
     val all = _tabs.value
     val index = all.indexOfFirst { it.id == id }
     if (index < 0 || blockStart(all, index) != index) return false
-    val block = all.subList(index, blockEnd(all, index) + 1).toList()
-    val rest = all - block.toSet()
-    val at = rest.indexOfFirst { it.id == next }.takeIf { it >= 0 }?.let { blockStart(rest, it) } ?: return false
-    order = rest.toMutableList().apply { addAll(at, block) }
+    return moveBlock(all, index) { rest -> rest.indexOfFirst { it.id == next }.takeIf { it >= 0 }?.let { blockStart(rest, it) } }
+  }
+
+  private fun moveBlock(all: List<TabState>, index: Int, to: (rest: List<TabState>) -> Int?): Boolean {
+    val block = blockStart(all, index)..blockEnd(all, index)
+    val rest = all.subList(0, block.first) + all.subList(block.last + 1, all.size)
+    val at = to(rest) ?: return false
+    order = rest.toMutableList().apply { addAll(at, all.slice(block)) }
     return true
   }
 
@@ -798,6 +810,14 @@ class TabsController(
 
   fun jumpTo(id: TabId) {
     _tabs.value.firstOrNull { it.id == id }?.let(::jump)
+  }
+
+  fun showAtStart(id: TabId) {
+    val all = _tabs.value
+    val index = all.indexOfFirst { it.id == id }
+    if (index < 0) return
+    moveBlock(all, index) { 0 }
+    jump(all[index])
   }
 
   private fun jump(target: TabState) {
@@ -1034,7 +1054,6 @@ class TabsController(
     clearedTo = null
     if (arrival == Arrival.GoTo && tab.id != _active.value) tab.openedFrom = null
     _active.value = tab.id
-    if (!tab.kind.isKept) laterStreak = 0
     returns.entries.filter { it.value == tab.id }.forEach { returns.remove(it.key) }
     tab.touch(clock.now())
   }
@@ -1136,7 +1155,8 @@ class TabsController(
       val index = all.indexOf(tab)
       move(index, blockEnd(all, index))
     } else {
-      moveToEnd(tab.id)
+      val all = _tabs.value
+      moveBlock(all, all.indexOf(tab)) { rest -> laterPlace(rest, tab.id) }
     }
     return true
   }
@@ -1453,64 +1473,11 @@ class TabsController(
     order = all.toMutableList().apply { add(to, removeAt(from)) }
   }
 
-  fun moveInQueue(id: TabId, down: Boolean): Int? {
-    val step = queueStep(id, down) ?: return null
-    step.detach?.let {
-      it.block = null
-      it.closedSource = null
-    }
-    val before = _tabs.value.indexOf(step.moved)
-    order = step.tabs
-    return _tabs.value.indexOf(step.moved) - before
-  }
-
   fun moveToEnd(id: TabId): Boolean {
     val all = _tabs.value
     val index = all.indexOfFirst { it.id == id }
     if (index < 0 || blockStart(all, index) != index) return false
-    val end = blockEnd(all, index)
-    order = all.subList(0, index) + all.subList(end + 1, all.size) + all.subList(index, end + 1)
-    return true
-  }
-
-  fun canMoveInQueue(id: TabId, down: Boolean): Boolean = queueStep(id, down) != null
-
-  private class QueueStep(val tabs: List<TabState>, val moved: TabState, val detach: TabState?)
-
-  private fun queueStep(id: TabId, down: Boolean): QueueStep? {
-    val all = _tabs.value.toMutableList()
-    var index = all.indexOfFirst { it.id == id }
-    val closedHead = index < 0
-    if (closedHead) index = all.indexOfFirst { it.block == id && it.closedSource != null }
-    if (index < 0) return null
-    val tab = all[index]
-    val start = blockStart(all, index)
-    val end = blockEnd(all, index)
-    val orphan = tab.closedSource != null
-    if (!closedHead && (index != start || orphan)) {
-      val firstPost = if (orphan) start else start + 1
-      val within = if (down) index < end else index > firstPost
-      val to = when {
-        within -> index + if (down) 1 else -1
-        down -> end
-        else -> start
-      }
-      all.add(to, all.removeAt(index))
-      return QueueStep(all, tab, detach = tab.takeUnless { within })
-    }
-    val block = all.subList(start, end + 1).toList()
-    val to = if (down) {
-      val next = end + 1
-      if (next > all.lastIndex) return null
-      blockEnd(all, next) - block.size + 1
-    } else {
-      val previous = start - 1
-      if (previous < 0) return null
-      blockStart(all, previous)
-    }
-    all.subList(start, end + 1).clear()
-    all.addAll(to, block)
-    return QueueStep(all, tab, detach = null)
+    return moveBlock(all, index) { rest -> rest.size }
   }
 
   fun showBrowse() {

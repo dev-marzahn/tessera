@@ -106,11 +106,10 @@ private fun TodayCount(number: String, word: String, spoken: String) {
 internal fun QueueChips(
   filter: QueueFilter,
   kept: Int,
-  new: Int,
-  started: Int,
+  unseen: Int,
+  later: Int,
   onFilter: (QueueFilter) -> Unit,
   modifier: Modifier = Modifier,
-  later: Int = 0,
 ) {
   FlowRow(
     modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -118,11 +117,15 @@ internal fun QueueChips(
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     QueueChip("All", filter == QueueFilter.All) { onFilter(QueueFilter.All) }
-    QueueChip("Kept · ${grouped(kept)}", filter == QueueFilter.Kept) { onFilter(QueueFilter.Kept) }
-    if (later > 0 || filter == QueueFilter.Later) QueueChip("Later · ${grouped(later)}", filter == QueueFilter.Later) { onFilter(QueueFilter.Later) }
-    QueueChip("New · ${grouped(new)}", filter == QueueFilter.New) { onFilter(QueueFilter.New) }
-    QueueChip("Started · ${grouped(started)}", filter == QueueFilter.Started) { onFilter(QueueFilter.Started) }
+    CountChip("Kept", kept, QueueFilter.Kept, filter, onFilter)
+    if (unseen > 0 || filter == QueueFilter.Unseen) CountChip("Unseen", unseen, QueueFilter.Unseen, filter, onFilter)
+    if (later > 0 || filter == QueueFilter.Later) CountChip("Later", later, QueueFilter.Later, filter, onFilter)
   }
+}
+
+@Composable
+private fun CountChip(word: String, count: Int, filter: QueueFilter, chosen: QueueFilter, onFilter: (QueueFilter) -> Unit) {
+  QueueChip("$word · ${grouped(count)}", chosen == filter) { onFilter(filter) }
 }
 
 @Composable

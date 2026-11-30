@@ -42,9 +42,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.features.grid.PostOrigin
-import dev.marzahn.sankaku.tabs.Ahead
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
-import dev.marzahn.sankaku.tabs.LATER_HINT_POSTS
 import dev.marzahn.sankaku.tabs.LocalTabEntry
 import dev.marzahn.sankaku.tabs.TabState
 import dev.marzahn.sankaku.tabs.TabsController
@@ -176,7 +174,7 @@ fun PostScreen(
               onDragClose = tab?.let { { undo.dragClose(it.id, upNext) } },
               queueFrom = tab?.id,
               onDrop = keptHere?.let { { undo.dragClose(it.id, upNext) } },
-              laterHint = keptHere != null && tabs.laterStreak < LATER_HINT_POSTS && upNext.ahead() != Ahead.Nothing,
+              laterHint = upNext.showsLaterHint(onKeptPost = keptHere != null),
             )
           }
           if (underPage != null) {

@@ -234,7 +234,7 @@ class SortDeckTest {
   @Test
   fun sortOnTheQueuePageDuringAFindsRunStartsANewRun() {
     val a = source("artist_a")
-    val b = source("artist_b")
+    source("artist_b")
     deck.start()
     deck.goIn()
     a.markTouched(a.top as Route.Grid)
@@ -247,7 +247,7 @@ class SortDeckTest {
     assertTrue(deck.shown)
     assertNull(deck.goneIn)
     assertNull(deck.foundOn)
-    assertEquals(b, deck.card)
+    assertEquals("Tag T", deck.card?.title)
     assertEquals(0, deck.position)
     assertEquals(SortDeck.Tally(), deck.tally)
   }

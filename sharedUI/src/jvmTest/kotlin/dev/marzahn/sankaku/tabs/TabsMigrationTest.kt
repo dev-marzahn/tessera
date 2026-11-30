@@ -218,14 +218,16 @@ class TabsMigrationTest {
   }
 
   @Test
-  fun aLaterTabGoesAfterTheMigratedOnes() {
+  fun laterTabsGoRightAfterTheCurrentMigratedOneInOpeningOrder() {
     val controller = TabsController(FileTabStateStore(InMemoryTextFile(v1File(10, active = 4)), clock = clock), clock = clock)
+    val current = controller.tabs.value.indexOf(controller.activeTab)
 
     controller.open(Route.Grid(listOf("new_search")), background = true)
     controller.open(Route.Grid(listOf("newer_search")), background = true)
 
-    assertEquals(listOf("New Search", "Newer Search"), controller.tabs.value.takeLast(2).map { it.title })
-    assertEquals(controller.sessions.current, controller.tabs.value.last().addedIn)
+    val after = controller.tabs.value.subList(current + 1, current + 3)
+    assertEquals(listOf("New Search", "Newer Search"), after.map { it.title })
+    assertEquals(controller.sessions.current, after.last().addedIn)
     assertEquals(SessionId.EARLIER, controller.tabs.value[0].addedIn)
   }
 

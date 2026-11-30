@@ -61,21 +61,7 @@ internal class Fold(val head: TabId, val kept: Int, val seen: Int, val pictures:
   val label: String get() = parts.joinToString(" · ")
 }
 
-internal enum class QueueFilter {
-  All,
-  Kept,
-
-  Later,
-  New,
-  Started,
-  ;
-
-  fun lists(head: TabState): Boolean = when (this) {
-    All, Kept, Later -> true
-    New -> isNewSource(head)
-    Started -> isStartedSource(head)
-  }
-}
+internal enum class QueueFilter { All, Kept, Unseen, Later }
 
 internal fun lastKeptByBlock(tabs: List<TabState>): Map<TabId, Instant> {
   val out = mutableMapOf<TabId, Instant>()
@@ -101,18 +87,44 @@ internal fun queueRows(
   seen: (TabState) -> Boolean = { false },
   post: (TabState) -> TabPost?,
 ): List<QueueRow> {
+  val listing = when (filter) {
+    QueueFilter.All -> Listing.Everything
+    QueueFilter.Kept -> keptBlocks(tabs, gOnly, post)
+    QueueFilter.Unseen -> Listing.OnlyPosts(keptPostsListed(tabs, gOnly, post).filter { waitsUnseen(it, seen) })
+    QueueFilter.Later -> Listing.OnlyPosts(laterPosts(tabs, gOnly, post))
+  }
+  val (main, hidden) = listRows(tabs, closed, inline, query, gOnly, listing, post)
+  val listed = when {
+    listing is Listing.KeptBlocks -> newestKeptFirst(main, listing.lastKept)
+    query != null -> sourcesFirst(main)
+    else -> main
+  }
+  if (hidden > 0) listed += QueueRow.HiddenByGOnly(hidden)
+  return withBlockLines(if (open == null) listed else folded(listed, open, seen))
+}
+
+private fun keptBlocks(tabs: List<TabState>, gOnly: Boolean, post: (TabState) -> TabPost?) =
+  Listing.KeptBlocks(lastKeptByBlock(keptLeftByGOnly(tabs, gOnly, post)))
+
+private fun keptPostsListed(tabs: List<TabState>, gOnly: Boolean, post: (TabState) -> TabPost?): List<TabState> =
+  listRows(tabs, emptyList(), null, null, gOnly, keptBlocks(tabs, gOnly, post), post).rows
+    .filterIsInstance<QueueRow.Item>()
+    .map { it.tab }
+    .filter { it.kind.isKept }
+
+private data class ListedRows(val rows: MutableList<QueueRow>, val hidden: Int)
+
+private fun listRows(
+  tabs: List<TabState>,
+  closed: List<ClosedTab>,
+  inline: ClosedTab?,
+  query: String?,
+  gOnly: Boolean,
+  listing: Listing,
+  post: (TabState) -> TabPost?,
+): ListedRows {
   val inlineAt = inline?.let { closed.first { c -> c == it }.index } ?: 0
   val main = mutableListOf<QueueRow>()
-  val lastKept = if (filter == QueueFilter.Kept) {
-    lastKeptByBlock(tabs.filterNot { gOnly && it.kind.isKept && isAdult(it, post(it)) })
-  } else {
-    emptyMap()
-  }
-  val laterBlocks = if (filter == QueueFilter.Later) {
-    laterPosts(tabs, gOnly, post).mapTo(mutableSetOf()) { it.block ?: it.id }
-  } else {
-    emptySet()
-  }
   var unplaced = inline
   var hidden = 0
   var counted = 0
@@ -147,18 +159,8 @@ internal fun queueRows(
       hidden++
       continue
     }
-    if (filter == QueueFilter.Kept) {
-      val block = if (closedSource != null) tab.block else blockHead?.id
-      if (block == null || block !in lastKept) continue
-    } else if (filter == QueueFilter.Later) {
-      val block = if (closedSource != null) tab.block else blockHead?.id
-      val laterHere = tab.kind.isKept && tab.later
-      if ((block == null || block !in laterBlocks) && !laterHere) continue
-      if (member && !laterHere) continue
-    } else if (filter != QueueFilter.All) {
-      val head = if (closedSource != null) null else blockHead
-      if (head == null || !filter.lists(head)) continue
-    }
+    val block = if (closedSource != null) tab.block else blockHead?.id
+    if (!listing.lists(tab, block, member)) continue
     if (query != null && !matchesFind(query, tab, known)) continue
     val indented = closedSource != null || (member && headListed)
     val from = when {
@@ -183,13 +185,27 @@ internal fun queueRows(
     main += item
   }
   if (unplaced != null) main += QueueRow.Inline(unplaced)
-  val listed = when {
-    filter == QueueFilter.Kept -> newestKeptFirst(main, lastKept)
-    query != null -> sourcesFirst(main)
-    else -> main
+  return ListedRows(main, hidden)
+}
+
+private sealed interface Listing {
+  fun lists(tab: TabState, block: TabId?, member: Boolean): Boolean
+
+  data object Everything : Listing {
+    override fun lists(tab: TabState, block: TabId?, member: Boolean) = true
   }
-  if (hidden > 0) listed += QueueRow.HiddenByGOnly(hidden)
-  return withBlockLines(if (open == null) listed else folded(listed, open, seen))
+
+  class KeptBlocks(val lastKept: Map<TabId, Instant>) : Listing {
+    override fun lists(tab: TabState, block: TabId?, member: Boolean) = block != null && block in lastKept
+  }
+
+  class OnlyPosts(posts: List<TabState>) : Listing {
+    private val ids = posts.mapTo(mutableSetOf()) { it.id }
+    private val blocks = posts.mapTo(mutableSetOf()) { it.block ?: it.id }
+
+    override fun lists(tab: TabState, block: TabId?, member: Boolean) =
+      tab.id in ids || (!member && block in blocks)
+  }
 }
 
 internal fun queueNumbers(tabs: List<TabState>): List<Int?> {

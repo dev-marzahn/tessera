@@ -64,17 +64,6 @@ class QueueRowsTest {
   }
 
   @Test
-  fun aDetachedPostIsNotUnderTheClosedRow() {
-    tabs.open(Route.Grid(listOf("a")), background = false)
-    keep("p1", "a")
-    keep("p2", "a")
-    tabs.close(tabs.tabs.value.single { it.title == "A" }.id)
-    tabs.moveInQueue(tabs.tabs.value.single { it.title == "p1" }.id, down = false)
-
-    assertEquals(listOf("1 Browse", "2 p1", "[from A (closed) · 1]", "  3 p2"), rows().described())
-  }
-
-  @Test
   fun keptPostsAreIndentedUnderTheirSourceAndAFeedIsListedWhereItStands() {
     tabs.open(Route.Grid(listOf("a")), background = false)
     keep("p1", "a")

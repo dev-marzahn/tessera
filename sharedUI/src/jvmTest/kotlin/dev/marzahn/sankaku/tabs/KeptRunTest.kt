@@ -4,6 +4,7 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.TabsNavigator
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
+import dev.marzahn.sankaku.ui.Tip
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -134,7 +135,7 @@ class KeptRunTest {
     assertEquals("5 later", text.later)
     assertEquals(0.5f, text.progress)
     val later = runPillText(KeptRunKind.Later, KeptProgress(decided = 3, total = 8, later = 6))
-    assertEquals(LATER_PILL, later.source)
+    assertEquals(Tip.LaterHint.text, later.source)
     assertNull(later.later)
   }
 }

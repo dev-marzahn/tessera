@@ -121,7 +121,8 @@ class UpNextTest {
   fun backToTheStartPassesOverWhatGOnlyHides() {
     tabs.open(grid("rating:e", "lace"), background = true)
     tabs.open(grid("b"), background = false)
-    tabs.moveInQueue(source("Lace").id, down = false)
+    tabs.showAtStart(source("Lace").id)
+    tabs.activate(source("B").id)
     assertEquals(listOf("Lace", "Browse", "B"), titles())
     privacy.setGOnly(true)
 

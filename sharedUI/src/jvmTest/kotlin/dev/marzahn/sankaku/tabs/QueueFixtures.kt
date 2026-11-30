@@ -15,7 +15,8 @@ internal fun noUpNext(
   tabs: TabsController,
   privacy: PrivacySettings = PrivacySettings(InMemoryTextFile()),
   deck: SortDeck = SortDeck(tabs, ClosedTabUndo(tabs)),
-) = UpNextState(tabs, privacy, deck)
+  tips: Tips = noTips(),
+) = UpNextState(tabs, privacy, deck, tips)
 
 internal fun keptPost(id: String, rating: String = "s") =
   Route.Post(id, md5 = "m$id", originTags = emptyList(), label = id, rating = rating)

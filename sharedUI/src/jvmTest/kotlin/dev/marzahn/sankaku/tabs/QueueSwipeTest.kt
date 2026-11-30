@@ -216,6 +216,7 @@ class QueueSwipeTest {
   fun aFeedIsNamedByTheCountedItemsBeforeItWhereverItStands() {
     val tabs = TabsController()
     tabs.pinFeeds(listOf(Feed.Following))
+    tabs.activate(tabs.tabs.value.single { it.feed == Feed.Following }.id)
     tabs.open(Route.Grid(listOf("artist_x")), background = true)
     tabs.open(Route.Grid(listOf("artist_y")), background = true)
     val all = tabs.tabs.value
@@ -225,7 +226,7 @@ class QueueSwipeTest {
     val description = queueItemDescription(countedPosition(all, 1), countedItems(all), feed, null)
 
     assertEquals("Queue, feed Following, after 1 item", description)
-    tabs.moveInQueue(feed.id, down = false)
+    tabs.showAtStart(feed.id)
     val moved = tabs.tabs.value
     assertEquals("Queue, feed Following, first", queueItemDescription(countedPosition(moved, 0), countedItems(moved), feed, null))
   }
