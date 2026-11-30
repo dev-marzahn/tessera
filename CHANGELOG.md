@@ -4,6 +4,24 @@ What changed in each release of Tessera.
 
 ## Unreleased
 
+## 100.3.0 - 2026-11-30
+
+### Changed
+
+- **Queue:** the queue's order follows what you open. Tap a source or a kept post on the queue page and it moves to
+  the front; a source you open for later goes right after the one you're in, in the order you opened them. Rows are
+  no longer dragged or moved up and down.
+- **Queue filters:** All, Unseen (kept posts you haven't seen since keeping them) and Later, in place of New and
+  Started.
+
+### Fixed
+
+- **Viewer, on a phone:** swiping on past a source's last post opens the next queue item, and swiping back returns
+  to the last post.
+- **Session expired** shows once, not again on every theme switch or rotation.
+- The grid's focus ring no longer shows around the open post while the viewer is open.
+- A one-post source reads "1 post".
+
 ## 100.2.1 - 2026-11-25
 
 ### Fixed
