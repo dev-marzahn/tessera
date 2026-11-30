@@ -102,7 +102,7 @@ class FeedItemsTest {
     tabs.reopen(followingClosed)
     assertTrue(tabs.tabs.value.none { it.feed == Feed.Following })
     tabs.reopen(closed)
-    assertEquals(listOf("Browse", "A", "Post p1", "B", "C"), titles())
+    assertEquals(listOf("Browse", "C", "A", "Post p1", "B"), titles())
   }
 
   @Test
@@ -187,7 +187,7 @@ class FeedItemsTest {
     signIn()
     tabs.open(forYou, background = true)
 
-    assertEquals(listOf("Browse", "A", "Post p1", "B", "Following", "For you"), titles())
+    assertEquals(listOf("Browse", "For you", "A", "Post p1", "B", "Following"), titles())
     assertTrue(tabs.canClose(tab("For you")))
     assertEquals(4, countedItems(tabs.tabs.value))
   }
@@ -241,13 +241,13 @@ class FeedItemsTest {
   }
 
   @Test
-  fun laterGoesAfterTheFeedsAndASearchOnAFeedOpensInFrontOfIt() {
+  fun laterFromAFeedGoesAfterItAndASearchOnAFeedOpensInFrontOfIt() {
     queue()
     signIn()
+    tabs.activate(tab("Following").id)
     tabs.open(grid("c"), background = true)
     assertEquals("C", titles().last())
 
-    tabs.activate(tab("Following").id)
     tabs.search(grid("artist_x"))
 
     assertEquals(listOf("Browse", "A", "Post p1", "B", "Artist X", "Following", "C"), titles())

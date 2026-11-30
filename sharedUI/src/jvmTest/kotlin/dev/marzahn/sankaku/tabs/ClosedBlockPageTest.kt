@@ -72,35 +72,25 @@ class ClosedBlockPageTest {
   }
 
   @Test
-  fun talkBackMovesTheWholeClosedBlockUpAndDown() = runComposeUiTest {
+  fun neitherTheClosedRowNorItsPostsOfferAMove() = runComposeUiTest {
     tabs.close(tabs.tabs.value.single { it.title == "A" }.id)
     show()
 
-    assertEquals(listOf("Move up", "Move down"), actions("from A (closed)").map { it.label })
-    actions("from A (closed)").first { it.label == "Move down" }.action()
-    waitForIdle()
-    assertEquals(listOf("Browse", "B", "p1", "p2"), titles())
-    assertEquals(listOf("Move up"), actions("from A (closed)").map { it.label })
-
-    actions("from A (closed)").first { it.label == "Move up" }.action()
-    waitForIdle()
-    assertEquals(listOf("Browse", "p1", "p2", "B"), titles())
+    assertEquals(emptyList(), actions("from A (closed)").map { it.label })
+    assertEquals(listOf("Close"), actions("p1").map { it.label })
   }
 
   @Test
-  fun aPostOfTheClosedBlockOffersMovesAndDetachingGivesItNoSource() = runComposeUiTest {
+  fun aTapOnAPostOfTheClosedBlockBringsTheClosedBlockToTheStart() = runComposeUiTest {
     tabs.close(tabs.tabs.value.single { it.title == "A" }.id)
     show()
 
-    assertEquals(listOf("Close", "Move up", "Move down"), actions("p1").map { it.label })
-    actions("p1").first { it.label == "Move up" }.action()
+    onNodeWithText("p2").performClick()
     waitForIdle()
 
-    val p1 = tabs.tabs.value.single { it.title == "p1" }
-    assertNull(p1.block)
-    assertNull(p1.closedSource)
-    assertNotNull(tabs.tabs.value.single { it.title == "p2" }.closedSource)
-    onNodeWithText("1 kept post stays").assertExists()
+    assertEquals(listOf("p1", "p2", "Browse", "B"), titles())
+    assertEquals("p2", tabs.activeTab.title)
+    assertNotNull(tabs.tabs.value.single { it.title == "p1" }.closedSource)
   }
 
   @Test

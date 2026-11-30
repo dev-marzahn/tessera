@@ -222,21 +222,12 @@ class QueueBacklogTest {
   }
 
   @Test
-  fun anOpenFoldsKeptPostsMoveAsBeforeAndFindListsThemFolded() = runComposeUiTest {
+  fun findListsAFoldsKeptPosts() = runComposeUiTest {
     tabs.open(Route.Grid(listOf("artist_x")), background = false)
     keep("p1")
     keep("p2")
     show()
 
-    onNodeWithContentDescription("2 not seen").performSemanticsAction(SemanticsActions.Expand)
-    waitForIdle()
-    val row = onNodeWithText("Post p1", useUnmergedTree = true).fetchSemanticsNode()
-    val parent = generateSequence(row) { it.parent }.first { it.config.getOrNull(SemanticsActions.CustomActions) != null }
-    parent.config[SemanticsActions.CustomActions].first { it.label == "Move down" }.action()
-    waitForIdle()
-    assertEquals(listOf("Post p2", "Post p1"), tabs.tabs.value.filter { it.kind.isKept }.map { it.title })
-
-    onNodeWithContentDescription("2 not seen").performSemanticsAction(SemanticsActions.Collapse)
     onNodeWithContentDescription("Find in queue").performClick()
     waitForIdle()
     onNode(hasSetTextAction()).performTextInput("p2")

@@ -136,19 +136,6 @@ class QueuePageBehaviourTest {
   }
 
   @Test
-  fun aTalkBackMoveIsAUse() = runComposeUiTest {
-    block()
-    show()
-
-    onNodeWithText("Post g").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
-      .first { it.label == "Move down" }.action()
-    waitForIdle()
-
-    assertTrue(used)
-    assertEquals(0, blurred())
-  }
-
-  @Test
   fun gOnlyHidesR15ItemsWithTheirCountAndTurningItOffRestoresThem() = runComposeUiTest {
     block()
     show()

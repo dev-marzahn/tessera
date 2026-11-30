@@ -37,16 +37,16 @@ class FeedIsASourceTest {
   }
 
   @Test
-  fun aSearchForLaterFromAFeedsKeptPostGoesAfterForYouAndMovingOnReachesIt() {
+  fun aSearchForLaterFromAFeedsKeptPostGoesRightAfterTheFeedsBlockAndMovingOnReachesIt() {
     ownersQueue()
     tabs.activate(tab("Post f1").id)
 
     assertNull(TabsNavigator(tabs).openInNewTab(grid("artist_x")))
 
-    assertEquals(listOf("Browse", "Following", "Post f1", "Post f2", "For you", "Artist X"), titles())
+    assertEquals(listOf("Browse", "Following", "Post f1", "Post f2", "Artist X", "For you"), titles())
     assertEquals("Post f1", tabs.activeTab.title)
     val reached = generateSequence { if (tabs.next()) tabs.activeTab.title else null }.toList()
-    assertEquals(listOf("Post f2", "For you", "Artist X"), reached)
+    assertEquals(listOf("Post f2", "Artist X", "For you"), reached)
   }
 
   @Test
@@ -71,7 +71,7 @@ class FeedIsASourceTest {
 
     tabs.open(grid("b"), background = true)
     pin(forYou = true)
-    assertEquals(listOf("Browse", "A", "Following", "B", "For you"), titles())
+    assertEquals(listOf("Browse", "A", "B", "Following", "For you"), titles())
 
     tabs.pinFeeds(FeedItems.pinned(signedIn = false, forYouInQueue = true))
     assertEquals(listOf("Browse", "A", "B"), titles())
@@ -95,13 +95,14 @@ class FeedIsASourceTest {
   @Test
   fun openingAnOpenFeedInANewTabGivesAPositionOnThePillsScaleNeverZero() {
     pin(forYou = false)
-    tabs.moveInQueue(tab("Following").id, down = false)
+    tabs.showAtStart(tab("Following").id)
     assertEquals(listOf("Following", "Browse"), titles())
 
     assertEquals(1, TabsNavigator(tabs).openInNewTab(grid(Feed.Following.tag)))
+    tabs.activate(tab("Browse").id)
     tabs.open(grid("a"), background = true)
     assertEquals(2, TabsNavigator(tabs).openInNewTab(grid("a")))
-    tabs.moveInQueue(tab("Following").id, down = true)
+    tabs.showAtStart(tab("Browse").id)
     assertEquals(listOf("Browse", "Following", "A"), titles())
     assertEquals(1, TabsNavigator(tabs).openInNewTab(grid(Feed.Following.tag)))
   }
@@ -116,8 +117,8 @@ class FeedIsASourceTest {
     tabs.activate(tab("Post f2").id)
     assertIs<Ahead.Item>(upNext.ahead())
 
-    tabs.open(grid("later"), background = true)
     tabs.activate(tab("For you").id)
+    tabs.open(grid("later"), background = true)
     assertIs<Ahead.Item>(upNext.ahead())
     tabs.activate(tab("Later").id)
     assertIs<Ahead.End>(upNext.ahead())
@@ -133,7 +134,7 @@ class FeedIsASourceTest {
     val restored = TabsController(FileTabStateStore(file))
     restored.pinFeeds(FeedItems.pinned(signedIn = true, forYouInQueue = true))
 
-    assertEquals(listOf("Browse", "Following", "Post f1", "Post f2", "For you", "Later"), titles(restored))
+    assertEquals(listOf("Browse", "Following", "Post f1", "Post f2", "Later", "For you"), titles(restored))
     assertEquals(saved.tabs.map { it.id }, restored.saved().tabs.map { it.id })
     assertEquals(saved.tabs.map { it.block }, restored.saved().tabs.map { it.block })
   }

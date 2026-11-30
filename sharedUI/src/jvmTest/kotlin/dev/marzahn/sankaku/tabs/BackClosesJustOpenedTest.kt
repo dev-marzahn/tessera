@@ -84,17 +84,18 @@ class BackClosesJustOpenedTest {
   }
 
   @Test
-  fun keepForLaterPutsTheFindAtTheEndOfTheQueueAndTheItemStaysShown() {
+  fun keepForLaterPutsTheFindRightAfterTheCurrentBlockAndTheItemStaysShown() {
     val p = onALonePost()
+    tabs.moveToEnd(tabs.tabs.value.first().id)
     navigator.goTo(tag)
     val closed = assertNotNull(tabs.closeBack(tabs.activeTab.id))
 
     backClosedMessage(closed, tabs).onAction()
 
     assertSame(p, tabs.activeTab)
-    assertEquals(listOf(browse, artist, post("p"), post("k1"), tag), tops())
+    assertEquals(listOf(artist, post("p"), post("k1"), tag, browse), tops())
     assertTrue(tabs.closed.value.isEmpty())
-    val kept = tabs.tabs.value.last()
+    val kept = tabs.tabs.value.single { it.top == tag }
     assertNull(kept.openedFrom)
     assertNull(tabs.openerOf(kept))
     assertNull(tabs.backReturnOf(kept))

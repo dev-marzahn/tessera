@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
@@ -25,7 +26,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
-import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -185,40 +185,6 @@ class QueuePageTest {
     assertTrue(tabs.closed.value.isEmpty())
   }
 
-  private fun ComposeUiTest.handle(index: Int): SemanticsNodeInteraction =
-    onAllNodesWithContentDescription("Move", useUnmergedTree = true)[index]
-
-  private fun SemanticsNodeInteraction.thumbSwipeLeft(restLongPresses: Int, stepMillis: Long) = performTouchInput {
-    down(center)
-    advanceEventTime(viewConfiguration.longPressTimeoutMillis * restLongPresses)
-    val slop = viewConfiguration.touchSlop * 1.05f
-    repeat(4) { moveBy(Offset(-0.6f * slop / 4, 0.8f * slop / 4), delayMillis = stepMillis) }
-    repeat(20) { moveBy(Offset(-30f, 1f), delayMillis = stepMillis) }
-    up()
-  }
-
-  @Test
-  fun aQuickSwipeToTheLeftThatStartsOnTheHandleClosesTheTab() = runComposeUiTest {
-    show()
-
-    handle(1).thumbSwipeLeft(restLongPresses = 0, stepMillis = 5)
-    waitForIdle()
-
-    assertEquals(listOf("Browse", "B"), titles())
-    onNodeWithText("Closed “A”").assertExists()
-  }
-
-  @Test
-  fun aSlowSwipeToTheLeftAfterTheFingerRestsOnTheHandleStillClosesTheTab() = runComposeUiTest {
-    show()
-
-    handle(1).thumbSwipeLeft(restLongPresses = 3, stepMillis = 40)
-    waitForIdle()
-
-    assertEquals(listOf("Browse", "B"), titles())
-    onNodeWithText("Closed “A”").assertExists()
-  }
-
   private fun SemanticsNodeInteraction.slowDragLeft(fraction: Float, heldStill: Boolean) = performTouchInput {
     val slop = viewConfiguration.touchSlop * 1.5f
     down(Offset(width * 0.8f, centerY))
@@ -295,25 +261,17 @@ class QueuePageTest {
   }
 
   @Test
-  fun aVerticalDragOnTheHandleMovesTheTab() = runComposeUiTest {
+  fun aTapOnAKeptPostBringsItsSourcesBlockToTheStartAndShowsThePost() = runComposeUiTest {
+    tabs.activate(tabs.tabs.value[2].id)
+    tabs.openInBlock(listOf(Route.Post("p1", null, listOf("b"), label = "p1")))
+    tabs.activate(tabs.tabs.value[0].id)
     show()
 
-    handle(0).performTouchInput { swipeDown(startY = centerY, endY = centerY + height * 2f, durationMillis = 600) }
+    onNodeWithText("p1").performClick()
     waitForIdle()
 
-    assertEquals(listOf("A", "Browse", "B"), titles())
-  }
-
-  @Test
-  fun draggingAHeadMovesItsBlockTogether() = runComposeUiTest {
-    tabs.activate(tabs.tabs.value[1].id)
-    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p1"), Route.Post("p1", null, listOf("a"), label = "p1")))
-    show()
-
-    handle(0).performTouchInput { swipeDown(startY = centerY, endY = centerY + height * 3.5f, durationMillis = 800) }
-    waitForIdle()
-
-    assertEquals(listOf("A", "p1", "Browse", "B"), titles())
+    assertEquals(listOf("B", "p1", "Browse", "A"), titles())
+    assertEquals("p1", tabs.activeTab.title)
   }
 
   @Test
@@ -324,7 +282,7 @@ class QueuePageTest {
 
     fun spoken(title: String) =
       onNodeWithText(title).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
-    assertEquals(listOf("Blurred", "Kept from A", "Move"), spoken("p1"))
+    assertEquals(listOf("Blurred", "Kept from A"), spoken("p1"))
     assertTrue("Item 2 of 3" in spoken("A"), "${spoken("A")}")
     onNodeWithText("Kept").assertExists()
     assertFalse(spoken("A").any { "from" in it }, "${spoken("A")}")
@@ -619,26 +577,28 @@ class QueuePageTest {
   }
 
   @Test
-  fun talkBackOffersCloseAndTheMovesThatFit() = runComposeUiTest {
+  fun talkBackOffersCloseAndNoMove() = runComposeUiTest {
     show()
 
     fun actions(title: String) =
       onNodeWithText(title).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
-    assertEquals(listOf("Close", "Move down"), actions("Browse").map { it.label })
-    assertEquals(listOf("Close", "Move up", "Move down"), actions("A").map { it.label })
-    assertEquals(listOf("Close", "Move up"), actions("B").map { it.label })
-
-    actions("A").first { it.label == "Move up" }.action()
-    waitForIdle()
-    assertEquals(listOf("A", "Browse", "B"), titles())
-
-    actions("Browse").first { it.label == "Move down" }.action()
-    waitForIdle()
-    assertEquals(listOf("A", "B", "Browse"), titles())
+    listOf("Browse", "A", "B").forEach { assertEquals(listOf("Close"), actions(it).map { action -> action.label }) }
+    onAllNodesWithContentDescription("Move").assertCountEquals(0)
 
     actions("B").first { it.label == "Close" }.action()
     waitForIdle()
-    assertEquals(listOf("A", "Browse"), titles())
+    assertEquals(listOf("Browse", "A"), titles())
+  }
+
+  @Test
+  fun aTapOnASourceLowInTheListBringsItsBlockToTheStartAndShowsIt() = runComposeUiTest {
+    show()
+
+    onNodeWithText("B").performClick()
+    waitForIdle()
+
+    assertEquals(listOf("B", "Browse", "A"), titles())
+    assertEquals("B", tabs.activeTab.title)
   }
 }
 

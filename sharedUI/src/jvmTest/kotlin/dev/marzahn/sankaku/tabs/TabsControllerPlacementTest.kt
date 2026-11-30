@@ -243,19 +243,19 @@ class TabsControllerPlacementTest {
   }
 
   @Test
-  fun aSearchOpenedInTheBackgroundGoesAfterThisSessionsTabs() {
+  fun aSearchOpenedInTheBackgroundGoesRightAfterTheCurrentBlock() {
     val saved = SavedTabs(0, (1..4).map { SavedTab("old$it", listOf(Route.Grid(listOf("old$it")))) })
     val tabs = TabsController(RecordingTabStateStore(saved))
     val navigator = TabsNavigator(tabs)
 
     navigator.openInNewTab(grid("red"))
-    assertEquals(listOf("Old1", "Old2", "Old3", "Old4", "Red"), tabs.tabs.value.map { it.title })
+    assertEquals(listOf("Old1", "Red", "Old2", "Old3", "Old4"), tabs.tabs.value.map { it.title })
 
     tabs.activate(TabId("old2"))
     navigator.openInNewTab(Route.Post("p1", "m1", listOf("old2"), label = "p1"))
     navigator.openInNewTab(grid("green"))
 
-    assertEquals(listOf("Old1", "Old2", "p1", "Old3", "Old4", "Red", "Green"), tabs.tabs.value.map { it.title })
+    assertEquals(listOf("Old1", "Red", "Old2", "p1", "Green", "Old3", "Old4"), tabs.tabs.value.map { it.title })
     assertEquals("Old2", tabs.activeTab.title)
   }
 

@@ -216,62 +216,18 @@ class ClosedSourceBlockTest {
   }
 
   @Test
-  fun aClosedBlockMovesWholeFromItsRow() {
+  fun aKeptPostOfAClosedBlockShownFromItsRowBringsTheWholeClosedBlockToTheStart() {
     twoBlocks()
     val head = tab("Artist X").id
     tabs.close(head)
-    assertEquals(listOf("Browse", "p1", "p2", "Other", "p3"), titles())
+    tabs.activate(tab("p3").id)
 
-    assertEquals(2, tabs.moveInQueue(head, down = true))
+    tabs.showAtStart(tab("p2").id)
 
-    assertEquals(listOf("Browse", "Other", "p3", "p1", "p2"), titles())
+    assertEquals(listOf("p1", "p2", "Browse", "Other", "p3"), titles())
+    assertEquals(tab("p2").id, tabs.active.value)
     assertEquals(head, tab("p1").block)
     assertEquals(listOf("artist_x"), tab("p2").closedSource)
-
-    assertEquals(-2, tabs.moveInQueue(head, down = false))
-    assertEquals(listOf("Browse", "p1", "p2", "Other", "p3"), titles())
-  }
-
-  @Test
-  fun aClosedBlockCanMoveUpAndDownWhereTheNeighbourIsABlock() {
-    twoBlocks()
-    val head = tab("Artist X").id
-    tabs.close(head)
-
-    assertTrue(tabs.canMoveInQueue(head, down = false))
-    assertTrue(tabs.canMoveInQueue(head, down = true))
-    assertEquals(-1, tabs.moveInQueue(head, down = false))
-    assertEquals(listOf("p1", "p2", "Browse", "Other", "p3"), titles())
-    assertTrue(!tabs.canMoveInQueue(head, down = false))
-  }
-
-  @Test
-  fun aPostInAClosedBlockMovesWithinItAndLeavesItAtTheEnds() {
-    twoBlocks()
-    tabs.close(tab("Artist X").id)
-
-    assertEquals(1, tabs.moveInQueue(tab("p1").id, down = true))
-    assertEquals(listOf("Browse", "p2", "p1", "Other", "p3"), titles())
-    assertEquals(listOf("artist_x"), tab("p1").closedSource)
-
-    assertEquals(0, tabs.moveInQueue(tab("p1").id, down = true))
-    assertNull(tab("p1").block)
-    assertNull(tab("p1").closedSource)
-    assertEquals(listOf("Browse", "p2", "p1", "Other", "p3"), titles())
-    assertEquals(listOf("artist_x"), tab("p2").closedSource)
-  }
-
-  @Test
-  fun theFirstPostOfAClosedBlockDraggedUpLeavesItToo() {
-    twoBlocks()
-    tabs.close(tab("Artist X").id)
-
-    assertEquals(0, tabs.moveInQueue(tab("p1").id, down = false))
-
-    assertNull(tab("p1").block)
-    assertNull(tab("p1").closedSource)
-    assertEquals(listOf("artist_x"), tab("p2").closedSource)
-    assertEquals(1, tabs.closedBlock(listOf("artist_x")).size)
   }
 
   @Test
@@ -279,12 +235,13 @@ class ClosedSourceBlockTest {
     twoBlocks()
     val head = tab("Artist X").id
     val closed = tabs.close(head)!!
-    tabs.moveInQueue(head, down = true)
-    assertEquals(listOf("Browse", "Other", "p3", "p1", "p2"), titles())
+    tabs.activate(tab("p3").id)
+    tabs.showAtStart(tab("p1").id)
+    assertEquals(listOf("p1", "p2", "Browse", "Other", "p3"), titles())
 
     tabs.reopen(closed)
 
-    assertEquals(listOf("Browse", "Other", "p3", "Artist X", "p1", "p2"), titles())
+    assertEquals(listOf("Artist X", "p1", "p2", "Browse", "Other", "p3"), titles())
     assertEquals(tab("Artist X").id, tab("p2").block)
   }
 
@@ -331,15 +288,24 @@ class ClosedSourceBlockTest {
   }
 
   @Test
-  fun aLiveSourceStillMovesItsWholeBlockAndADetachedPostLosesItsSource() {
+  fun aLiveSourceShownFromItsRowBringsItsWholeBlockToTheStart() {
     twoBlocks()
 
-    assertEquals(2, tabs.moveInQueue(tab("Artist X").id, down = true))
-    assertEquals(listOf("Browse", "Other", "p3", "Artist X", "p1", "p2"), titles())
+    tabs.showAtStart(tab("Other").id)
 
-    assertEquals(0, tabs.moveInQueue(tab("p2").id, down = true))
-    assertNull(tab("p2").block)
-    assertNull(tabs.sourceOf(tab("p2")))
+    assertEquals(listOf("Other", "p3", "Browse", "Artist X", "p1", "p2"), titles())
+    assertEquals(tab("Other").id, tabs.active.value)
+  }
+
+  @Test
+  fun aKeptPostShownFromItsRowBringsItsSourcesBlockToTheStartAndStaysInIt() {
+    twoBlocks()
+
+    tabs.showAtStart(tab("p3").id)
+
+    assertEquals(listOf("Other", "p3", "Browse", "Artist X", "p1", "p2"), titles())
+    assertEquals(tab("p3").id, tabs.active.value)
+    assertEquals(tab("Other").id, tab("p3").block)
   }
 
   private fun sourceKeyOf(vararg tags: String) = dev.marzahn.sankaku.queue.SourceKey.of(tags.toList())!!

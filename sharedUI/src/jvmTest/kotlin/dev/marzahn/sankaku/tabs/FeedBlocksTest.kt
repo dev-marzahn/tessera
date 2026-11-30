@@ -220,32 +220,25 @@ class FeedBlocksTest {
   }
 
   @Test
-  fun aFeedsKeptPostLeavesItsBlockAsAnyKeptPostDoes() {
+  fun aFeedsKeptPostShownFromItsRowBringsTheFeedsBlockToTheStart() {
     queue(forYouInQueue = true)
     keepFrom(tab("For you"), "y1", "y2")
-    val y2 = tab("Post y2")
 
-    assertEquals(-1, tabs.moveInQueue(y2.id, down = false))
-    assertEquals(-1, tabs.moveInQueue(y2.id, down = false))
-    assertEquals(listOf("B", "Following", "Post y2", "For you", "Post y1"), titles().takeLast(5))
-    assertNull(y2.block)
-    assertNull(tabs.sourceOf(y2))
-    val y1 = tab("Post y1")
-    assertEquals(0, tabs.moveInQueue(y1.id, down = true))
-    assertNull(tabs.sourceOf(y1))
+    tabs.showAtStart(tab("Post y2").id)
+
+    assertEquals(listOf("For you", "Post y1", "Post y2", "Browse"), titles().take(4))
+    assertEquals("Post y2", tabs.activeTab.title)
+    assertSame(tab("For you"), tabs.sourceOf(tab("Post y2")))
   }
 
   @Test
-  fun aFeedMovesWithItsBlockLikeAnyBlock() {
+  fun aFeedShownFromItsRowMovesWithItsBlockLikeAnyBlock() {
     queue(forYouInQueue = true)
     keepFrom(tab("Following"), "f1")
 
-    assertEquals(-2, tabs.moveInQueue(tab("For you").id, down = false))
-    assertEquals(listOf("Browse", "A", "Post p1", "B", "For you", "Following", "Post f1"), titles())
-    assertEquals(-1, tabs.moveInQueue(tab("Following").id, down = false))
-    assertEquals(listOf("Browse", "A", "Post p1", "B", "Following", "Post f1", "For you"), titles())
-    assertEquals(-1, tabs.moveInQueue(tab("Following").id, down = false))
-    assertEquals(listOf("Browse", "A", "Post p1", "Following", "Post f1", "B", "For you"), titles())
+    tabs.showAtStart(tab("Following").id)
+
+    assertEquals(listOf("Following", "Post f1", "Browse", "A", "Post p1", "B", "For you"), titles())
     assertSame(tab("Following"), tabs.sourceOf(tab("Post f1")))
   }
 

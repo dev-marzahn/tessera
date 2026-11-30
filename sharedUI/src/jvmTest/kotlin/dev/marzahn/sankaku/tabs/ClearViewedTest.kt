@@ -233,7 +233,7 @@ class ClearViewedTest {
     val relaunched = TabsController(RecordingTabStateStore(tabs.saved()), clock = clock)
     assertEquals(session, relaunched.sessions.current)
     relaunched.open(grid("fresh"), background = true)
-    assertEquals("Fresh", relaunched.tabs.value.last { it.addedIn == session }.title)
+    assertEquals(session, relaunched.tabs.value.single { it.title == "Fresh" }.addedIn)
 
     tabs.clearViewed(seen)
     val afterClear = TabsController(RecordingTabStateStore(tabs.saved()), clock = clock)
