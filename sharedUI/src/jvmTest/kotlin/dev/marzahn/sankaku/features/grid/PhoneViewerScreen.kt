@@ -8,7 +8,9 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -39,7 +42,12 @@ import dev.marzahn.sankaku.features.post.FakeVideoPlayers
 import dev.marzahn.sankaku.features.post.LocalVideoPlayback
 import dev.marzahn.sankaku.features.post.voteState
 import dev.marzahn.sankaku.tabs.COUNT_PILL
+import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
+import dev.marzahn.sankaku.tabs.QueueSwipeHost
+import dev.marzahn.sankaku.tabs.TabId
+import dev.marzahn.sankaku.tabs.TabsController
+import dev.marzahn.sankaku.tabs.noUpNext
 import dev.marzahn.sankaku.ui.components.BottomRowLayout
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.math.abs
@@ -90,30 +98,23 @@ internal class PhoneViewerScreen(private val test: ComposeUiTest) {
     private set
   var queueOpened = 0
     private set
+  var queue: TabsController? = null
+    private set
 
   val signIn: SignInController get() = GlobalContext.get().get()
 
-  fun showViewer(vararg posts: PostDto = arrayOf(ViewerPosts.picture)) {
+  val lastPostIndex: Int get() = loadedCount - 1
+
+  fun showViewer(vararg posts: PostDto = arrayOf(ViewerPosts.picture)) = showViewer(queue = null, *posts)
+
+  fun showViewer(queue: TabsController?, vararg posts: PostDto) {
+    this.queue = queue
     loadedCount = posts.size
     test.setContent {
       SankakuTheme {
         Box(Modifier.fillMaxSize().pointerInput(Unit) { giveTheGestureToAParentWhenItTakesOver() }) {
           CompositionLocalProvider(LocalVideoPlayback provides players.playback, LocalOpenTabList provides { queueOpened++ }) {
-            SharedTransitionLayout {
-              AnimatedVisibility(shown, enter = EnterTransition.None, exit = ExitTransition.None) {
-                opening = transition
-                PhoneViewer(
-                  index = shownIndex,
-                  postAt = { posts.getOrNull(it) },
-                  loadedCount = posts.size,
-                  hasMore = false,
-                  sharedId = null,
-                  visibilityScope = this,
-                  onShow = { shownIndex = it },
-                  onClose = { shown = false },
-                )
-              }
-            }
+            InQueue(queue) { from -> Viewer(posts, from) }
           }
         }
       }
@@ -121,6 +122,37 @@ internal class PhoneViewerScreen(private val test: ComposeUiTest) {
     test.waitForIdle()
     test.mainClock.autoAdvance = false
     shown = true
+  }
+
+  @Composable
+  private fun InQueue(queue: TabsController?, content: @Composable (TabId?) -> Unit) {
+    if (queue == null) return content(null)
+    val activeId by queue.active.collectAsState()
+    val tabList by queue.tabs.collectAsState()
+    val active = tabList.first { it.id == activeId }
+    QueueSwipeHost(active, tabs = queue, upNext = noUpNext(queue), undo = ClosedTabUndo(queue), preload = { _, _ -> emptyMap() }, content = {
+      content(active.id)
+    })
+  }
+
+  @Composable
+  private fun Viewer(posts: Array<out PostDto>, queueFrom: TabId?) {
+    SharedTransitionLayout {
+      AnimatedVisibility(shown, enter = EnterTransition.None, exit = ExitTransition.None) {
+        opening = transition
+        PhoneViewer(
+          index = shownIndex,
+          postAt = { posts.getOrNull(it) },
+          loadedCount = posts.size,
+          hasMore = false,
+          sharedId = null,
+          visibilityScope = this,
+          onShow = { shownIndex = it },
+          onClose = { shown = false },
+          queueFrom = queueFrom,
+        )
+      }
+    }
   }
 
   private suspend fun PointerInputScope.giveTheGestureToAParentWhenItTakesOver() = awaitPointerEventScope {
@@ -245,6 +277,15 @@ internal class PhoneViewerScreen(private val test: ComposeUiTest) {
   fun sheetStopLifts(): List<Float> = shownStops().all
 
   fun votes(): Rect = test.onNode(voteControl).fetchSemanticsNode().boundsInRoot
+
+  fun pictureAboveTheSheet(): Offset = Offset(centreX(), handleTop() / 2)
+
+  private fun shownEndPage() =
+    test.onAllNodesWithTag(ViewerEndTag).fetchSemanticsNodes().singleOrNull { abs(it.positionInRoot.x) < 1f }
+
+  fun endPageShown(): Boolean = shownEndPage() != null
+
+  fun endPage(): Rect = checkNotNull(shownEndPage()) { "the end page isn't shown" }.boundsInRoot
 
   fun pictureClearOfItsRetryButton(): Offset = Offset(centreX() / 2, handleTop() / 2)
 

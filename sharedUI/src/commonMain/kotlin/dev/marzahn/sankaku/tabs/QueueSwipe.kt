@@ -130,7 +130,15 @@ internal fun swipeTarget(
   }
 }
 
-internal data class SwipeWays(val back: Boolean, val forward: Boolean)
+data class SwipeWays(val back: Boolean, val forward: Boolean) {
+  internal fun within(towardsEnd: Float): Float =
+    towardsEnd.coerceIn(if (forward) Float.NEGATIVE_INFINITY else 0f, if (back) Float.POSITIVE_INFINITY else 0f)
+
+  companion object {
+    val Both = SwipeWays(back = true, forward = true)
+    val OnlyOn = SwipeWays(back = false, forward = true)
+  }
+}
 
 internal fun swipeWays(cardUp: Boolean, previous: Boolean, ahead: Ahead): SwipeWays =
   if (cardUp) SwipeWays(back = true, forward = false) else SwipeWays(back = previous, forward = ahead != Ahead.Nothing)
@@ -334,16 +342,16 @@ class ClosePeek internal constructor(val next: String, val behind: @Composable (
   }
 }
 
-fun Modifier.queueSwipe(enabled: Boolean, from: TabId?, claimSideways: Boolean = false): Modifier = composed {
+fun Modifier.queueSwipe(enabled: Boolean, from: TabId?, claimSideways: Boolean = false, ways: SwipeWays = SwipeWays.Both): Modifier = composed {
   val state = LocalQueueSwipe.current
   if ((state == null || from == null) && !claimSideways) return@composed this
   val isEnabled by rememberUpdatedState(enabled && state != null && from != null)
   val tab by rememberUpdatedState(from)
-  val insets = WindowInsets.systemGestures
+  val insets by rememberUpdatedState(WindowInsets.systemGestures)
   val density = LocalDensity.current
   val direction = LocalLayoutDirection.current
   val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
-  onGloballyPositioned { placed[0] = it }.pointerInput(state, insets, density, direction, claimSideways) {
+  onGloballyPositioned { placed[0] = it }.pointerInput(state, density, direction, claimSideways, ways) {
     val minFling = MIN_FLING.toPx()
     val towardsEnd = if (direction == LayoutDirection.Ltr) 1f else -1f
     awaitEachGesture {
@@ -359,6 +367,7 @@ fun Modifier.queueSwipe(enabled: Boolean, from: TabId?, claimSideways: Boolean =
       var claimed = false
       var movable = canMove
       fun windowX(change: PointerInputChange) = coordinates.localToWindow(change.position).x
+      fun travel(x: Float) = ways.within((x - downX) * towardsEnd)
       var fingerX = downX
       val velocity = VelocityTracker().apply { addPosition(down.uptimeMillis, Offset(fingerX, 0f)) }
       while (true) {
@@ -376,6 +385,7 @@ fun Modifier.queueSwipe(enabled: Boolean, from: TabId?, claimSideways: Boolean =
           movable = false
         }
         if (start == SwipeStart.Take && movable) {
+          if (travel(fingerX) == 0f) return@awaitEachGesture
           change.consume()
           break
         }
@@ -387,19 +397,21 @@ fun Modifier.queueSwipe(enabled: Boolean, from: TabId?, claimSideways: Boolean =
       val swipe = state ?: return@awaitEachGesture
       val from = tab ?: return@awaitEachGesture
       swipe.start()
-      swipe.dragBy((fingerX - downX) * towardsEnd)
+      var travelled = travel(fingerX)
+      swipe.dragBy(travelled)
       var fling = 0f
       try {
         val ended = horizontalDrag(down.id) { change ->
           if (coordinates.isAttached) {
             val now = windowX(change)
             velocity.addPosition(change.uptimeMillis, Offset(now, 0f))
-            swipe.dragBy((now - fingerX) * towardsEnd)
-            fingerX = now
+            val moved = travel(now)
+            swipe.dragBy(moved - travelled)
+            travelled = moved
           }
           change.consume()
         }
-        if (ended) fling = velocity.calculateVelocity().x * towardsEnd
+        if (ended) fling = ways.within(velocity.calculateVelocity().x * towardsEnd)
       } finally {
         swipe.release(fling, minFling, from)
       }

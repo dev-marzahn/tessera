@@ -191,4 +191,14 @@ class QueueRowsTest {
     val feed = TabState(TabId("f"), listOf(Route.Grid(listOf("feed:for-you"))))
     assertEquals("Feed · current", queueSubtitle(feed, current = true, seen = false, rating = null))
   }
+
+  @Test
+  fun aSourceThatLoadedOnePostSaysOnePost() {
+    val grid = Route.Grid(listOf("order:popularity", "artist_x"))
+    val source = TabState(TabId("s"), listOf(grid))
+    source.reportMosaic(grid, QueueMosaic(listOf(QueueThumb("m0", "s")), posts = 1))
+
+    assertEquals("Grid · popular · 1 post", queueSubtitle(source, current = false, seen = false, rating = null))
+    assertEquals("Popular · 1 post", sourceLine(source, progress = null, current = false, rating = null))
+  }
 }

@@ -53,6 +53,7 @@ import org.koin.mp.KoinPlatform
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -175,7 +176,9 @@ class DemoLaunchTest {
     val video = posts[4]
     assertTrue(video.sampleUrl!!.startsWith("file:"), "the player opens ${video.sampleUrl}")
     val saved = koin.get<HttpClient>(MAIN_CLIENT).get(video.fileUrl!!).readRawBytes()
-    assertTrue(saved.size > 100_000, "saving gets the whole video")
+    val fileName = DemoCatalogue.posts.single { it.id == video.id }.fileName
+    val bundled = koin.get<DemoMedia>().find(fileName) ?: throw MissingDemoMedia(fileName)
+    assertContentEquals(bundled, saved, "saving gets the whole video")
   }
 
   private suspend fun assertRefused(request: suspend () -> Unit) {

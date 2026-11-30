@@ -148,6 +148,7 @@ import dev.marzahn.sankaku.tabs.LocalQueueClosePeek
 import dev.marzahn.sankaku.tabs.LocalQueueActions
 import dev.marzahn.sankaku.tabs.LocalQueuePictureSwipe
 import dev.marzahn.sankaku.tabs.PicturePeek
+import dev.marzahn.sankaku.tabs.SwipeWays
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.queueSwipe
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -644,7 +645,13 @@ fun SharedTransitionScope.PhoneViewer(
         ) { page ->
           if (mode.steps && page >= loadedCount) {
             SankakuTheme(isDark = true) {
-              ViewerEndPage(end, onRetry = onRetryEnd, modifier = Modifier.pointerInput(Unit) { detectTapGestures { } })
+              ViewerEndPage(
+                end,
+                onRetry = onRetryEnd,
+                modifier = Modifier
+                  .queueSwipe(enabled = end == ViewerEnd.NoMore && !closing && dismiss.atRest, from = queueFrom, ways = SwipeWays.OnlyOn)
+                  .pointerInput(Unit) { detectTapGestures { } },
+              )
             }
             return@HorizontalPager
           }

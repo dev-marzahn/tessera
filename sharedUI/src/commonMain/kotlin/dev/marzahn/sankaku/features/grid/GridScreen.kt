@@ -649,6 +649,7 @@ fun GridScreen(
               onKeep = ::keepFromViewer,
               canUnkeep = ::canUnkeep,
               onUnkeep = { unkeep(it) },
+              queueFrom = tabEntry?.tab?.id,
             )
           }
           return@ViewerVisibility

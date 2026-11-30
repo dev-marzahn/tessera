@@ -383,7 +383,7 @@ internal fun sourceLine(tab: TabState, progress: SourceProgress?, current: Boole
       parts += "place kept"
     }
     size != null -> parts += sizeWords(size, alone = true)
-    else -> tab.mosaic?.posts?.takeIf { it > 0 }?.let { parts += "${grouped(it)} posts" }
+    else -> tab.mosaic?.posts?.takeIf { it > 0 }?.let { parts += postsWords(it) }
   }
   originText(tab)?.let { parts += it }
   if (rating != null && rating != Rating.G) parts += rating.badge
@@ -402,10 +402,15 @@ internal fun sizeWords(size: SourceSize, alone: Boolean): String {
   val exact = size is SourceSize.Counted && !size.more
   return when {
     !alone -> number
-    exact && count == 0 -> "no posts"
-    exact && count == 1 -> "1 post"
+    exact -> postsWords(count)
     else -> "$number posts"
   }
+}
+
+internal fun postsWords(count: Int): String = when (count) {
+  0 -> "no posts"
+  1 -> "1 post"
+  else -> "${grouped(count)} posts"
 }
 
 internal fun progressFraction(progress: SourceProgress?): Float? {
@@ -427,7 +432,7 @@ internal fun queueSubtitle(tab: TabState, current: Boolean, seen: Boolean, ratin
       parts += if (tab.top?.isBooks == true) BOOKS_TITLE else "Grid"
       (tab.top as? Route.Grid)?.let { parts += filterNotes(it.tags) }
       val loaded = tab.mosaic?.posts?.takeIf { it > 0 }
-      if (tab.place != null) parts += "place kept" else if (loaded != null) parts += "$loaded posts"
+      if (tab.place != null) parts += "place kept" else if (loaded != null) parts += postsWords(loaded)
       originText(tab)?.let { parts += it }
     }
     QueueKind.Feed -> parts += "Feed"
