@@ -360,7 +360,7 @@ class SettingsScreenTest {
           current = null,
           canGoBack = false,
           menuOpen = false,
-          menuBadge = rememberMenuBadge(updates = updates),
+          menuBadge = rememberMenuBadge(sessionExpired = false, updates = updates),
           onMenu = {},
           onOpenSearch = {},
           onSearchPlaced = {},

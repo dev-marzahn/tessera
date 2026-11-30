@@ -95,7 +95,6 @@ import dev.marzahn.sankaku.ui.components.effectsSpec
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import dev.marzahn.sankaku.auth.AuthSession
-import dev.marzahn.sankaku.auth.AuthState
 import dev.marzahn.sankaku.features.auth.SignInController
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.data.QueueSettings
@@ -128,6 +127,8 @@ import dev.marzahn.sankaku.shell.SearchOverlay
 import dev.marzahn.sankaku.shell.Sidebar
 import dev.marzahn.sankaku.shell.TopBar
 import dev.marzahn.sankaku.shell.rememberMenuBadge
+import dev.marzahn.sankaku.shell.SessionExpiry
+import dev.marzahn.sankaku.shell.rememberSessionExpiry
 import dev.marzahn.sankaku.tabs.LocalTabEntry
 import dev.marzahn.sankaku.tabs.rememberTabStates
 import dev.marzahn.sankaku.tabs.QueueBar
@@ -164,6 +165,7 @@ import dev.marzahn.sankaku.ui.UserGestures
 import dev.marzahn.sankaku.ui.observeGestures
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
@@ -295,7 +297,8 @@ private fun Shell(
   val settingsOpen by settings.isOpen.collectAsStateWithLifecycle()
   val settingsPageOpen = platformIsTouch && settingsOpen
   val sidebarNavigator = remember(navigator, settings, start) { SidebarNavigator(navigator, settings, start::closePage) }
-  val menuBadge = rememberMenuBadge()
+  val sessionExpiry = rememberSessionExpiry(koinInject<AuthSession>().state)
+  val menuBadge = rememberMenuBadge(sessionExpiry.expired)
   val toggleSidebar = {
     sidebarByKey = false
     sidebarOpen = !sidebarOpen
@@ -319,7 +322,7 @@ private fun Shell(
   val shownRoute = if (platformIsTouch) shownSearch(upNextCard, active.top) else active.top
   val rootFocus = remember { FocusRequester() }
   val keyFocus = remember { KeyFocus() }
-  MessagesEffect(snackbar, gestures) {
+  MessagesEffect(snackbar, gestures, sessionExpiry) {
     if (!platformIsTouch) {
       rootFocus.requestFocus()
       keyFocus.returnToContent()
@@ -758,23 +761,20 @@ private fun rememberTabViewModelDecorator(tab: TabState, isActive: () -> Boolean
   }
 
 @Composable
-private fun MessagesEffect(
+internal fun MessagesEffect(
   snackbar: SnackbarHostState,
   gestures: UserGestures,
+  sessionExpiry: SessionExpiry,
   messages: Messages = koinInject(),
-  session: AuthSession = koinInject(),
   signIn: SignInController = koinInject(),
   afterAction: () -> Unit,
 ) {
   LaunchedEffect(Unit) {
-    launch {
-      session.state.collect {
-        if (it == AuthState.SignedOut(AuthState.SignedOut.Reason.Expired)) {
-          messages.show(Message("Session expired", actionLabel = "Sign in", isError = true, onAction = signIn::open))
-        }
-      }
+    val sessionExpired = sessionExpiry.unannounced.map {
+      sessionExpiry.markAnnounced()
+      Message("Session expired", actionLabel = "Sign in", isError = true, onAction = signIn::open)
     }
-    messages.messages.collect { message ->
+    merge(messages.messages, sessionExpired).collect { message ->
       snackbar.currentSnackbarData?.dismiss()
       launch {
         val visuals = when {
