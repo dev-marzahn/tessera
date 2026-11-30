@@ -412,9 +412,6 @@ class TabsController(
 
   private val droppedFrom = mutableStateMapOf<TabId, Set<TabId>>()
 
-  var laterStreak by mutableIntStateOf(0)
-    private set
-
   private var justOpened by mutableStateOf<TabId?>(null)
 
   private val laterFrom = mutableMapOf<TabId, TabId>()
@@ -423,14 +420,12 @@ class TabsController(
     if (ids.isEmpty()) return
     val later = _tabs.value.filter { it.id in ids && it.later }.mapTo(mutableSetOf()) { it.id }
     keptRun = KeptRun(KeptRunKind.Kept, ids, decided = later)
-    laterStreak = 0
     activate(at)
   }
 
   fun startLaterRun(ids: List<TabId>, at: TabId? = null) {
     val first = at?.takeIf { it in ids } ?: ids.firstOrNull() ?: return
     keptRun = KeptRun(KeptRunKind.Later, ids)
-    laterStreak = 0
     activate(first)
   }
 
@@ -468,7 +463,6 @@ class TabsController(
     if (!tab.kind.isKept) return
     tab.markLater()
     keptRun?.takeIf { !it.over && tab.id in it }?.let { keptRun = it.copy(decided = it.decided + tab.id) }
-    laterStreak++
   }
 
   fun movedOn() {
@@ -1060,7 +1054,6 @@ class TabsController(
     clearedTo = null
     if (arrival == Arrival.GoTo && tab.id != _active.value) tab.openedFrom = null
     _active.value = tab.id
-    if (!tab.kind.isKept) laterStreak = 0
     returns.entries.filter { it.value == tab.id }.forEach { returns.remove(it.key) }
     tab.touch(clock.now())
   }

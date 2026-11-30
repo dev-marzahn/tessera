@@ -40,6 +40,7 @@ import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.SortDeck
 import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.UpNextState
+import dev.marzahn.sankaku.tabs.noTips
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.PLAYER_FILE
 import dev.marzahn.sankaku.PRIVACY_FILE
@@ -218,7 +219,7 @@ class ReadingProgressReaderTest {
             Route.Book(BookReaderTest.BOOK, "Fixture"),
             tabs = tabs,
             undo = undo,
-            upNext = remember { UpNextState(tabs, KoinPlatform.getKoin().get(), SortDeck(tabs, undo)) },
+            upNext = remember { UpNextState(tabs, KoinPlatform.getKoin().get(), SortDeck(tabs, undo), noTips()) },
           )
         }
       }

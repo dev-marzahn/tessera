@@ -1517,9 +1517,7 @@ private fun LaterHint(modifier: Modifier) {
     modifier.padding(end = 10.dp).semantics { hideFromAccessibility() },
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(LATER_HINT, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
+    Text(Tip.LaterHint.text, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
     Icon(chevron_right, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
   }
 }
-
-private const val LATER_HINT = "Later"

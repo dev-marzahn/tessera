@@ -26,6 +26,8 @@ enum class Tip(val text: String, val touch: Boolean = true) {
   KeptWaits("Kept posts wait right after their search. Swipe sideways to go through them."),
 
   WayBack("Back where you opened that search. It stays in your queue."),
+
+  LaterHint("Later"),
 }
 
 fun openedInFrontText(title: String): String =
@@ -47,8 +49,9 @@ class TipAction(val label: String, val onClick: () -> Unit)
 private data class SavedTips(val done: Set<String> = emptySet())
 
 class Tips(private val file: TextFile, private val touch: Boolean) {
-  private var done: Set<String> =
-    file.read()?.let { runCatching { json.decodeFromString(SavedTips.serializer(), it).done }.getOrNull() } ?: emptySet()
+  private var done: Set<String> by mutableStateOf(
+    file.read()?.let { runCatching { json.decodeFromString(SavedTips.serializer(), it).done }.getOrNull() } ?: emptySet(),
+  )
 
   var current by mutableStateOf<Tip?>(null)
     private set

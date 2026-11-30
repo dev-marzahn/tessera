@@ -1,10 +1,11 @@
 package dev.marzahn.sankaku.tabs
 
+import dev.marzahn.sankaku.ui.Tip
 import dev.marzahn.sankaku.ui.components.CountPillText
 
 enum class KeptRunKind(val pill: String, val spoken: String, val endPane: String) {
   Kept(KEPT_PILL, "Kept posts", KEPT_END_PANE),
-  Later(LATER_PILL, "Later posts", LATER_END_PANE),
+  Later(Tip.LaterHint.text, "Later posts", LATER_END_PANE),
 }
 
 data class KeptProgress(val decided: Int, val total: Int, val later: Int) {
@@ -54,6 +55,3 @@ internal fun runPillText(kind: KeptRunKind, progress: KeptProgress): CountPillTe
   )
 }
 
-internal const val LATER_PILL = "Later"
-
-internal const val LATER_HINT_POSTS = 3

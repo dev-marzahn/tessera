@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.PrivacySettings
+import dev.marzahn.sankaku.ui.Tip
+import dev.marzahn.sankaku.ui.Tips
 import kotlinx.coroutines.flow.StateFlow
 
 sealed interface UpNextCard {
@@ -57,6 +59,7 @@ class UpNextState(
   internal val tabs: TabsController,
   private val privacy: PrivacySettings,
   private val deck: SortDeck,
+  private val tips: Tips,
 ) {
   private var shown: Shown? by mutableStateOf(null)
 
@@ -76,7 +79,16 @@ class UpNextState(
     }
   }
 
-  fun forward(): Boolean = when (ahead()) {
+  fun showsLaterHint(onKeptPost: Boolean): Boolean =
+    onKeptPost && tips.pending(Tip.LaterHint) && ahead() != Ahead.Nothing
+
+  fun forward(): Boolean {
+    val ahead = ahead()
+    if (ahead != Ahead.Nothing && tabs.activeTab.kind.isKept && tips.pending(Tip.LaterHint)) tips.used(Tip.LaterHint)
+    return moveOn(ahead)
+  }
+
+  private fun moveOn(ahead: Ahead): Boolean = when (ahead) {
     is Ahead.Item -> {
       dismiss()
       tabs.next()
