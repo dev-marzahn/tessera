@@ -244,7 +244,7 @@ fun SharedTransitionScope.PostGrid(
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     val inViewer = post.id == hiddenId
-    val atCursor = index == cursor && !inViewer
+    val atCursor = index == cursor
     val openInTab = post.id in openInTabs || isKeptCopy(post)
     val unkeeps = openInTab && canUnkeep(post)
     val holdLabel = if (unkeeps) REMOVE_FROM_QUEUE else openInBackgroundLabel()

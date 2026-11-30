@@ -240,7 +240,7 @@ class GridFocusCursorTest {
   }
 
   @Test
-  fun theRingLeavesTheCellWhileItsPostIsOpenInTheViewer() = grid {
+  fun noCellDrawsTheRingWhileTheViewerIsOpenAndItReturnsToThePostItClosedOn() = grid {
     press(Key.D)
     press(Key.D)
     val at = selection()!!
@@ -248,9 +248,13 @@ class GridFocusCursorTest {
     waitForIdle()
     onAllNodesWithText(positionLabel(at, POSTS, hasMore = false)).fetchSemanticsNodes().single()
     assertNull(index(hasCursor), "the ring still outlines the cell the viewer lifted its post from")
+    press(Key.D)
+    waitForIdle()
+    onAllNodesWithText(positionLabel(at + 1, POSTS, hasMore = false)).fetchSemanticsNodes().single()
+    assertNull(index(hasCursor), "a cell draws the ring behind the viewer after it stepped on")
     press(Key.Escape)
     waitForIdle()
-    assertEquals(at, selection(), "the ring is back on the cell once the viewer closes")
+    assertEquals(at + 1, selection(), "the ring is on the post the viewer closed on")
   }
 
   @Test
