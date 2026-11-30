@@ -218,10 +218,9 @@ fun QueuePage(
   val folds = open.takeIf { finding == null && folding }
   val rows = queueRows(tabs, closed, inline, finding, gOnly, filter, folds, seenSince, post)
   val movable = finding == null && filter == QueueFilter.All
-  val listedSource = { tab: TabState -> !(gOnly && isAdult(tab, post(tab))) }
   val newSources = newSources(tabs, gOnly).size
-  val startedSources = tabs.count { isStartedSource(it) && listedSource(it) }
   val keptPosts = remember(tabs, gOnly, known) { keptListed(tabs, gOnly, post) }
+  val unseenKept = keptPosts.count { waitsUnseen(it, seenSince) }
   val goThroughKept = { at: TabState? ->
     val start = at ?: keptRunStart(keptPosts, seenSince)
     controller.startKeptRun(keptPosts.map { it.id }, start.id)
@@ -357,13 +356,12 @@ fun QueuePage(
       QueueChips(
         filter,
         keptPosts.size,
-        newSources,
-        startedSources,
+        unseenKept,
+        later.size,
         onFilter = {
           filter = it
           cueAbove = false
         },
-        later = later.size,
       )
       if (filter == QueueFilter.Kept && keptPosts.isNotEmpty()) {
         GoThroughKeptButton(keptPosts.size, onClick = { goThroughKept(null) })
@@ -403,7 +401,7 @@ fun QueuePage(
       Box(modifier.testTag(QUEUE_PAGE_LIST_TAG).onPlaced { onListTop(with(density) { it.positionInRoot().y.toDp() }) }) {
         QueueItems(
           onOpenKept = when {
-            filter == QueueFilter.Kept && keptPosts.isNotEmpty() -> ({ goThroughKept(it) })
+            (filter == QueueFilter.Kept || filter == QueueFilter.Unseen) && keptPosts.isNotEmpty() -> ({ goThroughKept(it) })
             filter == QueueFilter.Later && later.isNotEmpty() -> ({ tab -> if (tab.later) goThroughLater(tab) else goThroughLater(null) })
             else -> null
           },

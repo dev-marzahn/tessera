@@ -33,8 +33,11 @@ internal data class KeptRun(
   }
 }
 
+internal fun keptLeftByGOnly(tabs: List<TabState>, gOnly: Boolean, post: (TabState) -> TabPost?): List<TabState> =
+  tabs.filter { it.kind.isKept && !(gOnly && isAdult(it, post(it))) }
+
 internal fun laterPosts(tabs: List<TabState>, gOnly: Boolean, post: (TabState) -> TabPost?): List<TabState> =
-  tabs.filter { it.kind.isKept && it.later && !(gOnly && isAdult(it, post(it))) }
+  keptLeftByGOnly(tabs, gOnly, post).filter { it.later }
 
 internal fun decidedText(progress: KeptProgress): String = "${progress.decided} of ${progress.total}"
 

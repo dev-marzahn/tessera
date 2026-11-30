@@ -257,30 +257,6 @@ class QueueBacklogTest {
   }
 
   @Test
-  fun theChipsListOnlyTheNewOrTheStartedSources() = runComposeUiTest {
-    val fresh = source("artist_new", SourcePreview(thumbs(9), about = 85, loaded = 30))
-    val started = source("artist_started", SourcePreview(thumbs(9), about = 240, loaded = 60), index = 37)
-    show()
-
-    onNodeWithText("New · 1").performClick()
-    waitForIdle()
-    onNodeWithText(fresh.title).assertExists()
-    onNodeWithText(started.title).assertDoesNotExist()
-    onNodeWithText("Browse").assertDoesNotExist()
-
-    onNodeWithText("Started · 1").performClick()
-    waitForIdle()
-    onNodeWithText(fresh.title).assertDoesNotExist()
-    onNodeWithText(started.title).assertExists()
-
-    onNodeWithText("All").performClick()
-    waitForIdle()
-    onNodeWithText(fresh.title).assertExists()
-    onNodeWithText(started.title).assertExists()
-    onNodeWithText("Browse").assertExists()
-  }
-
-  @Test
   fun todaysCountsFollowAFindACloseASeenPostAndAFavourite() = runComposeUiTest {
     show()
     onNodeWithContentDescription("0 found today").assertExists()

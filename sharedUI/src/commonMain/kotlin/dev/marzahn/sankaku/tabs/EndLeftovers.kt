@@ -8,7 +8,9 @@ internal fun keptRunRows(tabs: List<TabState>, gOnly: Boolean, post: (TabState) 
     .filterIsInstance<QueueRow.Item>().filter { it.tab.kind.isKept }
 
 internal fun keptRunStart(posts: List<TabState>, seen: (TabState) -> Boolean): TabState =
-  posts.firstOrNull { !seen(it) && !it.later } ?: posts.first()
+  posts.firstOrNull { waitsUnseen(it, seen) } ?: posts.first()
+
+internal fun waitsUnseen(post: TabState, seen: (TabState) -> Boolean): Boolean = !seen(post) && !post.later
 
 internal class EndLeftovers(
   val kept: List<TabState>,
@@ -37,7 +39,7 @@ internal fun endLeftovers(
   zone: TimeZone,
 ): EndLeftovers {
   val rows = keptRunRows(tabs, gOnly, post)
-  val unseen = rows.filterNot { seen(it.tab) || it.tab.later }
+  val unseen = rows.filter { waitsUnseen(it.tab, seen) }
   val kept = rows.map { it.tab }
   return EndLeftovers(
     kept = kept,

@@ -1,8 +1,15 @@
 package dev.marzahn.sankaku.tabs
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.runComposeUiTest
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.InMemoryTextFile
@@ -130,6 +137,117 @@ class KeptChipTest {
     waitForIdle()
     assertEquals(QueueFilter.All, start.chip)
     onNodeWithText("Artist None", useUnmergedTree = true).assertExists()
+  }
+
+  private fun tab(id: String) = tabs.tabs.value.first { (it.top as? Route.Post)?.id == id }
+
+  private fun oneUnseenOneSeenOneLater(): TabState {
+    val a = source("artist_a")
+    val b = source("artist_b")
+    source("artist_none")
+    keepInto(a, "p1")
+    keepInto(a, "p2")
+    keepInto(a, "p3")
+    keepInto(b, "p4")
+    now += 5.minutes
+    seen.record("p1", "mp1")
+    seen.record("p4", "mp4")
+    tab("p2").markLater()
+    tabs.activate(a.id)
+    return a
+  }
+
+  private fun ComposeUiTest.showPage() {
+    setContent {
+      SankakuTheme {
+        PhoneQueuePage(
+          onDismiss = {}, controller = tabs, posts = TabPosts.None, privacy = privacy, seen = seen,
+          interacted = { true }, onInteract = {}, folding = true,
+        )
+      }
+    }
+    waitForIdle()
+  }
+
+  @Test
+  fun theChipsAreAllKeptUnseenAndLaterWithTheirCountsAndNoNewOrStarted() = runComposeUiTest {
+    oneUnseenOneSeenOneLater()
+    showPage()
+
+    assertEquals(listOf("All", "Kept · 4", "Unseen · 1", "Later · 1"), chipLabels())
+  }
+
+  private fun ComposeUiTest.chipLabels() =
+    onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+      .fetchSemanticsNodes()
+      .map { it.config[SemanticsProperties.Text].joinToString() }
+
+  private fun unseenRows(gOnly: Boolean = false) =
+    queueRows(tabs.tabs.value, emptyList(), null, null, gOnly, QueueFilter.Unseen, null, seen = { it.seenSinceKept(seen) }) { null }
+      .filterIsInstance<QueueRow.Item>()
+      .map { it.tab.title }
+
+  @Test
+  fun withGOnlyAnUnseenKeptPostItHidesIsNeitherCountedNorListed() = runComposeUiTest {
+    privacy.setGOnly(true)
+    val a = source("artist_a")
+    keepRated(a, "p1", "e")
+    keepRated(a, "p2", "s")
+    showPage()
+
+    assertEquals(listOf("All", "Kept · 1", "Unseen · 1"), chipLabels())
+    assertEquals(listOf("Artist A", "Post p2"), unseenRows(gOnly = true))
+  }
+
+  @Test
+  fun aKeptPostMovedOrDetachedFromItsBlockIsNeitherCountedNorListedUnderUnseen() = runComposeUiTest {
+    val a = source("artist_a")
+    keepInto(a, "p1")
+    keepInto(a, "p2")
+    keepInto(a, "p3")
+    tab("p3").block = null
+    tabs.move(tabs.tabs.value.indexOf(tab("p2")), 0)
+    showPage()
+
+    assertEquals(listOf("All", "Kept · 1", "Unseen · 1"), chipLabels())
+    assertEquals(listOf("Artist A", "Post p1"), unseenRows())
+  }
+
+  @Test
+  fun unseenAndLaterShowOnlyWhileTheyCountAPost() = runComposeUiTest {
+    val a = source("artist_a")
+    keepInto(a, "p1")
+    now += 5.minutes
+    seen.record("p1", "mp1")
+    showPage()
+
+    onNodeWithText("Kept · 1").assertExists()
+    onNodeWithText("Unseen", substring = true).assertDoesNotExist()
+    onNodeWithText("Later", substring = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun unseenListsTheBlocksWithAKeptPostNotSeenNorLaterEachWithOnlyThosePosts() {
+    oneUnseenOneSeenOneLater()
+
+    assertEquals(listOf("Artist A", "Post p3"), unseenRows())
+  }
+
+  @Test
+  fun anUnseenRowStartsGoThroughKeptAtThatPost() = runComposeUiTest {
+    oneUnseenOneSeenOneLater()
+    showPage()
+
+    onNodeWithText("Unseen · 1").performClick()
+    waitForIdle()
+    onNodeWithContentDescription("1 not seen").performSemanticsAction(SemanticsActions.Expand)
+    waitForIdle()
+    onNodeWithText("Post p3").performClick()
+    waitForIdle()
+
+    assertEquals(tab("p3").id, tabs.activeTab.id)
+    assertEquals(KeptRunKind.Kept, tabs.keptRunKind())
+    assertEquals(4, tabs.runProgress()?.total)
   }
 
   private fun keepRated(into: TabState, id: String, rating: String) {

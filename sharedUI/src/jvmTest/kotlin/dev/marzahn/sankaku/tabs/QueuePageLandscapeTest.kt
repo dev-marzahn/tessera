@@ -80,7 +80,7 @@ class QueuePageLandscapeTest {
     assertTrue(proceed.right <= list.left && proceed.bottom <= LANDSCAPE_HEIGHT, "Continue: $proceed")
     onNodeWithTag(TODAY_TAG).assertExists()
     onNodeWithContentDescription("Sort 14 new").assertExists()
-    onNodeWithText("New · 14").assertExists()
+    onNodeWithText("Kept · 0").assertExists()
     for (item in 1..2) {
       val row = onNodeWithContentDescription("Item $item of 15", substring = true).getBoundsInRoot()
       assertTrue(row.top >= list.top && row.bottom <= list.bottom, "row $item is whole: $row in $list")
@@ -97,7 +97,7 @@ class QueuePageLandscapeTest {
   fun atTwiceTheFontTheColumnScrollsToItsChips() = runComposeUiTest {
     show(LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, 2f)
 
-    val chip = onNodeWithText("Started · 0")
+    val chip = onNodeWithText("Kept · 0")
     chip.assertIsNotDisplayed()
     val column = onNodeWithTag(SIDE_COLUMN_TAG).getBoundsInRoot()
     val before = onNodeWithContentDescription("Continue", substring = true).getBoundsInRoot()
