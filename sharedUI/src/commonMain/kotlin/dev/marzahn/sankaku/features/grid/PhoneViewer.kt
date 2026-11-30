@@ -413,7 +413,7 @@ fun SharedTransitionScope.PhoneViewer(
   }
 
   fun toggleChrome() {
-    if (closing || zoom.zoomed) return
+    if (zoom.zoomed) return
     tapHidden = !tapHidden
     if (tapHidden) sheet.animateTo(0f)
   }

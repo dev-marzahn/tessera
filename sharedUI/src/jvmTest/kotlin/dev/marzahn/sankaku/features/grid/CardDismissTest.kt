@@ -55,7 +55,8 @@ class CardDismissTest {
   }
 
   @Test
-  fun closingSpringsBackACardHeldByADragAndRefusesFurtherDrags() = runComposeUiTest {
+  fun aCardHeldByADragStartsBackWhenTheCloseStartsNotOnTheLift() = runComposeUiTest {
+    mainClock.autoAdvance = false
     lateinit var dismiss: CardDismiss
     setContent { dismiss = rememberCardDismiss(opening = 1, spec) }
 
@@ -64,7 +65,10 @@ class CardDismissTest {
       dismiss.gate(closing = true)
       dismiss.dragBy(100f)
     }
-    waitForIdle()
+    mainClock.advanceTimeBy(100)
+    val midClose = runOnIdle { dismiss.offset }
+    assertTrue(midClose < 200f, "the card was still held at $midClose px with the finger down, after the close began")
+    mainClock.advanceTimeBy(500)
     assertEquals(0f, runOnIdle { dismiss.offset })
     assertFalse(runOnIdle { dismiss.letGo() }, "the finger's lift let go of a card the close already released")
   }
