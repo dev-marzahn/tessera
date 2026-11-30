@@ -141,7 +141,17 @@ internal class ViewerSheetState(
     }
   }
 
+  var closing = false
+    private set
+
+  fun gate(closing: Boolean) {
+    if (closing == this.closing) return
+    this.closing = closing
+    if (closing && !atStop && job?.isActive != true) springTo(settleLift(lift, 0f, stops, flingThreshold))
+  }
+
   fun dragBy(dy: Float): Float {
+    if (closing) return 0f
     job?.cancel()
     springTarget = null
     val before = lift
@@ -151,7 +161,13 @@ internal class ViewerSheetState(
 
   fun settle(velocity: Float) = animateTo(settleLift(lift, velocity, stops, flingThreshold), velocity)
 
-  fun animateTo(target: Float, velocity: Float = 0f) {
+  fun animateTo(target: Float, velocity: Float = 0f): Boolean {
+    if (closing) return false
+    springTo(target, velocity)
+    return true
+  }
+
+  private fun springTo(target: Float, velocity: Float = 0f) {
     job?.cancel()
     springTarget = target
     job = scope.launch {
@@ -164,11 +180,19 @@ internal class ViewerSheetState(
 
   val canCollapse: Boolean get() = stopBelow() != null
 
-  fun expand(): Boolean = stopAbove()?.also { animateTo(it) } != null
+  fun expand(): Boolean = stopAbove()?.let(::animateTo) == true
 
-  fun collapse(): Boolean = stopBelow()?.also { animateTo(it) } != null
+  fun collapse(): Boolean = stopBelow()?.let(::animateTo) == true
 
-  fun step() = animateTo(stopAbove() ?: 0f)
+  fun step() {
+    animateTo(stopAbove() ?: 0f)
+  }
+
+  fun scrollBy(y: Float): Boolean = when {
+    y > 0f -> expand()
+    y < 0f -> collapse()
+    else -> false
+  }
 
   private fun stepBy(move: () -> Boolean) {
     if (!stepped) stepped = move()
@@ -181,6 +205,7 @@ internal class ViewerSheetState(
 
   val connection = object : NestedScrollConnection {
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+      if (closing) return available
       if (available.y < 0f && source == NestedScrollSource.UserInput && lift < stops.full) {
         if (touched) return Offset(0f, dragBy(available.y))
         stepBy(::expand)
@@ -190,6 +215,7 @@ internal class ViewerSheetState(
     }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+      if (closing) return Offset.Zero
       if (available.y > 0f && source == NestedScrollSource.UserInput && lift > 0f) {
         if (touched) return Offset(0f, dragBy(available.y))
         stepBy(::collapse)
@@ -199,26 +225,11 @@ internal class ViewerSheetState(
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
+      if (closing) return available
       if (atStop) return Velocity.Zero
       settle(available.y)
       return available
     }
-  }
-
-  val letGo = object : NestedScrollConnection {
-    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-      settleIfBetweenStops()
-      return available
-    }
-
-    override suspend fun onPreFling(available: Velocity): Velocity {
-      settleIfBetweenStops()
-      return available
-    }
-  }
-
-  private fun settleIfBetweenStops() {
-    if (!atStop && job?.isActive != true) settle(0f)
   }
 }
 
@@ -239,7 +250,7 @@ internal fun rememberViewerSheetState(
 
 internal fun viewerSheetKey(id: String): String = "viewer-sheet-$id"
 
-internal fun Modifier.viewerSheet(sheet: ViewerSheetState, enabled: Boolean): Modifier = this
+internal fun Modifier.viewerSheet(sheet: ViewerSheetState): Modifier = this
   .pointerInput(sheet) {
     awaitPointerEventScope {
       try {
@@ -249,18 +260,10 @@ internal fun Modifier.viewerSheet(sheet: ViewerSheetState, enabled: Boolean): Mo
       }
     }
   }
-  .nestedScroll(if (enabled) sheet.connection else sheet.letGo)
+  .nestedScroll(sheet.connection)
   .semantics {
     verticalScrollAxisRange = ScrollAxisRange(value = { sheet.lift }, maxValue = { sheet.stops.full })
-    if (enabled) {
-      scrollBy { _, y ->
-        when {
-          y > 0f -> sheet.expand()
-          y < 0f -> sheet.collapse()
-          else -> false
-        }
-      }
-    }
+    scrollBy { _, y -> sheet.scrollBy(y) }
   }
 
 internal fun sheetActions(sheet: ViewerSheetState, beforeExpand: () -> Unit = {}): List<CustomAccessibilityAction> =

@@ -37,7 +37,9 @@ internal class SheetDrag(private val sheet: ViewerSheetState, private val onMove
     if (sheet.dragBy(dy) != 0f) onMoved()
   }
 
-  override fun stop(velocity: Float) = sheet.settle(velocity)
+  override fun stop(velocity: Float) {
+    sheet.settle(velocity)
+  }
 }
 
 internal class PictureDrag(
@@ -66,7 +68,10 @@ internal class PictureDrag(
   }
 
   override fun stop(velocity: Float) {
-    if (dismissing == true) letGo(velocity) else sheet.stop(velocity)
+    when {
+      dismissing != true -> sheet.stop(velocity)
+      dismiss.letGo() -> letGo(velocity)
+    }
     dismissing = null
   }
 }
