@@ -51,7 +51,7 @@ A post put in the queue to see again, placed after its source: the grid or feed 
 _Avoid_: Saved post
 
 **Block**:
-A source or a feed together with the kept posts that follow it. When the source is closed (or a feed leaves the queue, as on signing out) the kept posts stay as a block marked "from artist_x (closed)", until a source on that search is opened again or they're dragged out.
+A source or a feed together with the kept posts that follow it. When the source is closed (or a feed leaves the queue, as on signing out) the kept posts stay as a block marked "from artist_x (closed)", until a source on that search is opened again or its posts are dropped or cleared.
 _Avoid_: Group, stack
 
 **Lone post**:
@@ -87,7 +87,7 @@ The text-only card past the last queue item, whatever it is (a feed's block too)
 _Avoid_: Empty state, last page
 
 **Now / later**:
-Opening something now (a tap) puts it in front of the current block. Opening it for later (a new tab) puts it at the end of the session.
+Opening something now (a tap) puts it in front of the current block. Opening it for later (a new tab) puts it right after the current block, after what was opened for later from it before. Opening a queue item from the queue page brings its block to the front.
 _Avoid_: Foreground and background (for placement)
 
 **Later (a kept post's state)** (#665):
