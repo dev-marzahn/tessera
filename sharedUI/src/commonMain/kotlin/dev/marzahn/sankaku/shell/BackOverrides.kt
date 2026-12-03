@@ -30,6 +30,8 @@ class BackOverrides {
     return true
   }
 
+  fun offersBack(canGoBack: Boolean): Boolean = canGoBack || active
+
   fun backOr(goBack: () -> Unit) {
     if (!back()) goBack()
   }

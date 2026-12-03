@@ -87,7 +87,7 @@ fun TopBar(
     verticalAlignment = Alignment.CenterVertically,
   ) {
     AnimatedVisibility(
-      !platformIsTouch && (canGoBack || overrides.active),
+      !platformIsTouch && overrides.offersBack(canGoBack),
       enter = expandHorizontally(spatialSpec()),
       exit = shrinkHorizontally(spatialSpec()),
     ) {

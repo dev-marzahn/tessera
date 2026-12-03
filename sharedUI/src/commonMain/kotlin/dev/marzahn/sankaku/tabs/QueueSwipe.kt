@@ -464,7 +464,6 @@ fun QueueSwipeHost(
   val previous = remember(tabList, active) { tabs.neighbour(forward = false) }
   val opener = tabs.openerOf(active)
   val returnTo = tabs.backReturnOf(active, moves = !deckWaiting)
-  val inKeptRun = tabs.keptPlace() != null
   val card = upNext.card
   val ahead = upNext.ahead()
   val next = (ahead as? Ahead.Item)?.next
@@ -491,7 +490,7 @@ fun QueueSwipeHost(
     sorting = goneInto == active.id && active.backStack.size == 1,
     deckWaiting = deckWaiting,
     jumped = returnTo != null,
-    keptRun = inKeptRun && active.backStack.size == 1,
+    keptRun = tabs.backLeavesTheRun(active),
   )
   val openQueuePage = LocalOpenTabList.current
   val backMove = when (back) {

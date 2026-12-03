@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import dev.marzahn.sankaku.EndCardOr
+import dev.marzahn.sankaku.Route
+import dev.marzahn.sankaku.TabsNavigator
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.queue.SeenStore
@@ -49,6 +51,8 @@ class DesktopKeptEndTest {
     stopKoin()
   }
 
+  private val navigator = TabsNavigator(tabs)
+
   private fun ComposeUiTest.showDesktop() {
     setContent {
       SankakuTheme {
@@ -58,6 +62,86 @@ class DesktopKeptEndTest {
       }
     }
     waitForIdle()
+  }
+
+  private fun ComposeUiTest.back() {
+    runOnIdle { overrides.backOr(navigator::goBack) }
+    waitForIdle()
+  }
+
+  private fun ComposeUiTest.startARunOnTheEndCardMovedOnTo(row: String): TabState {
+    showDesktop()
+    upNext.cycle(forward = true)
+    waitForIdle()
+    assertEquals(UpNextCard.End, upNext.card)
+    val last = tabs.activeTab
+    onNodeWithText(row).performClick()
+    waitForIdle()
+    assertNull(upNext.card)
+    assertNotNull(tabs.keptPlace())
+    return last
+  }
+
+  private fun ComposeUiTest.assertTheEndCardOver(last: TabState) {
+    onNodeWithText("You've reached the end").assertExists()
+    assertEquals(UpNextCard.End, upNext.card)
+    assertEquals(last.id, tabs.activeTab.id)
+    assertNull(tabs.keptPlace())
+  }
+
+  @Test
+  fun backFromTheSecondPostOfARunStartedOnTheEndCardShowsTheEndCard() = runComposeUiTest {
+    keptPostsThenALastSource()
+    val last = startARunOnTheEndCardMovedOnTo("2 kept posts not seen")
+    upNext.cycle(forward = true)
+    waitForIdle()
+    assertEquals(2 to 2, tabs.keptPlace())
+
+    back()
+
+    assertTheEndCardOver(last)
+  }
+
+  @Test
+  fun aFindOpenedFromAPostOfTheRunGoesBackToThePost() = runComposeUiTest {
+    keptPostsThenALastSource()
+    startARunOnTheEndCardMovedOnTo("2 kept posts not seen")
+    val post = tabs.activeTab
+    navigator.goTo(Route.Grid(listOf("tag_t")))
+    waitForIdle()
+
+    back()
+
+    assertNull(upNext.card)
+    assertEquals(post.id, tabs.activeTab.id)
+    assertNotNull(tabs.keptPlace())
+  }
+
+  @Test
+  fun backFromARunStartedFromTheQueuePageOpensTheQueuePage() = runComposeUiTest {
+    val kept = keptPostsThenALastSource()
+    tabs.startKeptRun(kept.map { it.id }, kept.first().id)
+    showDesktop()
+
+    back()
+
+    assertEquals(1, queueListOpened)
+    assertNull(tabs.keptPlace())
+  }
+
+  @Test
+  fun backAfterTheEndCardsTabClosedDuringTheRunOpensTheQueuePage() = runComposeUiTest {
+    keptPostsThenALastSource()
+    val last = startARunOnTheEndCardMovedOnTo("2 kept posts not seen")
+    runOnIdle { tabs.close(last.id) }
+    waitForIdle()
+    assertNotNull(tabs.keptPlace())
+
+    back()
+
+    assertEquals(1, queueListOpened)
+    assertNull(upNext.card)
+    assertNull(tabs.keptPlace())
   }
 
   private fun keptPostsThenALastSource(): List<TabState> {

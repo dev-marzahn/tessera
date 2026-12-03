@@ -442,6 +442,8 @@ class TabsController(
 
   fun runEndCard(): TabId? = keptRun?.endCard?.takeIf { over -> _tabs.value.any { it.id == over } }
 
+  fun backLeavesTheRun(tab: TabState): Boolean = inKeptRun(tab.id) && tab.backStack.size == 1
+
   fun keptRunKind(): KeptRunKind? = keptRun?.takeIf { it.over || _active.value in it }?.kind
 
   fun runProgress(): KeptProgress? {
