@@ -37,6 +37,7 @@ data class SavedClosed(
   val active: Int? = null,
   val cleared: Boolean? = null,
   val keptStay: Int? = null,
+  val handedOver: SavedJump? = null,
 )
 
 @Serializable
@@ -62,7 +63,7 @@ data class SavedClosedMember(
 )
 
 @Serializable
-data class SavedJump(val to: String, val from: String, val moved: Boolean = false)
+data class SavedJump(val to: String, val from: String, val moved: Boolean = false, val step: String? = null)
 
 @Serializable
 data class SavedTab(

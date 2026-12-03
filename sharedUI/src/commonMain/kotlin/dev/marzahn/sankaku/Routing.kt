@@ -5,7 +5,7 @@ import dev.marzahn.sankaku.data.SearchTags
 import dev.marzahn.sankaku.tabs.SearchPlacement
 import dev.marzahn.sankaku.tabs.TabState
 import dev.marzahn.sankaku.tabs.TabsController
-import dev.marzahn.sankaku.tabs.backsLikeALonePost
+import dev.marzahn.sankaku.tabs.TabsController.BackStep
 import dev.marzahn.sankaku.tabs.closeBackSaying
 import dev.marzahn.sankaku.tabs.countedPosition
 import dev.marzahn.sankaku.tabs.sameSearch
@@ -116,13 +116,17 @@ class TabsNavigator(private val tabs: TabsController, private val messages: Mess
 
   override fun goBack() {
     val tab = tabs.activeTab
-    when {
-      backStack.size > 1 -> tab.pop()
-      tabs.backReturnOf(tab) != null -> if (tabs.backReturn(tab.id)) return
-      tabs.openerOf(tab) != null -> if (tabs.closeBackSaying(tab.id, messages)) return
-      tab.backsLikeALonePost -> if (tabs.backToPrevious()) return
+    val leftTheTab = when (tabs.backStep()) {
+      BackStep.InItem -> {
+        tab.pop()
+        false
+      }
+      BackStep.Return -> tabs.backReturn(tab.id)
+      BackStep.CloseToOpener -> tabs.closeBackSaying(tab.id, messages)
+      BackStep.ToPrevious -> tabs.backToPrevious()
+      null -> false
     }
-    tabs.touch(tab.id)
+    if (!leftTheTab) tabs.touch(tab.id)
   }
 
   override fun replaceTop(route: Route) {

@@ -143,7 +143,6 @@ import dev.marzahn.sankaku.tabs.BlockFindsCard
 import dev.marzahn.sankaku.tabs.SortDeckPage
 import dev.marzahn.sankaku.tabs.QueueFeeds
 import dev.marzahn.sankaku.tabs.QueueStart
-import dev.marzahn.sankaku.tabs.backsLikeALonePost
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.marzahn.sankaku.tabs.QueueSwipeHost
@@ -505,7 +504,7 @@ private fun Shell(
             ) {
               TopBar(
                 current = shownRoute,
-                canGoBack = active.backStack.size > 1 || (active.backsLikeALonePost && tabList.indexOf(active) > 0),
+                canGoBack = tabs.backStep() != null,
                 menuOpen = sidebarOpen,
                 menuBadge = menuBadge,
                 onMenu = toggleSidebar,

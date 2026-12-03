@@ -21,6 +21,7 @@ class ClosedTab internal constructor(
   val keptStay: Int = 0,
   private val tagNames: TagNameLookup = NoTagNames,
   internal val closedAt: Instant = Instant.DISTANT_PAST,
+  internal val handedOver: Jump? = null,
 ) {
   internal data class Member(
     val routes: List<Route>,
@@ -65,7 +66,7 @@ class ClosedTab internal constructor(
   val untitled: Boolean get() = size == 1 && !cleared && tabIsUntitled(top, members.first().title)
 
   internal fun moved(place: (Int) -> Int) =
-    ClosedTab(members.map { it.copy(index = place(it.index)) }, activeMember, key, cleared, keptStay, tagNames, closedAt)
+    ClosedTab(members.map { it.copy(index = place(it.index)) }, activeMember, key, cleared, keptStay, tagNames, closedAt, handedOver)
 
   internal fun renamed(ids: Map<TabId, TabId>) = ClosedTab(
     members.map { member ->
@@ -75,6 +76,7 @@ class ClosedTab internal constructor(
       opener.copy(block = head, closedSource = null)
     },
     activeMember, key, cleared, keptStay, tagNames, closedAt,
+    handedOver?.let { it.copy(to = ids[it.to] ?: it.to, from = ids[it.from] ?: it.from) },
   )
 
   internal fun adopt(from: TabId, to: TabId) {

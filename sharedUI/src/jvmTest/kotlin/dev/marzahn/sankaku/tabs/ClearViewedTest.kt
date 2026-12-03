@@ -3,6 +3,7 @@ package dev.marzahn.sankaku.tabs
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import dev.marzahn.sankaku.Route
+import dev.marzahn.sankaku.TabsNavigator
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.ui.Message
@@ -17,6 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -61,6 +63,24 @@ class ClearViewedTest {
 
     assertEquals(2, closed.size)
     assertEquals(listOf("Browse", "A", "Post p2", "B", "Following"), titles())
+  }
+
+  @Test
+  fun backAfterClearingAPostJumpedToGoesWhereTheJumpCameFrom() {
+    queue()
+    tabs.open(grid("c"), background = false)
+    listOf("q1", "q2").forEach { tabs.openInBlock(listOf(post(it))) }
+    val b = tabs.tabs.value.single { it.top == grid("b") }
+    tabs.activate(b.id)
+    tabs.jumpTo(tabs.tabs.value.single { it.top == post("q1") }.id)
+    now += 1.minutes
+    see("q1")
+
+    tabs.clearViewed(seen)
+    assertEquals(post("q2"), tabs.activeTab.top)
+    TabsNavigator(tabs).goBack()
+
+    assertSame(b, tabs.activeTab)
   }
 
   @Test

@@ -35,6 +35,78 @@ class JumpBackTest {
   }
 
   @Test
+  fun undoOfAJumpedToItemsCloseTakesBackTheStepTheCloseHandedOn() {
+    val a = tabs.openSource("artist_a", shown = true)
+    val x = tabs.openSource("artist_x")
+    val y = tabs.openSource("artist_y")
+    tabs.jumpTo(x.id)
+    tabs.close(x.id)
+    assertSame(y, tabs.activeTab)
+    assertSame(a, tabs.jumpedFrom(y))
+
+    tabs.reopenClosed()
+
+    assertEquals(Route.Grid(listOf("artist_x")), tabs.activeTab.top)
+    assertNull(tabs.jumpedFrom(y))
+    navigator.goBack()
+    assertSame(a, tabs.activeTab)
+    assertNull(tabs.backStep())
+  }
+
+  @Test
+  fun undoTakesBackTheHandedOnStepNotALaterJumpAlike() {
+    val a = tabs.openSource("artist_a", shown = true)
+    val x = tabs.openSource("artist_x")
+    val y = tabs.openSource("artist_y")
+    val b = tabs.openSource("artist_b")
+    tabs.jumpTo(x.id)
+    tabs.close(x.id)
+    tabs.activate(b.id)
+    tabs.jumpTo(y.id)
+    tabs.activate(a.id)
+    tabs.jumpTo(y.id)
+
+    tabs.reopenClosed()
+
+    assertSame(a, tabs.jumpedFrom(y))
+  }
+
+  @Test
+  fun undoAfterARelaunchStillWalksTheClosedItemsStepBack() {
+    val a = tabs.openSource("artist_a", shown = true)
+    val x = tabs.openSource("artist_x")
+    tabs.openSource("artist_y")
+    tabs.jumpTo(x.id)
+    tabs.close(x.id)
+    FileTabStateStore(file).save(tabs.saved())
+
+    val relaunched = TabsController(FileTabStateStore(file))
+    relaunched.reopenClosed()
+
+    assertEquals(Route.Grid(listOf("artist_x")), relaunched.activeTab.top)
+    assertTrue(relaunched.backFromJump(relaunched.activeTab.id))
+    assertEquals(a.top, relaunched.activeTab.top)
+  }
+
+  @Test
+  fun undoOfACloseSavedBeforeStepsHadIdsStillTakesTheHandedOnStepBack() {
+    val a = tabs.openSource("artist_a", shown = true)
+    val x = tabs.openSource("artist_x")
+    val y = tabs.openSource("artist_y")
+    tabs.jumpTo(x.id)
+    tabs.close(x.id)
+    FileTabStateStore(file).save(tabs.saved())
+    file.write(file.read().orEmpty().replace(Regex(""","step":"[^"]*""""), ""))
+
+    val relaunched = TabsController(FileTabStateStore(file))
+    val landing = relaunched.tabs.value.first { it.id == y.id }
+    assertEquals(a.top, relaunched.jumpedFrom(landing)?.top)
+    relaunched.reopenClosed()
+
+    assertNull(relaunched.jumpedFrom(landing))
+  }
+
+  @Test
   fun backOnAnOpenSourceATagJumpedToReturnsToThePostAndClosesNothing() {
     val p = onALonePost()
     val before = ids()
