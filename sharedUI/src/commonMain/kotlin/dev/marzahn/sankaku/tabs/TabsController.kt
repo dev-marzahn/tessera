@@ -893,11 +893,15 @@ class TabsController(
     return landing(all, index, forward, wrap = false, wayOutAt(all, index, forward))
   }
 
-  fun previous(): Boolean = step(forward = false, wrap = false)
+  fun previous(): Boolean = step(TabMove.Previous, wrap = false)
 
-  fun backToPrevious(moves: Boolean = true): Boolean = step(forward = false, wrap = false, back = true, moves = moves)
+  fun backToPrevious(moves: Boolean = true): Boolean = step(TabMove.StepBack(moves), wrap = false)
 
-  fun next(): Boolean = step(forward = true, wrap = false)
+  fun next(): Boolean = step(TabMove.Next, wrap = false)
+
+  fun previousOrWrapToLast() {
+    step(TabMove.Previous, wrap = true)
+  }
 
   private fun openInFront(route: Route, fromItem: Boolean = false, typed: Boolean = false) {
     val all = _tabs.value
@@ -948,28 +952,53 @@ class TabsController(
     if (counting) tab.countedKey?.let { today?.replaced(was, it) }
   }
 
-  fun step(forward: Boolean, wrap: Boolean): Boolean = step(forward, wrap, back = false, moves = true)
+  private sealed interface TabMove {
+    val forward: Boolean
 
-  private fun step(forward: Boolean, wrap: Boolean, back: Boolean, moves: Boolean): Boolean {
+    data object Next : TabMove {
+      override val forward = true
+    }
+
+    data object Previous : TabMove {
+      override val forward = false
+    }
+
+    data class StepBack(val moves: Boolean) : TabMove {
+      override val forward = false
+    }
+  }
+
+  private fun step(move: TabMove, wrap: Boolean): Boolean {
     val all = _tabs.value
     val index = activeIndex(all)
-    val wayOut = wayOutAt(all, index, forward)
-    val landing = landing(all, index, forward, wrap, wayOut) ?: return false
+    val wayOut = wayOutAt(all, index, move.forward)
+    val landing = landing(all, index, move.forward, wrap, wayOut) ?: return false
+    moveTo(landing, move, wayOut)
+    return true
+  }
+
+  fun wrapToFirst() {
+    val first = _tabs.value.firstOrNull() ?: return
+    moveTo(first, TabMove.Next, wayOut = null)
+  }
+
+  private fun moveTo(landing: TabState, move: TabMove, wayOut: TabState?) {
+    val all = _tabs.value
+    val index = activeIndex(all)
     val from = all.getOrNull(index)
-    if (forward) from?.let(::movedOnFrom)
+    if (move.forward) from?.let(::movedOnFrom)
     val fromRun = from?.id?.let(::inKeptRun) == true
     if (!fromRun) leaveKeptRunUnless(landing.id)
     show(landing)
     when {
-      fromRun -> jumps.forgetInto(listOfNotNull(from?.id, landing.id))
-      back -> from?.let { stepsBack.withdrawStepBack(it, landing, moves) }
+      fromRun -> jumps.forgetInto(listOf(from.id, landing.id))
+      move is TabMove.StepBack -> from?.let { stepsBack.withdrawStepBack(it, landing, move.moves) }
       inKeptRun(landing.id) -> jumps.forgetInto(listOf(landing.id))
       else -> from?.let { jumps.remember(Jump(landing.id, it.id, moved = true)) }
     }
-    if (fromRun) return true
+    if (fromRun) return
     if (from != null && wayOut?.id == landing.id) _wayBacks.tryEmit(all.firstOrNull { it.id == from.head }?.title ?: from.title)
-    if (forward && index >= 0 && index == blockEnd(all, index)) leftBlock(all, index, landing)
-    return true
+    if (move.forward && index >= 0 && index == blockEnd(all, index)) leftBlock(all, index, landing)
   }
 
   private val _wayBacks = MutableSharedFlow<String>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -1458,10 +1487,6 @@ class TabsController(
     moveBlock(all, index) { rest -> rest.indexOfFirst { it.head == from.head } }
     show(grid)
     returns[grid.id] = from.id
-  }
-
-  fun cycle(forward: Boolean) {
-    step(forward, wrap = true)
   }
 
   @OptIn(ExperimentalCoroutinesApi::class)

@@ -230,7 +230,7 @@ internal class GridScreenFixture(
 
   val tabs: TabsController get() = GlobalContext.get().get()
 
-  fun ComposeUiTest.showGrid() {
+  fun ComposeUiTest.showGrid(window: @Composable (TabsNavigator) -> Unit = {}) {
     tabs.open(grid, background = false)
     tabs.tabs.value.filter { it.top != grid }.forEach { tabs.close(it.id) }
     val navigator = TabsNavigator(tabs)
@@ -238,6 +238,7 @@ internal class GridScreenFixture(
       SankakuTheme {
         val tips = GlobalContext.get().get<Tips>()
         Box(Modifier.fillMaxSize().tipGestures(tips)) {
+          window(navigator)
           CompositionLocalProvider(LocalVideoPlayback provides playback) {
             val activeId by tabs.active.collectAsState()
             val active = tabs.tabs.collectAsState().value.first { it.id == activeId }

@@ -94,6 +94,30 @@ class UpNextState(
     return moveOn(ahead)
   }
 
+  fun cycle(forward: Boolean) {
+    when {
+      card == null && forward -> moveOn(ahead())
+      card == null -> tabs.previousOrWrapToLast()
+      forward -> {
+        dismiss()
+        tabs.wrapToFirst()
+      }
+      else -> dismiss()
+    }
+  }
+
+  fun leaveCard() {
+    when {
+      card != UpNextCard.KeptEnd -> dismiss()
+      tabs.runEndCard() != null -> backToRunOrigin()
+      else -> endKept()
+    }
+  }
+
+  fun closeActive() {
+    if (card != null) dismiss() else tabs.close(tabs.active.value)
+  }
+
   private fun moveOn(ahead: Ahead): Boolean = when (ahead) {
     is Ahead.Item -> {
       dismiss()

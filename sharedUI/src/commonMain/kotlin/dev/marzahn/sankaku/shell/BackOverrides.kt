@@ -30,6 +30,10 @@ class BackOverrides {
     return true
   }
 
+  fun backOr(goBack: () -> Unit) {
+    if (!back()) goBack()
+  }
+
   internal fun add(entry: Entry) {
     stack.add(entry)
   }

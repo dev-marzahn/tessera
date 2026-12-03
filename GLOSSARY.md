@@ -83,7 +83,7 @@ What an earlier version set aside after a source went 3 days untouched (#215), w
 _Avoid_: Archived, expired
 
 **End of the queue**:
-The text-only card past the last queue item, whatever it is (a feed's block too), "You've reached the end", with Back to the start and Browse. It is never the first thing shown at a start. Back from a run started on it returns to it.
+The text-only card past the last queue item, whatever it is (a feed's block too), "You've reached the end", with Back to the start and Browse. Moving on past the last item shows it on every platform. On desktop it stands in like a passing tab: one more move on (Shift+D, Ctrl-Tab) wraps to item 1, and a move back shows the last item again. It is not a queue item: it isn't saved or counted. It is never the first thing shown at a start. Back from a run started on it returns to it.
 _Avoid_: Empty state, last page
 
 **Now / later**:

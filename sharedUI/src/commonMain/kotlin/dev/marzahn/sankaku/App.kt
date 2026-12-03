@@ -120,6 +120,7 @@ import dev.marzahn.sankaku.features.tag.TagPages
 import dev.marzahn.sankaku.features.tag.rememberTagPageShown
 import dev.marzahn.sankaku.features.tag.underTagPage
 import dev.marzahn.sankaku.net.ConnectivityState
+import dev.marzahn.sankaku.shell.BackOverride
 import dev.marzahn.sankaku.shell.BackOverrides
 import dev.marzahn.sankaku.shell.RetryOnWindowFocus
 import dev.marzahn.sankaku.shell.LocalOpenSearch
@@ -146,6 +147,9 @@ import dev.marzahn.sankaku.tabs.QueueStart
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.marzahn.sankaku.tabs.QueueSwipeHost
+import dev.marzahn.sankaku.tabs.UpNextCardView
+import dev.marzahn.sankaku.tabs.EndLeftoverSources
+import dev.marzahn.sankaku.tabs.endLeftoverSourcesOrNull
 import dev.marzahn.sankaku.tabs.UpNextState
 import dev.marzahn.sankaku.tabs.shownSearch
 import dev.marzahn.sankaku.tabs.TabEntry
@@ -444,7 +448,7 @@ private fun Shell(
             PostHandoffHost(active, tabList, postHandoff) { item -> ActiveTab(item, tabs, navigator, tabStates) }
           })
         } else {
-          ActiveTab(active, tabs, navigator, tabStates)
+          EndCardOr(upNext, openQueueList) { ActiveTab(active, tabs, navigator, tabStates) }
         }
       }
     }
@@ -453,7 +457,7 @@ private fun Shell(
       Modifier
         .fillMaxSize()
         .then(if (tabBarShown && onGrid && !undoPending) Modifier.nestedScroll(hideTabBar.connection) else Modifier)
-        .platformBackKeys { if (!overrides.back()) navigator.goBack() }
+        .platformBackKeys { overrides.backOr(navigator::goBack) }
         .onKeyEvent { event ->
           if (event.key != Shortcuts.CloseTab.key || event.type == KeyEventType.KeyUp) closeHeld = false
           if (event.key == Shortcuts.TabSwitcher.key && event.type == KeyEventType.KeyUp) switcherKeyHeld = false
@@ -470,10 +474,10 @@ private fun Shell(
                 switcherKeyHeld = true
                 switcherOpen = true
               }
-            event.tabStep != null && !searchOpen -> true.also { tabs.cycle(forward = event.tabStep == true) }
+            event.tabStep != null && !searchOpen -> true.also { upNext.cycle(forward = event.tabStep == true) }
             event.key == Shortcuts.CloseTab.key && !searchOpen && event.isPlain ->
               true.also {
-                if (!closeHeld) tabs.close(tabs.active.value)
+                if (!closeHeld) upNext.closeActive()
                 closeHeld = true
               }
             event.key == Shortcuts.CloseBlock.key && event.isShiftPressed && !event.isCommand && !event.isAltPressed &&
@@ -710,6 +714,21 @@ internal fun ShellBox(shared: Boolean, modifier: Modifier, content: @Composable 
 internal fun TabContent(shown: Boolean, open: List<TabState>, content: @Composable (SaveableStateHolder) -> Unit) {
   val tabStates = rememberTabStates(open)
   if (shown) content(tabStates)
+}
+
+@Composable
+internal fun EndCardOr(
+  upNext: UpNextState,
+  openQueueList: () -> Unit,
+  overrides: BackOverrides = koinInject(),
+  leftovers: EndLeftoverSources? = endLeftoverSourcesOrNull(),
+  tab: @Composable () -> Unit,
+) {
+  if (upNext.card == null) return tab()
+  BackOverride(enabled = true, onBack = upNext::leaveCard, overrides = overrides)
+  CompositionLocalProvider(LocalOpenTabList provides openQueueList) {
+    UpNextCardView(state = upNext, leftovers = leftovers, hasSortDeck = false)
+  }
 }
 
 @OptIn(KoinExperimentalAPI::class)

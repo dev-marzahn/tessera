@@ -118,12 +118,12 @@ class TabsControllerPlacementTest {
     assertEquals(listOf("Red", "r1", "r2", "Blue"), titles.subList(1, 5))
 
     tabs.activate(tabs.tabs.value[positionOf("r2") - 1].id)
-    tabs.step(forward = true, wrap = false)
+    tabs.next()
 
     assertEquals("b31", tabs.activeTab.title)
-    tabs.step(forward = false, wrap = false)
+    tabs.previous()
     assertEquals("b30", tabs.activeTab.title)
-    repeat(31) { tabs.step(forward = false, wrap = false) }
+    repeat(31) { tabs.previous() }
     assertEquals("r2", tabs.activeTab.title)
   }
 
@@ -142,9 +142,9 @@ class TabsControllerPlacementTest {
     navigator.goTo(grid("green"))
 
     assertEquals(listOf("Browse", "Green", "Red", "r1", "Blue", "b1", "b2"), titles)
-    tabs.step(forward = true, wrap = false)
+    tabs.next()
     assertEquals("r1", tabs.activeTab.title)
-    tabs.step(forward = true, wrap = false)
+    tabs.next()
     assertEquals("b1", tabs.activeTab.title)
   }
 
@@ -205,7 +205,7 @@ class TabsControllerPlacementTest {
 
     tabs.closeAll(block)
     tabs.reopen(tabs.closed.value.last())
-    tabs.step(forward = true, wrap = false)
+    tabs.next()
 
     assertEquals("b1", tabs.activeTab.title)
   }
@@ -220,8 +220,8 @@ class TabsControllerPlacementTest {
     navigator.goTo(grid("red"))
 
     tabs.activate(tabs.tabs.value[positionOf("Blue") - 1].id)
-    tabs.step(forward = false, wrap = false)
-    tabs.step(forward = true, wrap = false)
+    tabs.previous()
+    tabs.next()
 
     assertEquals("b1", tabs.activeTab.title)
   }
@@ -237,7 +237,7 @@ class TabsControllerPlacementTest {
 
     tabs.activate(tabs.tabs.value[positionOf("b1") - 1].id)
     tabs.activate(tabs.tabs.value[positionOf("Red") - 1].id)
-    tabs.step(forward = true, wrap = false)
+    tabs.next()
 
     assertEquals("Blue", tabs.activeTab.title)
   }
@@ -290,10 +290,10 @@ class TabsControllerPlacementTest {
   fun thePillsArrowsStopAtTheEnds() {
     tabs.open(grid("a"), background = true)
 
-    assertFalse(tabs.step(forward = false, wrap = false))
+    assertFalse(tabs.previous())
     assertEquals(1, activePosition)
-    assertTrue(tabs.step(forward = true, wrap = false))
-    assertFalse(tabs.step(forward = true, wrap = false))
+    assertTrue(tabs.next())
+    assertFalse(tabs.next())
     assertEquals(2, activePosition)
   }
 

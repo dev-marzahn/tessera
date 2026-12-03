@@ -200,10 +200,10 @@ class TabsControllerTest {
   }
 
   @Test
-  fun cyclingWrapsAround() {
+  fun steppingBackFromTheFirstTabWrapsToTheLast() {
     tabs.open(Route.Grid(listOf("a")), background = true)
 
-    tabs.cycle(forward = false)
+    tabs.previousOrWrapToLast()
 
     assertEquals("A", tabs.activeTab.title)
   }

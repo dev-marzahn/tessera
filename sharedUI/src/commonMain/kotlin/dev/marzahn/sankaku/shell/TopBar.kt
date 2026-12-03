@@ -92,7 +92,7 @@ fun TopBar(
       exit = shrinkHorizontally(spatialSpec()),
     ) {
       Row {
-        BackButton(onClick = { if (!overrides.back()) navigator.goBack() }, alsoKey = overrides.alsoKey)
+        BackButton(onClick = { overrides.backOr(navigator::goBack) }, alsoKey = overrides.alsoKey)
         Spacer(Modifier.width(4.dp))
       }
     }

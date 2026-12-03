@@ -70,6 +70,7 @@ fun UpNextCardView(
   modifier: Modifier = Modifier,
   state: UpNextState = koinInject(),
   leftovers: EndLeftoverSources? = endLeftoverSourcesOrNull(),
+  hasSortDeck: Boolean = true,
 ) {
   val card = state.card ?: return
   BoxWithConstraints(
@@ -86,7 +87,7 @@ fun UpNextCardView(
       Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
       contentAlignment = Alignment.Center,
     ) {
-      key(card) { CardContent(card, state, leftovers) }
+      key(card) { CardContent(card, state, leftovers, hasSortDeck) }
     }
   }
 }
@@ -127,7 +128,7 @@ internal fun keptEndDetail(later: Int): String = when {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CardContent(card: UpNextCard, state: UpNextState, sources: EndLeftoverSources?) {
+private fun CardContent(card: UpNextCard, state: UpNextState, sources: EndLeftoverSources?, hasSortDeck: Boolean) {
   val focus = remember { FocusRequester() }
   LaunchedEffect(card) { focus.requestFocus() }
   val colors = MaterialTheme.colorScheme
@@ -150,7 +151,7 @@ private fun CardContent(card: UpNextCard, state: UpNextState, sources: EndLeftov
     goThroughLater = { state.goThroughLater(later.map { it.id }) },
   )
   val waiting = if (card == UpNextCard.End && sources != null) rememberEndLeftovers(state, sources) else EndLeftovers.NONE
-  val rows = leftoverRows(waiting, state)
+  val rows = leftoverRows(waiting, state, hasSortDeck)
   val text = cardText(card, counts, rows.isNotEmpty())
   val actions = rows.map { row -> CustomAccessibilityAction(row.spoken) { row.onClick(); true } } +
     cardActions(card, state, kept) + LocalQueueActions.current
@@ -351,7 +352,7 @@ private class LeftoverRow(val icon: ImageVector, val title: String, val detail: 
   val spoken: String get() = listOfNotNull(title, detail).joinToString(", ")
 }
 
-private fun leftoverRows(waiting: EndLeftovers, state: UpNextState): List<LeftoverRow> = buildList {
+private fun leftoverRows(waiting: EndLeftovers, state: UpNextState, hasSortDeck: Boolean): List<LeftoverRow> = buildList {
   val start = waiting.keptStart
   if (waiting.keptUnseen > 0 && start != null) {
     add(LeftoverRow(bookmark, keptNotSeen(waiting.keptUnseen), waiting.keptWhere) { state.goThroughKeptFromEndCard(waiting.kept, start) })
@@ -359,9 +360,9 @@ private fun leftoverRows(waiting: EndLeftovers, state: UpNextState): List<Leftov
   if (waiting.later.isNotEmpty()) {
     add(LeftoverRow(replay, "${grouped(waiting.later.size)} for later", waiting.laterWhere) { state.goThroughLaterFromEndCard(waiting.later.map { it.id }) })
   }
-  if (waiting.newSources > 0) {
+  if (waiting.newSources > 0 && hasSortDeck) {
     val found = waiting.foundToday.takeIf { it > 0 }?.let { "found today: ${grouped(it)}" }
-    add(LeftoverRow(style, "$SORT ${grouped(waiting.newSources)} new", found) { state.sort() })
+    add(LeftoverRow(style, "$SORT ${grouped(waiting.newSources)} new", found, state::sort))
   }
 }
 
