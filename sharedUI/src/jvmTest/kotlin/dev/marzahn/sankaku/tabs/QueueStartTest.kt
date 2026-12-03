@@ -31,14 +31,53 @@ class QueueStartTest {
   }
 
   @Test
-  fun aLaunchOnBrowseShowsABrowseGridInFrontOfTheCurrentBlock() {
+  fun aLaunchOnBrowseShowsTheBrowseGridInFrontOfTheCurrentBlock() {
     privacy.setStartOn(StartOn.Browse)
+    tabs.open(Route.Grid(listOf("b")), background = false)
 
     start.launched()
 
     assertFalse(start.pageOpen)
-    assertEquals(listOf("Browse", "Browse", "A"), titles())
-    assertEquals(1, tabs.tabs.value.indexOf(tabs.activeTab))
+    assertEquals(listOf("A", "Browse", "B"), titles())
+    assertEquals("Browse", tabs.activeTab.title)
+  }
+
+  @Test
+  fun aLaunchOnBrowseFromAPostKeptFromBrowseShowsTheBrowseGridWhereItIs() {
+    privacy.setStartOn(StartOn.Browse)
+    tabs.activate(tabs.tabs.value.first { it.title == "Browse" }.id)
+    tabs.openInBlock(listOf(Route.Post("p1", "m1", emptyList())))
+    val kept = tabs.tabs.value.first { it.top is Route.Post }
+    tabs.activate(kept.id)
+
+    start.launched()
+
+    assertEquals(listOf("Browse", kept.title, "A"), titles())
+    assertEquals("Browse", tabs.activeTab.title)
+  }
+
+  @Test
+  fun startsOnBrowseFromDifferentItemsKeepOneBrowseGrid() {
+    privacy.setStartOn(StartOn.Browse)
+    tabs.open(Route.Grid(listOf("b")), background = true)
+    tabs.activate(tabs.tabs.value.first { it.title == "A" }.id)
+    tabs.openInBlock(listOf(Route.Post("p1", "m1", emptyList())))
+    val kept = tabs.tabs.value.first { it.top is Route.Post }
+
+    listOf("A", "B", kept.title).forEachIndexed { i, item ->
+      tabs.activate(tabs.tabs.value.first { it.title == item }.id)
+      assertEquals(item, tabs.activeTab.title)
+      if (i == 0) {
+        start.launched()
+      } else {
+        start.left()
+        time += 5.minutes + 1.seconds
+        start.returned()
+      }
+
+      assertEquals(1, titles().count { it == "Browse" })
+      assertEquals("Browse", tabs.activeTab.title)
+    }
   }
 
   @Test

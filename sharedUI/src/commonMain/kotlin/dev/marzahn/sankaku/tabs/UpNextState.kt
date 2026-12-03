@@ -55,6 +55,12 @@ sealed interface Ahead {
   }
 }
 
+sealed interface RunOrigin {
+  data object QueuePage : RunOrigin
+
+  data class EndCard(val over: TabId) : RunOrigin
+}
+
 class UpNextState(
   internal val tabs: TabsController,
   private val privacy: PrivacySettings,
@@ -86,6 +92,30 @@ class UpNextState(
     val ahead = ahead()
     if (ahead != Ahead.Nothing && tabs.activeTab.kind.isKept && tips.pending(Tip.LaterHint)) tips.used(Tip.LaterHint)
     return moveOn(ahead)
+  }
+
+  fun cycle(forward: Boolean) {
+    when {
+      card == null && forward -> moveOn(ahead())
+      card == null -> tabs.previousOrWrapToLast()
+      forward -> {
+        dismiss()
+        tabs.wrapToFirst()
+      }
+      else -> dismiss()
+    }
+  }
+
+  fun leaveCard() {
+    when {
+      card != UpNextCard.KeptEnd -> dismiss()
+      tabs.runEndCard() != null -> backToRunOrigin()
+      else -> endKept()
+    }
+  }
+
+  fun closeActive() {
+    if (card != null) dismiss() else tabs.close(tabs.active.value)
   }
 
   private fun moveOn(ahead: Ahead): Boolean = when (ahead) {
@@ -125,10 +155,32 @@ class UpNextState(
     tabs.showBrowse()
   }
 
-  fun goThroughKept(posts: List<TabState>, at: TabState) {
+  fun goThroughKeptFromEndCard(posts: List<TabState>, at: TabState) {
     if (posts.isEmpty()) return
+    val over = endCardOver()
     dismiss()
-    tabs.startKeptRun(posts.map { it.id }, at.id)
+    tabs.startKeptRun(posts.map { it.id }, at.id, endCard = over)
+  }
+
+  fun goThroughLaterFromEndCard(ids: List<TabId>) {
+    val over = endCardOver()
+    dismiss()
+    tabs.startLaterRun(ids, endCard = over)
+  }
+
+  private fun endCardOver(): TabId? = shown?.takeIf { it.card == UpNextCard.End }?.id
+
+  fun backToRunOrigin(): RunOrigin {
+    val over = tabs.runEndCard()
+    tabs.endKeptRun()
+    if (over == null) return RunOrigin.QueuePage
+    tabs.activate(over)
+    show(UpNextCard.End)
+    return RunOrigin.EndCard(over)
+  }
+
+  fun endAtStart() {
+    dismiss()
   }
 
   fun sort() {

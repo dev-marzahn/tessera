@@ -87,12 +87,12 @@ fun TopBar(
     verticalAlignment = Alignment.CenterVertically,
   ) {
     AnimatedVisibility(
-      !platformIsTouch && (canGoBack || overrides.active),
+      !platformIsTouch && overrides.offersBack(canGoBack),
       enter = expandHorizontally(spatialSpec()),
       exit = shrinkHorizontally(spatialSpec()),
     ) {
       Row {
-        BackButton(onClick = { if (!overrides.back()) navigator.goBack() }, alsoKey = overrides.alsoKey)
+        BackButton(onClick = { overrides.backOr(navigator::goBack) }, alsoKey = overrides.alsoKey)
         Spacer(Modifier.width(4.dp))
       }
     }

@@ -66,6 +66,10 @@ class BlockFinds(
     offer = null
   }
 
+  fun endAtStart() {
+    offer = null
+  }
+
   fun itemShown(id: TabId) {
     if (offer?.let { it.next != id } == true) offer = null
   }

@@ -132,14 +132,34 @@ class BackClosesJustOpenedTest {
   }
 
   @Test
-  fun aPostClosedAnotherWayAndBroughtBackIsntJustOpened() {
-    onALonePost()
+  fun aPostClosedAnotherWayAndBroughtBackIsJustOpenedAgain() {
+    val p = onALonePost()
     navigator.goTo(post("r"))
     val r = tabs.activeTab
     tabs.reopen(assertNotNull(tabs.close(r.id)))
 
     assertEquals(post("r"), tabs.activeTab.top)
-    assertNull(tabs.openerOf(tabs.activeTab))
+    assertSame(p, tabs.openerOf(tabs.activeTab))
+  }
+
+  @Test
+  fun aFindReopenedFromRecentlyClosedPastANewerCloseIsJustOpenedToo() {
+    val p = onALonePost()
+    navigator.goTo(tag)
+    val grid = tabs.activeTab
+    tabs.close(grid.id)
+    tabs.close(tabs.tabs.value.first { it.top == post("k1") }.id)
+    tabs.activate(p.id)
+
+    assertEquals(2, tabs.closed.value.size)
+
+    tabs.reopen(tabs.closed.value.first { it.top == tag })
+
+    assertEquals(tag, tabs.activeTab.top)
+    assertSame(p, tabs.openerOf(tabs.activeTab))
+    navigator.goBack()
+    assertSame(p, tabs.activeTab)
+    assertFalse(tag in tops())
   }
 
   @Test

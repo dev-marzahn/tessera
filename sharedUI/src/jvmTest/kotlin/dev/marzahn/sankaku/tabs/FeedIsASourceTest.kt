@@ -103,8 +103,8 @@ class FeedIsASourceTest {
     tabs.open(grid("a"), background = true)
     assertEquals(2, TabsNavigator(tabs).openInNewTab(grid("a")))
     tabs.showAtStart(tab("Browse").id)
-    assertEquals(listOf("Browse", "Following", "A"), titles())
-    assertEquals(1, TabsNavigator(tabs).openInNewTab(grid(Feed.Following.tag)))
+    assertEquals(listOf("Browse", "A", "Following"), titles())
+    assertEquals(2, TabsNavigator(tabs).openInNewTab(grid(Feed.Following.tag)))
   }
 
   @Test

@@ -105,11 +105,11 @@ class TabsQueueTest {
   }
 
   @Test
-  fun aNewOrderOnTheSourceShownRunsInIt() {
+  fun aNewOrderSearchedOnTheSourceShownRunsInIt() {
     navigator.goTo(artist)
     val tab = tabs.activeTab
 
-    navigator.goTo(byPopularity)
+    navigator.goToTyped(byPopularity)
 
     assertEquals(1, tabs.tabs.value.size)
     assertEquals(byPopularity, tab.top)

@@ -2,11 +2,17 @@ package dev.marzahn.sankaku
 
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.sankaku.data.SearchTags
+import dev.marzahn.sankaku.tabs.SearchPlacement
 import dev.marzahn.sankaku.tabs.TabState
 import dev.marzahn.sankaku.tabs.TabsController
-import dev.marzahn.sankaku.tabs.backsLikeALonePost
+import dev.marzahn.sankaku.tabs.TabsController.BackStep
 import dev.marzahn.sankaku.tabs.closeBackSaying
 import dev.marzahn.sankaku.tabs.countedPosition
+import dev.marzahn.sankaku.tabs.sameSearch
+import dev.marzahn.sankaku.tabs.searchesExactly
+import dev.marzahn.sankaku.tabs.settingsDiffering
+import dev.marzahn.sankaku.tabs.sourceKeyOf
+import dev.marzahn.sankaku.tabs.sourceTitle
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.components.alreadySpoken
 import kotlinx.serialization.Serializable
@@ -65,43 +71,62 @@ interface Navigator {
 class TabsNavigator(private val tabs: TabsController, private val messages: Messages? = null) : Navigator {
   private val backStack get() = tabs.activeTab.backStack
 
-  private fun alreadyFor(route: Route): TabState? = tabs.exactSourceFor(route)?.takeIf { it !== tabs.activeTab }
+  private fun openElsewhere(route: Route): TabState? = sourceKeyOf(route)?.let(tabs::sourceFor)?.takeIf { it !== tabs.activeTab }
 
-  private fun sayAlready(source: TabState) {
-    val index = tabs.tabs.value.indexOf(source).takeIf { it >= 0 } ?: return
-    messages?.show(alreadySpoken(existingPosition(tabs.tabs.value, index)))
+  private fun alreadySaying(source: TabState, asked: Route): String? {
+    val index = tabs.tabs.value.indexOf(source).takeIf { it >= 0 } ?: return null
+    val where = alreadySpoken(existingPosition(tabs.tabs.value, index))
+    val differing = settingsDiffering(source.top?.searchTags.orEmpty(), asked.searchTags)
+    return when {
+      differing.isNotEmpty() -> (listOf(where) + differing).joinToString(" · ")
+      searchesExactly(source.top, asked) -> where
+      else -> null
+    }
+  }
+
+  private fun sayAlready(source: TabState?, asked: Route) {
+    source?.let { alreadySaying(it, asked) }?.let { messages?.show(it) }
   }
 
   override fun goTo(route: Route) = goTo(route, typed = false)
 
-  override fun goToTyped(route: Route) = goTo(route, typed = true)
+  override fun goToTyped(route: Route) {
+    if (route is Route.Grid && sameSearch(tabs.activeTab.top, route)) tabs.changeSetting(route) else goTo(route, typed = true)
+  }
 
   private fun goTo(route: Route, typed: Boolean) {
     when (route) {
       is Route.Grid -> {
-        val already = alreadyFor(route)
-        tabs.search(route, typed)
-        already?.let(::sayAlready)
+        val elsewhere = openElsewhere(route)
+        val shown = tabs.activeTab.top
+        when (tabs.search(route, typed)) {
+          SearchPlacement.AlreadyThere -> if (shown != route) messages?.show("Already searching ${sourceTitle(route.tags)}")
+          else -> sayAlready(elsewhere, route)
+        }
       }
       is Route.Post -> tabs.openLone(route)
       is Route.Book -> tabs.openLone(route)
       is Route.Books, is Route.BookSeries -> {
-        val already = alreadyFor(route)
+        val elsewhere = openElsewhere(route)
         tabs.openBooks(route, typed)
-        already?.let(::sayAlready)
+        sayAlready(elsewhere, route)
       }
     }
   }
 
   override fun goBack() {
     val tab = tabs.activeTab
-    when {
-      backStack.size > 1 -> tab.pop()
-      tabs.backReturnOf(tab) != null -> if (tabs.backReturn(tab.id)) return
-      tabs.openerOf(tab) != null -> if (tabs.closeBackSaying(tab.id, messages)) return
-      tab.backsLikeALonePost -> if (tabs.backToPrevious()) return
+    val leftTheTab = when (tabs.backStep()) {
+      BackStep.InItem -> {
+        tab.pop()
+        false
+      }
+      BackStep.Return -> tabs.backReturn(tab.id)
+      BackStep.CloseToOpener -> tabs.closeBackSaying(tab.id, messages)
+      BackStep.ToPrevious -> tabs.backToPrevious()
+      null -> false
     }
-    tabs.touch(tab.id)
+    if (!leftTheTab) tabs.touch(tab.id)
   }
 
   override fun replaceTop(route: Route) {
@@ -117,9 +142,9 @@ class TabsNavigator(private val tabs: TabsController, private val messages: Mess
       }
       tabs.openInBlock(listOf(route))
     } else {
-      val already = alreadyFor(route)
+      val elsewhere = openElsewhere(route)
       tabs.open(route, background = true)?.let { source ->
-        if (already === source) sayAlready(source)
+        if (elsewhere === source) sayAlready(source, route)
         return existingPosition(tabs.tabs.value, tabs.tabs.value.indexOf(source))
       }
     }

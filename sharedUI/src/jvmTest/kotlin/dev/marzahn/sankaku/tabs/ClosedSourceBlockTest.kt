@@ -105,15 +105,16 @@ class ClosedSourceBlockTest {
   }
 
   @Test
-  fun aSourceOpenedLaterOnTheSameSearchGoesBackInFrontOfTheBlock() {
+  fun aSourceOpenedLaterOnTheSameSearchTakesTheBlockToTheLaterPlace() {
     twoBlocks()
     tabs.close(tab("Artist X").id)
 
     tabs.open(Route.Grid(listOf("order:popularity", "artist_x")), background = true)
 
-    val head = tabs.tabs.value[1]
+    val head = tabs.tabs.value[3]
     assertEquals(Route.Grid(listOf("order:popularity", "artist_x")), head.top)
-    assertEquals(listOf("p1", "p2", "Other", "p3"), titles().drop(2))
+    assertEquals(listOf("Browse", "Other", "p3"), titles().take(3))
+    assertEquals(listOf("p1", "p2"), titles().drop(4))
     assertEquals(head.id, tab("p1").block)
     assertEquals(head.id, tab("p2").block)
     assertNull(tab("p1").closedSource)
@@ -180,7 +181,7 @@ class ClosedSourceBlockTest {
     assertEquals(listOf("artist_x"), after.tabs.value.single { it.title == "p1" }.closedSource)
     assertEquals(2, after.closedBlock(listOf("artist_x")).size)
     after.open(artist, background = true)
-    assertEquals(listOf("Browse", "Artist X", "p1", "p2", "Other", "p3"), after.tabs.value.map { it.title })
+    assertEquals(listOf("Browse", "Other", "p3", "Artist X", "p1", "p2"), after.tabs.value.map { it.title })
   }
 
   @Test

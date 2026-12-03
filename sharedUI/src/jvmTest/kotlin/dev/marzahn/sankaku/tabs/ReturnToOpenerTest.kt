@@ -236,7 +236,7 @@ class ReturnToOpenerTest {
   }
 
   @Test
-  fun aSearchOpenWithOtherFiltersGoesThereSilently() = runTest(UnconfinedTestDispatcher()) {
+  fun aSearchOpenWithOtherFiltersInItsOrderGoesThereSilently() = runTest(UnconfinedTestDispatcher()) {
     val shown = mutableListOf<Message>()
     backgroundScope.launch { messages.messages.collect { shown += it } }
     navigator.goTo(artist)
@@ -244,7 +244,7 @@ class ReturnToOpenerTest {
     navigator.openInNewTab(post("k1"))
     show("k1")
 
-    navigator.goTo(Route.Grid(listOf("order:popularity", "artist_x")))
+    navigator.goTo(Route.Grid(listOf("Artist_X", "rating:e")))
     assertEquals("Artist X", active)
     show("k1")
     assertEquals(1, navigator.openInNewTab(Route.Grid(listOf("artist_x", "rating:s"))))

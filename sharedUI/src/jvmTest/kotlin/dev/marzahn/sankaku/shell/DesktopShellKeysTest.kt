@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.shell
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
@@ -48,8 +50,14 @@ import dev.marzahn.sankaku.features.post.SaveFolder
 import dev.marzahn.sankaku.log.CrashReports
 import dev.marzahn.sankaku.tabs.FileTabStateStore
 import dev.marzahn.sankaku.tabs.NewTab
+import dev.marzahn.sankaku.tabs.TabId
+import dev.marzahn.sankaku.tabs.TabState
 import dev.marzahn.sankaku.tabs.TabStateStore
 import dev.marzahn.sankaku.tabs.TabsController
+import dev.marzahn.sankaku.tabs.UpNextCard
+import dev.marzahn.sankaku.tabs.UpNextState
+import dev.marzahn.sankaku.tabs.keepInto
+import dev.marzahn.sankaku.tabs.openSource
 import dev.marzahn.sankaku.tabs.modeTag
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
@@ -66,6 +74,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 @OptIn(ExperimentalTestApi::class)
 class DesktopShellKeysTest {
@@ -179,5 +189,92 @@ class DesktopShellKeysTest {
 
     assertEquals(listOf("Cat", "c1"), tabs.tabs.value.map { it.title }.filter { it != "Browse" })
     onNodeWithText("Closed “Landscape”", substring = true).assertExists()
+  }
+
+  private enum class Run(val row: String) { Kept("2 kept posts not seen"), Later("2 for later") }
+
+  private val tabs get() = KoinPlatform.getKoin().get<TabsController>()
+  private val upNext get() = KoinPlatform.getKoin().get<UpNextState>()
+
+  private fun keepTwoPosts(): List<TabState> {
+    val source = tabs.openSource("artist_a")
+    return listOf("p1", "p2").map { tabs.keepInto(source, it) }
+  }
+
+  private fun ComposeUiTest.startARunOnTheEndCard(run: Run): TabId {
+    val kept = keepTwoPosts()
+    if (run == Run.Later) kept.forEach { it.markLater() }
+    val last = tabs.openSource("last", shown = true)
+    tabs.activate(last.id)
+    setContent { App(onQuit = {}) }
+    waitForIdle()
+    upNext.cycle(forward = true)
+    waitForIdle()
+    onNodeWithText(run.row).performClick()
+    waitForIdle()
+    assertNotNull(tabs.keptPlace())
+    return last.id
+  }
+
+  private fun ComposeUiTest.leaveARunStartedOnTheEndCard(run: Run, leave: ComposeUiTest.() -> Unit) {
+    val last = startARunOnTheEndCard(run)
+
+    leave()
+    waitForIdle()
+
+    assertEquals(UpNextCard.End, upNext.card)
+    assertEquals(last, tabs.activeTab.id)
+    assertNull(tabs.keptPlace())
+  }
+
+  private fun ComposeUiTest.pressEsc() {
+    onAllNodes(isRoot())[0].performKeyInput { pressKey(Key.Escape) }
+  }
+
+  private fun ComposeUiTest.clickTheBackArrow() {
+    onNodeWithText("Back").assertExists().performClick()
+  }
+
+  @Test
+  fun escOnAPostOfAKeptRunStartedOnTheEndCardShowsTheEndCard() = runComposeUiTest {
+    leaveARunStartedOnTheEndCard(Run.Kept) { pressEsc() }
+  }
+
+  @Test
+  fun escOnAPostOfALaterRunStartedOnTheEndCardShowsTheEndCard() = runComposeUiTest {
+    leaveARunStartedOnTheEndCard(Run.Later) { pressEsc() }
+  }
+
+  @Test
+  fun theBackArrowOnAPostOfAKeptRunStartedOnTheEndCardShowsTheEndCard() = runComposeUiTest {
+    leaveARunStartedOnTheEndCard(Run.Kept) { clickTheBackArrow() }
+  }
+
+  @Test
+  fun theBackArrowOnAPostOfALaterRunStartedOnTheEndCardShowsTheEndCard() = runComposeUiTest {
+    leaveARunStartedOnTheEndCard(Run.Later) { clickTheBackArrow() }
+  }
+
+  @Test
+  fun aRunStartedFromTheQueuePageShowsNoBackArrowOnItsFirstPost() = runComposeUiTest {
+    val kept = keepTwoPosts()
+    tabs.startKeptRun(kept.map { it.id }, kept.first().id)
+    setContent { App(onQuit = {}) }
+    waitForIdle()
+
+    assertEquals(kept.first().id, tabs.activeTab.id)
+    onNodeWithText("Back").assertDoesNotExist()
+  }
+
+  @Test
+  fun closingTheEndCardsTabDuringTheRunTakesTheBackArrowAway() = runComposeUiTest {
+    val last = startARunOnTheEndCard(Run.Kept)
+    onNodeWithText("Back").assertExists()
+
+    runOnIdle { tabs.close(last) }
+    waitForIdle()
+
+    onNodeWithText("Back").assertDoesNotExist()
+    assertNotNull(tabs.keptPlace())
   }
 }

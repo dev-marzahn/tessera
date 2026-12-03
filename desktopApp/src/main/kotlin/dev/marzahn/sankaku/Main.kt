@@ -28,6 +28,7 @@ import dev.marzahn.sankaku.shell.GridRefresh
 import dev.marzahn.sankaku.tabs.ClearViewed
 import dev.marzahn.sankaku.tabs.NewTab
 import dev.marzahn.sankaku.tabs.TabsController
+import dev.marzahn.sankaku.tabs.UpNextState
 import dev.marzahn.sankaku.ui.components.Shortcuts
 import dev.marzahn.sankaku.ui.components.isCommand
 import kotlinx.coroutines.channels.Channel
@@ -51,6 +52,7 @@ fun runApp(launch: DesktopLaunch) {
   val refresh = koin.get<GridRefresh>()
   val clearViewed = koin.get<ClearViewed>()
   val newTab = koin.get<NewTab>()
+  val upNext = koin.get<UpNextState>()
   val firstLaunch = koin.get<FirstLaunch>()
   val controlPort = ControlPort.fromProperty()?.also { it.requestLog = koin.get() }
 
@@ -63,10 +65,10 @@ fun runApp(launch: DesktopLaunch) {
         title = "Tessera",
         icon = painterResource("icon.png"),
         state = windowState,
-        onPreviewKeyEvent = { firstLaunch.accepted.value && tabShortcuts(it, tabs, newTab, refresh, clearViewed) },
+        onPreviewKeyEvent = { firstLaunch.accepted.value && tabShortcuts(it, tabs, upNext, newTab, refresh, clearViewed) },
       ) {
         val accepted by firstLaunch.accepted.collectAsState()
-        WindowBackHandler(enabled = accepted, onBack = navigator::goBack)
+        WindowBackHandler(enabled = accepted, goBack = navigator::goBack)
         LaunchedEffect(Unit) {
           delay(300)
           LaunchFocus.yieldFocus()
@@ -96,6 +98,7 @@ private fun recordingWindowCrashes(reports: CrashReports) = WindowExceptionHandl
 private fun tabShortcuts(
   event: KeyEvent,
   tabs: TabsController,
+  upNext: UpNextState,
   newTab: NewTab,
   refresh: GridRefresh,
   clearViewed: ClearViewed,
@@ -103,11 +106,11 @@ private fun tabShortcuts(
   if (event.type != KeyEventType.KeyDown) return false
   val command = event.isCommand
   return when {
-    event.key == Shortcuts.NextTabCommand.key && event.isCtrlPressed -> true.also { tabs.cycle(forward = !event.isShiftPressed) }
+    event.key == Shortcuts.NextTabCommand.key && event.isCtrlPressed -> true.also { upNext.cycle(forward = !event.isShiftPressed) }
     command && event.isShiftPressed && event.key == Shortcuts.ReopenTabCommand.key -> true.also { tabs.reopenClosed() }
     command && event.isShiftPressed && Shortcuts.ClearViewed.matches(event.key) -> true.also { clearViewed() }
     command && event.key == Shortcuts.NewTab.key -> true.also { newTab.open() }
-    command && event.key == Shortcuts.CloseTabCommand.key -> true.also { tabs.close(tabs.active.value) }
+    command && event.key == Shortcuts.CloseTabCommand.key -> true.also { upNext.closeActive() }
     (command && event.key == Shortcuts.Refresh.key) || event.key == Shortcuts.Refresh.alias -> true.also { refresh.request() }
     else -> false
   }

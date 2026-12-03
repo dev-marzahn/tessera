@@ -245,8 +245,7 @@ class SortGoneInTest {
   @Test
   fun goneInDoneWithIsNotOfferedOnTheBar() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
-    blockOffer.pending = tabs.active.value
-    blockOffer.title = "Artist A"
+    blockOffer.show(LeavingBlock.Done(tabs.active.value, "Artist A", seen = 0))
     showBar()
 
     assertFalse(actions().any { it.startsWith(doneWithLabel("Artist A")) }, "${actions()}")

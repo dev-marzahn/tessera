@@ -1,13 +1,22 @@
 package dev.marzahn.sankaku.tabs
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
+import dev.marzahn.sankaku.MessagesEffect
 import dev.marzahn.sankaku.Route
+import dev.marzahn.sankaku.api.dto.UserSummary
+import dev.marzahn.sankaku.auth.AuthState
 import dev.marzahn.sankaku.data.InMemoryTextFile
+import dev.marzahn.sankaku.features.auth.SignInController
 import dev.marzahn.sankaku.queue.SeenStore
+import dev.marzahn.sankaku.shell.rememberSessionExpiry
 import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
+import dev.marzahn.sankaku.ui.UserGestures
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -23,6 +32,12 @@ class LeavingBlockMessagesTest {
   })
   private val messages = Messages()
   private val offer = BlockOffer()
+  private val offerHost = SnackbarHostState()
+  private val messagesHost = SnackbarHostState()
+  private var keysBackToContent = 0
+
+  private val offerShown: String? get() = offerHost.currentSnackbarData?.visuals?.message
+  private val messageShown: String? get() = messagesHost.currentSnackbarData?.visuals?.message
 
   private fun post(id: String) = Route.Post(id, md5 = null, originTags = emptyList(), label = id, rating = "s")
 
@@ -40,8 +55,17 @@ class LeavingBlockMessagesTest {
     seen.record("l2", null)
   }
 
-  private fun androidx.compose.ui.test.ComposeUiTest.leaveLandscape() {
-    setContent { LeavingBlockMessages(offer, tabs, seen, ClearViewed(tabs, seen, ClearedUndoOnTopLine(ClosedTabUndo(tabs), Messages())), messages) }
+  private fun clearViewed() = ClearViewed(tabs, seen, ClearedUndoOnTopLine(ClosedTabUndo(tabs), Messages()))
+
+  private fun ComposeUiTest.showWithMessages() {
+    val auth = MutableStateFlow<AuthState>(AuthState.SignedIn(UserSummary("1", "me")))
+    setContent {
+      MessagesEffect(messagesHost, UserGestures(), rememberSessionExpiry(auth), messages, SignInController(), afterAction = {})
+      LeavingBlockMessages(offer, offerHost, afterAction = { keysBackToContent++ }, tabs, seen, clearViewed(), messages)
+    }
+  }
+
+  private fun ComposeUiTest.leaveLandscape() {
     tabs.activate(id("l2"))
     waitForIdle()
     tabs.activate(id("Cat"))
@@ -49,9 +73,18 @@ class LeavingBlockMessagesTest {
     assertEquals(id("Landscape"), offer.pending)
   }
 
+  private fun ComposeUiTest.leaveLandscapeOnTheClock() {
+    tabs.activate(id("l2"))
+    waitForIdle()
+    mainClock.autoAdvance = false
+    tabs.activate(id("Cat"))
+    advanceFrameByFrame(3 * FRAME)
+    assertEquals(id("Landscape"), offer.pending)
+  }
+
   @Test
   fun clearViewedTakingTheShownPostOutOfItsBlockOffersNothing() = runComposeUiTest {
-    setContent { LeavingBlockMessages(offer, tabs, seen, ClearViewed(tabs, seen, ClearedUndoOnTopLine(ClosedTabUndo(tabs), messages)), messages) }
+    setContent { LeavingBlockMessages(offer, offerHost, afterAction = {}, tabs, seen, ClearViewed(tabs, seen, ClearedUndoOnTopLine(ClosedTabUndo(tabs), messages)), messages) }
     tabs.activate(id("l2"))
     waitForIdle()
 
@@ -69,7 +102,7 @@ class LeavingBlockMessagesTest {
     val shown = mutableListOf<Message>()
     setContent {
       LaunchedEffect(messages) { messages.messages.collect { shown += it } }
-      LeavingBlockMessages(offer, tabs, seen, ClearViewed(tabs, seen, ClearedUndoOnTopLine(ClosedTabUndo(tabs), Messages())), messages)
+      LeavingBlockMessages(offer, offerHost, afterAction = {}, tabs, seen, clearViewed(), messages)
     }
     tabs.activate(id("c1"))
     waitForIdle()
@@ -88,7 +121,7 @@ class LeavingBlockMessagesTest {
     val shown = mutableListOf<Message>()
     setContent {
       LaunchedEffect(messages) { messages.messages.collect { shown += it } }
-      LeavingBlockMessages(offer, tabs, seen, ClearViewed(tabs, seen, ClearedUndoOnTopLine(ClosedTabUndo(tabs), Messages())), messages)
+      LeavingBlockMessages(offer, offerHost, afterAction = {}, tabs, seen, clearViewed(), messages)
     }
     tabs.activate(id("c1"))
     waitForIdle()
@@ -101,15 +134,50 @@ class LeavingBlockMessagesTest {
   }
 
   @Test
-  fun anotherMessageEndsTheOffer() = runComposeUiTest {
-    leaveLandscape()
+  fun anotherMessageShowsAlongsideTheOfferAndTenSecondsLaterBothStillShow() = runComposeUiTest {
+    showWithMessages()
+    leaveLandscapeOnTheClock()
+
     messages.show(Message("Cleared 2", actionLabel = "Undo"))
-    waitForIdle()
+    advanceFrameByFrame(2 * FRAME)
+    assertEquals("Cleared 2", messageShown)
+    advanceFrameByFrame(10_000)
+
+    assertEquals(id("Landscape"), offer.pending)
+    assertEquals("Done with Landscape? · 2 seen", offerShown)
+  }
+
+  @Test
+  fun theOfferEndsFifteenSecondsAfterItShows() = runComposeUiTest {
+    showWithMessages()
+    leaveLandscapeOnTheClock()
+    advanceFrameByFrame(2 * FRAME)
+    assertEquals("Done with Landscape? · 2 seen", offerShown)
+
+    advanceFrameByFrame(OFFER_MILLIS - 500)
+    assertEquals(id("Landscape"), offer.pending)
+    advanceFrameByFrame(1_000)
+
     assertNull(offer.pending)
+    assertNull(offerShown)
+  }
+
+  @Test
+  fun leavingTheItemItShowedOnEndsTheOfferAtOnce() = runComposeUiTest {
+    showWithMessages()
+    leaveLandscapeOnTheClock()
+    mainClock.advanceTimeBy(FRAME)
+
+    tabs.activate(id("c1"))
+    mainClock.advanceTimeBy(FRAME)
+
+    assertNull(offer.pending)
+    assertNull(offerShown)
   }
 
   @Test
   fun goingBackIntoTheBlockEndsTheOffer() = runComposeUiTest {
+    showWithMessages()
     leaveLandscape()
     tabs.activate(id("Landscape"))
     waitForIdle()
@@ -118,8 +186,23 @@ class LeavingBlockMessagesTest {
 
   @Test
   fun takingTheOfferClosesTheBlock() = runComposeUiTest {
+    showWithMessages()
     leaveLandscape()
     offer.take(tabs, messages)
     assertEquals(listOf("Browse", "Cat", "c1"), tabs.tabs.value.map { it.title })
+  }
+
+  @Test
+  fun theOffersActionClosesTheBlockAndGivesTheKeysBackToTheContent() = runComposeUiTest {
+    showWithMessages()
+    leaveLandscapeOnTheClock()
+    mainClock.advanceTimeBy(FRAME)
+
+    runOnIdle { offerHost.currentSnackbarData?.performAction() }
+    mainClock.advanceTimeBy(FRAME)
+
+    assertNull(offer.pending)
+    assertEquals(listOf("Browse", "Cat", "c1"), tabs.tabs.value.map { it.title })
+    assertEquals(1, keysBackToContent)
   }
 }

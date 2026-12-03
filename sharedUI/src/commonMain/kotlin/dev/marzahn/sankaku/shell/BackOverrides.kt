@@ -30,6 +30,12 @@ class BackOverrides {
     return true
   }
 
+  fun offersBack(canGoBack: Boolean): Boolean = canGoBack || active
+
+  fun backOr(goBack: () -> Unit) {
+    if (!back()) goBack()
+  }
+
   internal fun add(entry: Entry) {
     stack.add(entry)
   }

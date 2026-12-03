@@ -120,6 +120,7 @@ import dev.marzahn.sankaku.features.tag.TagPages
 import dev.marzahn.sankaku.features.tag.rememberTagPageShown
 import dev.marzahn.sankaku.features.tag.underTagPage
 import dev.marzahn.sankaku.net.ConnectivityState
+import dev.marzahn.sankaku.shell.BackOverride
 import dev.marzahn.sankaku.shell.BackOverrides
 import dev.marzahn.sankaku.shell.RetryOnWindowFocus
 import dev.marzahn.sankaku.shell.LocalOpenSearch
@@ -143,10 +144,12 @@ import dev.marzahn.sankaku.tabs.BlockFindsCard
 import dev.marzahn.sankaku.tabs.SortDeckPage
 import dev.marzahn.sankaku.tabs.QueueFeeds
 import dev.marzahn.sankaku.tabs.QueueStart
-import dev.marzahn.sankaku.tabs.backsLikeALonePost
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.marzahn.sankaku.tabs.QueueSwipeHost
+import dev.marzahn.sankaku.tabs.UpNextCardView
+import dev.marzahn.sankaku.tabs.EndLeftoverSources
+import dev.marzahn.sankaku.tabs.endLeftoverSourcesOrNull
 import dev.marzahn.sankaku.tabs.UpNextState
 import dev.marzahn.sankaku.tabs.shownSearch
 import dev.marzahn.sankaku.tabs.TabEntry
@@ -293,7 +296,7 @@ private fun Shell(
   val gestures = koinInject<UserGestures>()
   val blockOffer = koinInject<BlockOffer>()
   val messages = koinInject<Messages>()
-  if (!platformIsTouch) LeavingBlockMessages(blockOffer)
+  val blockOfferSnackbar = remember { SnackbarHostState() }
   val settingsOpen by settings.isOpen.collectAsStateWithLifecycle()
   val settingsPageOpen = platformIsTouch && settingsOpen
   val sidebarNavigator = remember(navigator, settings, start) { SidebarNavigator(navigator, settings, start::closePage) }
@@ -322,12 +325,15 @@ private fun Shell(
   val shownRoute = if (platformIsTouch) shownSearch(upNextCard, active.top) else active.top
   val rootFocus = remember { FocusRequester() }
   val keyFocus = remember { KeyFocus() }
-  MessagesEffect(snackbar, gestures, sessionExpiry) {
-    if (!platformIsTouch) {
+  val signIn = koinInject<SignInController>()
+  val keysBackToContent = {
+    if (!platformIsTouch && !signIn.isOpen.value) {
       rootFocus.requestFocus()
       keyFocus.returnToContent()
     }
   }
+  MessagesEffect(snackbar, gestures, sessionExpiry, afterAction = keysBackToContent)
+  if (!platformIsTouch) LeavingBlockMessages(blockOffer, blockOfferSnackbar, afterAction = keysBackToContent)
   var searchWasOpen by remember { mutableStateOf(false) }
   LaunchedEffect(searchOpen) {
     if (!searchOpen && searchWasOpen) {
@@ -417,7 +423,14 @@ private fun Shell(
   }
 
   Scaffold(
-    snackbarHost = { if (!platformIsTouch) AppSnackbarHost(snackbar, swipeable = false) },
+    snackbarHost = {
+      if (!platformIsTouch) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          AppSnackbarHost(blockOfferSnackbar, swipeable = false)
+          AppSnackbarHost(snackbar, swipeable = false)
+        }
+      }
+    },
     modifier = (if (settingsPageOpen || readerOpen) Modifier.clearAndSetSemantics {} else Modifier).underTagPage(tagPageShown, tagPages)
       .observeGestures(gestures),
   ) { padding ->
@@ -435,7 +448,7 @@ private fun Shell(
             PostHandoffHost(active, tabList, postHandoff) { item -> ActiveTab(item, tabs, navigator, tabStates) }
           })
         } else {
-          ActiveTab(active, tabs, navigator, tabStates)
+          EndCardOr(upNext, openQueueList) { ActiveTab(active, tabs, navigator, tabStates) }
         }
       }
     }
@@ -444,7 +457,7 @@ private fun Shell(
       Modifier
         .fillMaxSize()
         .then(if (tabBarShown && onGrid && !undoPending) Modifier.nestedScroll(hideTabBar.connection) else Modifier)
-        .platformBackKeys { if (!overrides.back()) navigator.goBack() }
+        .platformBackKeys { overrides.backOr(navigator::goBack) }
         .onKeyEvent { event ->
           if (event.key != Shortcuts.CloseTab.key || event.type == KeyEventType.KeyUp) closeHeld = false
           if (event.key == Shortcuts.TabSwitcher.key && event.type == KeyEventType.KeyUp) switcherKeyHeld = false
@@ -461,10 +474,10 @@ private fun Shell(
                 switcherKeyHeld = true
                 switcherOpen = true
               }
-            event.tabStep != null && !searchOpen -> true.also { tabs.cycle(forward = event.tabStep == true) }
+            event.tabStep != null && !searchOpen -> true.also { upNext.cycle(forward = event.tabStep == true) }
             event.key == Shortcuts.CloseTab.key && !searchOpen && event.isPlain ->
               true.also {
-                if (!closeHeld) tabs.close(tabs.active.value)
+                if (!closeHeld) upNext.closeActive()
                 closeHeld = true
               }
             event.key == Shortcuts.CloseBlock.key && event.isShiftPressed && !event.isCommand && !event.isAltPressed &&
@@ -495,7 +508,7 @@ private fun Shell(
             ) {
               TopBar(
                 current = shownRoute,
-                canGoBack = active.backStack.size > 1 || (active.backsLikeALonePost && tabList.indexOf(active) > 0),
+                canGoBack = tabs.backStep() != null,
                 menuOpen = sidebarOpen,
                 menuBadge = menuBadge,
                 onMenu = toggleSidebar,
@@ -703,6 +716,26 @@ internal fun TabContent(shown: Boolean, open: List<TabState>, content: @Composab
   if (shown) content(tabStates)
 }
 
+@Composable
+internal fun EndCardOr(
+  upNext: UpNextState,
+  openQueueList: () -> Unit,
+  overrides: BackOverrides = koinInject(),
+  leftovers: EndLeftoverSources? = endLeftoverSourcesOrNull(),
+  tab: @Composable () -> Unit,
+) {
+  if (upNext.card == null) {
+    val active by upNext.tabs.active.collectAsStateWithLifecycle()
+    val open by upNext.tabs.tabs.collectAsStateWithLifecycle()
+    BackOverride(enabled = upNext.tabs.runEndCardBehind(active, open) != null, onBack = upNext::backToRunOrigin, overrides = overrides)
+    return tab()
+  }
+  BackOverride(enabled = true, onBack = upNext::leaveCard, overrides = overrides)
+  CompositionLocalProvider(LocalOpenTabList provides openQueueList) {
+    UpNextCardView(state = upNext, leftovers = leftovers, hasSortDeck = false)
+  }
+}
+
 @OptIn(KoinExperimentalAPI::class)
 @Composable
 internal fun ActiveTab(
@@ -792,7 +825,7 @@ internal fun MessagesEffect(
         ends?.cancel()
         if (result == SnackbarResult.ActionPerformed) {
           message.onAction()
-          if (!signIn.isOpen.value) afterAction()
+          afterAction()
         }
       }
     }

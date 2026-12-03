@@ -370,6 +370,11 @@ class SortDeck(
     settle()
   }
 
+  fun endAtStart() {
+    clear()
+    sortUnderFinds = null
+  }
+
   fun end() {
     val finds = findsRun != null
     val back = startedFrom

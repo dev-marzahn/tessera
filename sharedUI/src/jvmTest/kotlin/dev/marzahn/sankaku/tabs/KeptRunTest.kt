@@ -80,6 +80,90 @@ class KeptRunTest {
   }
 
   @Test
+  fun movingOnPastAFindOpenedFromAKeptPostGoesOnThroughTheRun() {
+    val (p3, _, _) = run()
+    navigator.goTo(Route.Grid(listOf("tag_t")))
+    assertNull(tabs.keptPlace())
+
+    assertTrue(tabs.next())
+    assertSame(p3, tabs.activeTab)
+    assertEquals(1 to 3, tabs.keptPlace())
+    assertTrue(tabs.next())
+    assertEquals("p1", shown())
+  }
+
+  @Test
+  fun movingBackFromARecommendedPostOpenedFromAKeptPostGoesOnThroughTheRun() {
+    val (p3, _, _) = run()
+    navigator.goTo(keptPost("r"))
+    assertEquals("r", shown())
+
+    assertTrue(tabs.previous())
+    assertSame(p3, tabs.activeTab)
+    assertEquals(1 to 3, tabs.keptPlace())
+    assertTrue(tabs.next())
+    assertEquals("p1", shown())
+  }
+
+  @Test
+  fun movingOnFromAFindOntoTheRunRecordsNoStep() {
+    val (p3, _, _) = run()
+    navigator.goTo(Route.Grid(listOf("tag_t")))
+
+    assertTrue(tabs.next())
+
+    assertSame(p3, tabs.activeTab)
+    assertEquals(1 to 3, tabs.keptPlace())
+    assertNull(tabs.jumpedFrom(p3))
+  }
+
+  @Test
+  fun backFromAPostOntoTheRunRecordsNoStep() {
+    val (p3, _, _) = run()
+    navigator.goTo(keptPost("r"))
+    tabs.touchActive()
+
+    assertTrue(tabs.backToPrevious())
+
+    assertSame(p3, tabs.activeTab)
+    assertEquals(1 to 3, tabs.keptPlace())
+    assertNull(tabs.jumpedFrom(p3))
+  }
+
+  @Test
+  fun closingAFindBlockOpenedFromAKeptPostLandsBackOnThePost() {
+    val (p3, _, _) = run()
+    navigator.goTo(Route.Grid(listOf("tag_t")))
+    val find = tabs.activeTab
+    tabs.keep("x")
+    val block = tabs.tabs.value.filter { it.head == find.head }
+    assertEquals(2, block.size)
+    assertSame(find, tabs.activeTab)
+
+    tabs.closeAll(block.map { it.id })
+
+    assertSame(p3, tabs.activeTab)
+    assertEquals(1 to 3, tabs.keptPlace())
+  }
+
+  @Test
+  fun aRecommendedPostBroughtBackByUndoClosesOnBackAsWhenItWasJustOpened() {
+    val (p3, _, _) = run()
+    navigator.goTo(keptPost("r"))
+    val r = tabs.activeTab
+    tabs.close(r.id)
+    assertSame(p3, tabs.activeTab)
+
+    tabs.reopenClosed()
+    assertEquals("r", shown())
+    assertEquals(TabsController.BackStep.CloseToOpener, tabs.backStep())
+    navigator.goBack()
+
+    assertSame(p3, tabs.activeTab)
+    assertFalse(tabs.tabs.value.any { (it.top as? Route.Post)?.id == "r" })
+  }
+
+  @Test
   fun endingItMovesOnThroughTheQueueAgain() {
     run()
     tabs.endKeptRun()
@@ -122,8 +206,8 @@ class KeptRunTest {
   }
 
   @Test
-  fun backOnAKeptPostGoneThroughGoesToTheQueuePage() {
-    assertEquals(QueueBack.QueuePage, queueBack(cardUp = false, lonePost = true, previous = true, keptRun = true))
+  fun backOnAKeptPostGoneThroughGoesToWhereTheRunStarted() {
+    assertEquals(QueueBack.RunStart, queueBack(cardUp = false, lonePost = true, previous = true, keptRun = true))
     assertEquals(QueueBack.Previous, queueBack(cardUp = true, lonePost = true, previous = true, keptRun = true))
   }
 

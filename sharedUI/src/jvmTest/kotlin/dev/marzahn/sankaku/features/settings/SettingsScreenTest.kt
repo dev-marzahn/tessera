@@ -402,7 +402,7 @@ class SettingsScreenTest {
       dispatcher.addInput(window)
       onDispose { dispatcher.removeInput(window) }
     }
-    WindowBackHandler(enabled = true, onBack = { window.tabCloses++ })
+    WindowBackHandler(enabled = true, goBack = { window.tabCloses++ })
     OpenSheet()
   }
 

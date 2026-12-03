@@ -98,7 +98,7 @@ internal fun EmptySearch(
     tokens = EmptySearchTokens.of(searched, unknown, locked),
     known = known,
     me = me,
-    onRemove = { token -> navigator.goTo(Route.Grid(searched.filterNot { it == token })) },
+    onRemove = { token -> navigator.goToTyped(Route.Grid(searched.filterNot { it == token })) },
     onEdit = LocalOpenSearch.current,
     modifier = modifier,
     title = title,

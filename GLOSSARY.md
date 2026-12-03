@@ -43,7 +43,7 @@ One place in the queue: a source, a kept post or a feed. The tab strip shows que
 _Avoid_: Tab (that's only how a queue item is drawn), window
 
 **Source**:
-A search kept in the queue, gone through in its grid, which keeps its place. An artist is just a tag. A source ends only when the user closes it.
+A search kept in the queue, gone through in its grid, which keeps its place. An artist is just a tag. Its order, rating and Hide my favourites are settings of the one source, which change it in place. A source ends only when the user closes it.
 _Avoid_: Saved search, bookmark, grid tab
 
 **Kept post**:
@@ -55,7 +55,7 @@ A source or a feed together with the kept posts that follow it. When the source 
 _Avoid_: Group, stack
 
 **Lone post**:
-A post shown with no grid behind it, as every post not tapped in a grid is.
+A post shown with no grid behind it, as every post not tapped in a grid is. It is a kept post; opened from a kept post, it joins that post's block, closed or not.
 _Avoid_: Post page
 
 **Seen**:
@@ -71,7 +71,7 @@ On a phone, the "▤ 2 / 9" pill at the bottom of a grid, or over a post's pictu
 _Avoid_: Tab bar, tab pill (the retired ‹ n / N ›)
 
 **Start**:
-A cold launch, or coming back after more than 5 minutes away: what "Start on" acts on. It never ends a session, and it doesn't bring back the queue page's blur, which lasts only until the queue's first use since the app started (#264).
+A cold launch, or coming back after more than 5 minutes away: what "Start on" acts on. It ends whatever was over the queue (the Sort deck, a finds card, the End of the queue card), so the queue page or Browse shows first. Starting on Browse brings the queue's one Browse grid in front, never a second. It never ends a session, and it doesn't bring back the queue page's blur, which lasts only until the queue's first use since the app started (#264).
 _Avoid_: Session, launch (when a return counts too)
 
 **Session**:
@@ -83,7 +83,7 @@ What an earlier version set aside after a source went 3 days untouched (#215), w
 _Avoid_: Archived, expired
 
 **End of the queue**:
-The text-only card past the last queue item, whatever it is (a feed's block too), "You've reached the end", with Back to the start and Browse. It is never the first thing shown at a start.
+The text-only card past the last queue item, whatever it is (a feed's block too), "You've reached the end", with Back to the start and Browse. Moving on past the last item shows it on every platform. On desktop it stands in like a passing tab: one more move on (Shift+D, Ctrl-Tab) wraps to item 1, and a move back shows the last item again. It is not a queue item: it isn't saved or counted. It is never the first thing shown at a start. Back from a run started on it returns to it.
 _Avoid_: Empty state, last page
 
 **Now / later**:

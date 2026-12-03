@@ -20,6 +20,7 @@ internal data class KeptRun(
   val decided: Set<TabId> = emptySet(),
   val dropped: Map<TabId, String?> = emptyMap(),
   val over: Boolean = false,
+  val endCard: TabId? = null,
 ) {
   operator fun contains(id: TabId) = id in ids
 
