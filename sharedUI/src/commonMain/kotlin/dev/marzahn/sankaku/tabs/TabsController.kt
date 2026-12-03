@@ -414,7 +414,7 @@ class TabsController(
 
   private var justOpened by mutableStateOf<TabId?>(null)
 
-  private val laterFrom = mutableMapOf<TabId, TabId>()
+  private val laterOpens = LaterOpens()
 
   fun startKeptRun(ids: List<TabId>, at: TabId, endCard: TabId? = null) {
     if (ids.isEmpty()) return
@@ -602,6 +602,7 @@ class TabsController(
     val activeId = saved?.tabs?.getOrNull(saved.activeIndex)?.id
     _active = MutableStateFlow((tabs.firstOrNull { it.id.value == activeId } ?: tabs[(saved?.activeIndex ?: 0).coerceIn(tabs.indices)]).id)
     saved?.returns.orEmpty().forEach { (head, item) -> returns[TabId(head)] = TabId(item) }
+    laterOpens.rebuild(tabs) { openSource(searchSource(it.search)) }
     saved?.jumps.orEmpty().forEach { jumps += Jump(TabId(it.to), TabId(it.from), it.moved) }
     saved?.faded.orEmpty().sortedBy { it.at }.filter { f -> tabs.none { it.id.value == f.tabs.firstOrNull()?.id } }.forEach(::restoreFaded)
     _closed.value = restoredClosed(saved?.closed.orEmpty())
@@ -630,22 +631,27 @@ class TabsController(
       return source
     }
     val tab = newTab(routes, foundOn = foundOnFor(routes.lastOrNull()))
-    val at = if (background) laterPlace(all, tab.id) else endOfSession(all)
-    insertSource(tab, routes.lastOrNull(), default = at)
+    val taken = closedBlockFor(all, tab)?.also { takeBack(it, by = tab) }
+    order = placedWith(all, tab, taken) { rest -> if (background) placeForLater(rest, taken, tab.id) else taken?.at ?: endOfSession(all) }
     if (!background) show(tab)
     return null
   }
 
-  private fun laterPlace(all: List<TabState>, opened: TabId): Int {
-    val from = activeTab.head
-    laterFrom[opened] = from
-    var at = blockEnd(all, activeIndex(all)) + 1
-    while (at < all.size && openedForLaterFrom(all[at].head, from)) at = blockEnd(all, at) + 1
-    return at
+  private fun takeBack(taken: TakenBack, by: TabState) {
+    taken.posts.forEach {
+      it.block = by.id
+      it.closedSource = null
+    }
+    taken.from?.let { from -> _closed.value.forEach { it.adopt(from, by.id) } }
   }
 
-  private fun openedForLaterFrom(head: TabId, from: TabId): Boolean =
-    generateSequence(laterFrom[head]) { laterFrom[it] }.any { it == from }
+  private fun placeForLater(rest: List<TabState>, taken: TakenBack?, opened: TabId): Int =
+    taken?.takeIf { it.holds(_active.value) }?.at ?: laterPlace(rest, opened)
+
+  private fun laterPlace(all: List<TabState>, opened: TabId): Int {
+    laterOpens.opened(opened, activeTab.head)
+    return laterOpens.runEnd(all, activeIndex(all)) + 1
+  }
 
   private fun foundOnFor(route: Route?, typed: Boolean = false): FoundOn? {
     if (typed || sourceKeyOf(route) == null) return null
@@ -696,8 +702,13 @@ class TabsController(
     return moveBlock(all, index) { rest -> rest.indexOfFirst { it.id == next }.takeIf { it >= 0 }?.let { blockStart(rest, it) } }
   }
 
-  private fun moveBlock(all: List<TabState>, index: Int, to: (rest: List<TabState>) -> Int?): Boolean {
-    val block = blockStart(all, index)..blockEnd(all, index)
+  private fun moveBlock(
+    all: List<TabState>,
+    index: Int,
+    through: Int = blockEnd(all, index),
+    to: (rest: List<TabState>) -> Int?,
+  ): Boolean {
+    val block = blockStart(all, index)..through
     val rest = all.subList(0, block.first) + all.subList(block.last + 1, all.size)
     val at = to(rest) ?: return false
     order = rest.toMutableList().apply { addAll(at, all.slice(block)) }
@@ -709,41 +720,7 @@ class TabsController(
     return if (last < 0) all.size else blockEnd(all, last) + 1
   }
 
-  private fun closedBlockFor(route: Route?): List<TabState> {
-    if (route == null || sourceSearch(route) == null) return emptyList()
-    val all = _tabs.value
-    val first = all.indexOfFirst { tab -> tab.closedSource?.let { takesBack(route, it) } == true }
-    return if (first < 0) emptyList() else all.subList(first, blockEnd(all, first) + 1).toList()
-  }
-
-  private fun takesBack(route: Route, search: List<String>): Boolean {
-    val closed = searchSource(search)
-    val kind = queueKind(route)
-    if (kind != queueKind(closed)) return false
-    return when (kind) {
-      QueueKind.Source -> sourceKeyOf(route)?.let { it == sourceKeyOf(closed) } == true
-      QueueKind.Feed -> QueueKind.feedOf((route as Route.Grid).tags) == QueueKind.feedOf(search)
-      else -> false
-    }
-  }
-
-  internal fun closedBlock(tags: List<String>): List<TabState> = closedBlockFor(Route.Grid(tags))
-
-  private fun insertSource(tab: TabState, route: Route?, default: Int) {
-    val back = closedBlockFor(route)
-    val at = back.firstOrNull()?.let { first -> _tabs.value.indexOf(first) } ?: default
-    takeBack(tab, back)
-    insert(at, tab)
-  }
-
-  private fun takeBack(tab: TabState, back: List<TabState>) {
-    val from = back.firstOrNull()?.block ?: return
-    back.forEach {
-      it.block = tab.id
-      it.closedSource = null
-    }
-    _closed.value.forEach { it.adopt(from, tab.id) }
-  }
+  internal fun closedBlock(tags: List<String>): List<TabState> = closedBlockIn(_tabs.value, Route.Grid(tags))
 
   fun sourceFor(key: SourceKey): TabState? = _tabs.value.firstOrNull { it.sourceKey == key }
 
@@ -760,11 +737,10 @@ class TabsController(
     leaving.forEach { leaveKeptPosts(it, rest) }
     feeds.forEach { feed -> rest.firstOrNull { it.feed == feed }?.backStack?.let { while (it.size > 1) it.removeAt(0) } }
     val added = FeedItems.added(feeds, rest.mapNotNull { it.feed }).map { newTab(listOf(Route.Grid(listOf(it.tag)))) }
-    val back = added.associateWith { closedBlockFor(it.top) }
-    back.forEach { (feed, posts) -> takeBack(feed, posts) }
-    val moving = back.values.flatten().toSet()
-    order = (rest.filter { it !in moving } + added.flatMap { listOf(it) + back.getValue(it) })
-      .ifEmpty { listOf(newTab(listOf(Route.Grid(emptyList())))) }
+    order = added.fold(rest) { strip, feed ->
+      placedWith(strip, feed, closedBlockFor(strip, feed)?.also { takeBack(it, by = feed) }) { kept -> kept.size }
+    }.ifEmpty { listOf(newTab(listOf(Route.Grid(emptyList())))) }
+    forgetLaterOpensGoneForGood()
     if (_active.value in ids) {
       val index = all.indexOfFirst { it.id == _active.value }
       show(all.take(index).lastOrNull { it.id !in ids } ?: _tabs.value.first())
@@ -818,7 +794,7 @@ class TabsController(
     val all = _tabs.value
     val index = all.indexOfFirst { it.id == id }
     if (index < 0) return
-    moveBlock(all, index) { 0 }
+    moveBlock(all, index, through = laterOpens.runEnd(all, index)) { 0 }
     jump(all[index])
   }
 
@@ -940,7 +916,8 @@ class TabsController(
 
   fun neighbour(forward: Boolean): TabState? {
     val all = _tabs.value
-    return landing(all, activeIndex(all), forward, wrap = false)
+    val index = activeIndex(all)
+    return landing(all, index, forward, wrap = false, wayOutAt(all, index, forward))
   }
 
   fun previous(): Boolean = step(forward = false, wrap = false)
@@ -959,9 +936,13 @@ class TabsController(
       refines = if (fromItem && route is Route.Grid) (from.top as? Route.Grid)?.tags?.takeIf { changes(it, route.tags) } else null,
       foundOn = if (fromItem) foundOnFor(route, typed) else null,
     )
-    insertSource(tab, route, default = blockStart(all, index))
+    val taken = closedBlockFor(all, tab)
+    val wayBack = taken?.from?.let { returnFor(all, it) } ?: from
+    taken?.from?.let(returns::remove)
+    taken?.let { takeBack(it, by = tab) }
+    order = placedWith(all, tab, taken) { taken?.at ?: blockStart(all, index) }
     show(tab, if (fromItem) Arrival.Opened else Arrival.GoTo)
-    returns[tab.id] = from.id
+    returns[tab.id] = wayBack.id
   }
 
   private fun changes(parent: List<String>, tags: List<String>): Boolean {
@@ -975,7 +956,7 @@ class TabsController(
     when {
       source == tab -> if (tab.top != route) tab.backStack.add(route)
       source != null -> goToSource(source)
-      tab.top?.isLone == true || tab.top?.isBooks == true || tab.topIsTouchedGrid || isFeedItem(tab) || closedBlockFor(route).isNotEmpty() -> openInFront(route, fromItem = true, typed = typed)
+      tab.top?.isLone == true || tab.top?.isBooks == true || tab.topIsTouchedGrid || isFeedItem(tab) || closedBlockIn(_tabs.value, route).isNotEmpty() -> openInFront(route, fromItem = true, typed = typed)
       else -> {
         val was = tab.countedKey
         tab.backStack.add(route)
@@ -990,7 +971,8 @@ class TabsController(
   private fun step(forward: Boolean, wrap: Boolean, back: Boolean, moves: Boolean): Boolean {
     val all = _tabs.value
     val index = activeIndex(all)
-    val landing = landing(all, index, forward, wrap) ?: return false
+    val wayOut = wayOutAt(all, index, forward)
+    val landing = landing(all, index, forward, wrap, wayOut) ?: return false
     if (forward) all.getOrNull(index)?.let(::movedOnFrom)
     if (all.getOrNull(index)?.id?.let(::inKeptRun) == true) {
       all.getOrNull(index)?.let { from -> jumps.removeAll { it.to == from.id } }
@@ -999,7 +981,7 @@ class TabsController(
       return true
     }
     leaveKeptRunUnless(null)
-    val left = all.getOrNull(index)?.takeIf { forward && index == blockEnd(all, index) && returnFor(all, it.head)?.id == landing.id }
+    val left = all.getOrNull(index)?.takeIf { wayOut?.id == landing.id }
     val from = all.getOrNull(index)
     show(landing)
     if (back) {
@@ -1017,32 +999,21 @@ class TabsController(
 
   val wayBacks: SharedFlow<String> = _wayBacks.asSharedFlow()
 
-  private fun landing(all: List<TabState>, index: Int, forward: Boolean, wrap: Boolean): TabState? {
+  private fun landing(all: List<TabState>, index: Int, forward: Boolean, wrap: Boolean, wayOut: TabState?): TabState? {
     all.getOrNull(index)?.let { shown -> if (inKeptRun(shown.id)) return keptNeighbour(all, shown.id, forward) }
-    if (forward && index == blockEnd(all, index)) returnFor(all, all[index].head)?.let { return it }
+    wayOut?.let { return it }
     val next = index + if (forward) 1 else -1
     if (!wrap && next !in all.indices) return null
     return all[next.mod(all.size)]
   }
 
+  private fun wayOutAt(all: List<TabState>, index: Int, forward: Boolean): TabState? =
+    if (forward && index in all.indices && index == blockEnd(all, index)) laterOpens.wayOut(all, index) { returnFor(all, it) } else null
+
   private fun returnFor(all: List<TabState>, head: TabId): TabState? =
     returns[head]?.let { id -> all.firstOrNull { it.id == id } }?.takeIf { it.head != head }
 
   private fun activeIndex(all: List<TabState>) = all.indexOfFirst { it.id == _active.value }
-
-  private fun blockStart(all: List<TabState>, index: Int): Int {
-    val head = all[index].head
-    var start = index
-    while (start > 0 && all[start].block == head && all[start - 1].head == head) start--
-    return start
-  }
-
-  private fun blockEnd(all: List<TabState>, index: Int): Int {
-    val head = all[index].head
-    var end = index
-    while (end < all.lastIndex && all[end + 1].block == head) end++
-    return end
-  }
 
   private fun insert(at: Int, tab: TabState) {
     order = _tabs.value.toMutableList().apply { add(at.coerceIn(0, size), tab) }
@@ -1085,6 +1056,17 @@ class TabsController(
 
   fun forgetClosed() {
     _closed.value = emptyList()
+    forgetLaterOpensGoneForGood()
+  }
+
+  private fun rememberClosed(closedTab: ClosedTab) {
+    _closed.value = (_closed.value + closedTab).takeLast(REOPENABLE)
+    forgetLaterOpensGoneForGood()
+  }
+
+  private fun forgetLaterOpensGoneForGood() {
+    val reopenable = _closed.value.flatMap { closed -> closed.members.flatMap { listOfNotNull(it.id, it.block) } }
+    laterOpens.forgetAllBut(_tabs.value.mapTo(HashSet()) { it.head } + reopenable)
   }
 
   fun close(id: TabId, toPrevious: Boolean = false): ClosedTab? = closeLandingOn(id, toPrevious, landOn = null)
@@ -1101,7 +1083,7 @@ class TabsController(
       keptNeighbour(rest, id, forward = !toPrevious) ?: keptNeighbour(rest, id, forward = toPrevious)
         ?: rest[(if (toPrevious) index - 1 else index).coerceIn(0, rest.lastIndex)].also { keptRun = keptRun?.copy(over = true) }
     } else {
-      val back = if (!toPrevious && index == blockEnd(all, index)) returnFor(rest, all[index].head) else null
+      val back = if (!toPrevious && index == blockEnd(all, index)) laterOpens.wayOut(all, index) { returnFor(rest, it) } else null
       rest.firstOrNull { it.id == landOn } ?: back ?: rest[(if (toPrevious) index - 1 else index).coerceIn(0, rest.lastIndex)]
     }
     val wayBack = landing?.id?.takeIf { it == returns[all[index].head] }
@@ -1109,7 +1091,7 @@ class TabsController(
       listOf(member(all[index], index).copy(wayBack = wayBack)), activeMember = 0.takeIf { _active.value == id },
       keptStay = leaveKeptPosts(all[index], all), tagNames = tagNames, closedAt = clock.now(),
     )
-    _closed.value = (_closed.value + closedTab).takeLast(REOPENABLE)
+    rememberClosed(closedTab)
     val handedOver = if (landing != null && landOn == null && !inKeptRun(id)) newestJump(all[index])?.first else null
     all[index].clear()
     if (rest.isEmpty()) {
@@ -1180,7 +1162,7 @@ class TabsController(
         tab.backStack.add(route)
       }
       source != null -> goToSource(source)
-      tab.top?.isBooks == true && keptPostsOf(tab) == 0 && closedBlockFor(route).isEmpty() -> tab.backStack.add(route)
+      tab.top?.isBooks == true && keptPostsOf(tab) == 0 && closedBlockIn(_tabs.value, route).isEmpty() -> tab.backStack.add(route)
       else -> openInFront(route, fromItem = true, typed = typed)
     }
     touch(_active.value)
@@ -1236,6 +1218,7 @@ class TabsController(
     val remembered = returns.entries.associate { (head, tab) -> (renamed[head] ?: head) to (renamed[tab] ?: tab) }
     returns.clear()
     returns.putAll(remembered)
+    laterOpens.renamed(renamed)
     jumps.replaceAll { it.copy(to = renamed[it.to] ?: it.to, from = renamed[it.from] ?: it.from) }
     val back = renamed.values.toSet()
     val laterBack = strip.filter { it.id in back && it.later }.mapTo(mutableSetOf()) { it.id }
@@ -1333,7 +1316,7 @@ class TabsController(
       tagNames = tagNames,
       closedAt = clock.now(),
     )
-    _closed.value = (_closed.value + batch).takeLast(REOPENABLE)
+    rememberClosed(batch)
     indices.forEach { dropped(all[it]) }
     indices.forEach { all[it].clear() }
     val rest = all.filter { it.id !in wanted }
@@ -1386,7 +1369,7 @@ class TabsController(
       closedAt = clock.now(),
     )
     val inRun = shown != null && inKeptRun(shown.id)
-    _closed.value = (_closed.value + batch).takeLast(REOPENABLE)
+    rememberClosed(batch)
     all.filter { it.id in wanted }.forEach { it.clear() }
     sessions.startNew()
     droppedFrom.clear()
@@ -1408,7 +1391,10 @@ class TabsController(
       (keptNeighbour(rest, shown.id, forward = true) ?: keptNeighbour(rest, shown.id, forward = false))?.let { return it }
     }
     val next = after(all, index, gone)
-    if (next?.head != shown.head) returnFor(rest, shown.head)?.let { return it }
+    if (next?.head != shown.head) {
+      val standing = all.filter { it.id !in gone || it === shown }
+      laterOpens.wayOut(standing, standing.indexOf(shown)) { returnFor(rest, it) }?.let { return it }
+    }
     return next ?: before(all, index, gone)
   }
 
@@ -1435,7 +1421,7 @@ class TabsController(
       head.routes, place = head.place, gridTouched = head.gridTouched == true, mosaic = QueueMosaic.restored(head.mosaic, head.posts),
       preview = head.preview,
     )
-    val back = closedBlockFor(source.top)
+    val back = closedBlockIn(_tabs.value, source.top)
     back.forEach {
       it.block = source.id
       it.closedSource = null
