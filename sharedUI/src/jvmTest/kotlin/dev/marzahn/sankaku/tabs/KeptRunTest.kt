@@ -122,8 +122,8 @@ class KeptRunTest {
   }
 
   @Test
-  fun backOnAKeptPostGoneThroughGoesToTheQueuePage() {
-    assertEquals(QueueBack.QueuePage, queueBack(cardUp = false, lonePost = true, previous = true, keptRun = true))
+  fun backOnAKeptPostGoneThroughGoesToWhereTheRunStarted() {
+    assertEquals(QueueBack.RunStart, queueBack(cardUp = false, lonePost = true, previous = true, keptRun = true))
     assertEquals(QueueBack.Previous, queueBack(cardUp = true, lonePost = true, previous = true, keptRun = true))
   }
 

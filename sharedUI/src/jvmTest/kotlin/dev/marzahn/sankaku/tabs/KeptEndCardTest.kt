@@ -26,6 +26,7 @@ import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -84,6 +85,20 @@ class KeptEndCardTest {
     waitForIdle()
 
     assertEquals(emptyList(), tabs.tabs.value.filter { it.kind.isKept })
+  }
+
+  @Test
+  fun backFromALaterRunStartedHereOpensTheQueuePage() = runComposeUiTest {
+    swipeThroughTheKeptPosts()
+    showCard()
+
+    onNodeWithText("Go through later · 4").performClick()
+    waitForIdle()
+    assertEquals(KeptRunKind.Later, tabs.keptRunKind())
+
+    assertEquals(RunOrigin.QueuePage, upNext.backToRunOrigin())
+    assertNull(upNext.card)
+    assertNull(tabs.keptPlace())
   }
 
   @Test

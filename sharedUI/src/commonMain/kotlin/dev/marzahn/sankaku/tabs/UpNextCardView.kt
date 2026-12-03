@@ -354,10 +354,10 @@ private class LeftoverRow(val icon: ImageVector, val title: String, val detail: 
 private fun leftoverRows(waiting: EndLeftovers, state: UpNextState): List<LeftoverRow> = buildList {
   val start = waiting.keptStart
   if (waiting.keptUnseen > 0 && start != null) {
-    add(LeftoverRow(bookmark, keptNotSeen(waiting.keptUnseen), waiting.keptWhere) { state.goThroughKept(waiting.kept, start) })
+    add(LeftoverRow(bookmark, keptNotSeen(waiting.keptUnseen), waiting.keptWhere) { state.goThroughKeptFromEndCard(waiting.kept, start) })
   }
   if (waiting.later.isNotEmpty()) {
-    add(LeftoverRow(replay, "${grouped(waiting.later.size)} for later", waiting.laterWhere) { state.goThroughLater(waiting.later.map { it.id }) })
+    add(LeftoverRow(replay, "${grouped(waiting.later.size)} for later", waiting.laterWhere) { state.goThroughLaterFromEndCard(waiting.later.map { it.id }) })
   }
   if (waiting.newSources > 0) {
     val found = waiting.foundToday.takeIf { it > 0 }?.let { "found today: ${grouped(it)}" }

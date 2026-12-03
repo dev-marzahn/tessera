@@ -143,7 +143,7 @@ data class SwipeWays(val back: Boolean, val forward: Boolean) {
 internal fun swipeWays(cardUp: Boolean, previous: Boolean, ahead: Ahead): SwipeWays =
   if (cardUp) SwipeWays(back = true, forward = false) else SwipeWays(back = previous, forward = ahead != Ahead.Nothing)
 
-internal enum class QueueBack { Previous, Close, Return, QueuePage, Tab, Deck }
+internal enum class QueueBack { Previous, Close, Return, RunStart, Tab, Deck }
 
 internal fun queueBack(
   cardUp: Boolean,
@@ -157,7 +157,7 @@ internal fun queueBack(
 ): QueueBack = when {
   cardUp -> QueueBack.Previous
   sorting -> QueueBack.Deck
-  keptRun -> QueueBack.QueuePage
+  keptRun -> QueueBack.RunStart
   jumped -> QueueBack.Return
   opened -> QueueBack.Close
   lonePost && previous -> QueueBack.Previous
@@ -509,10 +509,7 @@ fun QueueSwipeHost(
       when {
         backMove != null -> state.back(active.id, backMove)
         back == QueueBack.Deck -> upNext.backToSort()
-        else -> {
-          if (inKeptRun) tabs.endKeptRun()
-          openQueuePage()
-        }
+        else -> if (upNext.backToRunOrigin() == RunOrigin.QueuePage) openQueuePage()
       }
     },
   )

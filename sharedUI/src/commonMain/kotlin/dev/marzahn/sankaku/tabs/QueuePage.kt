@@ -216,8 +216,7 @@ fun QueuePage(
   val keptPosts = remember(tabs, gOnly, known) { keptListed(tabs, gOnly, post) }
   val unseenKept = keptPosts.count { waitsUnseen(it, seenSince) }
   val goThroughKept = { at: TabState? ->
-    val start = at ?: keptRunStart(keptPosts, seenSince)
-    controller.startKeptRun(keptPosts.map { it.id }, start.id)
+    controller.goThroughKept(keptPosts, at, seenSince)
     dismiss()
   }
   val later = laterPosts(tabs, gOnly, post)
@@ -505,6 +504,11 @@ private val TabIdSetSaver = Saver<Set<TabId>, ArrayList<String>>(
 )
 
 internal fun QueueRow.isTab(id: TabId) = (this is QueueRow.Item && tab.id == id) || (this is QueueRow.ClosedBlock && head == id)
+
+internal fun TabsController.goThroughKept(posts: List<TabState>, at: TabState?, seen: (TabState) -> Boolean) {
+  if (posts.isEmpty()) return
+  startKeptRun(posts.map { it.id }, (at ?: keptRunStart(posts, seen)).id)
+}
 
 private class BulkClose(val label: String, val ids: List<TabId>)
 

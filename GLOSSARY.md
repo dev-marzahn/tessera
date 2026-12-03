@@ -71,7 +71,7 @@ On a phone, the "▤ 2 / 9" pill at the bottom of a grid, or over a post's pictu
 _Avoid_: Tab bar, tab pill (the retired ‹ n / N ›)
 
 **Start**:
-A cold launch, or coming back after more than 5 minutes away: what "Start on" acts on. It never ends a session, and it doesn't bring back the queue page's blur, which lasts only until the queue's first use since the app started (#264).
+A cold launch, or coming back after more than 5 minutes away: what "Start on" acts on. It ends whatever was over the queue (the Sort deck, a finds card, the End of the queue card), so the queue page or Browse shows first. It never ends a session, and it doesn't bring back the queue page's blur, which lasts only until the queue's first use since the app started (#264).
 _Avoid_: Session, launch (when a return counts too)
 
 **Session**:
@@ -83,7 +83,7 @@ What an earlier version set aside after a source went 3 days untouched (#215), w
 _Avoid_: Archived, expired
 
 **End of the queue**:
-The text-only card past the last queue item, whatever it is (a feed's block too), "You've reached the end", with Back to the start and Browse. It is never the first thing shown at a start.
+The text-only card past the last queue item, whatever it is (a feed's block too), "You've reached the end", with Back to the start and Browse. It is never the first thing shown at a start. Back from a run started on it returns to it.
 _Avoid_: Empty state, last page
 
 **Now / later**:

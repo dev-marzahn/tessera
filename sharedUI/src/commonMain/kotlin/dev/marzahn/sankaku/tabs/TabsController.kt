@@ -416,22 +416,24 @@ class TabsController(
 
   private val laterFrom = mutableMapOf<TabId, TabId>()
 
-  fun startKeptRun(ids: List<TabId>, at: TabId) {
+  fun startKeptRun(ids: List<TabId>, at: TabId, endCard: TabId? = null) {
     if (ids.isEmpty()) return
     val later = _tabs.value.filter { it.id in ids && it.later }.mapTo(mutableSetOf()) { it.id }
-    keptRun = KeptRun(KeptRunKind.Kept, ids, decided = later)
+    keptRun = KeptRun(KeptRunKind.Kept, ids, decided = later, endCard = endCard)
     activate(at)
   }
 
-  fun startLaterRun(ids: List<TabId>, at: TabId? = null) {
+  fun startLaterRun(ids: List<TabId>, at: TabId? = null, endCard: TabId? = null) {
     val first = at?.takeIf { it in ids } ?: ids.firstOrNull() ?: return
-    keptRun = KeptRun(KeptRunKind.Later, ids)
+    keptRun = KeptRun(KeptRunKind.Later, ids, endCard = endCard)
     activate(first)
   }
 
   fun endKeptRun() {
     keptRun = null
   }
+
+  fun runEndCard(): TabId? = keptRun?.endCard?.takeIf { over -> _tabs.value.any { it.id == over } }
 
   fun keptRunKind(): KeptRunKind? = keptRun?.takeIf { it.over || _active.value in it }?.kind
 
