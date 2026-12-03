@@ -293,7 +293,7 @@ private fun Shell(
   val gestures = koinInject<UserGestures>()
   val blockOffer = koinInject<BlockOffer>()
   val messages = koinInject<Messages>()
-  if (!platformIsTouch) LeavingBlockMessages(blockOffer)
+  val blockOfferSnackbar = remember { SnackbarHostState() }
   val settingsOpen by settings.isOpen.collectAsStateWithLifecycle()
   val settingsPageOpen = platformIsTouch && settingsOpen
   val sidebarNavigator = remember(navigator, settings, start) { SidebarNavigator(navigator, settings, start::closePage) }
@@ -322,12 +322,15 @@ private fun Shell(
   val shownRoute = if (platformIsTouch) shownSearch(upNextCard, active.top) else active.top
   val rootFocus = remember { FocusRequester() }
   val keyFocus = remember { KeyFocus() }
-  MessagesEffect(snackbar, gestures, sessionExpiry) {
-    if (!platformIsTouch) {
+  val signIn = koinInject<SignInController>()
+  val keysBackToContent = {
+    if (!platformIsTouch && !signIn.isOpen.value) {
       rootFocus.requestFocus()
       keyFocus.returnToContent()
     }
   }
+  MessagesEffect(snackbar, gestures, sessionExpiry, afterAction = keysBackToContent)
+  if (!platformIsTouch) LeavingBlockMessages(blockOffer, blockOfferSnackbar, afterAction = keysBackToContent)
   var searchWasOpen by remember { mutableStateOf(false) }
   LaunchedEffect(searchOpen) {
     if (!searchOpen && searchWasOpen) {
@@ -417,7 +420,14 @@ private fun Shell(
   }
 
   Scaffold(
-    snackbarHost = { if (!platformIsTouch) AppSnackbarHost(snackbar, swipeable = false) },
+    snackbarHost = {
+      if (!platformIsTouch) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          AppSnackbarHost(blockOfferSnackbar, swipeable = false)
+          AppSnackbarHost(snackbar, swipeable = false)
+        }
+      }
+    },
     modifier = (if (settingsPageOpen || readerOpen) Modifier.clearAndSetSemantics {} else Modifier).underTagPage(tagPageShown, tagPages)
       .observeGestures(gestures),
   ) { padding ->
@@ -792,7 +802,7 @@ internal fun MessagesEffect(
         ends?.cancel()
         if (result == SnackbarResult.ActionPerformed) {
           message.onAction()
-          if (!signIn.isOpen.value) afterAction()
+          afterAction()
         }
       }
     }

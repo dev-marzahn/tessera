@@ -1,5 +1,8 @@
 package dev.marzahn.sankaku.tabs
 
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,41 +17,52 @@ import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
+import dev.marzahn.sankaku.ui.components.AppSnackbarVisuals
 import dev.marzahn.sankaku.ui.components.Shortcuts
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import org.koin.compose.koinInject
 import org.koin.mp.KoinPlatform
 
 class BlockOffer {
-  var pending: TabId? by mutableStateOf(null)
-    internal set
+  internal var shown: LeavingBlock.Done? by mutableStateOf(null)
+    private set
 
-  var title: String? by mutableStateOf(null)
-    internal set
+  val pending: TabId? get() = shown?.head
+
+  val title: String? get() = shown?.title
 
   internal val offered = mutableSetOf<TabId>()
 
-  internal var message: Message? = null
+  internal fun show(done: LeavingBlock.Done) {
+    offered += done.head
+    shown = done
+  }
+
+  internal fun end(done: LeavingBlock.Done) {
+    if (shown == done) shown = null
+  }
+
+  internal fun clear() {
+    shown = null
+  }
 
   fun take(controller: TabsController, messages: Messages): Boolean {
-    val (closed, title) = close(controller) ?: return false
+    val (closed, title) = controller.closeBlock(takeHead() ?: return false) ?: return false
     messages.show(Message("Closed “$title” · ${closed.size}", actionLabel = "Undo", short = true) { controller.reopen(closed) })
     return true
   }
 
   fun take(undo: ClosedTabUndo): Boolean {
-    val head = pending ?: return false
-    pending = null
-    undo.close(head)
+    undo.close(takeHead() ?: return false)
     return true
   }
 
-  private fun close(controller: TabsController): Pair<ClosedTab, String>? {
-    val head = pending ?: return null
-    pending = null
-    return controller.closeBlock(head)
-  }
+  private fun takeHead(): TabId? = pending.also { shown = null }
 }
 
 @Composable
@@ -57,24 +71,18 @@ internal fun blockOfferOrNull(): BlockOffer? = remember { KoinPlatform.getKoinOr
 @Composable
 fun LeavingBlockMessages(
   offer: BlockOffer,
+  shownOn: SnackbarHostState,
+  afterAction: () -> Unit,
   controller: TabsController = koinInject(),
   seen: SeenStore = koinInject(),
   clearViewed: ClearViewed = koinInject(),
   messages: Messages = koinInject(),
 ) {
-  LaunchedEffect(offer.pending) {
-    if (offer.pending == null) return@LaunchedEffect
-    delay(OFFER_MILLIS)
-    offer.pending = null
-  }
-  LaunchedEffect(messages) {
-    messages.messages.collect { if (it !== offer.message) offer.pending = null }
-  }
   OnLeavingBlock(offer, controller, seen) { said ->
     when (said) {
       LeavingBlock.None -> Unit
       LeavingBlock.QueueDone -> {
-        offer.pending = null
+        offer.clear()
         val viewed = clearViewed.status().count
         val text = queueDoneText(controller.keptPostsForLater())
         messages.show(
@@ -85,19 +93,21 @@ fun LeavingBlockMessages(
           },
         )
       }
-      is LeavingBlock.Done -> {
-        offer.offered += said.head
-        val message = Message(
-          "Done with ${said.title}?${if (said.seen > 0) " · ${said.seen} seen" else ""}",
-          actionLabel = "Close ${Shortcuts.CloseBlock.label}",
-        ) { offer.take(controller, messages) }
-        offer.message = message
-        offer.pending = said.head
-        messages.show(message)
-      }
+      is LeavingBlock.Done -> offer.show(said)
     }
   }
+  OfferLifetime(offer, controller, blockFinds = null)
+  val shown = offer.shown ?: return
+  LaunchedEffect(shown) {
+    if (shownOn.showSnackbar(doneWithVisuals(shown)) == SnackbarResult.ActionPerformed && offer.take(controller, messages)) afterAction()
+  }
 }
+
+private fun doneWithVisuals(done: LeavingBlock.Done) = AppSnackbarVisuals(
+  "Done with ${done.title}?${if (done.seen > 0) " · ${done.seen} seen" else ""}",
+  "Close ${Shortcuts.CloseBlock.label}",
+  SnackbarDuration.Indefinite,
+)
 
 @Composable
 fun LeavingBlockOffers(
@@ -105,22 +115,23 @@ fun LeavingBlockOffers(
   quiet: Boolean,
   controller: TabsController = koinInject(),
   seen: SeenStore = koinInject(),
-  undo: ClosedTabUndo = koinInject(),
   blockFinds: BlockFinds? = blockFindsOrNull(),
 ) {
   val isQuiet by rememberUpdatedState(quiet)
   OnLeavingBlock(offer, controller, seen, judge = { moved -> leftSource(moved.tabs, moved.left, moved.hadKept, moved.now, offer.offered) }) { said ->
-    if (said is LeavingBlock.Done && !isQuiet) {
-      offer.offered += said.head
-      offer.title = said.title
-      offer.pending = said.head
-    }
+    if (said is LeavingBlock.Done && !isQuiet) offer.show(said)
   }
-  val pending = offer.pending ?: return
-  LaunchedEffect(pending) {
+  OfferLifetime(offer, controller, blockFinds)
+}
+
+@Composable
+private fun OfferLifetime(offer: BlockOffer, controller: TabsController, blockFinds: BlockFinds?) {
+  val shown = offer.shown ?: return
+  LaunchedEffect(shown) {
+    val shownOn = controller.active.value
     if (blockFinds != null) snapshotFlow { blockFinds.offer }.first { it == null }
-    undo.awaitNextAction()
-    if (offer.pending == pending) offer.pending = null
+    merge(flow { delay(OFFER_MILLIS); emit(Unit) }, controller.active.filter { it != shownOn }.map {}).first()
+    offer.end(shown)
   }
 }
 
@@ -155,7 +166,7 @@ private fun OnLeavingBlock(
     last.hadKept = hasKept || (head == last.head && last.hadKept)
     last.head = head
     last.keptLeft = keptNow
-    if (offer.pending != null && offer.pending == head) offer.pending = null
+    if (head != null && offer.pending == head) offer.clear()
     onSaid(result)
   }
 }
@@ -165,4 +176,4 @@ internal fun queueDoneText(later: Int) =
 
 private class Shown(var head: TabId? = null, var hadKept: Boolean = false, var keptLeft: Int = 0)
 
-private const val OFFER_MILLIS = 10_000L
+internal const val OFFER_MILLIS = 15_000L
