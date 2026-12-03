@@ -116,6 +116,9 @@ class TodayStore(
   private fun load(): TodayFile? =
     file.read()?.let { text -> runCatching { json.decodeFromString(TodayFile.serializer(), text) }.getOrNull() }
       ?.takeIf { it.version == VERSION }
+      ?.let { it.copy(found = it.found.rekeyed(), done = it.done.rekeyed()) }
+
+  private fun Set<String>.rekeyed(): Set<String> = mapNotNullTo(mutableSetOf()) { SourceKey.ofSaved(it)?.value }
 
   @OptIn(FlowPreview::class)
   private fun startSaving() {

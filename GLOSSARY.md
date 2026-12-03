@@ -43,7 +43,7 @@ One place in the queue: a source, a kept post or a feed. The tab strip shows que
 _Avoid_: Tab (that's only how a queue item is drawn), window
 
 **Source**:
-A search kept in the queue, gone through in its grid, which keeps its place. An artist is just a tag. A source ends only when the user closes it.
+A search kept in the queue, gone through in its grid, which keeps its place. An artist is just a tag. Its order, rating and Hide my favourites are settings of the one source, which change it in place. A source ends only when the user closes it.
 _Avoid_: Saved search, bookmark, grid tab
 
 **Kept post**:
@@ -55,7 +55,7 @@ A source or a feed together with the kept posts that follow it. When the source 
 _Avoid_: Group, stack
 
 **Lone post**:
-A post shown with no grid behind it, as every post not tapped in a grid is.
+A post shown with no grid behind it, as every post not tapped in a grid is. It is a kept post; opened from a kept post, it joins that post's block, closed or not.
 _Avoid_: Post page
 
 **Seen**:

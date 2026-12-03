@@ -40,8 +40,13 @@ class SourceKeyTest {
     assertTrue(isOnlyFavourites("fav:someone"))
     assertTrue(isOnlyFavourites("rating:s", "order:popularity", "fav:Someone"))
     assertFalse(isOnlyFavourites("fav:someone", "artist_x"))
-    assertFalse(isOnlyFavourites("-fav:someone"))
     assertFalse(isOnlyFavourites("artist_x"))
+  }
+
+  @Test
+  fun hidingFavouritesDoesNotCount() {
+    assertEquals(SourceKey.of(listOf("artist_x")), SourceKey.of(listOf("-fav:Me", "artist_x")))
+    assertNull(SourceKey.of(listOf("-fav:someone")))
   }
 
   @Test

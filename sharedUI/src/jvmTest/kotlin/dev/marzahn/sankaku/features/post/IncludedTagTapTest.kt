@@ -79,8 +79,9 @@ class IncludedTagTapTest {
   private val shown = mutableListOf<String>()
 
   private val calls = mutableListOf<String>()
-  private val tabsNavigator = TabsNavigator(tabs)
-  private val navigator = object : Navigator by tabsNavigator {
+  private lateinit var navigator: Navigator
+
+  private fun recording(tabsNavigator: TabsNavigator) = object : Navigator by tabsNavigator {
     override fun goTo(route: Route) {
       calls += "now $route"
       tabsNavigator.goTo(route)
@@ -119,7 +120,8 @@ class IncludedTagTapTest {
       single<HttpClientEngine> { MockEngine { respondError(HttpStatusCode.NotFound) } }
       single<ImageLoader> { ImageLoader.Builder(PlatformContext.INSTANCE).build() }
     }
-    startKoin { modules(sharedModule, platform, shellModule, authModule, gridModule, postModule, booksModule, fixtures) }
+    val koin = startKoin { modules(sharedModule, platform, shellModule, authModule, gridModule, postModule, booksModule, fixtures) }.koin
+    navigator = recording(TabsNavigator(tabs, koin.get<Messages>()))
   }
 
   @AfterTest
@@ -192,5 +194,18 @@ class IncludedTagTapTest {
     onNodeWithText("Remove from search").assertExists()
     onNodeWithText("Add to search").assertDoesNotExist()
     assertEquals(emptyList(), calls)
+  }
+
+  @Test
+  fun searchOnlyThisTagOnTheGridsOwnTagKeepsTheGridAndSaysSo() = runDesktopComposeUiTest {
+    showPost()
+    onNodeWithText("Scenery").performMouseInput { rightClick() }
+    waitForIdle()
+    onNodeWithText("Search only this tag").performClick()
+    waitForIdle()
+
+    assertEquals(listOf("now ${Route.Grid(listOf("order:popularity", "scenery"))}"), calls)
+    assertGridKept()
+    assertEquals(listOf("Already searching Scenery"), shown)
   }
 }

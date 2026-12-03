@@ -57,6 +57,16 @@ class TodayStoreTest {
   }
 
   @Test
+  fun aSourceCountedWhileItHidMyFavouritesIsTheSameSourceAfterAnUpdate() {
+    file.write("""{"version":1,"day":"2026-11-14","found":["-fav:me cat"]}""")
+    val updated = TodayStore(file, clock, { berlin })
+
+    updated.added(key("cat"))
+
+    assertEquals(TodayCounts(found = 1, done = 0, liked = 0), updated.counts())
+  }
+
+  @Test
   fun aKeptPostThatLeftIsCountedOnceUntilItsBack() {
     today.keptLeft("p1")
     today.keptLeft("p1")

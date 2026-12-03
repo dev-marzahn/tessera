@@ -154,7 +154,7 @@ class JumpBackTest {
     val p = onALonePost()
     navigator.goTo(cloud)
     val source = tabs.activeTab
-    navigator.goTo(Route.Grid(listOf("cloud", "order:popularity")))
+    navigator.goToTyped(Route.Grid(listOf("cloud", "sky")))
     assertEquals(2, source.backStack.size)
     assertNull(tabs.jumpedFrom(source))
 

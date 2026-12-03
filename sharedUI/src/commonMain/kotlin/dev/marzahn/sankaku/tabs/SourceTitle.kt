@@ -48,8 +48,18 @@ internal fun filterNotes(tags: List<String>): List<String> {
   )
 }
 
-internal fun orderLead(tags: List<String>): String =
-  order(tags.filter(SearchTags::isFilter))?.note?.replaceFirstChar { it.uppercase() } ?: "Newest"
+internal fun orderLead(tags: List<String>): String = orderNote(tags).replaceFirstChar { it.uppercase() }
+
+internal fun orderNote(tags: List<String>): String = order(tags.filter(SearchTags::isFilter))?.note ?: "newest"
+
+internal fun settingsDiffering(shown: List<String>, asked: List<String>): List<String> = listOfNotNull(
+  orderNote(shown).takeIf { it != orderNote(asked) },
+  favouritesNote(shown).takeIf { hidesFavourites(shown) != hidesFavourites(asked) },
+)
+
+private fun hidesFavourites(tags: List<String>): Boolean = tags.any { it.trim().startsWith("-fav:", ignoreCase = true) }
+
+private fun favouritesNote(tags: List<String>): String = if (hidesFavourites(tags)) "hiding my favourites" else "showing my favourites"
 
 internal fun notesButOrder(tags: List<String>): List<String> {
   val note = order(tags.filter(SearchTags::isFilter))?.note

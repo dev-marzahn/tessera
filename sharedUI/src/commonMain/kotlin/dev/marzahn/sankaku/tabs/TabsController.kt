@@ -194,14 +194,13 @@ class TabState(
     viewModelStore.clear()
   }
 
-  private var touchedGrids by mutableStateOf(setOfNotNull((routes.lastOrNull() as? Route.Grid)?.takeIf { gridTouched }))
+  private var touchedGrid by mutableStateOf((routes.lastOrNull() as? Route.Grid)?.takeIf { gridTouched })
 
   fun markTouched(route: Route.Grid) {
-    if (route in touchedGrids) return
-    touchedGrids = touchedGrids.filterTo(mutableSetOf()) { it in backStack } + route
+    if (route == top) touchedGrid = route
   }
 
-  fun isTouched(route: Route.Grid): Boolean = route in touchedGrids || placeFor(route) != null
+  fun isTouched(route: Route.Grid): Boolean = (route == top && route == touchedGrid) || placeFor(route) != null
 
   val topIsTouchedGrid: Boolean
     get() = (top as? Route.Grid)?.let(::isTouched) == true
@@ -216,8 +215,15 @@ class TabState(
     forget(backStack.set(backStack.lastIndex, route))
   }
 
+  internal fun changeSetting(route: Route.Grid) {
+    val used = topIsTouchedGrid
+    replaceTop(route)
+    placed = null
+    if (used) touchedGrid = route
+  }
+
   private fun forget(route: NavKey) {
-    if (route in touchedGrids && route !in backStack) touchedGrids = touchedGrids - (route as Route.Grid)
+    if (route == touchedGrid && route !in backStack) touchedGrid = null
     if (route in coveringRoutes && route !in backStack) coveringRoutes = coveringRoutes - (route as Route)
   }
 
@@ -529,6 +535,8 @@ class TabsController(
 
   private var pinned by mutableStateOf(emptyList<Feed>())
 
+  private val placer = SearchPlacer({ _tabs.value }, { pinned })
+
   private var order: List<TabState>
     get() = _tabs.value
     set(value) {
@@ -602,7 +610,7 @@ class TabsController(
     val activeId = saved?.tabs?.getOrNull(saved.activeIndex)?.id
     _active = MutableStateFlow((tabs.firstOrNull { it.id.value == activeId } ?: tabs[(saved?.activeIndex ?: 0).coerceIn(tabs.indices)]).id)
     saved?.returns.orEmpty().forEach { (head, item) -> returns[TabId(head)] = TabId(item) }
-    laterOpens.rebuild(tabs) { openSource(searchSource(it.search)) }
+    laterOpens.rebuild(tabs) { placer.openSource(searchSource(it.search)) }
     saved?.jumps.orEmpty().forEach { jumps += Jump(TabId(it.to), TabId(it.from), it.moved) }
     saved?.faded.orEmpty().sortedBy { it.at }.filter { f -> tabs.none { it.id.value == f.tabs.firstOrNull()?.id } }.forEach(::restoreFaded)
     _closed.value = restoredClosed(saved?.closed.orEmpty())
@@ -626,7 +634,7 @@ class TabsController(
   fun open(routes: List<Route>, background: Boolean): TabState? {
     val all = _tabs.value
     if (background) justOpened = null
-    openSource(routes.lastOrNull())?.let { source ->
+    placer.openSource(routes.lastOrNull())?.let { source ->
       if (!background) goToSource(source)
       return source
     }
@@ -722,9 +730,7 @@ class TabsController(
 
   internal fun closedBlock(tags: List<String>): List<TabState> = closedBlockIn(_tabs.value, Route.Grid(tags))
 
-  fun sourceFor(key: SourceKey): TabState? = _tabs.value.firstOrNull { it.sourceKey == key }
-
-  fun feedFor(feed: Feed): TabState? = _tabs.value.firstOrNull { it.feed == feed }
+  fun sourceFor(key: SourceKey): TabState? = placer.sourceFor(key)
 
   fun pinFeeds(feeds: List<Feed>) {
     val gone = FeedItems.leaving(pinned, feeds)
@@ -747,15 +753,9 @@ class TabsController(
     }
   }
 
-  fun isFeedItem(tab: TabState): Boolean = tab.feed?.let { it in pinned && feedFor(it) === tab } == true
+  fun isFeedItem(tab: TabState): Boolean = placer.isFeedItem(tab)
 
   fun canClose(tab: TabState): Boolean = !isFeedItem(tab)
-
-  private fun openSource(route: Route?): TabState? {
-    if (route is Route.Grid && queueKind(route) == QueueKind.Feed) return QueueKind.feedOf(route.tags)?.let(::feedFor)
-    val key = sourceKeyOf(route) ?: return null
-    return sourceFor(key)
-  }
 
   fun queuePositionOf(route: Route, tabs: List<TabState> = _tabs.value): Int? = queuePositions(tabs)(route)
 
@@ -772,7 +772,7 @@ class TabsController(
     }
   }
 
-  fun keptPostsOf(tab: TabState): Int = _tabs.value.count { it.block == tab.id && it !== tab }
+  fun keptPostsOf(tab: TabState): Int = placer.keptPostsOf(tab)
 
   fun sourceOf(tab: TabState): TabState? {
     if (!tab.kind.isKept) return null
@@ -858,13 +858,7 @@ class TabsController(
     return true
   }
 
-  fun exactSourceFor(route: Route): TabState? {
-    val source = sourceKeyOf(route)?.let(::sourceFor) ?: return null
-    val searched = sourceSearch(source.top) ?: return null
-    return source.takeIf { exactSearch(searched) == exactSearch(sourceSearch(route).orEmpty()) }
-  }
-
-  private fun exactSearch(tags: List<String>): Set<String> = tags.map { it.trim().lowercase() }.filterTo(mutableSetOf()) { it.isNotEmpty() }
+  fun exactSourceFor(route: Route): TabState? = placer.exactSourceFor(route)
 
   fun touch(id: TabId) {
     _tabs.value.firstOrNull { it.id == id }?.touch(clock.now())
@@ -909,7 +903,7 @@ class TabsController(
     indexOfLone(route)?.let { index -> return jump(_tabs.value[index]) }
     val all = _tabs.value
     val index = activeIndex(all)
-    val tab = newTab(listOf(route), block = all[index].head, openedFrom = all[index].id)
+    val tab = newTab(listOf(route), block = all[index].head, closedSource = all[index].closedSource, openedFrom = all[index].id)
     insert(index + 1, tab)
     show(tab, Arrival.Opened)
   }
@@ -950,20 +944,29 @@ class TabsController(
     return tags.any { !SearchTags.isFilter(it) && it.lowercase() in kept }
   }
 
-  fun search(route: Route.Grid, typed: Boolean = false) {
+  fun search(route: Route.Grid, typed: Boolean = false): SearchPlacement {
     val tab = activeTab
-    val source = openSource(route)
-    when {
-      source == tab -> if (tab.top != route) tab.backStack.add(route)
-      source != null -> goToSource(source)
-      tab.top?.isLone == true || tab.top?.isBooks == true || tab.topIsTouchedGrid || isFeedItem(tab) || closedBlockIn(_tabs.value, route).isNotEmpty() -> openInFront(route, fromItem = true, typed = typed)
-      else -> {
-        val was = tab.countedKey
-        tab.backStack.add(route)
-        if (counting) tab.countedKey?.let { today?.replaced(was, it) }
-      }
+    val placement = placer.placement(tab, route)
+    when (placement) {
+      SearchPlacement.AlreadyThere -> Unit
+      is SearchPlacement.AtSource -> goToSource(placement.source)
+      SearchPlacement.InFront -> openInFront(route, fromItem = true, typed = typed)
+      SearchPlacement.InTab -> counted(tab) { tab.backStack.add(route) }
     }
     touch(_active.value)
+    return placement
+  }
+
+  fun changeSetting(route: Route.Grid) {
+    val tab = activeTab
+    if (tab.top != route) counted(tab) { tab.changeSetting(route) }
+    touch(tab.id)
+  }
+
+  private fun counted(tab: TabState, change: () -> Unit) {
+    val was = tab.countedKey
+    change()
+    if (counting) tab.countedKey?.let { today?.replaced(was, it) }
   }
 
   fun step(forward: Boolean, wrap: Boolean): Boolean = step(forward, wrap, back = false, moves = true)
@@ -1110,7 +1113,7 @@ class TabsController(
   fun openerOf(tab: TabState): TabState? {
     if (!aloneInItsTab(tab, posts = true)) return null
     if (tab.id != justOpened || tab.addedIn != sessions.current || !canClose(tab)) return null
-    if (tab.topIsTouchedGrid || keptPostsOf(tab) > 0) return null
+    if (placer.used(tab)) return null
     return openedFromItem(tab)
   }
 
@@ -1153,7 +1156,7 @@ class TabsController(
 
   fun openBooks(route: Route, typed: Boolean = false) {
     val tab = activeTab
-    val source = openSource(route)
+    val source = placer.openSource(route)
     when {
       tab.top == route -> Unit
       source === tab -> if (route in tab.backStack) {

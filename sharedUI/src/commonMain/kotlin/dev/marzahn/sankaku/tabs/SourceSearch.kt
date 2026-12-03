@@ -20,6 +20,23 @@ internal fun sourceKeyOf(route: Route?): SourceKey? = when (route) {
   else -> null
 }
 
+internal fun sameSearch(shown: Route?, asked: Route.Grid): Boolean {
+  if (shown !is Route.Grid) return false
+  val kind = QueueKind.ofGrid(asked.tags)
+  return when {
+    QueueKind.ofGrid(shown.tags) != kind -> false
+    kind == QueueKind.Feed -> QueueKind.feedOf(shown.tags) == QueueKind.feedOf(asked.tags)
+    else -> sourceKeyOf(asked)?.let { it == sourceKeyOf(shown) } == true
+  }
+}
+
+internal fun searchesExactly(shown: Route?, asked: Route): Boolean {
+  val searched = sourceSearch(shown) ?: return false
+  return exactSearch(searched) == exactSearch(sourceSearch(asked).orEmpty())
+}
+
+private fun exactSearch(tags: List<String>): Set<String> = tags.map { it.trim().lowercase() }.filterTo(mutableSetOf()) { it.isNotEmpty() }
+
 internal const val BOOKS_SEARCH = ":books"
 
 internal fun bookSeenId(bookId: String): String = "book:$bookId"
