@@ -138,7 +138,6 @@ import dev.marzahn.sankaku.ui.Tip
 import dev.marzahn.sankaku.ui.Tips
 import dev.marzahn.sankaku.ui.wayBackText
 import dev.marzahn.sankaku.tabs.QueuePage
-import dev.marzahn.sankaku.tabs.RunOrigin
 import dev.marzahn.sankaku.tabs.SortDeck
 import dev.marzahn.sankaku.tabs.BlockFinds
 import dev.marzahn.sankaku.tabs.BlockFindsCard
@@ -728,12 +727,7 @@ internal fun EndCardOr(
   if (upNext.card == null) {
     val active by upNext.tabs.active.collectAsStateWithLifecycle()
     val open by upNext.tabs.tabs.collectAsStateWithLifecycle()
-    val activeTab = open.firstOrNull { it.id == active }
-    BackOverride(
-      enabled = activeTab != null && upNext.tabs.backLeavesTheRun(activeTab),
-      onBack = { if (upNext.backToRunOrigin() == RunOrigin.QueuePage) openQueueList() },
-      overrides = overrides,
-    )
+    BackOverride(enabled = upNext.tabs.runEndCardBehind(active, open) != null, onBack = upNext::backToRunOrigin, overrides = overrides)
     return tab()
   }
   BackOverride(enabled = true, onBack = upNext::leaveCard, overrides = overrides)

@@ -18,6 +18,7 @@ import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -118,30 +119,27 @@ class DesktopKeptEndTest {
   }
 
   @Test
-  fun backFromARunStartedFromTheQueuePageOpensTheQueuePage() = runComposeUiTest {
+  fun aRunStartedFromTheQueuePageOffersNoBackOnItsFirstPost() = runComposeUiTest {
     val kept = keptPostsThenALastSource()
     tabs.startKeptRun(kept.map { it.id }, kept.first().id)
     showDesktop()
 
-    back()
-
-    assertEquals(1, queueListOpened)
-    assertNull(tabs.keptPlace())
+    assertFalse(overrides.active)
+    assertNotNull(tabs.keptPlace())
   }
 
   @Test
-  fun backAfterTheEndCardsTabClosedDuringTheRunOpensTheQueuePage() = runComposeUiTest {
+  fun closingTheEndCardsTabDuringTheRunTakesItsBackAway() = runComposeUiTest {
     keptPostsThenALastSource()
     val last = startARunOnTheEndCardMovedOnTo("2 kept posts not seen")
+    assertTrue(overrides.active)
+
     runOnIdle { tabs.close(last.id) }
     waitForIdle()
+
+    assertFalse(overrides.active)
     assertNotNull(tabs.keptPlace())
-
-    back()
-
-    assertEquals(1, queueListOpened)
     assertNull(upNext.card)
-    assertNull(tabs.keptPlace())
   }
 
   private fun keptPostsThenALastSource(): List<TabState> {

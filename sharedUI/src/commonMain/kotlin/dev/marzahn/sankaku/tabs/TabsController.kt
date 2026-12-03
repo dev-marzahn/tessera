@@ -440,9 +440,11 @@ class TabsController(
     keptRun = null
   }
 
-  fun runEndCard(): TabId? = keptRun?.endCard?.takeIf { over -> _tabs.value.any { it.id == over } }
+  fun runEndCard(open: List<TabState> = _tabs.value): TabId? = keptRun?.endCard?.takeIf { over -> open.any { it.id == over } }
 
-  fun backLeavesTheRun(tab: TabState): Boolean = inKeptRun(tab.id) && tab.backStack.size == 1
+  fun backLeavesTheRun(id: TabId): Boolean = inKeptRun(id) && tabOf(id)?.backStack?.size == 1
+
+  fun runEndCardBehind(id: TabId, open: List<TabState> = _tabs.value): TabId? = runEndCard(open)?.takeIf { backLeavesTheRun(id) }
 
   fun keptRunKind(): KeptRunKind? = keptRun?.takeIf { it.over || _active.value in it }?.kind
 

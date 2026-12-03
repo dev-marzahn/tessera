@@ -50,6 +50,8 @@ import dev.marzahn.sankaku.features.post.SaveFolder
 import dev.marzahn.sankaku.log.CrashReports
 import dev.marzahn.sankaku.tabs.FileTabStateStore
 import dev.marzahn.sankaku.tabs.NewTab
+import dev.marzahn.sankaku.tabs.TabId
+import dev.marzahn.sankaku.tabs.TabState
 import dev.marzahn.sankaku.tabs.TabStateStore
 import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.UpNextCard
@@ -191,12 +193,16 @@ class DesktopShellKeysTest {
 
   private enum class Run(val row: String) { Kept("2 kept posts not seen"), Later("2 for later") }
 
-  private fun ComposeUiTest.leaveARunStartedOnTheEndCard(run: Run, leave: ComposeUiTest.() -> Unit) {
-    val koin = KoinPlatform.getKoin()
-    val tabs = koin.get<TabsController>()
-    val upNext = koin.get<UpNextState>()
+  private val tabs get() = KoinPlatform.getKoin().get<TabsController>()
+  private val upNext get() = KoinPlatform.getKoin().get<UpNextState>()
+
+  private fun keepTwoPosts(): List<TabState> {
     val source = tabs.openSource("artist_a")
-    val kept = listOf("p1", "p2").map { tabs.keepInto(source, it) }
+    return listOf("p1", "p2").map { tabs.keepInto(source, it) }
+  }
+
+  private fun ComposeUiTest.startARunOnTheEndCard(run: Run): TabId {
+    val kept = keepTwoPosts()
     if (run == Run.Later) kept.forEach { it.markLater() }
     val last = tabs.openSource("last", shown = true)
     tabs.activate(last.id)
@@ -207,12 +213,17 @@ class DesktopShellKeysTest {
     onNodeWithText(run.row).performClick()
     waitForIdle()
     assertNotNull(tabs.keptPlace())
+    return last.id
+  }
+
+  private fun ComposeUiTest.leaveARunStartedOnTheEndCard(run: Run, leave: ComposeUiTest.() -> Unit) {
+    val last = startARunOnTheEndCard(run)
 
     leave()
     waitForIdle()
 
     assertEquals(UpNextCard.End, upNext.card)
-    assertEquals(last.id, tabs.activeTab.id)
+    assertEquals(last, tabs.activeTab.id)
     assertNull(tabs.keptPlace())
   }
 
@@ -242,5 +253,28 @@ class DesktopShellKeysTest {
   @Test
   fun theBackArrowOnAPostOfALaterRunStartedOnTheEndCardShowsTheEndCard() = runComposeUiTest {
     leaveARunStartedOnTheEndCard(Run.Later) { clickTheBackArrow() }
+  }
+
+  @Test
+  fun aRunStartedFromTheQueuePageShowsNoBackArrowOnItsFirstPost() = runComposeUiTest {
+    val kept = keepTwoPosts()
+    tabs.startKeptRun(kept.map { it.id }, kept.first().id)
+    setContent { App(onQuit = {}) }
+    waitForIdle()
+
+    assertEquals(kept.first().id, tabs.activeTab.id)
+    onNodeWithText("Back").assertDoesNotExist()
+  }
+
+  @Test
+  fun closingTheEndCardsTabDuringTheRunTakesTheBackArrowAway() = runComposeUiTest {
+    val last = startARunOnTheEndCard(Run.Kept)
+    onNodeWithText("Back").assertExists()
+
+    runOnIdle { tabs.close(last) }
+    waitForIdle()
+
+    onNodeWithText("Back").assertDoesNotExist()
+    assertNotNull(tabs.keptPlace())
   }
 }
