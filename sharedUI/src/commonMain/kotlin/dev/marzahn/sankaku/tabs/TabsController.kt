@@ -92,11 +92,7 @@ class TabState(
 
   val kind: QueueKind get() = queueKind(top)
 
-  val sourceKey: SourceKey?
-    get() = when (val shown = top) {
-      is Route.BookSeries -> backStack.lastOrNull { it is Route.Books }?.let { sourceKeyOf(it as Route) }
-      else -> sourceKeyOf(shown)
-    }
+  val sourceKey: SourceKey? get() = sourceKeyOf(backStack)
 
   val feed: Feed? get() = (top as? Route.Grid)?.takeIf { kind == QueueKind.Feed }?.let { QueueKind.feedOf(it.tags) }
 
@@ -1178,31 +1174,44 @@ class TabsController(
     touch(_active.value)
   }
 
-  fun reopenClosed() {
-    val latest = _closed.value.lastOrNull() ?: return
-    val before = _tabs.value.mapTo(HashSet()) { it.id }
-    reopen(latest)
-    val back = _tabs.value.map { it.id }.filterNot(before::contains)
-    _reopened.tryEmit(back.toSet())
+  sealed interface Reopened {
+    val ids: Set<TabId>
+
+    data class Restored(override val ids: Set<TabId>) : Reopened
+
+    data class AlreadyOpen(val tab: TabId, val position: Int) : Reopened {
+      override val ids: Set<TabId> get() = setOf(tab)
+    }
+  }
+
+  fun reopenClosed(): Reopened? {
+    val latest = _closed.value.lastOrNull() ?: return null
+    return reopen(latest)?.also { _reopened.tryEmit(it.ids) }
   }
 
   private val _reopened = MutableSharedFlow<Set<TabId>>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
   val reopened: SharedFlow<Set<TabId>> = _reopened.asSharedFlow()
 
-  fun reopen(closedTab: ClosedTab, closing: Closing = Closing.of(closedTab)) =
+  fun reopen(closedTab: ClosedTab, closing: Closing = Closing.of(closedTab)): Reopened? =
     bringBack(closedTab, if (closing.reopensInPlace) BringBack.InPlace else BringBack.ToFront)
 
   private enum class BringBack { ToFront, InPlace, ForLater }
 
-  private fun bringBack(closedTab: ClosedTab, way: BringBack) {
+  private fun bringBack(closedTab: ClosedTab, way: BringBack): Reopened? {
     val position = _closed.value.indexOf(closedTab)
-    if (position < 0) return
+    if (position < 0) return null
     val current = _closed.value[position]
+    val open = if (way != BringBack.ForLater && !current.cleared && current.size == 1) sourceKeyOf(current.routes)?.let(placer::sourceFor) else null
+    if (open != null) {
+      jump(open)
+      return Reopened.AlreadyOpen(open.id, existingPosition(_tabs.value, _tabs.value.indexOf(open)))
+    }
     val strip = _tabs.value.toMutableList()
     val placed = mutableListOf<Int>()
     var activate: TabState? = null
     val renamed = mutableMapOf<TabId, TabId>()
+    val added = mutableSetOf<TabId>()
     current.members.forEachIndexed { i, member ->
       val leftBehind = member.id?.let { id -> strip.indexOfFirst { it.block == id && it.closedSource != null } } ?: -1
       val at = if (leftBehind >= 0) leftBehind else member.index.coerceAtMost(strip.size)
@@ -1214,6 +1223,7 @@ class TabsController(
         later = member.later,
       )
       member.id?.let { renamed[it] = tab.id }
+      added += tab.id
       strip.add(at, tab)
       placed += at
       if (way != BringBack.ForLater && ((current.size == 1 && way == BringBack.ToFront) || current.activeMember == i)) activate = tab
@@ -1273,6 +1283,7 @@ class TabsController(
       val head = (member.block ?: member.id)?.let { renamed[it] ?: it } ?: return@forEach
       if (returns[head] == null && _tabs.value.any { it.head == head }) returns[head] = renamed[item] ?: item
     }
+    return Reopened.Restored(added - dropped.keys.map { it.id })
   }
 
   private fun member(tab: TabState, index: Int) = ClosedTab.Member(

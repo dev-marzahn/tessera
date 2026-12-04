@@ -29,6 +29,8 @@ import dev.marzahn.sankaku.tabs.ClearViewed
 import dev.marzahn.sankaku.tabs.NewTab
 import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.UpNextState
+import dev.marzahn.sankaku.tabs.reopenClosedSaying
+import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.components.Shortcuts
 import dev.marzahn.sankaku.ui.components.isCommand
 import kotlinx.coroutines.channels.Channel
@@ -53,6 +55,7 @@ fun runApp(launch: DesktopLaunch) {
   val clearViewed = koin.get<ClearViewed>()
   val newTab = koin.get<NewTab>()
   val upNext = koin.get<UpNextState>()
+  val messages = koin.get<Messages>()
   val firstLaunch = koin.get<FirstLaunch>()
   val controlPort = ControlPort.fromProperty()?.also { it.requestLog = koin.get() }
 
@@ -65,7 +68,7 @@ fun runApp(launch: DesktopLaunch) {
         title = "Tessera",
         icon = painterResource("icon.png"),
         state = windowState,
-        onPreviewKeyEvent = { firstLaunch.accepted.value && tabShortcuts(it, tabs, upNext, newTab, refresh, clearViewed) },
+        onPreviewKeyEvent = { firstLaunch.accepted.value && tabShortcuts(it, tabs, upNext, newTab, refresh, clearViewed, messages) },
       ) {
         val accepted by firstLaunch.accepted.collectAsState()
         WindowBackHandler(enabled = accepted, goBack = navigator::goBack)
@@ -102,12 +105,13 @@ private fun tabShortcuts(
   newTab: NewTab,
   refresh: GridRefresh,
   clearViewed: ClearViewed,
+  messages: Messages,
 ): Boolean {
   if (event.type != KeyEventType.KeyDown) return false
   val command = event.isCommand
   return when {
     event.key == Shortcuts.NextTabCommand.key && event.isCtrlPressed -> true.also { upNext.cycle(forward = !event.isShiftPressed) }
-    command && event.isShiftPressed && event.key == Shortcuts.ReopenTabCommand.key -> true.also { tabs.reopenClosed() }
+    command && event.isShiftPressed && event.key == Shortcuts.ReopenTabCommand.key -> true.also { tabs.reopenClosedSaying(messages) }
     command && event.isShiftPressed && Shortcuts.ClearViewed.matches(event.key) -> true.also { clearViewed() }
     command && event.key == Shortcuts.NewTab.key -> true.also { newTab.open() }
     command && event.key == Shortcuts.CloseTabCommand.key -> true.also { upNext.closeActive() }

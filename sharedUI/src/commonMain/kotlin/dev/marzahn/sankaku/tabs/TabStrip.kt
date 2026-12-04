@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.semantics.selected
+import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.components.ButtonHint
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -134,6 +135,7 @@ fun TabStrip(
   onNewTab: () -> Unit = {},
   onShowAll: (() -> Unit)? = null,
   onShortcuts: (() -> Unit)? = null,
+  messages: Messages = remember { Messages() },
 ) {
   val tabs by controller.tabs.collectAsStateWithLifecycle()
   val seenRevision = seen?.revision?.collectAsStateWithLifecycle()?.value ?: 0
@@ -242,7 +244,7 @@ fun TabStrip(
         HiddenCountSlot(after, widest = tabs.size, Alignment.CenterEnd, onShowAll, before = false, Modifier.testTag(HIDDEN_AFTER_TAG))
       }
     }
-    ReopenTabBadge(canReopen = closed.isNotEmpty(), onReopen = controller::reopenClosed) {
+    ReopenTabBadge(canReopen = closed.isNotEmpty(), onReopen = { controller.reopenClosedSaying(messages) }) {
       ButtonHint(NEW_TAB_LABEL) {
         IconButton(onClick = onNewTab) {
           Icon(add, contentDescription = NEW_TAB_LABEL)

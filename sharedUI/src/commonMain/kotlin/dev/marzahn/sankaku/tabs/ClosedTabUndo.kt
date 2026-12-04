@@ -10,11 +10,13 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.marzahn.sankaku.platformIsTouch
 import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.Tip
 import dev.marzahn.sankaku.ui.Tips
 import dev.marzahn.sankaku.ui.UserGestures
+import dev.marzahn.sankaku.ui.components.alreadySpoken
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -87,16 +89,19 @@ class ClosedTabUndo(
     undo(pending.closed, pending.closing)
   }
 
+  fun reopen(closed: ClosedTab, closing: Closing = Closing.of(closed)): TabsController.Reopened? =
+    messages?.let { controller.reopenSaying(closed, it, closing) } ?: controller.reopen(closed, closing)
+
   fun undo(closed: ClosedTab, closing: Closing) {
     val pending = _pending.value?.takeIf { it.closed == closed }
     pending?.let(::end)
-    controller.reopen(closed, closing)
+    reopen(closed, closing)
     pending?.alsoUndo?.invoke()
   }
 
   fun reopenLatest(): Boolean {
     if (controller.closed.value.isEmpty()) return false
-    controller.reopenClosed()
+    messages?.let { controller.reopenClosedSaying(it) } ?: controller.reopenClosed()
     tips?.used(Tip.ReopenHold)
     return true
   }
@@ -123,6 +128,22 @@ fun TabsController.closeBackSaying(id: TabId, messages: Messages?): Boolean {
   val closed = closeBack(id) ?: return false
   messages?.show(backClosedMessage(closed, this))
   return true
+}
+
+fun TabsController.reopenSaying(
+  closedTab: ClosedTab,
+  messages: Messages,
+  closing: Closing = Closing.of(closedTab),
+  touch: Boolean = platformIsTouch,
+): TabsController.Reopened? = reopen(closedTab, closing)?.also { it.sayIfOpen(messages, touch) }
+
+fun TabsController.reopenClosedSaying(
+  messages: Messages,
+  touch: Boolean = platformIsTouch,
+): TabsController.Reopened? = reopenClosed()?.also { it.sayIfOpen(messages, touch) }
+
+private fun TabsController.Reopened.sayIfOpen(messages: Messages, touch: Boolean) {
+  if (this is TabsController.Reopened.AlreadyOpen) messages.show(alreadySpoken(position, touch))
 }
 
 @Composable
