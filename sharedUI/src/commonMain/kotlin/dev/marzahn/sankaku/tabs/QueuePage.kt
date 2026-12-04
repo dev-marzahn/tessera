@@ -408,7 +408,7 @@ fun QueuePage(
           reopened = reopened,
           onReopen = {
             reopened = it.key
-            controller.reopen(it)
+            undo.reopen(it)
           },
           onDismiss = dismiss,
         )

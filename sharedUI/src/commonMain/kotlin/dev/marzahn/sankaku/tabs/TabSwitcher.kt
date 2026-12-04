@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import dev.marzahn.sankaku.queue.SeenStore
+import dev.marzahn.sankaku.ui.Messages
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
@@ -108,6 +109,7 @@ fun TabSwitcher(
   privacy: PrivacySettings = koinInject(),
   seen: SeenStore? = null,
   clearViewed: ClearViewed? = null,
+  messages: Messages = remember { Messages() },
 ) {
   if (!open) return
   val tabs by controller.tabs.collectAsStateWithLifecycle()
@@ -180,7 +182,7 @@ fun TabSwitcher(
       }
       QueueListKey.Menu -> menuOpen = true
       QueueListKey.Mode -> onList(false)
-      QueueListKey.Reopen -> controller.reopenClosed()
+      QueueListKey.Reopen -> controller.reopenClosedSaying(messages)
       QueueListKey.Dismiss -> onClose()
     }
   }
@@ -211,7 +213,7 @@ fun TabSwitcher(
             },
             onGo = { tabs.firstOrNull { it.id == selected }?.let { go(it.id) } },
             onCloseTab = { tabs.firstOrNull { it.id == selected }?.takeIf(controller::canClose)?.let { controller.close(it.id) } },
-            onReopen = controller::reopenClosed,
+            onReopen = { controller.reopenClosedSaying(messages) },
             onDismiss = onClose,
             onMode = { onList(true) },
           )
@@ -273,7 +275,7 @@ fun TabSwitcher(
               list = queueList,
               onGo = ::go,
               onClose = ::closeRow,
-              onReopen = { controller.reopen(it) },
+              onReopen = { controller.reopenSaying(it, messages) },
               finding = query != null,
             )
             return@Column

@@ -162,6 +162,7 @@ import dev.marzahn.sankaku.tabs.LeavingBlockMessages
 import dev.marzahn.sankaku.tabs.LeavingBlockOffers
 import dev.marzahn.sankaku.tabs.NewTab
 import dev.marzahn.sankaku.tabs.TabsController
+import dev.marzahn.sankaku.tabs.reopenClosedSaying
 import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.UserGestures
@@ -468,7 +469,7 @@ private fun Shell(
               true.also { shortcutSheet.open() }
             event.key == Shortcuts.Search.key && !searchOpen -> true.also { searchOpen = true }
             event.key == Shortcuts.Find.key && event.isCommand && !searchOpen -> true.also { searchOpen = true }
-            event.key == Shortcuts.ReopenTab.key && !searchOpen && !event.isCommand -> true.also { tabs.reopenClosed() }
+            event.key == Shortcuts.ReopenTab.key && !searchOpen && !event.isCommand -> true.also { tabs.reopenClosedSaying(messages) }
             event.key == Shortcuts.TabSwitcher.key && event.isPlain && !searchOpen && !platformIsTouch ->
               true.also {
                 switcherKeyHeld = true
@@ -496,7 +497,7 @@ private fun Shell(
       val barOnTop = platformIsTouch && !covered && !queuePageOpen && !searchOpen && !sortShown
       Column(Modifier.fillMaxSize().padding(padding).zIndex(if (barOnTop) 1f else 0f).aboveSharedTransitions(enabled = barOnTop)) {
         if (platformHasTabs && !platformIsTouch) {
-          TabStrip(seen = koinInject(), onNewTab = newTab::open, onShowAll = openQueueList, onShortcuts = shortcutSheet::open)
+          TabStrip(seen = koinInject(), onNewTab = newTab::open, onShowAll = openQueueList, onShortcuts = shortcutSheet::open, messages = messages)
         }
         Box(Modifier.fillMaxSize()) {
           Column {
@@ -603,6 +604,7 @@ private fun Shell(
       onList = queueSettings::setSwitcherList,
       seen = koinInject(),
       clearViewed = koinInject(),
+      messages = messages,
     )
   }
   if (platformIsTouch) {

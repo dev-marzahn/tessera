@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.tabs
 
+import androidx.navigation3.runtime.NavKey
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.queue.SourceKey
@@ -14,10 +15,15 @@ internal fun sourceSearch(route: Route?): List<String>? = when (route) {
 internal fun searchSource(search: List<String>): Route =
   if (search.firstOrNull() == BOOKS_SEARCH) Route.Books(search.drop(1)) else Route.Grid(search)
 
-internal fun sourceKeyOf(route: Route?): SourceKey? = when (route) {
+internal fun sourceKeyOf(route: NavKey?): SourceKey? = when (route) {
   is Route.Grid -> if (QueueKind.ofGrid(route.tags) == QueueKind.Source) SourceKey.of(route.tags) else null
   is Route.Books -> SourceKey.of(listOf(BOOKS_SEARCH) + route.tags)
   else -> null
+}
+
+internal fun sourceKeyOf(routes: List<NavKey>): SourceKey? = when (val shown = routes.lastOrNull()) {
+  is Route.BookSeries -> routes.lastOrNull { it is Route.Books }?.let(::sourceKeyOf)
+  else -> sourceKeyOf(shown)
 }
 
 internal fun sameSearch(shown: Route?, asked: Route.Grid): Boolean {
