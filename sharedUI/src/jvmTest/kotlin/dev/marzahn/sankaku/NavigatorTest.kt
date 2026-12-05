@@ -16,12 +16,14 @@ import dev.marzahn.sankaku.tabs.inTheBackgroundOnTheTestThread
 import dev.marzahn.sankaku.di.shellModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.reflect.KClass
@@ -429,11 +431,13 @@ class TabsControllerTest {
       override fun clear() = Unit
     }
     val app = koinApplication {
-      modules(module { single<TabStateStore> { store }; single<CoroutineScope> { CoroutineScope(Job()) }; onTheTestThread() }, shellModule)
+      modules(module { single<TabStateStore> { store }; single<CoroutineScope> { CoroutineScope(Job()) } onClose { it?.cancel() }; onTheTestThread() }, shellModule)
     }
-
-    assertEquals(1, loads)
-    app.close()
+    try {
+      assertEquals(1, loads)
+    } finally {
+      app.close()
+    }
   }
 
   @Test

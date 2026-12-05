@@ -67,10 +67,12 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import okio.Path
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import kotlin.time.Clock
 import kotlin.time.TimeSource
 
@@ -82,7 +84,7 @@ val SNAPSHOT_THREAD = named("snapshotThread")
 val sharedModule = module {
   single<Clock> { Clock.System }
   single<TimeSource.WithComparableMarks> { TimeSource.Monotonic }
-  single<CoroutineScope> { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+  single<CoroutineScope> { CoroutineScope(SupervisorJob() + Dispatchers.Default) } onClose { it?.cancel() }
   single<CoroutineContext>(SNAPSHOT_THREAD) { Dispatchers.Main }
   single { ConnectivityState() }
   single { RequestLog(get()) }

@@ -12,8 +12,10 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -65,7 +67,7 @@ class LaterHintTest {
         shellModule,
         module {
           single<TabStateStore> { RecordingTabStateStore() }
-          single<CoroutineScope> { CoroutineScope(Job()) }
+          single<CoroutineScope> { CoroutineScope(Job()) } onClose { it?.cancel() }
           single<CoroutineContext>(SNAPSHOT_THREAD) { EmptyCoroutineContext }
           single<TextFile>(REOPEN_HINT_FILE) { InMemoryTextFile() }
           single { PrivacySettings(InMemoryTextFile()) }
