@@ -49,7 +49,6 @@ import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.parameter.parametersOf
-import org.koin.mp.KoinPlatform
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -77,11 +76,6 @@ class DemoLaunchTest {
     return startKoin { modules(appModules(platform, desktopDemoModules())) }.koin
   }
 
-  private fun Koin.stop() {
-    get<CoroutineScope>().cancel()
-    stopKoin()
-  }
-
   private fun bounded(test: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(30.seconds, test) }
 
   @BeforeTest
@@ -89,7 +83,7 @@ class DemoLaunchTest {
 
   @AfterTest
   fun stopAnyLaunch() {
-    KoinPlatform.getKoinOrNull()?.stop()
+    stopKoin()
     Dispatchers.resetMain()
     main.close()
   }
@@ -138,7 +132,7 @@ class DemoLaunchTest {
       val grid = koin.get<GridViewModel> { parametersOf(start.tags, null) }
       assertEquals(GRID_ORDER, grid.posts.asSnapshot().map { it.id })
       grid.viewModelScope.cancel()
-      koin.stop()
+      stopKoin()
     }
   }
 
@@ -148,8 +142,8 @@ class DemoLaunchTest {
       get<AuthSession>().signIn("demo", "demo")
       get<PostsApi>().favourite(GRID_ORDER.first())
       get<TagsApi>().follow("demo-tag-video", "video")
-      stop()
     }
+    stopKoin()
     val koin = launch()
     assertNull(koin.get<TokenStore>().load())
     val posts = koin.get<PostsApi>().keyset(emptyList()).data
