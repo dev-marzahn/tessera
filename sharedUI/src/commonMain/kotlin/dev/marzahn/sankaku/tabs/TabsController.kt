@@ -6,7 +6,6 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.existingPosition
-import dev.marzahn.sankaku.isBooks
 import dev.marzahn.sankaku.isLone
 import dev.marzahn.sankaku.data.BookSearch
 import dev.marzahn.sankaku.data.SearchTags
@@ -546,7 +545,7 @@ class TabsController(
 
   private var pinned by mutableStateOf(emptyList<Feed>())
 
-  private val placer = SearchPlacer({ _tabs.value }, { pinned })
+  private val placer = SearchPlacer({ _tabs.value }, { pinned }, returns, clock)
 
   private var order: List<TabState>
     get() = _tabs.value
@@ -649,8 +648,8 @@ class TabsController(
       if (!background) goToSource(source)
       return source
     }
-    val tab = newTab(routes, foundOn = foundOnFor(routes.lastOrNull()))
-    val taken = closedBlockFor(all, tab)?.also { takeBack(it, by = tab) }
+    val tab = newTab(routes, foundOn = placer.foundOnFor(activeTab, routes.lastOrNull()))
+    val taken = closedBlockFor(all, tab.top)?.also { takeBack(it, by = tab) }
     order = placedWith(all, tab, taken) { rest -> if (background) placeForLater(rest, taken, tab.id) else taken?.at ?: endOfSession(all) }
     if (!background) show(tab)
     return null
@@ -679,25 +678,6 @@ class TabsController(
   private fun laterPlace(all: List<TabState>, opened: TabId): Int {
     laterOpens.opened(opened, activeTab.head)
     return laterOpens.runEnd(all, activeIndex(all)) + 1
-  }
-
-  private fun foundOnFor(route: Route?, typed: Boolean = false): FoundOn? {
-    if (typed || sourceKeyOf(route) == null) return null
-    val from = activeTab
-    val shownPost = from.top?.isLone == true || from.chromeCovered
-    val search = when {
-      from.kind == QueueKind.Source -> sourceSearch(from.top)
-      from.kind == QueueKind.Feed -> sourceSearch(from.top)?.takeIf { shownPost }
-      from.kind.isKept -> sourceOf(from)?.let { source ->
-        sourceSearch(source.top)?.takeIf { source.kind == QueueKind.Source || source.kind == QueueKind.Feed }
-      } ?: from.closedSource
-      else -> null
-    } ?: return null
-    val source = searchSource(search)
-    val feed = source is Route.Grid && QueueKind.ofGrid(source.tags) == QueueKind.Feed
-    if (!feed && sourceKeyOf(source) == null) return null
-    val way = if (shownPost) FindWay.Post else FindWay.Grid
-    return FoundOn(search, way, clock.now().epochSeconds)
   }
 
   fun findsOf(search: List<String>): List<TabState> {
@@ -764,7 +744,7 @@ class TabsController(
     feeds.forEach { feed -> rest.firstOrNull { it.feed == feed }?.backStack?.let { while (it.size > 1) it.removeAt(0) } }
     val added = FeedItems.added(feeds, rest.mapNotNull { it.feed }).map { newTab(listOf(Route.Grid(listOf(it.tag)))) }
     order = added.fold(rest) { strip, feed ->
-      placedWith(strip, feed, closedBlockFor(strip, feed)?.also { takeBack(it, by = feed) }) { kept -> kept.size }
+      placedWith(strip, feed, closedBlockFor(strip, feed.top)?.also { takeBack(it, by = feed) }) { kept -> kept.size }
     }.ifEmpty { listOf(newTab(listOf(Route.Grid(emptyList())))) }
     forgetLaterOpensGoneForGood()
     if (_active.value in ids) {
@@ -794,11 +774,7 @@ class TabsController(
 
   fun keptPostsOf(tab: TabState): Int = placer.keptPostsOf(tab)
 
-  fun sourceOf(tab: TabState): TabState? {
-    if (!tab.kind.isKept) return null
-    val head = tab.block ?: return null
-    return _tabs.value.firstOrNull { it.id == head }?.takeIf { headsKeptPosts(it.kind) }
-  }
+  fun sourceOf(tab: TabState): TabState? = placer.sourceOf(tab)
 
   private fun goToSource(source: TabState) {
     val from = activeTab
@@ -913,28 +889,17 @@ class TabsController(
     step(TabMove.Previous, wrap = true)
   }
 
-  private fun openInFront(route: Route, fromItem: Boolean = false, typed: Boolean = false) {
-    val all = _tabs.value
-    val index = activeIndex(all)
-    val from = all[index]
-    val tab = newTab(
-      listOf(route),
-      openedFrom = if (fromItem) from.id else null,
-      refines = if (fromItem && route is Route.Grid) (from.top as? Route.Grid)?.tags?.takeIf { changes(it, route.tags) } else null,
-      foundOn = if (fromItem) foundOnFor(route, typed) else null,
-    )
-    val taken = closedBlockFor(all, tab)
-    val wayBack = taken?.from?.let { returnFor(all, it) } ?: from
-    taken?.from?.let(returns::remove)
-    taken?.let { takeBack(it, by = tab) }
-    order = placedWith(all, tab, taken) { taken?.at ?: blockStart(all, index) }
-    show(tab, if (fromItem) Arrival.Opened else Arrival.GoTo)
-    returns[tab.id] = wayBack.id
-  }
+  private fun openInFront(route: Route, fromItem: Boolean = false, typed: Boolean = false) =
+    applyInFront(placer.inFront(activeTab, route, fromItem = fromItem, typed = typed))
 
-  private fun changes(parent: List<String>, tags: List<String>): Boolean {
-    val kept = parent.filterNot(SearchTags::isFilter).map { it.lowercase() }.toSet()
-    return tags.any { !SearchTags.isFilter(it) && it.lowercase() in kept }
+  private fun applyInFront(plan: FrontPlacement) {
+    val all = _tabs.value
+    val tab = newTab(listOf(plan.route), openedFrom = plan.openedFrom, refines = plan.refines, foundOn = plan.foundOn)
+    plan.taken?.from?.let(returns::remove)
+    plan.taken?.let { takeBack(it, by = tab) }
+    order = placedWith(all, tab, plan.taken) { plan.at }
+    show(tab, plan.arrival)
+    returns[tab.id] = plan.wayBack
   }
 
   fun search(route: Route.Grid, typed: Boolean = false): SearchPlacement {
@@ -1024,18 +989,13 @@ class TabsController(
   }
 
   private fun wayOutAt(all: List<TabState>, index: Int, forward: Boolean): LaterOpens.WayOut? =
-    if (forward && index in all.indices && index == blockEnd(all, index)) laterOpens.wayOut(all, index) { returnFor(all, it) } else null
-
-  private fun returnFor(all: List<TabState>, head: TabId): TabState? =
-    returns[head]?.let { id -> all.firstOrNull { it.id == id } }?.takeIf { it.head != head }
+    if (forward && index in all.indices && index == blockEnd(all, index)) laterOpens.wayOut(all, index) { placer.returnFor(all, it) } else null
 
   private fun activeIndex(all: List<TabState>) = all.indexOfFirst { it.id == _active.value }
 
   private fun insert(at: Int, tab: TabState) {
     order = _tabs.value.toMutableList().apply { add(at.coerceIn(0, size), tab) }
   }
-
-  private enum class Arrival { Opened, Back, GoTo }
 
   private fun show(tab: TabState, arrival: Arrival = Arrival.GoTo) {
     justOpened = tab.id.takeIf { arrival == Arrival.Opened }
@@ -1099,7 +1059,7 @@ class TabsController(
       keptNeighbour(rest, id, forward = !toPrevious) ?: keptNeighbour(rest, id, forward = toPrevious)
         ?: rest[(if (toPrevious) index - 1 else index).coerceIn(0, rest.lastIndex)].also { keptRun = keptRun?.copy(over = true) }
     } else {
-      val back = if (!toPrevious && index == blockEnd(all, index)) laterOpens.wayOut(all, index) { returnFor(rest, it) }?.to else null
+      val back = if (!toPrevious && index == blockEnd(all, index)) laterOpens.wayOut(all, index) { placer.returnFor(rest, it) }?.to else null
       rest.firstOrNull { it.id == landOn } ?: back ?: rest[(if (toPrevious) index - 1 else index).coerceIn(0, rest.lastIndex)]
     }
     val wayBack = landing?.id?.takeIf { it == returns[all[index].head] }
@@ -1169,17 +1129,12 @@ class TabsController(
 
   fun openBooks(route: Route, typed: Boolean = false) {
     val tab = activeTab
-    val source = placer.openSource(route)
-    when {
-      tab.top == route -> Unit
-      source === tab -> if (route in tab.backStack) {
-        while (tab.top != route) tab.pop()
-      } else {
-        tab.backStack.add(route)
-      }
-      source != null -> goToSource(source)
-      tab.top?.isBooks == true && keptPostsOf(tab) == 0 && closedBlockIn(_tabs.value, route).isEmpty() -> tab.backStack.add(route)
-      else -> openInFront(route, fromItem = true, typed = typed)
+    when (val placement = placer.books(tab, route, typed)) {
+      BooksPlacement.AlreadyThere -> Unit
+      BooksPlacement.PopTo -> while (tab.top != route) tab.pop()
+      BooksPlacement.Push -> tab.backStack.add(route)
+      is BooksPlacement.AtSource -> goToSource(placement.source)
+      is BooksPlacement.InFront -> applyInFront(placement.plan)
     }
     touch(_active.value)
   }
@@ -1425,7 +1380,7 @@ class TabsController(
     val next = after(all, index, gone)
     if (next?.head != shown.head) {
       val standing = all.filter { it.id !in gone || it === shown }
-      laterOpens.wayOut(standing, standing.indexOf(shown)) { returnFor(rest, it) }?.to?.let { return it }
+      laterOpens.wayOut(standing, standing.indexOf(shown)) { placer.returnFor(rest, it) }?.to?.let { return it }
     }
     return next ?: before(all, index, gone)
   }
