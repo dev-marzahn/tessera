@@ -44,7 +44,7 @@ class BlockFinds(
   }
 
   fun newFinds(search: List<String>): List<TabState> =
-    tabs.findsOf(search).filter { isNewSource(it) && !(gOnly() && isAdult(it.top) { null }) }
+    tabs.findsOf(search).filter { isNewSource(it) && !it.topMovedThrough && !(gOnly() && isAdult(it.top) { null }) }
 
   val finds: List<TabState>
     get() {

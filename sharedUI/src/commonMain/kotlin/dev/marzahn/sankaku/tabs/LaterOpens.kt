@@ -1,6 +1,8 @@
 package dev.marzahn.sankaku.tabs
 
 internal class LaterOpens {
+  class WayOut(val opener: TabState, val to: TabState)
+
   private val openers = mutableMapOf<TabId, TabId>()
 
   fun opened(head: TabId, from: TabId) {
@@ -14,24 +16,19 @@ internal class LaterOpens {
     return end
   }
 
-  fun wayOut(all: List<TabState>, end: Int, wayBackOf: (TabId) -> TabState?): TabState? {
+  fun wayOut(all: List<TabState>, end: Int, wayBackOf: (TabId) -> TabState?): WayOut? {
     for (opener in generateSequence(all[end].head) { openers[it] }) {
-      val runEnd = runEndThrough(all, opener, end) ?: continue
+      val start = startOf(all, opener, end) ?: continue
+      val runEnd = runEnd(all, start).takeIf { it >= end } ?: continue
       val wayBack = wayBackOf(opener) ?: continue
-      return wayBack.takeIf { runEnd == end }
+      return WayOut(all[start], wayBack).takeIf { runEnd == end }
     }
     return null
   }
 
-  private fun runEndThrough(all: List<TabState>, opener: TabId, end: Int): Int? {
-    val start = startOf(all, opener, end) ?: return null
-    return runEnd(all, start).takeIf { it >= end }
-  }
-
   private fun startOf(all: List<TabState>, opener: TabId, end: Int): Int? {
-    val leavingOwnBlock = opener == all[end].head
-    if (leavingOwnBlock) return end
-    return all.indexOfFirst { it.id == opener }.takeIf { it in 0..end }
+    val found = all.indexOfFirst { it.id == opener }.takeIf { it in 0..end }
+    return found ?: end.takeIf { opener == all[end].head }
   }
 
   fun rebuild(all: List<TabState>, openerOf: (FoundOn) -> TabState?) {

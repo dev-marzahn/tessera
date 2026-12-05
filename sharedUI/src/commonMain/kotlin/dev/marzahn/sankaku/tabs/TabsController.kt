@@ -191,6 +191,14 @@ class TabState(
 
   private var touchedGrid by mutableStateOf((routes.lastOrNull() as? Route.Grid)?.takeIf { gridTouched })
 
+  private var movedThroughGrid by mutableStateOf<Route.Grid?>(null)
+
+  internal fun markMovedThrough() {
+    (top as? Route.Grid)?.let { movedThroughGrid = it }
+  }
+
+  internal val topMovedThrough: Boolean get() = top != null && top == movedThroughGrid
+
   fun markTouched(route: Route.Grid) {
     if (route == top) touchedGrid = route
   }
@@ -219,6 +227,7 @@ class TabState(
 
   private fun forget(route: NavKey) {
     if (route == touchedGrid && route !in backStack) touchedGrid = null
+    if (route == movedThroughGrid && route !in backStack) movedThroughGrid = null
     if (route in coveringRoutes && route !in backStack) coveringRoutes = coveringRoutes - (route as Route)
   }
 
@@ -469,6 +478,7 @@ class TabsController(
   }
 
   private fun movedOnFrom(tab: TabState) {
+    tab.markMovedThrough()
     if (!tab.kind.isKept) return
     tab.markLater()
     keptRun?.takeIf { !it.over && tab.id in it }?.let { keptRun = it.copy(decided = it.decided + tab.id) }
@@ -890,7 +900,7 @@ class TabsController(
   fun neighbour(forward: Boolean): TabState? {
     val all = _tabs.value
     val index = activeIndex(all)
-    return landing(all, index, forward, wrap = false, wayOutAt(all, index, forward))
+    return landing(all, index, forward, wrap = false, wayOutAt(all, index, forward)?.to)
   }
 
   fun previous(): Boolean = step(TabMove.Previous, wrap = false)
@@ -972,7 +982,7 @@ class TabsController(
     val all = _tabs.value
     val index = activeIndex(all)
     val wayOut = wayOutAt(all, index, move.forward)
-    val landing = landing(all, index, move.forward, wrap, wayOut) ?: return false
+    val landing = landing(all, index, move.forward, wrap, wayOut?.to) ?: return false
     moveTo(landing, move, wayOut)
     return true
   }
@@ -982,7 +992,7 @@ class TabsController(
     moveTo(first, TabMove.Next, wayOut = null)
   }
 
-  private fun moveTo(landing: TabState, move: TabMove, wayOut: TabState?) {
+  private fun moveTo(landing: TabState, move: TabMove, wayOut: LaterOpens.WayOut?) {
     val all = _tabs.value
     val index = activeIndex(all)
     val from = all.getOrNull(index)
@@ -997,7 +1007,7 @@ class TabsController(
       else -> from?.let { jumps.remember(Jump(landing.id, it.id, moved = true)) }
     }
     if (fromRun) return
-    if (from != null && wayOut?.id == landing.id) _wayBacks.tryEmit(all.firstOrNull { it.id == from.head }?.title ?: from.title)
+    if (from != null && wayOut?.to?.id == landing.id) _wayBacks.tryEmit(wayOut.opener.title)
     if (move.forward && index >= 0 && index == blockEnd(all, index)) leftBlock(all, index, landing)
   }
 
@@ -1013,7 +1023,7 @@ class TabsController(
     return all[next.mod(all.size)]
   }
 
-  private fun wayOutAt(all: List<TabState>, index: Int, forward: Boolean): TabState? =
+  private fun wayOutAt(all: List<TabState>, index: Int, forward: Boolean): LaterOpens.WayOut? =
     if (forward && index in all.indices && index == blockEnd(all, index)) laterOpens.wayOut(all, index) { returnFor(all, it) } else null
 
   private fun returnFor(all: List<TabState>, head: TabId): TabState? =
@@ -1089,7 +1099,7 @@ class TabsController(
       keptNeighbour(rest, id, forward = !toPrevious) ?: keptNeighbour(rest, id, forward = toPrevious)
         ?: rest[(if (toPrevious) index - 1 else index).coerceIn(0, rest.lastIndex)].also { keptRun = keptRun?.copy(over = true) }
     } else {
-      val back = if (!toPrevious && index == blockEnd(all, index)) laterOpens.wayOut(all, index) { returnFor(rest, it) } else null
+      val back = if (!toPrevious && index == blockEnd(all, index)) laterOpens.wayOut(all, index) { returnFor(rest, it) }?.to else null
       rest.firstOrNull { it.id == landOn } ?: back ?: rest[(if (toPrevious) index - 1 else index).coerceIn(0, rest.lastIndex)]
     }
     val wayBack = landing?.id?.takeIf { it == returns[all[index].head] }
@@ -1415,7 +1425,7 @@ class TabsController(
     val next = after(all, index, gone)
     if (next?.head != shown.head) {
       val standing = all.filter { it.id !in gone || it === shown }
-      laterOpens.wayOut(standing, standing.indexOf(shown)) { returnFor(rest, it) }?.let { return it }
+      laterOpens.wayOut(standing, standing.indexOf(shown)) { returnFor(rest, it) }?.to?.let { return it }
     }
     return next ?: before(all, index, gone)
   }

@@ -7,6 +7,7 @@ import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.components.alreadySpoken
+import dev.marzahn.sankaku.ui.wayBackText
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -112,6 +113,55 @@ class ReturnToOpenerTest {
     tabs.close(tabs.active.value)
     assertEquals("k1", active)
     assertEquals(listOf("Tag Y"), left)
+  }
+
+  @Test
+  fun unwindingAfterLaterOpensNamesTheSearchOpenedFromTheLandingItem() = runTest(UnconfinedTestDispatcher()) {
+    val left = mutableListOf<String>()
+    backgroundScope.launch { tabs.wayBacks.collect { left += it } }
+    navigator.openInNewTab(post("many tags", from = Route.Grid(emptyList())))
+    show("many tags")
+    navigator.goTo(Route.Grid(listOf("sky")))
+    navigator.openInNewTab(Route.Grid(listOf("cloud")))
+    navigator.openInNewTab(Route.Grid(listOf("sun")))
+    assertEquals(listOf("Sky", "Cloud", "Sun", "Browse", "many tags"), titles)
+
+    tabs.next()
+    assertEquals("Cloud", active)
+    assertTrue(left.isEmpty())
+    tabs.next()
+    assertEquals("Sun", active)
+    assertTrue(left.isEmpty())
+    tabs.next()
+
+    assertEquals("many tags", active)
+    assertEquals(listOf("Sky"), left)
+    assertEquals("Back where you opened Sky. Sky stays in your queue.", wayBackText(left.single()))
+  }
+
+  @Test
+  fun unwindingAfterJumpingToAnAlreadyKeptSourceNamesThatSourceNotItsLaterOpen() = runTest(UnconfinedTestDispatcher()) {
+    val left = mutableListOf<String>()
+    backgroundScope.launch { tabs.wayBacks.collect { left += it } }
+    navigator.openInNewTab(post("many tags", from = Route.Grid(emptyList())))
+    navigator.openInNewTab(Route.Grid(listOf("sky")))
+    show("many tags")
+    navigator.goTo(Route.Grid(listOf("sky")))
+    navigator.openInNewTab(Route.Grid(listOf("cloud")))
+    navigator.openInNewTab(Route.Grid(listOf("sun")))
+    assertEquals(listOf("Browse", "many tags", "Sky", "Cloud", "Sun"), titles)
+
+    tabs.next()
+    assertEquals("Cloud", active)
+    assertTrue(left.isEmpty())
+    tabs.next()
+    assertEquals("Sun", active)
+    assertTrue(left.isEmpty())
+    tabs.next()
+
+    assertEquals("many tags", active)
+    assertEquals(listOf("Sky"), left)
+    assertEquals("Back where you opened Sky. Sky stays in your queue.", wayBackText(left.single()))
   }
 
   @Test

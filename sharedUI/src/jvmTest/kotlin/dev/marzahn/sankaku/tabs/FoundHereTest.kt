@@ -355,4 +355,34 @@ class FoundHereTest {
 
     assertEquals("from the grid · item 3", findLine(tab(scenery), 3))
   }
+
+  @Test
+  fun aSourceMovedPastUnscrolledStaysNewForSortAndIsStillReplacedInPlace() {
+    navigator.goTo(artistX)
+    tabs.activeTab.markTouched(artistX)
+    navigator.openInNewTab(scenery)
+    navigator.openInNewTab(landscape)
+    val moved = tab(scenery)
+    tabs.activate(moved.id)
+
+    tabs.next()
+    assertEquals(tab(landscape), tabs.activeTab)
+
+    assertTrue(isNewSource(moved))
+    assertTrue(moved.topMovedThrough)
+    assertNull(tabs.saved().tabs.single { it.id == moved.id.value }.gridTouched)
+    deck.start()
+    assertTrue(deck.running)
+    assertEquals(2, deck.total)
+    assertEquals(moved, deck.card)
+    deck.end()
+
+    tabs.activate(moved.id)
+    val countBefore = tabs.tabs.value.size
+    navigator.goTo(artistY)
+    assertEquals(countBefore, tabs.tabs.value.size)
+    assertEquals(moved.id, tabs.active.value)
+    assertEquals(listOf<Route>(scenery, artistY), moved.backStack.toList())
+    assertFalse(moved.topMovedThrough)
+  }
 }
