@@ -59,6 +59,12 @@ sealed interface RunOrigin {
   data object QueuePage : RunOrigin
 
   data class EndCard(val over: TabId) : RunOrigin
+
+  data object Item : RunOrigin
+
+  fun land(onQueuePage: () -> Unit, onContent: () -> Unit = {}) {
+    if (this == QueuePage) onQueuePage() else onContent()
+  }
 }
 
 class UpNextState(
@@ -170,9 +176,16 @@ class UpNextState(
 
   private fun endCardOver(): TabId? = shown?.takeIf { it.card == UpNextCard.End }?.id
 
-  fun backToRunOrigin(): RunOrigin {
-    val over = tabs.runEndCard()
-    tabs.endKeptRun()
+  fun backToRunOrigin(): RunOrigin = returnToEndCard(tabs.runEndCard(), tabs::endKeptRun)
+
+  fun endSort(back: Boolean): RunOrigin {
+    val finds = deck.goesOnTo != null
+    val origin = returnToEndCard(if (back) deck.runEndCard() else null, deck::end)
+    return if (finds) RunOrigin.Item else origin
+  }
+
+  private fun returnToEndCard(over: TabId?, endRun: () -> Unit): RunOrigin {
+    endRun()
     if (over == null) return RunOrigin.QueuePage
     tabs.activate(over)
     show(UpNextCard.End)
@@ -184,8 +197,9 @@ class UpNextState(
   }
 
   fun sort() {
+    val over = endCardOver()
     dismiss()
-    deck.start()
+    deck.start(endCard = over)
   }
 
   fun showAhead(pane: Ahead.Pane) {

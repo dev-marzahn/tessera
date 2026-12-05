@@ -107,6 +107,7 @@ import org.koin.compose.koinInject
 fun SortDeckPage(
   onGoIn: () -> Unit,
   onToQueue: () -> Unit,
+  onEnd: (back: Boolean) -> RunOrigin,
   deck: SortDeck = koinInject(),
   previews: SourcePreviews = koinInject(),
   undo: ClosedTabUndo = koinInject(),
@@ -148,10 +149,7 @@ fun SortDeckPage(
   val postsOf = { tab: TabState -> searchedFor(tab)?.let { deck.shownPosts(tab, it, CARD_POSTS) } }
   var looking by remember { mutableStateOf<PostDto?>(null) }
   val goesOnTo = deck.goesOnTo
-  val toQueue = {
-    deck.end()
-    if (goesOnTo != null) onGoIn() else onToQueue()
-  }
+  val endRun = { back: Boolean -> onEnd(back).land(onQueuePage = onToQueue, onContent = onGoIn) }
   val toQueueLabel = goesOnTo?.let { if (deck.goesBack) "Back to ${it.title}" else "Next: ${it.title}" } ?: TO_THE_QUEUE
   val goInLabel = if (deck.wentIn != null) BACK_IN else GO_IN
   val pending by undo.pending.collectAsStateWithLifecycle()
@@ -162,11 +160,7 @@ fun SortDeckPage(
     deck.endLine(line)
   }
   PlatformBackHandler(enabled = true) {
-    when {
-      looking != null -> looking = null
-      !deck.stopped -> deck.stop()
-      else -> toQueue()
-    }
+    if (looking != null) looking = null else sortDeckBack(deck, onEnd, onGoIn, onToQueue)
   }
   Surface(Modifier.fillMaxSize().testTag(SORT_PAGE).semantics { paneTitle = SORT }) {
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -175,7 +169,7 @@ fun SortDeckPage(
         SortHeader(
           counter = if (deck.stopped) null else "${deck.position + 1} of ${deck.total}",
           progress = if (deck.total == 0) 0f else deck.position.toFloat() / deck.total,
-          onClose = { if (deck.stopped) toQueue() else deck.stop() },
+          onClose = { if (deck.stopped) endRun(false) else deck.stop() },
           closeLabel = if (deck.stopped) toQueueLabel else STOP_SORTING,
         )
         val answer = deck.lastAnswer.takeIf { pending != null || it?.kind == SortDeck.Answer.Kind.Later }
@@ -183,7 +177,7 @@ fun SortDeckPage(
         if (deck.stopped || card == null) {
           today?.changes?.collectAsStateWithLifecycle()?.value
           SortTally(
-            deck.tally, deck.left, deck.stillNew, today?.counts(), onKeepSorting = deck::keepSorting, onToQueue = toQueue,
+            deck.tally, deck.left, deck.stillNew, today?.counts(), onKeepSorting = deck::keepSorting, onToQueue = { endRun(false) },
             toQueueLabel = toQueueLabel, foundOn = deck.foundOn, modifier = Modifier.weight(1f),
           )
           said?.invoke(Modifier.fillMaxWidth().padding(16.dp))
@@ -250,6 +244,10 @@ fun SortDeckPage(
     }
   }
   looking?.let { post -> LookAtPost(post, onClose = { looking = null }) }
+}
+
+internal fun sortDeckBack(deck: SortDeck, onEnd: (Boolean) -> RunOrigin, onGoIn: () -> Unit, onToQueue: () -> Unit) {
+  if (!deck.stopped) deck.stop() else onEnd(true).land(onQueuePage = onToQueue, onContent = onGoIn)
 }
 
 private fun goIn(deck: SortDeck, onGoIn: () -> Unit) {

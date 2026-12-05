@@ -578,7 +578,7 @@ private fun Shell(
             catchUp = koinInject(),
           )
         }
-        SortDeckPage(onGoIn = start::closePage, onToQueue = start::openPage, today = koinInject())
+        SortDeckPage(onGoIn = start::closePage, onToQueue = start::openPage, onEnd = upNext::endSort, today = koinInject())
       }
     }
   }

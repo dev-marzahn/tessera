@@ -170,15 +170,15 @@ class SortDeck(
     return cards.count { it in newIds }
   }
 
-  fun start() {
+  fun start(endCard: TabId? = null) {
     while (running) end()
-    begin(newSources(tabs.tabs.value, gOnly()), null)
+    begin(newSources(tabs.tabs.value, gOnly()), null, endCard)
   }
 
   fun startFinds(finds: List<TabState>, next: TabId?, then: TabId?, foundOn: String? = null) =
-    begin(finds, FindsRun(next, then, foundOn))
+    begin(finds, FindsRun(next, then, foundOn), endCard = null)
 
-  private fun begin(sources: List<TabState>, finds: FindsRun?) {
+  private fun begin(sources: List<TabState>, finds: FindsRun?, endCard: TabId?) {
     if (sources.isEmpty()) return
     when {
       finds != null && running && findsRun == null -> sortUnderFinds = save()
@@ -190,6 +190,7 @@ class SortDeck(
     sources.associateTo(titles) { it.id to it.title }
     findsRun = finds
     startedFrom = from
+    this.endCard = endCard
     running = true
     shown = true
     settle()
@@ -202,6 +203,10 @@ class SortDeck(
   private var findsRun: FindsRun? by mutableStateOf(null)
 
   private var startedFrom: TabId? = null
+
+  private var endCard: TabId? = null
+
+  fun runEndCard(): TabId? = endCard?.takeIf { open(it) != null }
 
   val goesOnTo: TabState? get() = findsRun?.then?.let(::open)
 
@@ -401,13 +406,14 @@ class SortDeck(
     val lastLater: LastLater?,
     val titles: Map<TabId, String>,
     val startedFrom: TabId?,
+    val endCard: TabId?,
   )
 
   private var sortUnderFinds: SavedSortRun? = null
 
   private fun save() = SavedSortRun(
     cards.toList(), position, answers.toMap(), undone.toMap(), likedInside.toMap(), likedAtGoIn, goneIn, inKept,
-    posts.filterValues { it is CardPosts.Loaded }, lastDone, lastLater, titles.toMap(), startedFrom,
+    posts.filterValues { it is CardPosts.Loaded }, lastDone, lastLater, titles.toMap(), startedFrom, endCard,
   )
 
   private fun restore(run: SavedSortRun) {
@@ -425,6 +431,7 @@ class SortDeck(
     lastLater = run.lastLater
     titles.putAll(run.titles)
     startedFrom = run.startedFrom
+    endCard = run.endCard
     running = true
   }
 
@@ -446,6 +453,7 @@ class SortDeck(
     position = 0
     findsRun = null
     startedFrom = null
+    endCard = null
   }
 
   private fun answerLater(id: TabId) {

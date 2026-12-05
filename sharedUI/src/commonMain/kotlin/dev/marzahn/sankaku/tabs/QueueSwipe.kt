@@ -508,7 +508,7 @@ fun QueueSwipeHost(
       when {
         backMove != null -> state.back(active.id, backMove)
         back == QueueBack.Deck -> upNext.backToSort()
-        else -> if (upNext.backToRunOrigin() == RunOrigin.QueuePage) openQueuePage()
+        else -> upNext.backToRunOrigin().land(openQueuePage)
       }
     },
   )

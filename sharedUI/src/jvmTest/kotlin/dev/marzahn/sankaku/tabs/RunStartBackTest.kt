@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.queue.SeenStore
@@ -60,7 +61,19 @@ class RunStartBackTest {
 
   private fun pressBack() {
     assertEquals(QueueBack.RunStart, queueBack(cardUp = upNext.card != null, lonePost = true, previous = true, keptRun = tabs.keptPlace() != null))
-    if (upNext.backToRunOrigin() == RunOrigin.QueuePage) start.openPage()
+    upNext.backToRunOrigin().land(start::openPage)
+  }
+
+  private fun pressSortBack() = sortDeckBack(deck, upNext::endSort, onGoIn = start::closePage, onToQueue = start::openPage)
+
+  private fun newSourcesForSort(): TabState {
+    tabs.open(Route.Grid(listOf("artist_a")), background = true)
+    tabs.open(Route.Grid(listOf("artist_b")), background = true)
+    val lastRoute = Route.Grid(listOf("last"))
+    return tabs.openSource("last", shown = true).also {
+      it.markTouched(lastRoute)
+      tabs.activate(it.id)
+    }
   }
 
   @Test
@@ -108,5 +121,89 @@ class RunStartBackTest {
 
     assertNull(tabs.keptPlace())
     assertNull(tabs.runEndCard())
+  }
+
+  @Test
+  fun backOnTheSortDeckStartedFromTheEndCardShowsTheTallyThenReturnsToTheEndCard() = runComposeUiTest {
+    newSourcesForSort()
+    val last = onTheEndCard()
+
+    onNodeWithText("Sort 2 new").performClick()
+    waitForIdle()
+    assertNull(upNext.card)
+    assertTrue(deck.running)
+    assertFalse(deck.stopped)
+
+    pressSortBack()
+    assertTrue(deck.running)
+    assertTrue(deck.stopped)
+    assertNull(upNext.card)
+
+    pressSortBack()
+    assertEquals(UpNextCard.End, upNext.card)
+    assertSame(last, tabs.activeTab)
+    assertFalse(deck.running)
+    assertFalse(start.pageOpen)
+  }
+
+  @Test
+  fun backOnTheSortDeckStartedFromTheQueuePageEndsOnTheQueuePage() {
+    newSourcesForSort()
+    start.openPage()
+    deck.start()
+
+    pressSortBack()
+    assertTrue(deck.stopped)
+
+    pressSortBack()
+    assertTrue(start.pageOpen)
+    assertNull(upNext.card)
+    assertFalse(deck.running)
+  }
+
+  @Test
+  fun aNewSortRunFromTheQueuePageOrAStartForgetsTheEndCardOrigin() = runComposeUiTest {
+    newSourcesForSort()
+    onTheEndCard()
+    onNodeWithText("Sort 2 new").performClick()
+    waitForIdle()
+    assertNotNull(deck.runEndCard())
+
+    start.openPage()
+    deck.start()
+    assertNull(deck.runEndCard())
+    pressSortBack()
+    pressSortBack()
+    assertTrue(start.pageOpen)
+    assertNull(upNext.card)
+
+    start.closePage()
+    upNext.forward()
+    upNext.sort()
+    assertNotNull(deck.runEndCard())
+
+    start.left()
+    time += 6.minutes
+    start.returned()
+
+    assertFalse(deck.running)
+    assertNull(deck.runEndCard())
+    assertNull(upNext.card)
+  }
+
+  @Test
+  fun backOnTheSortTallyFallsBackToTheQueuePageWhenTheEndCardItemClosed() = runComposeUiTest {
+    val last = newSourcesForSort()
+    onTheEndCard()
+    onNodeWithText("Sort 2 new").performClick()
+    waitForIdle()
+    tabs.close(last.id)
+
+    pressSortBack()
+    pressSortBack()
+
+    assertTrue(start.pageOpen)
+    assertNull(upNext.card)
+    assertFalse(deck.running)
   }
 }
