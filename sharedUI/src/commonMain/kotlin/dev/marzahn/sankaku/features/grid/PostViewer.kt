@@ -175,6 +175,7 @@ fun SharedTransitionScope.PostViewer(
   opening: Int = 0,
   mode: ViewerMode = ViewerMode.Overlay,
   searchTags: List<String> = emptyList(),
+  origin: PostOrigin? = null,
   isRepeat: (Key) -> Boolean = { false },
   onKeep: ((PostDto) -> Unit)? = null,
   actions: PostActions = koinInject(),
@@ -332,6 +333,7 @@ fun SharedTransitionScope.PostViewer(
           tagListFocus = tagListFocus,
           elevation = if (mode == ViewerMode.Overlay) INFO_PANEL_ELEVATION else 0.dp,
           searchTags = searchTags,
+          origin = origin,
           modifier = Modifier.offset(x = layout.infoX).width(layout.infoWidth).onFocusChanged { infoHasKeys = it.hasFocus },
         )
       }
@@ -454,6 +456,7 @@ private fun InfoPanel(
   tagListFocus: FocusRequester,
   elevation: Dp,
   searchTags: List<String>,
+  origin: PostOrigin?,
   modifier: Modifier,
 ) {
   Surface(
@@ -484,6 +487,7 @@ private fun InfoPanel(
           post,
           scroll = scroll,
           searchTags = searchTags,
+          origin = origin,
           tagListFocus = tagListFocus,
           modifier = Modifier.weight(1f, fill = false).animateContentSize(spatialSpec()),
           section = { i -> Modifier.entrance(controlsShown, delayMillis = 90L + i * 30L, offsetY = 14.dp) },

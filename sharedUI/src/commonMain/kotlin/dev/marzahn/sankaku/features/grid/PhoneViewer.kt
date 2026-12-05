@@ -143,6 +143,7 @@ import com.google.fonts.icons.bookmark
 import com.google.fonts.icons.chevron_right
 import com.google.fonts.icons.close
 import androidx.compose.ui.semantics.Role
+import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.tabs.LeavingEdge
 import dev.marzahn.sankaku.tabs.LocalQueueClosePeek
 import dev.marzahn.sankaku.tabs.LocalQueueActions
@@ -151,6 +152,7 @@ import dev.marzahn.sankaku.tabs.PicturePeek
 import dev.marzahn.sankaku.tabs.SwipeWays
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.queueSwipe
+import dev.marzahn.sankaku.tabs.sameSearch
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -910,6 +912,7 @@ fun SharedTransitionScope.PhoneViewer(
         showStats = false,
         showUploader = false,
         searchTags = searchTags,
+        origin = origin,
         modifier = Modifier.weight(1f).graphicsLayer {
           alpha = (sheet.lift / (navBottom + DETAILS_FADE_IN.toPx())).coerceIn(0f, 1f)
         },
@@ -1011,7 +1014,11 @@ private const val SAMPLE_Z = 0.5f
 
 private const val CARD_Z = -0.5f
 
-class PostOrigin(val label: String, val open: () -> Unit)
+class PostOrigin(val label: String, val tags: List<String>, val open: () -> Unit) {
+  fun opens(route: Route): Boolean = route is Route.Grid && sameSearch(Route.Grid(tags), route)
+
+  fun openOr(route: Route, fallback: (Route) -> Unit) = if (opens(route)) open() else fallback(route)
+}
 
 @Composable
 private fun OriginChip(origin: PostOrigin, wrap: Boolean = false) {
