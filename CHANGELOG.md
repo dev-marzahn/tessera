@@ -4,6 +4,33 @@ What changed in each release of Tessera.
 
 ## Unreleased
 
+## 100.3.1 - 2026-12-05
+
+### Changed
+
+- **Queue, on desktop:** moving on from the last item (Shift+D, Ctrl-Tab) shows the End of the queue card first; one
+  more move on goes to item 1.
+- **Queue:** changing a source's order, rating or Hide my favourites no longer adds a Back step. A search typed on a
+  source you've scrolled or kept posts from opens in front of it instead of replacing it.
+- **Done with** stays for 15 seconds, or until you take it, dismiss it or leave its item, and other messages show
+  alongside it.
+
+### Fixed
+
+- **Queue:** Back from Go through kept, a Later run or Sort returns to where it started: the End of the queue card or
+  the queue page. A start ends the Sort deck, the finds card and the End of the queue card left from before.
+- **Queue:** closing a block of items or Clear viewed lands on its way back, as closing one item does, and Undo puts
+  Back where it was.
+- **Queue:** searches opened for later keep their order through an Undo, a row tap and a relaunch, and moving on
+  from a search goes through the ones opened inside it first. The finds card leaves out searches you've already
+  moved through, and the way-back message names the source you land on.
+- **Recently closed:** reopening a closed source whose search is open again goes to it instead of opening it twice.
+- **Viewer:** on a kept post, the source's own tag reopens or jumps to the source instead of saying "Already
+  searching".
+- Start on Browse reuses the one Browse item, and jumping to a tag already open in another order says so.
+- **On desktop:** the Back arrow shows exactly when Back does something, Esc and mouse back return from a run started
+  on the End of the queue card, and Back right after ⌘T returns to the tab it came from.
+
 ## 100.3.0 - 2026-11-30
 
 ### Changed
