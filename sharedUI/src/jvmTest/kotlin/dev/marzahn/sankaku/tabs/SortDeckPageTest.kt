@@ -66,6 +66,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -120,6 +121,7 @@ class SortDeckPageTest {
   private val gestures = UserGestures()
   private val undo = ClosedTabUndo(tabs, gestures = gestures)
   private val deck = SortDeck(tabs, undo)
+  private val upNext = noUpNext(tabs, privacy, deck)
   private var wentIn = 0
   private var toQueue = 0
 
@@ -155,6 +157,7 @@ class SortDeckPageTest {
     SortDeckPage(
       onGoIn = { wentIn++ },
       onToQueue = { toQueue++ },
+      onEnd = upNext::endSort,
       deck = deck,
       previews = previews,
       undo = undo,
@@ -434,6 +437,43 @@ class SortDeckPageTest {
   }
 
   @Test
+  fun theTallysToTheQueueAndCloseStartedFromTheEndCardEndOnTheQueuePage() = runComposeUiTest {
+    val last = runOnIdle {
+      val tab = tabs.openSource("last", shown = true)
+      tabs.activate(tab.id)
+      upNext.forward()
+      assertEquals(UpNextCard.End, upNext.card)
+      upNext.sort()
+      assertNotNull(deck.runEndCard())
+      tab
+    }
+    setContent { SankakuTheme { Box(Modifier.size(UPRIGHT)) { Page(null) } } }
+
+    onNodeWithContentDescription(STOP_SORTING).performClick()
+    onNodeWithText(TO_THE_QUEUE).performClick()
+    runOnIdle {
+      assertEquals(1, toQueue)
+      assertFalse(deck.running)
+      assertEquals(null, upNext.card)
+      assertEquals(last.id, tabs.active.value)
+    }
+
+    runOnIdle {
+      upNext.forward()
+      assertEquals(UpNextCard.End, upNext.card)
+      upNext.sort()
+      assertNotNull(deck.runEndCard())
+    }
+    onNodeWithContentDescription(STOP_SORTING).performClick()
+    onNodeWithContentDescription(TO_THE_QUEUE).performClick()
+    runOnIdle {
+      assertEquals(2, toQueue)
+      assertFalse(deck.running)
+      assertEquals(null, upNext.card)
+    }
+  }
+
+  @Test
   fun aRunEndedWithLatersSaysTheyAreStillNew() = runComposeUiTest {
     show()
     repeat(3) { onNodeWithText(LATER).performClick() }
@@ -569,7 +609,7 @@ class SortDeckPageTest {
     runOnIdle { deck.start() }
     setContent {
       SankakuTheme {
-        SortDeckPage(onGoIn = {}, onToQueue = {}, deck = deck, previews = previews, undo = undo, privacy = privacy, session = restoring)
+        SortDeckPage(onGoIn = {}, onToQueue = {}, onEnd = upNext::endSort, deck = deck, previews = previews, undo = undo, privacy = privacy, session = restoring)
       }
     }
 
