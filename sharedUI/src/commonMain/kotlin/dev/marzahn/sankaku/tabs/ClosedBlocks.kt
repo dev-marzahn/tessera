@@ -13,8 +13,8 @@ internal fun closedBlockIn(all: List<TabState>, route: Route?): List<TabState> {
   return if (first < 0) emptyList() else all.subList(first, blockEnd(all, first) + 1).toList()
 }
 
-internal fun closedBlockFor(all: List<TabState>, tab: TabState): TakenBack? {
-  val back = closedBlockIn(all, tab.top)
+internal fun closedBlockFor(all: List<TabState>, route: Route?): TakenBack? {
+  val back = closedBlockIn(all, route)
   val first = back.firstOrNull() ?: return null
   return TakenBack(all.indexOf(first), back, first.block)
 }
