@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -11,12 +12,15 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.navigation3.runtime.NavEntry
@@ -29,6 +33,7 @@ import dev.marzahn.sankaku.api.dto.Page
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.data.PostsRepository
+import dev.marzahn.sankaku.features.grid.GridCursorRequest
 import dev.marzahn.sankaku.features.grid.GridScreen
 import dev.marzahn.sankaku.tabs.LocalTabEntry
 import dev.marzahn.sankaku.tabs.TabEntry
@@ -239,6 +244,22 @@ class KeptPostOriginTagTapTest {
     waitForIdle()
 
     assertEquals(Route.Grid(listOf("sky")), tabs.activeTab.top)
+  }
+
+  @Test
+  fun keptPostIncludeKeyOnSourcesTagJumpsToOpenSourceWithoutCursorRequest() = runDesktopComposeUiTest(1280, 860) {
+    val (source, kept) = openSourceAndKeepPost()
+    val before = tabs.tabs.value.size
+    val cursorRequest = fixture.get<GridCursorRequest>()
+    showKeptPost(kept, touch = false)
+
+    onNode(isFocused()).performKeyInput { pressKey(Key.T) }
+    waitForIdle()
+    onNode(isFocused()).performKeyInput { pressKey(Key.E) }
+    waitForIdle()
+
+    assertJumpedToSource(source, before)
+    assertFalse(cursorRequest.take(SOURCE_ROUTE.tags), "no stale cursor request when routing through origin")
   }
 }
 
