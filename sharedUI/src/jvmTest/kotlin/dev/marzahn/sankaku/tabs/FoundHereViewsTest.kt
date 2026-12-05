@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.tabs
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.TabsNavigator
+import dev.marzahn.sankaku.features.grid.ViewerPosts
+import dev.marzahn.sankaku.features.grid.phoneViewerTest
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -152,5 +155,95 @@ class FoundHereViewsTest {
 
     runOnIdle { actions.last().action() }
     runOnIdle { assertNull(finds.offer) }
+  }
+
+  private fun skyWithCloudAndSun(): Pair<TabsController, BlockFinds> {
+    val controller = TabsController()
+    val nav = TabsNavigator(controller)
+    val blockFinds = BlockFinds(controller, SortDeck(controller, ClosedTabUndo(controller)))
+    val sky = Route.Grid(listOf("sky"))
+    val cloud = Route.Grid(listOf("cloud"))
+    val sun = Route.Grid(listOf("sun"))
+    nav.goTo(sky)
+    controller.activeTab.markTouched(sky)
+    nav.openInNewTab(cloud)
+    nav.openInNewTab(sun)
+    return controller to blockFinds
+  }
+
+  private fun assertSkyFindsCardLeavesCloudOut(controller: TabsController, blockFinds: BlockFinds) = runComposeUiTest {
+    setContent { SankakuTheme { BlockFindsCard(blockFinds, privacy = null, tabs = controller) } }
+
+    onNodeWithText("1 found on Sky").assertIsDisplayed()
+    onNodeWithText("Sun").assertIsDisplayed()
+    onNodeWithText("Cloud").assertDoesNotExist()
+    onNodeWithText("$NOT_NOW · next: Sun").assertIsDisplayed()
+  }
+
+  @Test
+  fun neverShownLaterOpensStayOnTheFindsCard() = runComposeUiTest {
+    val (controller, blockFinds) = skyWithCloudAndSun()
+    runOnIdle { controller.next() }
+    setContent { SankakuTheme { BlockFindsCard(blockFinds, privacy = null, tabs = controller) } }
+
+    onNodeWithText("2 found on Sky").assertIsDisplayed()
+    onNodeWithText("Cloud").assertIsDisplayed()
+    onNodeWithText("Sun").assertIsDisplayed()
+    onNodeWithText("$NOT_NOW · next: Cloud").assertIsDisplayed()
+  }
+
+  @Test
+  fun aFindMovedThroughInOpeningOrderLeavesTheCardsListAndCount() = runComposeUiTest {
+    val (controller, blockFinds) = skyWithCloudAndSun()
+    assertEquals(listOf("Cloud", "Sun"), blockFinds.newFinds(listOf("sky")).map { it.title })
+    val sky = controller.tabs.value.single { it.title == "Sky" }.id
+    val cloud = controller.tabs.value.single { it.title == "Cloud" }.id
+    runOnIdle {
+      controller.jumpTo(cloud)
+      controller.next()
+      assertEquals("Sun", controller.activeTab.title)
+      controller.activate(sky)
+      controller.next()
+    }
+    setContent { SankakuTheme { BlockFindsCard(blockFinds, privacy = null, tabs = controller) } }
+
+    onNodeWithText("1 found on Sky").assertIsDisplayed()
+    onNodeWithText("Sun").assertIsDisplayed()
+    onNodeWithText("Cloud").assertDoesNotExist()
+  }
+
+  @Test
+  fun aFindMovedThroughLeavesTheCardsListAndCount() {
+    val (controller, blockFinds) = skyWithCloudAndSun()
+    assertEquals(listOf("Cloud", "Sun"), blockFinds.newFinds(listOf("sky")).map { it.title })
+    controller.showAtStart(controller.tabs.value.single { it.title == "Cloud" }.id)
+    controller.next()
+    assertEquals("Sky", controller.activeTab.title)
+    controller.next()
+
+    assertSkyFindsCardLeavesCloudOut(controller, blockFinds)
+  }
+
+  @Test
+  fun aFindMovedThroughByTheViewerSteppingPastItsLastPostLeavesTheCardsListAndCount() {
+    val (controller, blockFinds) = skyWithCloudAndSun()
+    assertEquals(listOf("Cloud", "Sun"), blockFinds.newFinds(listOf("sky")).map { it.title })
+    controller.showAtStart(controller.tabs.value.single { it.title == "Cloud" }.id)
+
+    phoneViewerTest {
+      showViewer(controller, ViewerPosts.unzoomablePicture)
+      openToPeek()
+      val swipe = Offset(-30f, 0f)
+      press(pictureAboveTheSheet()).apply { repeat(10) { moveBy(swipe) } }.lift()
+      frames(60)
+      assertTrue(endPageShown())
+      press(endPage().center).apply { repeat(10) { moveBy(swipe) } }.lift()
+      frames(60)
+      assertEquals("Sky", controller.activeTab.title)
+    }
+
+    controller.next()
+
+    assertSkyFindsCardLeavesCloudOut(controller, blockFinds)
   }
 }
