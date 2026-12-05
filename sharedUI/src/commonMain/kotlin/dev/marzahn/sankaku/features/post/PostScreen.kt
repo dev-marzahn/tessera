@@ -113,7 +113,7 @@ class PostViewModel(
 internal fun postOrigin(tab: TabState, route: Route.Post, tabs: TabsController, navigator: Navigator): PostOrigin? {
   val label = postOriginLabel(tab, route, tabs) ?: return null
   val source = tabs.sourceOf(tab)
-  return PostOrigin(label) { if (source != null) tabs.jumpTo(source.id) else navigator.goTo(Route.Grid(route.originTags)) }
+  return PostOrigin(label, route.originTags) { if (source != null) tabs.jumpTo(source.id) else navigator.goTo(Route.Grid(route.originTags)) }
 }
 
 internal fun postOriginLabel(tab: TabState, route: Route.Post, tabs: TabsController): String? {
@@ -169,7 +169,6 @@ fun PostScreen(
               onShow = {},
               onClose = navigator::goBack,
               mode = ViewerMode.Tab,
-              searchTags = route.originTags,
               origin = origin,
               onDragClose = tab?.let { { undo.dragClose(it.id, upNext) } },
               queueFrom = tab?.id,
@@ -195,7 +194,7 @@ fun PostScreen(
             onStep = {},
             onClose = navigator::goBack,
             mode = ViewerMode.Tab,
-            searchTags = route.originTags,
+            origin = origin,
           )
         }
       }

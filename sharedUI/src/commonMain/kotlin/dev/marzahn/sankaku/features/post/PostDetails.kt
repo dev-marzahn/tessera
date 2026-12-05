@@ -101,6 +101,7 @@ import dev.marzahn.sankaku.features.books.FromTheBook
 import dev.marzahn.sankaku.data.PostsRepository
 import dev.marzahn.sankaku.data.TagsRepository
 import dev.marzahn.sankaku.features.grid.GridCursorRequest
+import dev.marzahn.sankaku.features.grid.PostOrigin
 import dev.marzahn.sankaku.features.tag.TagPages
 import dev.marzahn.sankaku.features.grid.Rating
 import dev.marzahn.sankaku.features.grid.RatingBadge
@@ -136,6 +137,7 @@ fun PostDetails(
   showStats: Boolean = true,
   showUploader: Boolean = true,
   searchTags: List<String> = emptyList(),
+  origin: PostOrigin? = null,
   tagListFocus: FocusRequester = remember { FocusRequester() },
   section: (index: Int) -> Modifier = { Modifier },
   navigator: Navigator = koinInject(),
@@ -150,7 +152,7 @@ fun PostDetails(
   tagPages: TagPages = koinInject(),
   touch: Boolean = platformIsTouch,
 ) {
-  fun open(route: Route) = navigator.goTo(route)
+  fun open(route: Route) = if (origin != null) origin.openOr(route, navigator::goTo) else navigator.goTo(route)
   val signedIn by session.isSignedIn.collectAsState()
   val followOverrides by actions.follows.overrides.collectAsState()
   val queue = tabs.tabs.collectAsState()
@@ -168,7 +170,15 @@ fun PostDetails(
     onOpenInNewTab = { actions.actedOn(post); navigator.openInNewTab(it) },
     isFollowing = { actions.follows.isFollowing(it, followOverrides) },
     onToggleFollow = if (signedIn) { tag -> actions.actedOn(post); actions.toggleFollow(tag) } else null,
-    onKeySearch = { actions.actedOn(post); cursorRequest.request(it.tags); open(it) },
+    onKeySearch = {
+      actions.actedOn(post)
+      if (origin?.opens(it) == true) {
+        origin.open()
+      } else {
+        cursorRequest.request(it.tags)
+        navigator.goTo(it)
+      }
+    },
     followRejected = { followRejections[it] ?: 0 },
     onAlreadySearching = { messages.show("Already searching ${it.displayName}") },
     onBlacklist = if (signedIn) { tag -> actions.actedOn(post); blacklisting.blacklist(tag) } else null,

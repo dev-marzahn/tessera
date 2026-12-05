@@ -647,7 +647,7 @@ private fun QueuePeek(
 ) {
   Box(modifier.fillMaxSize()) {
     if (loaded != null && !(gOnly && Rating.ofCode(loaded.post.rating) != Rating.G)) {
-      LonePostPeek(loaded.post, loaded.picture, origin?.let { PostOrigin(it) {} }, barInsets)
+      LonePostPeek(loaded.post, loaded.picture, origin?.let { PostOrigin(it, (tab.top as? Route.Post)?.originTags.orEmpty()) {} }, barInsets)
     } else {
       TextPeek(tab, source, Modifier)
     }
