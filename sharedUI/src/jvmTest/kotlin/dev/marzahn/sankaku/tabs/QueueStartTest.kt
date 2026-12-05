@@ -17,7 +17,7 @@ class QueueStartTest {
   private val time = TestTimeSource()
   private val tabs = TabsController().apply { open(Route.Grid(listOf("a")), background = false) }
   private val privacy = PrivacySettings(InMemoryTextFile())
-  private val start = QueueStart(tabs, privacy, time)
+  private val start = queueStart(tabs, privacy, time)
 
   private fun titles() = tabs.tabs.value.map { it.title }
 
@@ -147,7 +147,7 @@ class QueueStartTest {
     assertFalse(start.interacted)
   }
 
-  private fun launchedOn(controller: TabsController) = QueueStart(controller, privacy, time).apply { launched() }
+  private fun launchedOn(controller: TabsController) = queueStart(controller, privacy, time).apply { launched() }
 
   private fun route(route: Route) = Json.encodeToString(Route.serializer(), route)
 

@@ -263,8 +263,8 @@ class BackClosesJustOpenedTest {
         tabs.previous()
         tabs.next()
       },
-      "Continue on the queue page" to { tabs, _, _ -> QueueStart(tabs, privacy).openPage() },
-      "a start" to { tabs, _, _ -> QueueStart(tabs, privacy).launched() },
+      "Continue on the queue page" to { tabs, _, _ -> queueStart(tabs, privacy).openPage() },
+      "a start" to { tabs, _, _ -> queueStart(tabs, privacy).launched() },
     )
     for ((way, reach) in ways) {
       val tabs = TabsController()

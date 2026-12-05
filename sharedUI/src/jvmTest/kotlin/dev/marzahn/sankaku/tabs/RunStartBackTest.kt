@@ -26,7 +26,7 @@ class RunStartBackTest {
   private val privacy = PrivacySettings(InMemoryTextFile())
   private val deck = SortDeck(tabs, ClosedTabUndo(tabs))
   private val upNext = noUpNext(tabs, privacy, deck)
-  private val start = QueueStart(tabs, privacy, time, upNext, deck)
+  private val start = queueStart(tabs, privacy, time, deck = deck, upNext = upNext)
   private val seen = SeenStore(InMemoryTextFile())
 
   private fun keptPosts(): List<TabState> {
