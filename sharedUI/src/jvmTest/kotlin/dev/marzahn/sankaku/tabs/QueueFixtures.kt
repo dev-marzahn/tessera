@@ -5,6 +5,7 @@ import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.ui.Tips
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.time.TimeSource
 import kotlinx.coroutines.test.TestScope
 
 internal fun noTips() = Tips(InMemoryTextFile(), touch = false)
@@ -17,6 +18,15 @@ internal fun noUpNext(
   deck: SortDeck = SortDeck(tabs, ClosedTabUndo(tabs)),
   tips: Tips = noTips(),
 ) = UpNextState(tabs, privacy, deck, tips)
+
+internal fun queueStart(
+  tabs: TabsController,
+  privacy: PrivacySettings = PrivacySettings(InMemoryTextFile()),
+  time: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+  deck: SortDeck = SortDeck(tabs, ClosedTabUndo(tabs)),
+  upNext: UpNextState = noUpNext(tabs, privacy, deck),
+  finds: BlockFinds = BlockFinds(tabs, deck),
+) = QueueStart(tabs, privacy, time, upNext, deck, finds)
 
 internal fun keptPost(id: String, rating: String = "s") =
   Route.Post(id, md5 = "m$id", originTags = emptyList(), label = id, rating = rating)

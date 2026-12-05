@@ -114,7 +114,7 @@ class KeptChipTest {
     source("artist_none")
     keepInto(a, "p1")
     now += 5.minutes
-    val start = QueueStart(tabs, privacy)
+    val start = queueStart(tabs, privacy)
     setContent {
       SankakuTheme {
         PhoneQueuePage(

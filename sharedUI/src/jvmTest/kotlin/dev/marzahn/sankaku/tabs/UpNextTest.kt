@@ -25,7 +25,8 @@ class UpNextTest {
   }
   private val tabs = TabsController(clock = clock)
   private val privacy = PrivacySettings(InMemoryTextFile())
-  private val upNext = noUpNext(tabs, privacy)
+  private val deck = SortDeck(tabs, ClosedTabUndo(tabs))
+  private val upNext = noUpNext(tabs, privacy, deck)
 
   private fun grid(vararg tags: String) = Route.Grid(tags.toList())
 
@@ -164,7 +165,7 @@ class UpNextTest {
   @Test
   fun aStartTakesTheCardAwaySoItIsNeverTheFirstThingShown() {
     val time = TestTimeSource()
-    val queueStart = QueueStart(tabs, privacy, time, upNext)
+    val queueStart = queueStart(tabs, privacy, time, deck = deck, upNext = upNext)
     tabs.open(grid("a"), background = false)
 
     queueStart.launched()

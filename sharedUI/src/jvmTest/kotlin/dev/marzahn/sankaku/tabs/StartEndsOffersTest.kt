@@ -22,7 +22,7 @@ class StartEndsOffersTest {
   private val deck = SortDeck(tabs, ClosedTabUndo(tabs))
   private val finds = BlockFinds(tabs, deck)
   private val upNext = noUpNext(tabs, privacy, deck)
-  private val start = QueueStart(tabs, privacy, time, upNext, deck, finds)
+  private val start = queueStart(tabs, privacy, time, deck = deck, upNext = upNext, finds = finds)
 
   private val artistX = Route.Grid(listOf("artist_x"))
 

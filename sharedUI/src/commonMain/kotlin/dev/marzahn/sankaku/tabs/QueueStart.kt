@@ -13,10 +13,10 @@ import kotlin.time.TimeSource
 class QueueStart(
   private val tabs: TabsController,
   private val privacy: PrivacySettings,
-  private val time: TimeSource.WithComparableMarks = TimeSource.Monotonic,
-  private val upNext: UpNextState? = null,
-  private val deck: SortDeck? = null,
-  private val finds: BlockFinds? = null,
+  private val time: TimeSource.WithComparableMarks,
+  private val upNext: UpNextState,
+  private val deck: SortDeck,
+  private val finds: BlockFinds,
 ) {
   var pageOpen by mutableStateOf(false)
     private set
@@ -66,9 +66,9 @@ class QueueStart(
   }
 
   private fun start() {
-    upNext?.endAtStart()
-    deck?.endAtStart()
-    finds?.endAtStart()
+    upNext.endAtStart()
+    deck.endAtStart()
+    finds.endAtStart()
     chip = QueueFilter.All
     tabs.endKeptRun()
     tabs.reachedAgain()

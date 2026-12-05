@@ -105,7 +105,7 @@ class QueuePageBlurRenderTest {
     tabs.close(tabs.tabs.value.single { it.title == "Closed R15 fixture" }.id)
     val privacy = PrivacySettings(InMemoryTextFile())
     val time = TestTimeSource()
-    var start by mutableStateOf(QueueStart(tabs, privacy, time))
+    var start by mutableStateOf(queueStart(tabs, privacy, time))
     setContent {
       CompositionLocalProvider(LocalDensity provides Density(2.625f)) {
         SankakuTheme {
@@ -153,7 +153,7 @@ class QueuePageBlurRenderTest {
     assertEquals(0, blurred())
     frame("3-return-after-6-min.png")
 
-    start = QueueStart(tabs, privacy, time).apply { launched() }
+    start = queueStart(tabs, privacy, time).apply { launched() }
     waitForIdle()
     assertEquals(2, blurred())
     frame("4-new-process-blurred.png")
