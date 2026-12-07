@@ -650,7 +650,7 @@ class TabsController(
     }
     val tab = newTab(routes, foundOn = placer.foundOnFor(activeTab, routes.lastOrNull()))
     val taken = closedBlockFor(all, tab.top)?.also { takeBack(it, by = tab) }
-    order = placedWith(all, tab, taken) { rest -> if (background) placeForLater(rest, taken, tab.id) else taken?.at ?: endOfSession(all) }
+    order = placedWith(all, tab, taken) { rest -> if (background) placeForLater(rest, taken, tab.id) else endOfSession(rest) }
     if (!background) show(tab)
     return null
   }
@@ -897,7 +897,9 @@ class TabsController(
     val tab = newTab(listOf(plan.route), openedFrom = plan.openedFrom, refines = plan.refines, foundOn = plan.foundOn)
     plan.taken?.from?.let(returns::remove)
     plan.taken?.let { takeBack(it, by = tab) }
-    order = placedWith(all, tab, plan.taken) { plan.at }
+    order = placedWith(all, tab, plan.taken) { rest ->
+      rest.indexOfFirst { it.id == plan.before }.takeIf { it >= 0 } ?: plan.taken?.at ?: 0
+    }
     show(tab, plan.arrival)
     returns[tab.id] = plan.wayBack
   }
