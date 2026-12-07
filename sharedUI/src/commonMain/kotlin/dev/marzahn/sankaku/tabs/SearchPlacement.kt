@@ -23,7 +23,7 @@ internal enum class Arrival { Opened, Back, GoTo }
 
 internal data class FrontPlacement(
   val route: Route,
-  val at: Int,
+  val before: TabId,
   val taken: TakenBack?,
   val wayBack: TabId,
   val arrival: Arrival,
@@ -65,10 +65,16 @@ internal class SearchPlacer(
     val index = all.indexOfFirst { it.id == from.id }
     require(index >= 0) { "Active tab is not in the queue" }
     val taken = closedBlockFor(all, route)
-    val wayBack = taken?.from?.let { returnFor(all, it) } ?: from
+    val anchor = all[blockStart(all, index)].id
+    val fromOwnBlock = taken?.holds(from.id) == true
+    val wayBack = if (fromOwnBlock) {
+      taken.from?.let { returnFor(all, it) } ?: from
+    } else {
+      from
+    }
     return FrontPlacement(
       route = route,
-      at = taken?.at ?: blockStart(all, index),
+      before = anchor,
       taken = taken,
       wayBack = wayBack.id,
       arrival = if (fromItem) Arrival.Opened else Arrival.GoTo,

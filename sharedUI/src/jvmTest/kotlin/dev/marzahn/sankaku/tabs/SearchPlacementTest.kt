@@ -52,7 +52,7 @@ class SearchPlacementTest {
     val placer = placer(listOf(other, blue, post1, post2))
 
     val fromPost = placer.inFront(post2, grid("red"), fromItem = true)
-    assertEquals(1, fromPost.at)
+    assertEquals(blue.id, fromPost.before)
     assertNull(fromPost.taken)
     assertEquals(post2.id, fromPost.wayBack)
     assertEquals(Arrival.Opened, fromPost.arrival)
@@ -61,7 +61,7 @@ class SearchPlacementTest {
     assertEquals(FoundOn(listOf("blue"), FindWay.Post, now.epochSeconds), fromPost.foundOn)
 
     val refined = placer.inFront(blue, grid("blue", "sky"), fromItem = true)
-    assertEquals(1, refined.at)
+    assertEquals(blue.id, refined.before)
     assertEquals(listOf("blue"), refined.refines)
     assertEquals(FoundOn(listOf("blue"), FindWay.Grid, now.epochSeconds), refined.foundOn)
 
@@ -70,7 +70,7 @@ class SearchPlacementTest {
     assertNull(typed.foundOn)
 
     val browse = placer.inFront(post2, grid(), fromItem = false)
-    assertEquals(1, browse.at)
+    assertEquals(blue.id, browse.before)
     assertEquals(Arrival.GoTo, browse.arrival)
     assertNull(browse.openedFrom)
     assertNull(browse.refines)
@@ -79,27 +79,53 @@ class SearchPlacementTest {
   }
 
   @Test
-  fun inFrontTakesBackAClosedBlockAndKeepsItsWayBack() {
+  fun inFrontMovesATakenClosedBlockBeforeTheActiveBlockWithWayBackToOpener() {
+    val closedA = TabId("closed-a")
+    val k1 = tab("k1", post("1"), block = closedA, closedSource = listOf("a"))
+    val k2 = tab("k2", post("2"), block = closedA, closedSource = listOf("a"))
+    val x = tab("x", grid("x"))
+    val b = tab("b", grid("b"), gridTouched = true)
+    val b1 = tab("b1", post("b1"), block = b.id)
+    val b2 = tab("b2", post("b2"), block = b.id)
+    val queue = listOf(k1, k2, x, b, b1, b2)
+
+    val plan = placer(queue, returns = mapOf(closedA to x.id))
+      .inFront(b2, grid("a", "order:newest"), fromItem = true)
+    val taken = assertNotNull(plan.taken)
+    assertEquals(0, taken.at)
+    assertEquals(listOf(k1, k2), taken.posts)
+    assertEquals(closedA, taken.from)
+    assertEquals(b.id, plan.before)
+    assertEquals(b2.id, plan.wayBack)
+
+    val reopened = tab("a", grid("a", "order:newest"))
+    val placed = placedWith(queue, reopened, taken) { rest ->
+      rest.indexOfFirst { it.id == plan.before }.takeIf { it >= 0 } ?: taken.at
+    }
+    assertEquals(listOf(x, reopened, k1, k2, b, b1, b2), placed)
+  }
+
+  @Test
+  fun inFrontFromAClosedBlocksOwnKeptPostStaysInPlaceAndKeepsItsWayBack() {
     val origin = tab("origin", grid("origin"))
-    val active = tab("active", grid("active"), gridTouched = true)
     val closedHead = TabId("closed-red")
     val closedPost1 = tab("cp1", post("1"), block = closedHead, closedSource = listOf("red"))
     val closedPost2 = tab("cp2", post("2"), block = closedHead, closedSource = listOf("red"))
-    val queue = listOf(origin, active, closedPost1, closedPost2)
+    val after = tab("after", grid("after"))
+    val queue = listOf(origin, closedPost1, closedPost2, after)
 
     val withWayBack = placer(queue, returns = mapOf(closedHead to origin.id))
-      .inFront(active, grid("red", "order:newest"), fromItem = true)
+      .inFront(closedPost2, grid("red", "order:newest"), fromItem = true)
     val taken = assertNotNull(withWayBack.taken)
-    assertEquals(2, taken.at)
+    assertEquals(1, taken.at)
     assertEquals(listOf(closedPost1, closedPost2), taken.posts)
-    assertEquals(closedHead, taken.from)
-    assertEquals(2, withWayBack.at)
+    assertEquals(closedPost1.id, withWayBack.before)
     assertEquals(origin.id, withWayBack.wayBack)
 
     val withoutWayBack = placer(queue, returns = mapOf(closedHead to TabId("gone")))
-      .inFront(active, grid("red"), fromItem = true)
-    assertEquals(2, withoutWayBack.at)
-    assertEquals(active.id, withoutWayBack.wayBack)
+      .inFront(closedPost2, grid("red"), fromItem = true)
+    assertEquals(closedPost1.id, withoutWayBack.before)
+    assertEquals(closedPost2.id, withoutWayBack.wayBack)
   }
 
   @Test
@@ -149,7 +175,7 @@ class SearchPlacementTest {
     val inFrontWithKept = assertIs<BooksPlacement.InFront>(
       placer(listOf(gridTab, booksTab, keptBook)).books(booksTab, nextBooks),
     )
-    assertEquals(1, inFrontWithKept.plan.at)
+    assertEquals(booksTab.id, inFrontWithKept.plan.before)
     assertEquals(nextBooks, inFrontWithKept.plan.route)
     assertEquals(Arrival.Opened, inFrontWithKept.plan.arrival)
     assertEquals(booksTab.id, inFrontWithKept.plan.openedFrom)
@@ -163,12 +189,13 @@ class SearchPlacementTest {
     val taken = assertNotNull(inFrontTakingClosed.plan.taken)
     assertEquals(2, taken.at)
     assertEquals(listOf(closedBook), taken.posts)
-    assertEquals(2, inFrontTakingClosed.plan.at)
+    assertEquals(booksTab.id, inFrontTakingClosed.plan.before)
+    assertEquals(booksTab.id, inFrontTakingClosed.plan.wayBack)
 
     val fromGrid = assertIs<BooksPlacement.InFront>(
       placer(listOf(booksTab, gridTab)).books(gridTab, nextBooks),
     )
-    assertEquals(1, fromGrid.plan.at)
+    assertEquals(gridTab.id, fromGrid.plan.before)
     assertEquals(gridTab.id, fromGrid.plan.openedFrom)
   }
 }

@@ -143,8 +143,55 @@ class ClosedSourceBlockTest {
 
     tabs.search(artist)
 
-    assertEquals(listOf("Browse", "Artist X", "p1", "p2", "Other", "p3"), titles())
+    assertEquals(listOf("Artist X", "p1", "p2", "Browse", "Other", "p3"), titles())
     assertEquals(tab("Artist X").id, tab("p2").block)
+  }
+
+  private fun closedABeforeXThenBWithTwoPostsAndAfter() {
+    tabs.open(Route.Grid(listOf("artist_a")), background = false)
+    tabs.openInBlock(listOf(post("k1")))
+    tabs.openInBlock(listOf(post("k2")))
+    tabs.open(Route.Grid(listOf("source_x")), background = false)
+    tabs.open(Route.Grid(listOf("artist_b")), background = false)
+    tabs.openInBlock(listOf(post("b1")))
+    tabs.openInBlock(listOf(post("b2")))
+    tabs.open(Route.Grid(listOf("after")), background = false)
+    tabs.close(tab("Artist A").id)
+    assertEquals(listOf("Browse", "k1", "k2", "Source X", "Artist B", "b1", "b2", "After"), titles())
+  }
+
+  @Test
+  fun aClosedSourceOpenedNowMovesBeforeCurrentBlockAndMovingOnReturnsToOpener() {
+    closedABeforeXThenBWithTwoPostsAndAfter()
+    tabs.activate(tab("b2").id)
+
+    tabs.search(Route.Grid(listOf("artist_a")))
+
+    assertEquals(listOf("Browse", "Source X", "Artist A", "k1", "k2", "Artist B", "b1", "b2", "After"), titles())
+    assertEquals("Artist A", tabs.activeTab.title)
+    tabs.next()
+    assertEquals("k1", tabs.activeTab.title)
+    tabs.next()
+    assertEquals("k2", tabs.activeTab.title)
+    tabs.next()
+    assertEquals("b2", tabs.activeTab.title)
+    tabs.next()
+    assertEquals("After", tabs.activeTab.title)
+  }
+
+  @Test
+  fun closingTheLastKeptPostOfAReopenedClosedSourceReturnsToOpener() {
+    closedABeforeXThenBWithTwoPostsAndAfter()
+    tabs.activate(tab("b2").id)
+
+    tabs.search(Route.Grid(listOf("artist_a")))
+    tabs.next()
+    tabs.next()
+    assertEquals("k2", tabs.activeTab.title)
+
+    tabs.close(tabs.active.value)
+
+    assertEquals("b2", tabs.activeTab.title)
   }
 
   @Test
@@ -163,7 +210,7 @@ class ClosedSourceBlockTest {
   fun newPostsKeptFromTheReopenedSourceGoToTheEndOfItsBlock() {
     twoBlocks()
     tabs.close(tab("Artist X").id)
-    tabs.open(artist, background = false)
+    tabs.search(artist)
 
     keep("p4")
 
