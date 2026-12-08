@@ -13,17 +13,12 @@ import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.TabStateStore
 import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.inTheBackgroundOnTheTestThread
-import dev.marzahn.sankaku.di.shellModule
+import dev.marzahn.sankaku.testing.TestKoin
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.koin.core.module.Module
-import org.koin.dsl.koinApplication
-import org.koin.dsl.module
-import org.koin.dsl.onClose
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.reflect.KClass
@@ -402,11 +397,16 @@ class TabsControllerTest {
   fun koinCreatesTheControllerAtStartSoRestoredTabsAreSavedWithTheirRoutes() = runTest {
     val stacks = listOf(listOf(Route.Grid(emptyList())), listOf(Route.Grid(emptyList()), Route.Grid(listOf("a"))))
     val store = RecordingTabStateStore(SavedTabs(1, stacks.mapIndexed { i, routes -> SavedTab("t$i", routes) }))
-    val app = koinApplication {
-      modules(module { single<TabStateStore> { store }; single<CoroutineScope> { backgroundScope }; onTheTestThread() }, shellModule)
-    }
+    val fixture = TestKoin(
+      tabStateStore = store,
+      overrides = {
+        single<CoroutineScope> { backgroundScope }
+        onTheTestThread()
+      },
+    )
+    fixture.start()
     try {
-      val controller = app.koin.get<TabsController>()
+      val controller = fixture.get<TabsController>()
       assertEquals(stacks, controller.stacks)
       runCurrent()
       controller.activate(TabId("t0"))
@@ -416,7 +416,7 @@ class TabsControllerTest {
       assertEquals(1, store.saves.size)
       assertEquals(stacks, store.saved?.tabs?.map { it.routes })
     } finally {
-      app.close()
+      fixture.stop()
     }
   }
 
@@ -430,13 +430,12 @@ class TabsControllerTest {
 
       override fun clear() = Unit
     }
-    val app = koinApplication {
-      modules(module { single<TabStateStore> { store }; single<CoroutineScope> { CoroutineScope(Job()) } onClose { it?.cancel() }; onTheTestThread() }, shellModule)
-    }
+    val fixture = TestKoin(tabStateStore = store, overrides = { onTheTestThread() })
+    fixture.start()
     try {
       assertEquals(1, loads)
     } finally {
-      app.close()
+      fixture.stop()
     }
   }
 

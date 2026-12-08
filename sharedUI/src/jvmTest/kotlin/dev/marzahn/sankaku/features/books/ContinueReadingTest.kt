@@ -11,48 +11,15 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import coil3.ImageLoader
-import coil3.PlatformContext
 import com.github.panpf.zoomimage.util.setMainThreadChecker
-import dev.marzahn.sankaku.ACCESSIBILITY_FILE
-import dev.marzahn.sankaku.CACHE_DIR
-import dev.marzahn.sankaku.DebugFlags
-import dev.marzahn.sankaku.FIRST_LAUNCH_FILE
-import dev.marzahn.sankaku.CACHE_FILE
-import dev.marzahn.sankaku.GRID_FILE
-import dev.marzahn.sankaku.KNOWN_TAGS_FILE
-import dev.marzahn.sankaku.Navigator
-import dev.marzahn.sankaku.OUTBOX_FILE
-import dev.marzahn.sankaku.PLAYER_FILE
-import dev.marzahn.sankaku.PRIVACY_FILE
-import dev.marzahn.sankaku.QUEUE_FILE
-import dev.marzahn.sankaku.READING_FILE
-import dev.marzahn.sankaku.REOPEN_HINT_FILE
 import dev.marzahn.sankaku.Route
-import dev.marzahn.sankaku.SEEN_FILE
-import dev.marzahn.sankaku.TIPS_FILE
-import dev.marzahn.sankaku.UPDATES_FILE
 import dev.marzahn.sankaku.api.dto.BookDto
-import dev.marzahn.sankaku.api.dto.UserSummary
 import dev.marzahn.sankaku.auth.AuthSession
-import dev.marzahn.sankaku.auth.InMemoryTokenStore
-import dev.marzahn.sankaku.auth.StoredTokens
-import dev.marzahn.sankaku.auth.TokenStorageStatus
-import dev.marzahn.sankaku.auth.TokenStore
 import dev.marzahn.sankaku.data.BookPlace
-import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.ReadingProgress
 import dev.marzahn.sankaku.data.SavedReading
-import dev.marzahn.sankaku.data.TextFile
-import dev.marzahn.sankaku.di.authModule
-import dev.marzahn.sankaku.di.booksModule
-import dev.marzahn.sankaku.di.sharedModule
-import dev.marzahn.sankaku.features.post.PlayerPreferences
-import dev.marzahn.sankaku.tabs.FileTabStateStore
-import dev.marzahn.sankaku.tabs.TabStateStore
-import dev.marzahn.sankaku.tabs.TabsController
-import dev.marzahn.sankaku.ui.Messages
-import io.ktor.client.engine.HttpClientEngine
+import dev.marzahn.sankaku.testing.TestKoin
+import dev.marzahn.sankaku.testing.testTokens
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.ContentType
@@ -61,20 +28,13 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
-import okio.Path.Companion.toOkioPath
 import org.koin.mp.KoinPlatform
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
-import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 
 @OptIn(ExperimentalTestApi::class)
 class ContinueReadingTest {
@@ -82,57 +42,30 @@ class ContinueReadingTest {
 
   private val listed = CopyOnWriteArrayList<String>()
 
+  private val fixture = TestKoin {
+    MockEngine { request ->
+      val path = request.url.encodedPath
+      val tags = request.url.parameters["tags"].orEmpty()
+      if (path == "/poolseriesv2") listed += tags
+      val firstPage = (request.url.parameters["page"] ?: "1") == "1"
+      val body = when {
+        request.method == HttpMethod.Put && path.endsWith("/reading") -> """{ "success": true }"""
+        path == "/poolseriesv2" && "order:reading" in tags -> READING_JSON
+        path == "/poolseriesv2" -> if (firstPage) LIST_JSON else EMPTY_LIST_JSON
+        path.startsWith("/pools/") -> bookJson(path.removePrefix("/pools/"))
+        else -> """{ "meta": {}, "data": [] }"""
+      }
+      respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+    }
+  }
+
   private fun startFixtureKoin(signedIn: Boolean) {
     setMainThreadChecker { true }
-    val cache = Files.createTempDirectory("continue-reading").toFile()
-    val now = Clock.System.now()
-    val tokens = StoredTokens("access", "refresh", now + 7.days, now + 90.days, UserSummary(id = "42", name = "tester", avatarUrl = null))
-    val platform = module {
-      single<TokenStore> { InMemoryTokenStore(tokens.takeIf { signedIn }) }
-      single { TokenStorageStatus.InMemory }
-      single { DebugFlags() }
-      single(CACHE_DIR) { cache.toOkioPath() }
-      listOf(KNOWN_TAGS_FILE, PLAYER_FILE, REOPEN_HINT_FILE, PRIVACY_FILE, ACCESSIBILITY_FILE, QUEUE_FILE, GRID_FILE, CACHE_FILE, TIPS_FILE, SEEN_FILE, UPDATES_FILE, FIRST_LAUNCH_FILE, READING_FILE, OUTBOX_FILE)
-        .forEach { name -> single<TextFile>(name) { InMemoryTextFile() } }
-      single<TabStateStore> { FileTabStateStore(InMemoryTextFile()) }
-    }
-    val fixtures = module {
-      single<HttpClientEngine> {
-        MockEngine { request ->
-          val path = request.url.encodedPath
-          val tags = request.url.parameters["tags"].orEmpty()
-          if (path == "/poolseriesv2") listed += tags
-          val firstPage = (request.url.parameters["page"] ?: "1") == "1"
-          val body = when {
-            request.method == HttpMethod.Put && path.endsWith("/reading") -> """{ "success": true }"""
-            path == "/poolseriesv2" && "order:reading" in tags -> READING_JSON
-            path == "/poolseriesv2" -> if (firstPage) LIST_JSON else EMPTY_LIST_JSON
-            path.startsWith("/pools/") -> bookJson(path.removePrefix("/pools/"))
-            else -> """{ "meta": {}, "data": [] }"""
-          }
-          respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
-        }
-      }
-      single<ImageLoader> { ImageLoader.Builder(PlatformContext.INSTANCE).build() }
-      single { PlayerPreferences(get(PLAYER_FILE)) }
-      single { TabsController() }
-      single<Navigator> {
-        object : Navigator {
-          override fun goTo(route: Route) = Unit
-
-          override fun goBack() = Unit
-
-          override fun replaceTop(route: Route) = Unit
-
-          override fun openInNewTab(route: Route): Int? = null
-        }
-      }
-    }
-    startKoin { modules(sharedModule, platform, booksModule, authModule, fixtures, module { single { Messages() } }) }
+    fixture.start(tokens = if (signedIn) testTokens() else null)
   }
 
   @AfterTest
-  fun stop() = stopKoin()
+  fun stop() = fixture.stop()
 
   private fun ComposeUiTest.showList(route: Route.Books = Route.Books(), signedIn: Boolean = true) {
     startFixtureKoin(signedIn)

@@ -6,49 +6,21 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
-import coil3.PlatformContext
-import dev.marzahn.sankaku.ACCESSIBILITY_FILE
 import dev.marzahn.sankaku.App
-import dev.marzahn.sankaku.CACHE_DIR
-import dev.marzahn.sankaku.DebugFlags
 import dev.marzahn.sankaku.FIRST_LAUNCH_FILE
-import dev.marzahn.sankaku.KNOWN_TAGS_FILE
-import dev.marzahn.sankaku.PLAYER_FILE
 import dev.marzahn.sankaku.PRIVACY_FILE
-import dev.marzahn.sankaku.QUEUE_FILE
-import dev.marzahn.sankaku.CACHE_FILE
-import dev.marzahn.sankaku.GRID_FILE
-import dev.marzahn.sankaku.REOPEN_HINT_FILE
-import dev.marzahn.sankaku.SEEN_FILE
-import dev.marzahn.sankaku.OUTBOX_FILE
-import dev.marzahn.sankaku.READING_FILE
-import dev.marzahn.sankaku.UPDATES_FILE
-import dev.marzahn.sankaku.TIPS_FILE
-import dev.marzahn.sankaku.auth.InMemoryTokenStore
-import dev.marzahn.sankaku.auth.TokenStorageStatus
-import dev.marzahn.sankaku.auth.TokenStore
 import dev.marzahn.sankaku.data.FirstLaunch
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.data.TextFile
-import dev.marzahn.sankaku.di.appModules
 import dev.marzahn.sankaku.features.crash.CrashDismissTag
 import dev.marzahn.sankaku.features.crash.CrashNoticeTag
 import dev.marzahn.sankaku.log.CrashReports
-import dev.marzahn.sankaku.features.post.DirectorySaveFolder
-import dev.marzahn.sankaku.features.post.SaveFolder
-import dev.marzahn.sankaku.tabs.FileTabStateStore
-import dev.marzahn.sankaku.tabs.TabStateStore
-import io.ktor.client.engine.HttpClientEngine
+import dev.marzahn.sankaku.testing.TestKoin
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
-import okio.Path.Companion.toOkioPath
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
-import java.nio.file.Files
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
@@ -66,36 +38,26 @@ class FirstLaunchGateTest {
 
   private val crashFile = InMemoryTextFile()
 
+  private val fixture = TestKoin {
+    MockEngine {
+      requests.incrementAndGet()
+      hosts += it.url.host
+      respondError(HttpStatusCode.NotFound)
+    }
+  }
+
   private fun start(firstLaunch: TextFile = firstLaunchFile, privacy: TextFile = InMemoryTextFile()) {
-    val cache = Files.createTempDirectory("first-launch").toFile().apply { deleteOnExit() }
-    val platform = module {
-      single<TokenStore> { InMemoryTokenStore() }
-      single { TokenStorageStatus.InMemory }
-      single { DebugFlags() }
-      single(CACHE_DIR) { cache.toOkioPath() }
-      listOf(KNOWN_TAGS_FILE, PLAYER_FILE, REOPEN_HINT_FILE, ACCESSIBILITY_FILE, QUEUE_FILE, GRID_FILE, CACHE_FILE, TIPS_FILE, SEEN_FILE, UPDATES_FILE, READING_FILE, OUTBOX_FILE)
-        .forEach { name -> single<TextFile>(name) { InMemoryTextFile() } }
-      single<TextFile>(FIRST_LAUNCH_FILE) { firstLaunch }
-      single<TextFile>(PRIVACY_FILE) { privacy }
-      single { CrashReports(crashFile) }
-      single<TabStateStore> { FileTabStateStore(InMemoryTextFile()) }
-      single<SaveFolder> { DirectorySaveFolder(cache, opener = {}) }
-      single<PlatformContext> { PlatformContext.INSTANCE }
-    }
-    val engine = module {
-      single<HttpClientEngine> {
-        MockEngine {
-          requests.incrementAndGet()
-          hosts += it.url.host
-          respondError(HttpStatusCode.NotFound)
-        }
-      }
-    }
-    startKoin { modules(appModules(platform) + engine) }
+    fixture.start(
+      overrides = {
+        single<TextFile>(FIRST_LAUNCH_FILE) { firstLaunch }
+        single<TextFile>(PRIVACY_FILE) { privacy }
+        single { CrashReports(crashFile) }
+      },
+    )
   }
 
   @AfterTest
-  fun stop() = stopKoin()
+  fun stop() = fixture.stop()
 
   @Test
   fun nothingIsRequestedUntilContinue() = runComposeUiTest {
