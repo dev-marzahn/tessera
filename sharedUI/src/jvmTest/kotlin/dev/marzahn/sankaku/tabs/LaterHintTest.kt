@@ -1,21 +1,12 @@
 package dev.marzahn.sankaku.tabs
 
-import dev.marzahn.sankaku.REOPEN_HINT_FILE
 import dev.marzahn.sankaku.data.InMemoryTextFile
-import dev.marzahn.sankaku.data.PrivacySettings
-import dev.marzahn.sankaku.data.TextFile
 import dev.marzahn.sankaku.di.SNAPSHOT_THREAD
-import dev.marzahn.sankaku.di.shellModule
+import dev.marzahn.sankaku.testing.TestKoin
 import dev.marzahn.sankaku.ui.Tip
 import dev.marzahn.sankaku.ui.Tips
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
-import org.koin.dsl.koinApplication
-import org.koin.dsl.module
-import org.koin.dsl.onClose
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -62,31 +53,25 @@ class LaterHintTest {
   @Test
   fun theAppsUpNextMarksTheAppsTips() {
     val appFile = InMemoryTextFile()
-    val app = koinApplication {
-      modules(
-        shellModule,
-        module {
-          single<TabStateStore> { RecordingTabStateStore() }
-          single<CoroutineScope> { CoroutineScope(Job()) } onClose { it?.cancel() }
-          single<CoroutineContext>(SNAPSHOT_THREAD) { EmptyCoroutineContext }
-          single<TextFile>(REOPEN_HINT_FILE) { InMemoryTextFile() }
-          single { PrivacySettings(InMemoryTextFile()) }
-          single { Tips(appFile, touch = true) }
-        },
-      )
-    }
+    val fixture = TestKoin(
+      overrides = {
+        single<CoroutineContext>(SNAPSHOT_THREAD) { EmptyCoroutineContext }
+        single { Tips(appFile, touch = true) }
+      },
+    )
+    fixture.start()
     try {
-      val appTabs = app.koin.get<TabsController>()
+      val appTabs = fixture.get<TabsController>()
       val appSource = appTabs.openSource("artist_a", shown = true)
       val first = appTabs.keepInto(appSource, "p1")
       appTabs.keepInto(appSource, "p2")
       appTabs.activate(first.id)
 
-      app.koin.get<UpNextState>().forward()
+      fixture.get<UpNextState>().forward()
 
       assertFalse(Tips(appFile, touch = true).pending(Tip.LaterHint))
     } finally {
-      app.close()
+      fixture.stop()
     }
   }
 

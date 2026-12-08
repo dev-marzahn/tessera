@@ -15,7 +15,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import dev.marzahn.sankaku.features.post.PlayerPreferences
 import dev.marzahn.sankaku.features.post.FakeVideoPlayers
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -48,60 +47,25 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.click
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
-import coil3.ImageLoader
 import com.github.panpf.zoomimage.util.setMainThreadChecker
-import coil3.PlatformContext
-import dev.marzahn.sankaku.ACCESSIBILITY_FILE
-import dev.marzahn.sankaku.CACHE_DIR
 import dev.marzahn.sankaku.DebugFlags
-import dev.marzahn.sankaku.FIRST_LAUNCH_FILE
-import dev.marzahn.sankaku.KNOWN_TAGS_FILE
 import dev.marzahn.sankaku.Navigator
-import dev.marzahn.sankaku.PLAYER_FILE
-import dev.marzahn.sankaku.PRIVACY_FILE
-import dev.marzahn.sankaku.QUEUE_FILE
-import dev.marzahn.sankaku.CACHE_FILE
-import dev.marzahn.sankaku.GRID_FILE
-import dev.marzahn.sankaku.OUTBOX_FILE
-import dev.marzahn.sankaku.READING_FILE
-import dev.marzahn.sankaku.REOPEN_HINT_FILE
 import dev.marzahn.sankaku.Route
-import dev.marzahn.sankaku.SEEN_FILE
-import dev.marzahn.sankaku.TIPS_FILE
-import dev.marzahn.sankaku.UPDATES_FILE
-import dev.marzahn.sankaku.auth.InMemoryTokenStore
-import dev.marzahn.sankaku.auth.TokenStorageStatus
-import dev.marzahn.sankaku.auth.TokenStore
-import dev.marzahn.sankaku.data.InMemoryTextFile
-import dev.marzahn.sankaku.data.TextFile
-import dev.marzahn.sankaku.di.authModule
-import dev.marzahn.sankaku.di.booksModule
 import dev.marzahn.sankaku.features.auth.SignInController
-import dev.marzahn.sankaku.di.shellModule
 import org.koin.core.context.GlobalContext
-import dev.marzahn.sankaku.di.sharedModule
-import dev.marzahn.sankaku.features.post.DirectorySaveFolder
-import dev.marzahn.sankaku.features.post.SaveFolder
 import dev.marzahn.sankaku.features.tag.TagPages
-import dev.marzahn.sankaku.tabs.FileTabStateStore
 import dev.marzahn.sankaku.tabs.TabId
-import dev.marzahn.sankaku.tabs.TabStateStore
-import io.ktor.client.engine.HttpClientEngine
+import dev.marzahn.sankaku.testing.TestKoin
+import dev.marzahn.sankaku.testing.testTokens
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import okio.Path.Companion.toOkioPath
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.tabs.bookSeenId
 import kotlin.test.assertFalse
-import dev.marzahn.sankaku.api.dto.UserSummary
-import dev.marzahn.sankaku.auth.StoredTokens
 import io.ktor.http.HttpMethod
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.key.KeyEvent
@@ -112,9 +76,6 @@ import dev.marzahn.sankaku.net.ConnectivityState
 import kotlinx.io.IOException
 import org.koin.mp.KoinPlatform
 import kotlin.concurrent.Volatile
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
-import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -138,46 +99,32 @@ class BookReaderTest {
 
   private val favouriteCalls = Collections.synchronizedList(mutableListOf<HttpMethod>())
 
+  private val fixture = TestKoin {
+    MockEngine { request ->
+      if (bookUnreachable && request.url.encodedPath == "/pools/$BOOK") throw IOException("unreachable")
+      val body = when (request.url.encodedPath) {
+        "/pools/$BOOK" -> bookJson
+        "/pools/$BOOK/favorite" -> {
+          favouriteCalls += request.method
+          """{ "success": true, "fav_count": ${if (request.method == HttpMethod.Post) 8 else 7} }"""
+        }
+        "/graphql" -> SERIES_JSON
+        else -> """{ "meta": {}, "data": [] }"""
+      }
+      respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+    }
+  }
+
   private fun startFixtureKoin(gOnly: Boolean, signedIn: Boolean = false) {
     setMainThreadChecker { true }
-    val cache = Files.createTempDirectory("book-reader").toFile()
-    val now = Clock.System.now()
-    val tokens = if (signedIn) StoredTokens("access", "refresh", now + 7.days, now + 90.days, UserSummary(id = "42", name = "tester", avatarUrl = null)) else null
-    val platform = module {
-      single<TokenStore> { InMemoryTokenStore(tokens) }
-      single { TokenStorageStatus.InMemory }
-      single { DebugFlags(safeOnly = gOnly) }
-      single(CACHE_DIR) { cache.toOkioPath() }
-      listOf(KNOWN_TAGS_FILE, PLAYER_FILE, REOPEN_HINT_FILE, PRIVACY_FILE, ACCESSIBILITY_FILE, QUEUE_FILE, GRID_FILE, CACHE_FILE, TIPS_FILE, SEEN_FILE, UPDATES_FILE, FIRST_LAUNCH_FILE, READING_FILE, OUTBOX_FILE)
-        .forEach { name -> single<TextFile>(name) { InMemoryTextFile() } }
-      single<TabStateStore> { FileTabStateStore(InMemoryTextFile()) }
-      single<SaveFolder> { DirectorySaveFolder(cache, opener = {}) }
-      single<PlatformContext> { PlatformContext.INSTANCE }
-    }
-    val fixtures = module {
-      single<HttpClientEngine> {
-        MockEngine { request ->
-          if (bookUnreachable && request.url.encodedPath == "/pools/$BOOK") throw IOException("unreachable")
-          val body = when (request.url.encodedPath) {
-            "/pools/$BOOK" -> bookJson
-            "/pools/$BOOK/favorite" -> {
-              favouriteCalls += request.method
-              """{ "success": true, "fav_count": ${if (request.method == HttpMethod.Post) 8 else 7} }"""
-            }
-            "/graphql" -> SERIES_JSON
-            else -> """{ "meta": {}, "data": [] }"""
-          }
-          respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
-        }
-      }
-      single<ImageLoader> { ImageLoader.Builder(PlatformContext.INSTANCE).build() }
-      single { PlayerPreferences(get(PLAYER_FILE)) }
-    }
-    startKoin { modules(sharedModule, platform, booksModule, authModule, shellModule, fixtures) }
+    fixture.start(
+      tokens = if (signedIn) testTokens() else null,
+      overrides = { single { DebugFlags(safeOnly = gOnly) } },
+    )
   }
 
   @AfterTest
-  fun stop() = stopKoin()
+  fun stop() = fixture.stop()
 
   private fun ComposeUiTest.showBook(
     gOnly: Boolean = false,

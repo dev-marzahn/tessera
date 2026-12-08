@@ -32,48 +32,17 @@ import coil3.decode.DataSource
 import coil3.intercept.Interceptor
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
-import dev.marzahn.sankaku.ACCESSIBILITY_FILE
 import dev.marzahn.sankaku.ActiveTab
-import dev.marzahn.sankaku.CACHE_DIR
-import dev.marzahn.sankaku.DebugFlags
-import dev.marzahn.sankaku.FIRST_LAUNCH_FILE
-import dev.marzahn.sankaku.CACHE_FILE
-import dev.marzahn.sankaku.GRID_FILE
-import dev.marzahn.sankaku.KNOWN_TAGS_FILE
-import dev.marzahn.sankaku.PLAYER_FILE
-import dev.marzahn.sankaku.PRIVACY_FILE
-import dev.marzahn.sankaku.QUEUE_FILE
-import dev.marzahn.sankaku.OUTBOX_FILE
-import dev.marzahn.sankaku.READING_FILE
-import dev.marzahn.sankaku.REOPEN_HINT_FILE
 import dev.marzahn.sankaku.Route
-import dev.marzahn.sankaku.SEEN_FILE
-import dev.marzahn.sankaku.TIPS_FILE
 import dev.marzahn.sankaku.TabsNavigator
-import dev.marzahn.sankaku.UPDATES_FILE
-import dev.marzahn.sankaku.auth.InMemoryTokenStore
 import dev.marzahn.sankaku.auth.StoredTokens
-import dev.marzahn.sankaku.auth.TokenStorageStatus
-import dev.marzahn.sankaku.auth.TokenStore
-import dev.marzahn.sankaku.data.InMemoryTextFile
-import dev.marzahn.sankaku.data.TextFile
-import dev.marzahn.sankaku.di.authModule
-import dev.marzahn.sankaku.di.booksModule
-import dev.marzahn.sankaku.di.gridModule
-import dev.marzahn.sankaku.di.postModule
-import dev.marzahn.sankaku.di.sharedModule
-import dev.marzahn.sankaku.di.shellModule
-import dev.marzahn.sankaku.features.post.DirectorySaveFolder
 import dev.marzahn.sankaku.features.post.LocalVideoPlayback
-import dev.marzahn.sankaku.features.post.SaveFolder
 import dev.marzahn.sankaku.features.post.VideoPlayback
 import dev.marzahn.sankaku.features.post.rememberPlatformVideoPlayback
-import dev.marzahn.sankaku.tabs.FileTabStateStore
-import dev.marzahn.sankaku.tabs.TabStateStore
 import dev.marzahn.sankaku.tabs.TabsController
+import dev.marzahn.sankaku.testing.TestKoin
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
-import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
@@ -86,7 +55,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
-import okio.Path.Companion.toOkioPath
 import dev.marzahn.sankaku.images.PostImage
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
@@ -94,10 +62,6 @@ import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import kotlin.random.Random
 import org.koin.core.context.GlobalContext
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
-import java.nio.file.Files
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
@@ -145,66 +109,57 @@ internal class GridScreenFixture(
     return """{"meta":{"next":$next,"prev":null},"data":[$posts]}"""
   }
 
-  fun start() {
-    val cache = Files.createTempDirectory("grid-screen-fixture").toFile()
-    val platform = module {
-      single<TokenStore> { InMemoryTokenStore(tokens) }
-      single { TokenStorageStatus.InMemory }
-      single { DebugFlags() }
-      single(CACHE_DIR) { cache.toOkioPath() }
-      listOf(KNOWN_TAGS_FILE, PLAYER_FILE, REOPEN_HINT_FILE, PRIVACY_FILE, ACCESSIBILITY_FILE, QUEUE_FILE, GRID_FILE, CACHE_FILE, TIPS_FILE, SEEN_FILE, UPDATES_FILE, FIRST_LAUNCH_FILE, READING_FILE, OUTBOX_FILE)
-        .forEach { name -> single<TextFile>(name) { InMemoryTextFile() } }
-      single<TabStateStore> { FileTabStateStore(InMemoryTextFile()) }
-      single<SaveFolder> { DirectorySaveFolder(cache, opener = {}) }
-      single<PlatformContext> { PlatformContext.INSTANCE }
-    }
-    val fixtures = module {
-      single<HttpClientEngine> {
-        MockEngine { request ->
-          val json = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
-          if (request.url.host == "sankakuapi.com" && request.url.encodedPath == "/v2/posts/keyset") {
-            if (request.url.parameters["next"] == null) {
-              respond(page(1..6, more = secondPage != SecondPage.None), HttpStatusCode.OK, json)
-            } else {
-              if (secondPage == SecondPage.Hold) held.await()
-              if (secondPage == SecondPage.Fail) {
-                respondError(HttpStatusCode.InternalServerError)
-              } else if (secondPage == SecondPage.SearchTimeout) {
-                respond("""{"success":false,"code":"snackbar__account_search-query-timeout"}""", HttpStatusCode.RequestTimeout, json)
-              } else {
-                respond(page(7..8, more = false), HttpStatusCode.OK, json)
-              }
-            }
+  private val koin = TestKoin {
+    MockEngine { request ->
+      val json = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+      if (request.url.host == "sankakuapi.com" && request.url.encodedPath == "/v2/posts/keyset") {
+        if (request.url.parameters["next"] == null) {
+          respond(page(1..6, more = secondPage != SecondPage.None), HttpStatusCode.OK, json)
+        } else {
+          if (secondPage == SecondPage.Hold) held.await()
+          if (secondPage == SecondPage.Fail) {
+            respondError(HttpStatusCode.InternalServerError)
+          } else if (secondPage == SecondPage.SearchTimeout) {
+            respond("""{"success":false,"code":"snackbar__account_search-query-timeout"}""", HttpStatusCode.RequestTimeout, json)
           } else {
-            respondError(HttpStatusCode.NotFound)
+            respond(page(7..8, more = false), HttpStatusCode.OK, json)
           }
         }
-      }
-      single<ImageLoader> {
-        ImageLoader.Builder(PlatformContext.INSTANCE).apply {
-          if (images) {
-            components {
-              add(object : Interceptor {
-                override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
-                  val n = (chain.request.data as? PostImage)?.postId?.removePrefix("fixture-")?.toIntOrNull()
-                  val seed = n?.let { pictures[it] }
-                  val bitmap = if (seed == null) {
-                    Bitmap().apply { allocN32Pixels(30, 40); erase(0xFF2E7D32.toInt()) }
-                  } else {
-                    picture(seed)
-                  }
-                  return SuccessResult(bitmap.asImage(), chain.request, DataSource.MEMORY)
-                }
-              })
-            }
-          }
-        }.build()
+      } else {
+        respondError(HttpStatusCode.NotFound)
       }
     }
-    startKoin { modules(sharedModule, platform, shellModule, authModule, gridModule, postModule, booksModule, fixtures) }
-    SingletonImageLoader.setUnsafe(GlobalContext.get().get<ImageLoader>())
+  }
+
+  fun start() {
+    koin.start(
+      tokens = tokens,
+      overrides = {
+        single<ImageLoader> {
+          ImageLoader.Builder(PlatformContext.INSTANCE).apply {
+            if (images) {
+              components {
+                add(object : Interceptor {
+                  override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+                    val n = (chain.request.data as? PostImage)?.postId?.removePrefix("fixture-")?.toIntOrNull()
+                    val seed = n?.let { pictures[it] }
+                    val bitmap = if (seed == null) {
+                      Bitmap().apply { allocN32Pixels(30, 40); erase(0xFF2E7D32.toInt()) }
+                    } else {
+                      picture(seed)
+                    }
+                    return SuccessResult(bitmap.asImage(), chain.request, DataSource.MEMORY)
+                  }
+                })
+              }
+            }
+          }.build()
+        }
+      },
+    )
+    SingletonImageLoader.setUnsafe(koin.get<ImageLoader>())
     collecting = CoroutineScope(Dispatchers.Unconfined).launch {
-      GlobalContext.get().get<Messages>().messages.collect { messages += it.text }
+      koin.get<Messages>().messages.collect { messages += it.text }
     }
   }
 
@@ -225,7 +180,7 @@ internal class GridScreenFixture(
   fun stop() {
     collecting?.cancel()
     SingletonImageLoader.reset()
-    stopKoin()
+    koin.stop()
   }
 
   val tabs: TabsController get() = GlobalContext.get().get()

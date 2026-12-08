@@ -25,51 +25,22 @@ import androidx.compose.ui.unit.Density
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import coil3.ImageLoader
-import coil3.PlatformContext
 import coil3.SingletonImageLoader
-import dev.marzahn.sankaku.ACCESSIBILITY_FILE
 import dev.marzahn.sankaku.ActiveTab
-import dev.marzahn.sankaku.CACHE_DIR
-import dev.marzahn.sankaku.DebugFlags
-import dev.marzahn.sankaku.KNOWN_TAGS_FILE
-import dev.marzahn.sankaku.PLAYER_FILE
-import dev.marzahn.sankaku.PRIVACY_FILE
-import dev.marzahn.sankaku.QUEUE_FILE
-import dev.marzahn.sankaku.CACHE_FILE
-import dev.marzahn.sankaku.GRID_FILE
 import dev.marzahn.sankaku.QueuePageAndTopLine
-import dev.marzahn.sankaku.REOPEN_HINT_FILE
 import dev.marzahn.sankaku.Route
-import dev.marzahn.sankaku.SEEN_FILE
-import dev.marzahn.sankaku.OUTBOX_FILE
-import dev.marzahn.sankaku.READING_FILE
-import dev.marzahn.sankaku.UPDATES_FILE
-import dev.marzahn.sankaku.FIRST_LAUNCH_FILE
 import dev.marzahn.sankaku.ShellBox
-import dev.marzahn.sankaku.TIPS_FILE
 import dev.marzahn.sankaku.TabContent
 import dev.marzahn.sankaku.TabsNavigator
 import dev.marzahn.sankaku.UnderQueuePage
 import dev.marzahn.sankaku.auth.AuthSession
-import dev.marzahn.sankaku.auth.InMemoryTokenStore
-import dev.marzahn.sankaku.auth.TokenStorageStatus
-import dev.marzahn.sankaku.auth.TokenStore
-import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
-import dev.marzahn.sankaku.data.TextFile
-import dev.marzahn.sankaku.di.authModule
-import dev.marzahn.sankaku.di.booksModule
-import dev.marzahn.sankaku.di.gridModule
-import dev.marzahn.sankaku.di.postModule
-import dev.marzahn.sankaku.di.sharedModule
-import dev.marzahn.sankaku.di.shellModule
 import dev.marzahn.sankaku.features.grid.GridScreen
 import dev.marzahn.sankaku.features.grid.mosaicCellTag
-import dev.marzahn.sankaku.features.post.DirectorySaveFolder
-import dev.marzahn.sankaku.features.post.SaveFolder
 import dev.marzahn.sankaku.rememberQueuePageTransitions
+import dev.marzahn.sankaku.testing.TestImages
+import dev.marzahn.sankaku.testing.TestKoin
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
-import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
@@ -78,14 +49,9 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
-import okio.Path.Companion.toOkioPath
 import org.koin.core.context.GlobalContext
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
-import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.test.AfterTest
@@ -113,7 +79,7 @@ class QueueMosaicTransitionTest {
   @AfterTest
   fun tearDown() {
     SingletonImageLoader.reset()
-    stopKoin()
+    fixture.stop()
   }
 
   private fun url(path: String) = "https://v.sankakucomplex.com/data/$path?e=${(Clock.System.now() + 1.hours).epochSeconds}"
@@ -126,38 +92,25 @@ class QueueMosaicTransitionTest {
     return """{"meta":{"next":null,"prev":null},"data":[$posts]}"""
   }
 
-  private fun startFixtureKoin(): TabsController {
-    val cache = Files.createTempDirectory("queue-mosaic").toFile()
-    val platform = module {
-      single<TokenStore> { InMemoryTokenStore() }
-      single { TokenStorageStatus.InMemory }
-      single { DebugFlags() }
-      single(CACHE_DIR) { cache.toOkioPath() }
-      listOf(KNOWN_TAGS_FILE, PLAYER_FILE, REOPEN_HINT_FILE, PRIVACY_FILE, ACCESSIBILITY_FILE, QUEUE_FILE, GRID_FILE, CACHE_FILE, TIPS_FILE, SEEN_FILE, UPDATES_FILE, FIRST_LAUNCH_FILE, READING_FILE, OUTBOX_FILE)
-        .forEach { name -> single<TextFile>(name) { InMemoryTextFile() } }
-      single<TabStateStore> { FileTabStateStore(InMemoryTextFile()) }
-      single<SaveFolder> { DirectorySaveFolder(cache, opener = {}) }
-      single<PlatformContext> { PlatformContext.INSTANCE }
-    }
-    val fixtures = module {
-      single<HttpClientEngine> {
-        MockEngine { request ->
-          val path = request.url.encodedPath
-          when {
-            request.url.host == "sankakuapi.com" && path == "/v2/posts/keyset" -> {
-              val rating = if (request.url.parameters.getAll("tags").orEmpty().any { "fixture_r15" in it }) "q" else "s"
-              respond(page(rating), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
-            }
-            path.startsWith("/data/preview/") -> respond(png, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
-            else -> respondError(HttpStatusCode.NotFound)
-          }
+  private val fixture = TestKoin(images = TestImages.Real) {
+    MockEngine { request ->
+      val path = request.url.encodedPath
+      when {
+        request.url.host == "sankakuapi.com" && path == "/v2/posts/keyset" -> {
+          val rating = if (request.url.parameters.getAll("tags").orEmpty().any { "fixture_r15" in it }) "q" else "s"
+          respond(page(rating), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
         }
+        path.startsWith("/data/preview/") -> respond(png, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
+        else -> respondError(HttpStatusCode.NotFound)
       }
     }
-    startKoin { modules(sharedModule, platform, shellModule, authModule, gridModule, postModule, booksModule, fixtures) }
-    SingletonImageLoader.setUnsafe(GlobalContext.get().get<ImageLoader>())
-    runBlocking { GlobalContext.get().get<AuthSession>().restore() }
-    return GlobalContext.get().get()
+  }
+
+  private fun startFixtureKoin(): TabsController {
+    fixture.start()
+    SingletonImageLoader.setUnsafe(fixture.get<ImageLoader>())
+    runBlocking { fixture.get<AuthSession>().restore() }
+    return fixture.get()
   }
 
   private fun TabsController.only(vararg grids: Route.Grid) {
