@@ -21,7 +21,7 @@ import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import dev.marzahn.sankaku.data.FirstLaunch
-import dev.marzahn.sankaku.di.startSankakuKoin
+import dev.marzahn.sankaku.di.appModules
 import dev.marzahn.sankaku.log.CrashReports
 import dev.marzahn.sankaku.log.installUncaughtHandler
 import dev.marzahn.sankaku.shell.GridRefresh
@@ -36,6 +36,7 @@ import dev.marzahn.sankaku.ui.components.isCommand
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
+import org.koin.core.context.startKoin
 import kotlin.system.exitProcess
 
 fun main() = runApp(DesktopLaunch.Installed())
@@ -48,7 +49,7 @@ fun runApp(launch: DesktopLaunch) {
   val focusRequests = Channel<Unit>(Channel.CONFLATED)
   if (!launch.claim { focusRequests.trySend(Unit) }) exitProcess(0)
 
-  val koin = startSankakuKoin(desktopPlatformModule(launch.crashReports), launch.overrides).koin
+  val koin = startKoin { modules(appModules(desktopPlatformModule(launch.crashReports), launch.overrides)) }.koin
   val tabs = koin.get<TabsController>()
   val navigator = koin.get<Navigator>()
   val refresh = koin.get<GridRefresh>()

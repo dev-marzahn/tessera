@@ -55,9 +55,13 @@ kotlin {
   }
 }
 
+class AppDataDir(@get:Internal val dir: File) : CommandLineArgumentProvider {
+  override fun asArguments() = listOf("-Dsankaku.debug.dataDir=$dir")
+}
+
 tasks.named<Test>("jvmTest") {
   val dataDir = layout.buildDirectory.dir("test-app-data").get().asFile
-  systemProperty("sankaku.debug.dataDir", dataDir.path)
+  jvmArgumentProviders += AppDataDir(dataDir)
   systemProperty("sankaku.debug.safeOnly", "true")
   timeout.set(Duration.ofMinutes(3))
   testLogging { events("started", "failed") }

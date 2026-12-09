@@ -44,6 +44,7 @@ import coil3.memory.MemoryCache
 import coil3.size.Dimension
 import coil3.size.Size
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
@@ -89,7 +90,7 @@ class PostImageFetcherTest {
       }
     }
     private val log = RequestLog(clock)
-    private val limiter = RateLimiter(limits = emptyMap())
+    private val limiter = RateLimiter(limits = emptyMap(), defaultPause = Duration.ZERO)
     private val connectivity = ConnectivityState()
     private val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity), clock), InMemoryTokenStore(), clock)
     private val client = createMainClient(engine, log, limiter, connectivity, session)
