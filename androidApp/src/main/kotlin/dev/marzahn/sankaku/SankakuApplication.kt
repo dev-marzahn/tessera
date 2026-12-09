@@ -3,9 +3,10 @@ package dev.marzahn.sankaku
 import android.app.Application
 import android.content.Context
 import android.content.Intent
-import dev.marzahn.sankaku.di.startSankakuKoin
+import dev.marzahn.sankaku.di.appModules
 import dev.marzahn.sankaku.log.installUncaughtHandler
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.context.startKoin
 import org.koin.mp.KoinPlatform
 
 class SankakuApplication : Application() {
@@ -23,8 +24,10 @@ class SankakuApplication : Application() {
     if (KoinPlatform.getKoinOrNull() != null) return
     val launch = launchChoice.launch(this, intent, installed)
     crashes.follow(launch)
-    startSankakuKoin(androidPlatformModule(launchDebugFlags(this, intent), launch.crashReports), launch.overrides) {
+    val platform = androidPlatformModule(launchDebugFlags(this, intent), launch.crashReports)
+    startKoin {
       androidContext(this@SankakuApplication)
+      modules(appModules(platform, launch.overrides))
     }
   }
 }

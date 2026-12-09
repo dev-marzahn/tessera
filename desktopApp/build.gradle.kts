@@ -5,6 +5,11 @@ plugins {
   alias(libs.plugins.kotlinJvm)
   alias(libs.plugins.composeMultiplatform)
   alias(libs.plugins.composeCompiler)
+  alias(libs.plugins.koin.compiler)
+}
+
+koinCompiler {
+  strictSafety = true
 }
 
 val demoLauncher by sourceSets.creating {
@@ -25,9 +30,13 @@ sourceSets.test {
   runtimeClasspath += demoLauncher.output + demoLauncher.runtimeClasspath
 }
 
+class AppDataDir(@get:Internal val dir: File) : CommandLineArgumentProvider {
+  override fun asArguments() = listOf("-Dsankaku.debug.dataDir=$dir")
+}
+
 tasks.test {
   val dataDir = layout.buildDirectory.dir("test-app-data").get().asFile
-  systemProperty("sankaku.debug.dataDir", dataDir.path)
+  jvmArgumentProviders += AppDataDir(dataDir)
   doFirst { dataDir.deleteRecursively() }
 }
 

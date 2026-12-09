@@ -1,6 +1,11 @@
 plugins {
   alias(libs.plugins.androidApplication)
   alias(libs.plugins.composeCompiler)
+  alias(libs.plugins.koin.compiler)
+}
+
+koinCompiler {
+  strictSafety = true
 }
 
 val appVersion = libs.versions.tessera.get()

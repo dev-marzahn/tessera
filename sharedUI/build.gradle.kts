@@ -11,7 +11,7 @@ plugins {
 }
 
 koinCompiler {
-  strictSafety = true
+  strictSafety = false
 }
 
 val licencesFile = layout.buildDirectory.file("generated/aboutLibraries/aboutlibraries.json")

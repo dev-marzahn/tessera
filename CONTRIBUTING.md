@@ -56,7 +56,9 @@ Steps 16 and 17 keep a ledger between runs outside the repository, in `~/.sankak
   errors.
 - `:sharedUI` holds all UI. Only `ui/theme` and `ui/components` may opt in to `ExperimentalMaterial3ExpressiveApi`;
   screens use the components from there, so a pre-release signature change breaks few files.
-- `:desktopApp` and `:androidApp` only start the app.
+- `:desktopApp` and `:androidApp` only start the app, Koin included: they call `startKoin` with `:sharedUI`'s
+  `appModules`. The Koin compiler checks an app's graph on every build (strict safety), so that compile is never
+  cached; `:sharedUI` keeps strict safety off and never starts Koin outside its tests, so its compiles stay cached.
 - `:demo` holds demo mode. Only the debug APK (`androidApp/src/debug`) and `:desktopApp:runDemo` (the `demoLauncher`
   source set) include it; `check` fails if the release APK's or the DMG's classpath contains it.
 
