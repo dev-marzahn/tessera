@@ -13,7 +13,7 @@ The repository, modules and Kotlin packages keep the old working name `sankaku`;
 ## Running
 
 ```sh
-scripts/gradlew :desktopApp:run
+./gradlew :desktopApp:run
 ```
 
 - `-Dsankaku.sample=true` opens the compatibility sample for the Material 3 Expressive components.
@@ -27,7 +27,7 @@ scripts/gradlew :desktopApp:run
 
 ### Demo mode
 
-`scripts/gradlew :desktopApp:runDemo`, or a debug APK launched with `--ez demo true`, starts on twelve generated demo
+`./gradlew :desktopApp:runDemo`, or a debug APK launched with `--ez demo true`, starts on twelve generated demo
 posts and never connects to Sankaku. The `:demo` module answers every request inside the app. Signing in, favourites,
 votes and follows go to a fake that forgets them, and nothing is stored, so every launch starts the same way. Use it
 for test runs and screenshots that don't need the live server. Books and recommendations are empty, Save keeps
@@ -40,7 +40,7 @@ again, with an OFL font such as Noto Sans.
 any failure. Run it before and after changing any endpoint, and first when the app breaks.
 
 1. Copy `.env.example` to `.env.local` and fill in a dedicated test account.
-2. `scripts/gradlew :cli:run`
+2. `./gradlew :cli:run`
 
 Discovery steps compare the response with `docs/api-recorded.json`; a missing entry is recorded on the first run.
 `--args=--rerecord` overwrites the entries after an intended change, `--args=--slow` adds the one-hour expired-URL
@@ -84,7 +84,7 @@ Steps 16 and 17 keep a ledger between runs outside the repository, in `~/.sankak
 - Exact versions live only in `gradle/libs.versions.toml`.
 - Every library uses its newest stable release, except `org.jetbrains.compose.material3:material3`: the newest
   pre-release with the same minor version as Compose Multiplatform.
-- Update with `scripts/gradlew versionCatalogUpdate --interactive`, then `scripts/gradlew versionCatalogApplyUpdates`.
+- Update with `./gradlew versionCatalogUpdate --interactive`, then `./gradlew versionCatalogApplyUpdates`.
 
 ## Checks
 
@@ -92,10 +92,8 @@ Steps 16 and 17 keep a ledger between runs outside the repository, in `~/.sankak
 the release APK (`-x :androidApp:assembleRelease`).
 
 Locally, run the narrowest tasks that cover your change: the touched tests
-(`scripts/gradlew :sharedUI:jvmTest --tests '*QueuePageBehaviourTest'`) or the touched module's compile
-(`scripts/gradlew :sharedLogic:compileKotlinJvm`). `scripts/gradlew` waits for one of `GRADLE_SLOTS` (default 3) build
-slots shared by every checkout on the machine, so parallel builds don't run it out of memory. A build that fails, hangs
-or loses its daemon is simply run again; don't stop the shared daemons.
+(`./gradlew :sharedUI:jvmTest --tests '*QueuePageBehaviourTest'`) or the touched module's compile
+(`./gradlew :sharedLogic:compileKotlinJvm`).
 
 UI tests assert state, semantics and layout bounds. How a change looks and animates is checked in the running app,
 with screenshots or a recording in the PR. Pixel-capturing tests are slow on CI and break with any design change.
