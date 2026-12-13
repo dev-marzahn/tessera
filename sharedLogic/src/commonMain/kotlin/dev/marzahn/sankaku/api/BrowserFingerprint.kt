@@ -3,7 +3,7 @@ package dev.marzahn.sankaku.api
 import io.ktor.http.Url
 import io.ktor.util.AttributeKey
 
-const val CHROME_MAJOR_VERSION = 158
+const val CHROME_MAJOR_VERSION = 160
 
 enum class BrowserPlatform(
   internal val userAgentPlatform: String,

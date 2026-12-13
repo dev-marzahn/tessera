@@ -4,6 +4,30 @@ What changed in each release of Tessera.
 
 ## Unreleased
 
+## 100.4.0 - 2026-12-13
+
+### Added
+
+- **Queue page:** a post marked Later shows a clock and "Later" on its row, in the primary colour and never dimmed.
+
+### Changed
+
+- **Queue page:** post rows drop the word "Kept" ("from Artist X · seen"), since everything in the queue is kept. A
+  row with no source still reads "Kept".
+- **Count pill:** going through kept or later posts, and on a kept post in its source, the pill shows the post's place
+  ("Kept · 3 of 48") instead of how many you've decided. The bar under it still fills as you go.
+- **Sort:** a run offers only the sources you opened that are still open and untouched; ones you scrolled or opened a
+  post from stay in the queue.
+
+### Fixed
+
+- **Queue:** after a chain of tags (a kept post, a tag, a post there, another tag), leaving each source goes back one
+  step along the chain until you're on the kept post again, and Sort waits until that post's block is finished.
+- **Queue:** a closed source reopened from a tag goes in front of where you are, so moving on past it comes back to
+  the post you opened it from.
+- **On Android:** with thousands of kept posts, a long run through posts and videos no longer grows memory until the
+  app lags and crashes, and a big queue launches faster.
+
 ## 100.3.1 - 2026-12-05
 
 ### Changed
