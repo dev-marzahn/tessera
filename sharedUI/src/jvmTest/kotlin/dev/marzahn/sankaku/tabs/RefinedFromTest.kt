@@ -19,7 +19,7 @@ class RefinedFromTest {
 
   private val titles get() = tabs.tabs.value.map { it.title }
 
-  private fun subtitle(tab: TabState) = queueSubtitle(tab, current = false, seen = false, rating = null)
+  private fun subtitle(tab: TabState) = queueRowSubtitle(tab, current = false, seen = false, rating = null).text
 
   private fun onTouchedLandscape() {
     navigator.goTo(landscape)

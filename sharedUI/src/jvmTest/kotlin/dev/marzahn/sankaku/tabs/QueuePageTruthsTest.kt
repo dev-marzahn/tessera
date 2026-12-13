@@ -83,7 +83,7 @@ class QueuePageTruthsTest {
 
     assertEquals(listOf("3 Clothing", "Cloth one", "Cloth two"), rows(query = "cloth", open = null).described())
     val first = rows(query = "cloth", open = null)[1] as QueueRow.Item
-    assertEquals("Kept from A", queueSubtitle(first.tab, current = false, seen = false, rating = null, from = first.from))
+    assertEquals("from A", queueRowSubtitle(first.tab, current = false, seen = false, rating = null, from = first.from).text)
   }
 
   @Test

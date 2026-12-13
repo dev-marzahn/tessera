@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -49,6 +51,8 @@ class ClosedBlockPageTest {
     waitForIdle()
   }
 
+  private fun ComposeUiTest.closedRow(text: String) = onNode(hasText(text) and isHeading())
+
   private fun ComposeUiTest.actions(text: String) =
     onNodeWithText(text).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
 
@@ -57,7 +61,7 @@ class ClosedBlockPageTest {
     tabs.close(tabs.tabs.value.single { it.title == "A" }.id)
     show()
 
-    onNodeWithText("from A (closed)").assertExists()
+    closedRow("from A (closed)").assertExists()
     onNodeWithText("2 kept posts stay").assertExists()
     onNodeWithText("p1").assertExists()
   }
@@ -67,7 +71,7 @@ class ClosedBlockPageTest {
     tabs.close(tabs.tabs.value.single { it.title == "A" }.id)
     show()
 
-    val config = onNodeWithText("from A (closed)").fetchSemanticsNode().config
+    val config = closedRow("from A (closed)").fetchSemanticsNode().config
     assertTrue(config.contains(SemanticsProperties.Heading))
   }
 
@@ -76,7 +80,8 @@ class ClosedBlockPageTest {
     tabs.close(tabs.tabs.value.single { it.title == "A" }.id)
     show()
 
-    assertEquals(emptyList(), actions("from A (closed)").map { it.label })
+    val closedActions = closedRow("from A (closed)").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+    assertEquals(emptyList(), closedActions.map { it.label })
     assertEquals(listOf("Close"), actions("p1").map { it.label })
   }
 
@@ -107,7 +112,7 @@ class ClosedBlockPageTest {
       "Closed “A” · 2 kept stay",
       onNodeWithText("Closed “A”").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)?.single(),
     )
-    onNodeWithText("from A (closed)").assertExists()
+    closedRow("from A (closed)").assertExists()
 
     onNodeWithText("Undo").performClick()
     waitForIdle()
