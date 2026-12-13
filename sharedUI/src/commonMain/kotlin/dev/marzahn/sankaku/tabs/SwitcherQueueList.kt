@@ -182,7 +182,7 @@ private fun ItemRow(
   onClose: () -> Unit,
 ) {
   val tab = row.tab
-  val subtitle = queueSubtitle(tab, current = false, seen, rating, row.from)
+  val subtitle = queueRowSubtitle(tab, current = false, seen, rating, row.from)
   val number = if (tab.kind == QueueKind.Feed) "" else "${row.position + 1}"
   RowFrame(
     selected = selected,
@@ -193,11 +193,11 @@ private fun ItemRow(
     description = listOfNotNull(
       if (number.isEmpty()) null else "Item $number",
       "${tab.title}$twin",
-      subtitle,
+      subtitle.spoken,
       progress?.let { leftOf(it) },
     ).joinToString(", "),
     current = current,
-    modifier = Modifier.alpha(if (seen) SEEN_ALPHA else 1f).testTag(queueListRowTag(tab.id)),
+    modifier = Modifier.alpha(if (seen && !tab.later) SEEN_ALPHA else 1f).testTag(queueListRowTag(tab.id)),
   ) {
     Number(number)
     if (row.indented) Spacer(Modifier.width(Indent))
@@ -205,7 +205,7 @@ private fun ItemRow(
     Spacer(Modifier.width(10.dp))
     Column(Modifier.weight(1f)) {
       TwinTitle(tab.title, twin, tab.untitled, maxLines = 1)
-      Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      QueueSubtitleText(subtitle = subtitle, maxLines = 1)
     }
     if (current) CurrentMark()
     progress?.let { Progress(it) }

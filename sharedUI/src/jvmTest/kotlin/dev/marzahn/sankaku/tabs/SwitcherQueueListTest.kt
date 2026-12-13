@@ -7,9 +7,13 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
@@ -99,9 +103,25 @@ class SwitcherQueueListTest {
     show()
     onNodeWithTag(QUEUE_LIST_COUNT_TAG, useUnmergedTree = true).assertTextContains("6 items · 2 kept left")
     row("Landscape").assert(hasContentDescription("1 of 2 left", substring = true))
-    row("l2").assert(hasContentDescription("Kept from Landscape", substring = true))
-    row("l1").assert(hasContentDescription("seen", substring = true))
+    row("l2").assert(hasContentDescription("kept from Landscape", substring = true))
+    row("l1").assert(hasContentDescription("kept from Landscape, seen", substring = true))
     row("Cat").assertIsSelected()
+  }
+
+  @Test
+  fun aLaterPostThatWasSeenIsNotDimmedWhileASeenPostStillIs() = runComposeUiTest {
+    list = true
+    tabs.tabs.value.single { it.title == "l2" }.markLater()
+    seen.record("l1", null)
+    seen.record("l2", null)
+    show()
+
+    assertEquals(SEEN_ALPHA, row("l1").renderedAlpha())
+    assertEquals(1f, row("l2").renderedAlpha())
+    onAllNodesWithTag(LATER_MARK_TAG, useUnmergedTree = true).assertCountEquals(1)
+    onNode(hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasTestTag(queueListRowTag(id("l2")))), useUnmergedTree = true).assertExists()
+    onNode(hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasTestTag(queueListRowTag(id("l1")))), useUnmergedTree = true).assertDoesNotExist()
+    row("l2").assert(hasContentDescription("Later, kept from Landscape", substring = true))
   }
 
   @Test

@@ -19,7 +19,11 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -275,21 +279,48 @@ class QueuePageTest {
   }
 
   @Test
-  fun talkBackHearsWhichSourceAKeptPostIsUnderWhileTheScreenSaysKept() = runComposeUiTest {
+  fun talkBackHearsKeptFromItsSourceWhileTheScreenDropsKept() = runComposeUiTest {
     tabs.activate(tabs.tabs.value[1].id)
     tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p1"), Route.Post("p1", null, listOf("a"), label = "p1")))
     show()
 
     fun spoken(title: String) =
       onNodeWithText(title).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
-    assertEquals(listOf("Blurred", "Kept from A"), spoken("p1"))
+    assertEquals(listOf("Blurred", "kept from A"), spoken("p1"))
     assertTrue("Item 2 of 3" in spoken("A"), "${spoken("A")}")
-    onNodeWithText("Kept").assertExists()
+    onNodeWithText("from A").assertExists()
     assertFalse(spoken("A").any { "from" in it }, "${spoken("A")}")
 
     tabs.close(tabs.tabs.value[1].id)
     waitForIdle()
-    assertTrue("Kept from A (closed) · current" in spoken("p1"), "${spoken("p1")}")
+    assertTrue("kept from A (closed), current" in spoken("p1"), "${spoken("p1")}")
+  }
+
+  @Test
+  fun laterRowShowsTheLaterMarkAndEachRowHasItsTalkBackText() = runComposeUiTest {
+    tabs.activate(tabs.tabs.value[1].id)
+    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p-later"), Route.Post("p-later", null, listOf("a"), label = "Maid, Original", rating = "s")))
+    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p-seen"), Route.Post("p-seen", null, listOf("a"), label = "Cat girl", rating = "s")))
+    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p-unseen"), Route.Post("p-unseen", null, listOf("a"), label = "Blue hair · smile", rating = "s")))
+    tabs.tabs.value.single { it.title == "Maid, Original" }.markLater()
+    now += 5.minutes
+    seen.record("p-later", null)
+    seen.record("p-seen", null)
+    show()
+
+    fun spoken(title: String) =
+      onNodeWithText(title).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+
+    onAllNodesWithTag(LATER_MARK_TAG, useUnmergedTree = true).assertCountEquals(1)
+    onNode(hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasContentDescription("Later, kept from A")), useUnmergedTree = true).assertExists()
+    onNode(hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasContentDescription("kept from A, seen")), useUnmergedTree = true).assertDoesNotExist()
+    onNode(hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasContentDescription("kept from A")), useUnmergedTree = true).assertDoesNotExist()
+
+    assertEquals(listOf("Later, kept from A"), spoken("Maid, Original"))
+    assertEquals(listOf("kept from A, seen"), spoken("Cat girl"))
+    assertEquals(listOf("kept from A"), spoken("Blue hair · smile"))
+    val seenActions = onNodeWithText("Cat girl").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
+    assertTrue("Mark unseen" in seenActions, "$seenActions")
   }
 
   @Test

@@ -425,25 +425,36 @@ internal fun progressFraction(progress: SourceProgress?): Float? {
 
 internal fun grouped(n: Int): String = n.toString().reversed().chunked(3).joinToString(",").reversed()
 
-internal fun queueSubtitle(tab: TabState, current: Boolean, seen: Boolean, rating: Rating?, from: String? = null): String {
-  val parts = mutableListOf<String>()
-  when (tab.kind) {
-    QueueKind.Source -> {
-      parts += if (tab.top?.isBooks == true) BOOKS_TITLE else "Grid"
-      (tab.top as? Route.Grid)?.let { parts += filterNotes(it.tags) }
-      val loaded = tab.mosaic?.posts?.takeIf { it > 0 }
-      if (tab.place != null) parts += "place kept" else if (loaded != null) parts += postsWords(loaded)
-      originText(tab)?.let { parts += it }
-    }
-    QueueKind.Feed -> parts += "Feed"
-    QueueKind.KeptPost, QueueKind.KeptBook -> {
-      val kept = if (tab.kind == QueueKind.KeptBook) "Kept book" else "Kept"
-      parts += if (from != null) "$kept from $from" else kept
-      if (tab.later) parts += "later" else if (seen) parts += "seen"
-    }
-    QueueKind.Other -> parts += "Item"
+internal fun queueRowSubtitle(
+  tab: TabState,
+  current: Boolean,
+  seen: Boolean,
+  rating: Rating?,
+  from: String? = null,
+  extra: String? = null,
+): QueueSubtitle {
+  val tail = buildList {
+    if (rating != null && rating != Rating.G) add(rating.badge)
+    if (current) add("current")
+    if (extra != null) add(extra)
   }
-  if (rating != null && rating != Rating.G) parts += rating.badge
-  if (current) parts += "current"
-  return parts.joinToString(" · ")
+  val head = when (tab.kind) {
+    QueueKind.KeptPost, QueueKind.KeptBook -> return QueueSubtitle.Kept(
+      later = tab.later,
+      book = tab.kind == QueueKind.KeptBook,
+      from = from,
+      seen = seen && !tab.later,
+      tail = tail,
+    )
+    QueueKind.Source -> buildList {
+      add(if (tab.top?.isBooks == true) BOOKS_TITLE else "Grid")
+      (tab.top as? Route.Grid)?.let { addAll(filterNotes(it.tags)) }
+      val loaded = tab.mosaic?.posts?.takeIf { it > 0 }
+      if (tab.place != null) add("place kept") else if (loaded != null) add(postsWords(loaded))
+      originText(tab)?.let(::add)
+    }
+    QueueKind.Feed -> listOf("Feed")
+    QueueKind.Other -> listOf("Item")
+  }
+  return QueueSubtitle.Plain((head + tail).joinToString(" · "))
 }

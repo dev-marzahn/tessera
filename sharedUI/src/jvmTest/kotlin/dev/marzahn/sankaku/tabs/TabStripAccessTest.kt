@@ -45,7 +45,8 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class TabStripAccessTest {
   private val tabs = TabsController()
-  private val clearViewed = ClearViewed(tabs, SeenStore(InMemoryTextFile()), ClearedUndoOnTopLine(ClosedTabUndo(tabs), Messages()))
+  private val seen = SeenStore(InMemoryTextFile())
+  private val clearViewed = ClearViewed(tabs, seen, ClearedUndoOnTopLine(ClosedTabUndo(tabs), Messages()))
   private var width by mutableIntStateOf(1600)
   private var shownAll = 0
 
@@ -56,7 +57,7 @@ class TabStripAccessTest {
     setContent {
       SankakuTheme {
         Box(Modifier.width(this@TabStripAccessTest.width.dp)) {
-          TabStrip(controller = tabs, clearViewed = clearViewed, tabPosts = TabPosts.None, onShowAll = { shownAll++ })
+          TabStrip(controller = tabs, clearViewed = clearViewed, tabPosts = TabPosts.None, seen = seen, onShowAll = { shownAll++ })
         }
       }
     }
@@ -215,6 +216,22 @@ class TabStripAccessTest {
     assertEquals(TabMinWidth, sharedTabWidth(8.dp + TabMinWidth * 3 + 8.dp, 3, 0))
     assertEquals(TabMaxWidth, sharedTabWidth(400.dp, 12, 0))
     assertEquals(175.dp, sharedTabWidth(900.dp, 5, 0))
+  }
+
+  @Test
+  fun aLaterTabThatWasSeenIsNotDimmedWhileASeenTabStillIs() = runComposeUiTest {
+    tabs.open(grid("landscape"), background = false)
+    tabs.openInBlock(listOf(Route.Post("p1", null, listOf("landscape"), label = "Seen post", rating = "s")))
+    tabs.openInBlock(listOf(Route.Post("p2", null, listOf("landscape"), label = "Later post", rating = "s")))
+    tabs.tabs.value.single { it.title == "Later post" }.markLater()
+    seen.record("p1", null)
+    seen.record("p2", null)
+    strip(width = 1600)
+
+    assertEquals(SEEN_ALPHA, tab("Seen post").renderedAlpha())
+    assertEquals(1f, tab("Later post").renderedAlpha())
+    assertEquals("Seen", tab("Seen post").fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+    assertTrue(SemanticsProperties.StateDescription !in tab("Later post").fetchSemanticsNode().config)
   }
 
   private fun SemanticsNodeInteraction.bounds(): DpRect = getBoundsInRoot()

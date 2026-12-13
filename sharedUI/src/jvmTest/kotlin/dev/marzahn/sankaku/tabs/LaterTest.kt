@@ -383,7 +383,7 @@ class LaterTest {
 
     val head = rows.filterIsInstance<QueueRow.Item>().first { it.tab.title == "Artist A" }
     assertEquals("2 later · 1 seen · 1 not seen", head.fold?.label)
-    assertTrue(queueSubtitle(p1, current = false, seen = true, rating = null).endsWith("later"))
-    assertTrue(queueSubtitle(p4, current = false, seen = true, rating = null).endsWith("seen"))
+    assertEquals("Later · kept", queueRowSubtitle(p1, current = false, seen = true, rating = null).text)
+    assertEquals("Kept · seen", queueRowSubtitle(p4, current = false, seen = true, rating = null).text)
   }
 }

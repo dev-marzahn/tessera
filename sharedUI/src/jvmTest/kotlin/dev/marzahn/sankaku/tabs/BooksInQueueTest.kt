@@ -290,7 +290,7 @@ class BooksInQueueTest {
 
     assertEquals(BOOK_TITLE, kept.title)
     assertEquals("Kept book · from Books · Maid", kindLabel(kept, tabs.sourceOf(kept)))
-    assertEquals("Kept book from Books · Maid", queueSubtitle(kept, current = false, seen = false, rating = null, from = "Books · Maid"))
+    assertEquals("Book from Books · Maid", queueRowSubtitle(kept, current = false, seen = false, rating = null, from = "Books · Maid").text)
     assertTrue(isAdult(kept, null))
     assertFalse(isAdult(tab("Books · Maid"), null))
   }
