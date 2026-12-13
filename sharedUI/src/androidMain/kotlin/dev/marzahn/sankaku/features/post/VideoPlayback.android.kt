@@ -1,6 +1,11 @@
 package dev.marzahn.sankaku.features.post
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Box
@@ -15,10 +20,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -37,12 +42,11 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.compose.runtime.snapshotFlow
 import dev.marzahn.sankaku.data.CacheSettings
-import org.koin.mp.KoinPlatform
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
+import org.koin.mp.KoinPlatform
 
 @OptIn(UnstableApi::class)
 private object VideoDiskCache {
@@ -63,27 +67,179 @@ private object VideoDiskCache {
   }
 }
 
-private const val VIDEO_TARGET_BUFFER_BYTES = 16 * 1024 * 1024
+private const val VIDEO_TARGET_BUFFER_BYTES = 4 * 1024 * 1024
+private const val POOL_MAX_IDLE = 3
+private const val POOL_DRAIN_DELAY_MS = 500L
 
 private val MovieAudio = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
 
+internal interface PooledExoPlayer {
+  var playWhenReady: Boolean
+  var volume: Float
+  var isScrubbingModeEnabled: Boolean
+  val isPlaying: Boolean
+  val playbackState: Int
+  val durationMs: Long
+  val currentPositionMs: Long
+  val videoAspectRatio: Float
+
+  fun addListener(listener: Player.Listener)
+  fun removeListener(listener: Player.Listener)
+  fun setAudioFocus(handleFocus: Boolean)
+  fun setExactSeek(exact: Boolean)
+  fun setVideoTextureView(view: TextureView)
+  fun clearVideoTextureView(view: TextureView)
+  fun clearVideoSurface()
+  fun openMedia(url: String, cacheKey: String, play: Boolean)
+  fun prepare()
+  fun play()
+  fun pause()
+  fun stop()
+  fun clearMediaItems()
+  fun seekTo(positionMs: Long)
+  fun destroy()
+}
+
 @OptIn(UnstableApi::class)
-@Stable
-private class ExoVideoPlayback(context: Context) : VideoPlayback {
-  val player: ExoPlayer = ExoPlayer.Builder(context)
+private class ExoPlayerAdapter(private val exo: ExoPlayer) : PooledExoPlayer {
+  override var playWhenReady: Boolean
+    get() = exo.playWhenReady
+    set(value) {
+      exo.playWhenReady = value
+    }
+
+  override var volume: Float
+    get() = exo.volume
+    set(value) {
+      exo.volume = value
+    }
+
+  override var isScrubbingModeEnabled: Boolean
+    get() = exo.isScrubbingModeEnabled
+    set(value) {
+      exo.isScrubbingModeEnabled = value
+    }
+
+  override val isPlaying: Boolean get() = exo.isPlaying
+  override val playbackState: Int get() = exo.playbackState
+  override val durationMs: Long get() = exo.duration
+  override val currentPositionMs: Long get() = exo.currentPosition
+  override val videoAspectRatio: Float get() = exo.videoSize.aspectRatio()
+
+  override fun addListener(listener: Player.Listener) = exo.addListener(listener)
+  override fun removeListener(listener: Player.Listener) = exo.removeListener(listener)
+  override fun setAudioFocus(handleFocus: Boolean) = exo.setAudioAttributes(MovieAudio, handleFocus)
+  override fun setExactSeek(exact: Boolean) = exo.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
+  override fun setVideoTextureView(view: TextureView) = exo.setVideoTextureView(view)
+  override fun clearVideoTextureView(view: TextureView) = exo.clearVideoTextureView(view)
+  override fun clearVideoSurface() = exo.clearVideoSurface()
+
+  override fun openMedia(url: String, cacheKey: String, play: Boolean) {
+    exo.setMediaItem(MediaItem.Builder().setUri(url).setCustomCacheKey(cacheKey).build())
+    exo.playWhenReady = play
+    exo.prepare()
+  }
+
+  override fun prepare() = exo.prepare()
+  override fun play() = exo.play()
+  override fun pause() = exo.pause()
+  override fun stop() = exo.stop()
+  override fun clearMediaItems() = exo.clearMediaItems()
+  override fun seekTo(positionMs: Long) = exo.seekTo(positionMs)
+  override fun destroy() = exo.release()
+}
+
+internal fun resetPlayer(player: PooledExoPlayer) {
+  player.playWhenReady = false
+  player.stop()
+  player.clearMediaItems()
+  player.clearVideoSurface()
+  player.isScrubbingModeEnabled = false
+  player.setExactSeek(true)
+  player.volume = 1f
+  player.setAudioFocus(false)
+}
+
+internal class PoolActivityObserver(
+  private val onForeground: () -> Unit,
+  private val onBackground: () -> Unit,
+) : Application.ActivityLifecycleCallbacks {
+  private var startedActivities = 0
+
+  override fun onActivityStarted(activity: Activity) {
+    if (startedActivities++ == 0) onForeground()
+  }
+
+  override fun onActivityStopped(activity: Activity) {
+    if (activity.isChangingConfigurations) return
+    startedActivities = (startedActivities - 1).coerceAtLeast(0)
+    if (startedActivities == 0) onBackground()
+  }
+
+  override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+  override fun onActivityResumed(activity: Activity) = Unit
+  override fun onActivityPaused(activity: Activity) = Unit
+  override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+  override fun onActivityDestroyed(activity: Activity) = Unit
+}
+
+private object AndroidVideoPlayerPool {
+  private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+  private val pool: VideoPlayerPool<PooledExoPlayer> by lazy {
+    val appContext = KoinPlatform.getKoin().get<Context>().applicationContext
+    val created = VideoPlayerPool<PooledExoPlayer>(
+      maxIdle = POOL_MAX_IDLE,
+      create = { ExoPlayerAdapter(buildPlayer(appContext)) },
+      reset = ::resetPlayer,
+      destroy = PooledExoPlayer::destroy,
+      scheduleDrain = { run ->
+        val task = Runnable { run() }
+        mainHandler.postDelayed(task, POOL_DRAIN_DELAY_MS)
+        DrainCancel { mainHandler.removeCallbacks(task) }
+      },
+    )
+    (appContext as? Application)?.registerActivityLifecycleCallbacks(
+      PoolActivityObserver(
+        onForeground = created::onForeground,
+        onBackground = created::onBackground,
+      ),
+    )
+    created
+  }
+
+  fun hold() = pool.hold()
+
+  fun unhold() = pool.unhold()
+
+  fun acquire(): PlayerLease<PooledExoPlayer> = PlayerLease(pool.acquire(), pool::returnPlayer)
+
+  @OptIn(UnstableApi::class)
+  private fun buildPlayer(appContext: Context): ExoPlayer = ExoPlayer.Builder(appContext)
     .setMediaSourceFactory(
       DefaultMediaSourceFactory(
         CacheDataSource.Factory()
           .setCache(VideoDiskCache.get())
-          .setUpstreamDataSourceFactory(DefaultDataSource.Factory(context))
+          .setUpstreamDataSourceFactory(DefaultDataSource.Factory(appContext))
           .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
       ),
     )
     .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(VIDEO_TARGET_BUFFER_BYTES).build())
-    .setAudioAttributes(MovieAudio, true)
+    .setAudioAttributes(MovieAudio, false)
     .setHandleAudioBecomingNoisy(true)
     .build()
     .apply { repeatMode = Player.REPEAT_MODE_ALL }
+}
+
+private fun VideoSize.aspectRatio(): Float =
+  if (width > 0 && height > 0) width * pixelWidthHeightRatio / height else 0f
+
+@Stable
+internal class ExoVideoPlayback(
+  private val lease: PlayerLease<PooledExoPlayer>,
+) : VideoPlayback {
+  private var attachedView: TextureView? = null
+  private var handlesAudioFocus = false
+  private var pausedInBackground = false
 
   override var hasMedia by mutableStateOf(false)
     private set
@@ -109,10 +265,15 @@ private class ExoVideoPlayback(context: Context) : VideoPlayback {
   override var volume: Float
     get() = volumeState
     set(value) {
-      val heard = volumeState > 0f
-      volumeState = value.coerceIn(0f, 1f)
-      player.volume = volumeState
-      if (heard != volumeState > 0f) player.setAudioAttributes(MovieAudio, volumeState > 0f)
+      lease.use { player ->
+        volumeState = value.coerceIn(0f, 1f)
+        player.volume = volumeState
+        val wantsFocus = volumeState > 0f
+        if (handlesAudioFocus != wantsFocus) {
+          handlesAudioFocus = wantsFocus
+          player.setAudioFocus(wantsFocus)
+        }
+      }
     }
 
   private var draggingState by mutableStateOf(false)
@@ -121,76 +282,101 @@ private class ExoVideoPlayback(context: Context) : VideoPlayback {
     set(value) {
       if (draggingState == value) return
       draggingState = value
-      player.isScrubbingModeEnabled = value
-      player.setSeekParameters(if (value) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
+      lease.use { player ->
+        player.isScrubbingModeEnabled = value
+        player.setExactSeek(!value)
+      }
     }
 
+  private val listener = object : Player.Listener {
+    override fun onIsPlayingChanged(playing: Boolean) {
+      isPlaying = playing
+    }
+
+    override fun onPlayWhenReadyChanged(play: Boolean, reason: Int) {
+      playWhenReady = play
+      updateBuffering()
+    }
+
+    override fun onPlaybackStateChanged(state: Int) {
+      updateBuffering()
+      if (state == Player.STATE_READY) {
+        failed = false
+        lease.use { player ->
+          duration = player.durationMs.takeIf { it != C.TIME_UNSET }?.let { it / 1000.0 } ?: 0.0
+          updateAspectRatio(player.videoAspectRatio)
+        }
+      }
+    }
+
+    override fun onPlayerError(error: PlaybackException) {
+      failed = true
+    }
+
+    override fun onRenderedFirstFrame() {
+      firstFrameShown = true
+    }
+
+    override fun onVideoSizeChanged(size: VideoSize) {
+      updateAspectRatio(size.aspectRatio())
+    }
+  }
 
   init {
-    player.addListener(
-      object : Player.Listener {
-        override fun onIsPlayingChanged(playing: Boolean) {
-          isPlaying = playing
-        }
+    lease.use { it.addListener(listener) }
+  }
 
-        override fun onPlayWhenReadyChanged(play: Boolean, reason: Int) {
-          playWhenReady = play
-          updateBuffering()
-        }
-
-        override fun onPlaybackStateChanged(state: Int) {
-          updateBuffering()
-          if (state == Player.STATE_READY) {
-            failed = false
-            duration = player.duration.takeIf { it != C.TIME_UNSET }?.let { it / 1000.0 } ?: 0.0
-          }
-        }
-
-        override fun onPlayerError(error: PlaybackException) {
-          failed = true
-        }
-
-        override fun onRenderedFirstFrame() {
-          firstFrameShown = true
-        }
-
-        override fun onVideoSizeChanged(size: VideoSize) {
-          if (size.width > 0 && size.height > 0) aspectRatio = size.width * size.pixelWidthHeightRatio / size.height
-        }
-      },
-    )
+  private fun updateAspectRatio(ratio: Float) {
+    if (ratio > 0f) aspectRatio = ratio
   }
 
   private fun updateBuffering() {
-    buffering = player.playWhenReady && player.playbackState == Player.STATE_BUFFERING
+    buffering = lease.read(false) { it.playWhenReady && it.playbackState == Player.STATE_BUFFERING }
+  }
+
+  fun attachSurface(view: TextureView) {
+    lease.use { player ->
+      if (attachedView === view) return
+      attachedView = view
+      player.setVideoTextureView(view)
+    }
+  }
+
+  fun detachSurface(view: TextureView) {
+    if (attachedView === view) attachedView = null
+    lease.use { it.clearVideoTextureView(view) }
   }
 
   override fun open(url: String, cacheKey: String, play: Boolean) {
-    failed = false
-    firstFrameShown = false
-    duration = 0.0
-    position = 0f
-    player.setMediaItem(MediaItem.Builder().setUri(url).setCustomCacheKey(cacheKey).build())
-    player.playWhenReady = play
-    playWhenReady = play
-    player.prepare()
-    hasMedia = true
+    lease.use { player ->
+      failed = false
+      firstFrameShown = false
+      duration = 0.0
+      position = 0f
+      player.openMedia(url, cacheKey, play)
+      playWhenReady = play
+      hasMedia = true
+    }
   }
 
   override fun play() {
-    if (player.playbackState == Player.STATE_IDLE) player.prepare()
-    player.play()
+    lease.use { player ->
+      if (player.playbackState == Player.STATE_IDLE) player.prepare()
+      player.play()
+    }
   }
 
-  override fun pause() = player.pause()
-
-  private var pausedInBackground = false
+  override fun pause() {
+    lease.use { it.pause() }
+  }
 
   override val playsOnReturn: Boolean get() = playWhenReady || pausedInBackground
 
   fun toBackground() {
-    pausedInBackground = player.playWhenReady
-    pause()
+    lease.use { player ->
+      pausedInBackground = player.playWhenReady
+      player.pause()
+    }
   }
 
   fun toForeground() {
@@ -199,24 +385,41 @@ private class ExoVideoPlayback(context: Context) : VideoPlayback {
   }
 
   override fun seekTo(fraction: Float) {
-    if (duration <= 0.0) return
-    position = fraction.coerceIn(0f, 1f)
-    player.seekTo((position * duration * 1000).toLong())
+    lease.use { player ->
+      if (duration <= 0.0) return
+      position = fraction.coerceIn(0f, 1f)
+      player.seekTo((position * duration * 1000).toLong())
+    }
   }
 
-  override fun release() = player.release()
+  override fun release() {
+    lease.release { player ->
+      player.removeListener(listener)
+      attachedView?.let(player::clearVideoTextureView)
+      attachedView = null
+    }
+  }
 
   fun follow() {
-    if (player.isPlaying && !dragging && duration > 0.0) {
-      position = (player.currentPosition / 1000.0 / duration).toFloat().coerceIn(0f, 1f)
+    lease.use { player ->
+      if (player.isPlaying && !dragging && duration > 0.0) {
+        position = (player.currentPositionMs / 1000.0 / duration).toFloat().coerceIn(0f, 1f)
+      }
     }
   }
 }
 
 @Composable
+internal actual fun BindVideoPlayerPool() {
+  DisposableEffect(Unit) {
+    AndroidVideoPlayerPool.hold()
+    onDispose { AndroidVideoPlayerPool.unhold() }
+  }
+}
+
+@Composable
 internal actual fun rememberPlatformVideoPlayback(): VideoPlayback {
-  val context = LocalContext.current
-  val playback = remember { ExoVideoPlayback(context) }
+  val playback = remember { ExoVideoPlayback(AndroidVideoPlayerPool.acquire()) }
   LaunchedEffect(playback) {
     snapshotFlow { playback.isPlaying }.collectLatest { playing ->
       while (playing) withFrameMillis { playback.follow() }
@@ -237,7 +440,6 @@ internal actual fun rememberPlatformVideoPlayback(): VideoPlayback {
   return playback
 }
 
-@OptIn(UnstableApi::class)
 @Composable
 internal actual fun VideoPlaybackSurface(playback: VideoPlayback, modifier: Modifier) {
   val exo = playback as ExoVideoPlayback
@@ -246,8 +448,8 @@ internal actual fun VideoPlaybackSurface(playback: VideoPlayback, modifier: Modi
     AndroidView(
       factory = { TextureView(it) },
       modifier = if (ratio > 0f) Modifier.aspectRatio(ratio) else Modifier,
-      update = { exo.player.setVideoTextureView(it) },
-      onRelease = { exo.player.clearVideoTextureView(it) },
+      update = { exo.attachSurface(it) },
+      onRelease = { exo.detachSurface(it) },
     )
   }
 }
@@ -271,4 +473,3 @@ actual suspend fun resizeVideoCache(bytes: Long) {
 actual suspend fun videoCacheBytes(): Long {
   return withContext(Dispatchers.IO) { VideoDiskCache.get().cacheSpace }
 }
-

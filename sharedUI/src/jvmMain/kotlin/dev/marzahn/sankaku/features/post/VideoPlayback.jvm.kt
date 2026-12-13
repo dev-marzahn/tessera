@@ -109,6 +109,9 @@ internal actual fun rememberPlatformVideoPlayback(): VideoPlayback {
 }
 
 @Composable
+internal actual fun BindVideoPlayerPool() {}
+
+@Composable
 internal actual fun VideoPlaybackSurface(playback: VideoPlayback, modifier: Modifier) {
   VideoPlayerSurface((playback as LibraryVideoPlayback).state, modifier)
 }

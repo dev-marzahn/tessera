@@ -45,6 +45,9 @@ interface VideoPlayback {
 internal expect fun rememberPlatformVideoPlayback(): VideoPlayback
 
 @Composable
+internal expect fun BindVideoPlayerPool()
+
+@Composable
 internal fun rememberVideoPlayback(create: @Composable () -> VideoPlayback = LocalVideoPlayback.current): VideoPlayback {
   val playback = create()
   DisposableEffect(playback) { onDispose { playback.release() } }
