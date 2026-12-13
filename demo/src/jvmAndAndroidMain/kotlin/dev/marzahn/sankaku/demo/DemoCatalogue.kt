@@ -5,6 +5,8 @@ import dev.marzahn.sankaku.api.dto.TagType
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
+internal fun fakeMd5Of(id: String): String = id.hashCode().toUInt().toString(16).padStart(8, '0').repeat(4)
+
 internal data class DemoPost(
   val media: String,
   val fileType: String,
@@ -14,9 +16,9 @@ internal data class DemoPost(
   val tags: List<TagDto>,
   val postedAt: Instant,
   val videoSeconds: Double?,
+  val id: String = "demo-$media",
+  val seedIndex: Int? = null,
 ) {
-  val id: String get() = "demo-$media"
-
   val isVideo: Boolean get() = fileType.startsWith("video/")
 
   val fileName: String get() = "$media.$extension"
@@ -24,8 +26,6 @@ internal data class DemoPost(
   val previewName: String get() = "$media-preview.jpg"
 
   val tagNames: List<String> get() = tags.map { it.searchName }
-
-  fun fakeMd5(): String = id.hashCode().toUInt().toString(16).padStart(8, '0').repeat(4)
 }
 
 internal object DemoCatalogue {
