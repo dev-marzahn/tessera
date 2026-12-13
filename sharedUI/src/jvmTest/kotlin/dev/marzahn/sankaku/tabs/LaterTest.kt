@@ -3,6 +3,7 @@ package dev.marzahn.sankaku.tabs
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.queue.SeenStore
+import dev.marzahn.sankaku.ui.components.CountPillText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -40,6 +41,9 @@ class LaterTest {
   private fun tab(id: String) = tabs.tabs.value.first { (it.top as? Route.Post)?.id == id }
 
   private fun index(id: String) = tabs.tabs.value.indexOfFirst { (it.top as? Route.Post)?.id == id }
+
+  private fun currentPill(): CountPillText =
+    tabs.tabs.value.let { list -> queueBarPillText(tabs, list, list.indexOf(tabs.activeTab)) }
 
   private fun block(): List<TabState> {
     val a = source("artist_a")
@@ -92,32 +96,110 @@ class LaterTest {
   fun theBlocksPillCountsDropsAndSwipesAndItsBarOnlyGrows() {
     val (p1, p2, p3) = block()
     tabs.activate(p1.id)
-    fun decisions() = tabs.blockDecisions(tabs.tabs.value, tabs.tabs.value.indexOf(tabs.activeTab))!!
-    assertEquals(KeptProgress(decided = 0, total = 4, later = 0), decisions())
+    fun decisions(at: Int = tabs.tabs.value.indexOf(tabs.activeTab)) =
+      (tabs.blockPlace(tabs.tabs.value, at) as BlockPlace.Kept).decisions
+    assertEquals(KeptProgress(decided = 0, total = 4), decisions())
     val bars = mutableListOf(decisions().fraction)
 
     tabs.next()
-    assertEquals(KeptProgress(decided = 1, total = 4, later = 1), decisions())
+    assertEquals(KeptProgress(decided = 1, total = 4), decisions())
     bars += decisions().fraction
     undo.dragClose(p2.id, upNext)
-    assertEquals(KeptProgress(decided = 2, total = 4, later = 1), decisions())
+    assertEquals(KeptProgress(decided = 2, total = 4), decisions())
     bars += decisions().fraction
     assertEquals(p3.id, tabs.activeTab.id)
     undo.dragClose(p1.id, upNext)
-    assertEquals(KeptProgress(decided = 2, total = 4, later = 0), tabs.blockDecisions(tabs.tabs.value, index("p3")))
+    assertEquals(KeptProgress(decided = 2, total = 4), decisions(index("p3")))
 
     assertEquals(bars, bars.sorted(), "the bar never shrinks as decisions are made")
   }
 
   @Test
-  fun theBlocksPillSaysItsDecisions() {
-    val place = BlockPlace.Kept("Landscape", position = 30, count = 31, kind = dev.marzahn.sankaku.queue.QueueKind.KeptPost)
-    val text = pillText(place, 5, 11, feed = null, card = null, decisions = KeptProgress(24, 48, 5))
-    assertEquals("Landscape", text.source)
-    assertEquals("24 of 48", text.figures)
-    assertEquals("5 later", text.later)
-    assertEquals(0.5f, text.progress)
-    assertTrue(text.spoken.contains("24 of 48 kept posts gone through, 5 later"))
+  fun theBlocksPillShowsItsPlaceAndDecisionsBar() {
+    val landscape = source("landscape")
+    val kept = (1..8).map { keepInto(landscape, "l$it") }
+    tabs.activate(kept[0].id)
+    tabs.next()
+    tabs.next()
+    assertEquals("l3", shown())
+
+    val atThree = currentPill()
+    assertEquals("Landscape", atThree.source)
+    assertEquals("3 of 8", atThree.figures)
+    assertEquals(2f / 8f, atThree.progress)
+    assertEquals("Landscape, 3 of 8. Open the queue", atThree.spoken)
+    assertFalse(atThree.spoken.contains("later", ignoreCase = true))
+
+    assertTrue(tabs.previous())
+    assertEquals("l2", shown())
+    val atTwo = currentPill()
+    assertEquals("Landscape", atTwo.source)
+    assertEquals("2 of 8", atTwo.figures)
+    assertEquals(2f / 8f, atTwo.progress)
+    assertEquals("Landscape, 2 of 8. Open the queue", atTwo.spoken)
+    assertFalse(atTwo.spoken.contains("later", ignoreCase = true))
+  }
+
+  @Test
+  fun aKeptRunPillLowersOnBackAndKeepsItsBarAndTotalOnDrop() {
+    val (p1, p2, p3, p4) = block()
+    val p5 = tab("p5")
+    tabs.startKeptRun(listOf(p1, p2, p3, p4, p5).map { it.id }, p1.id)
+
+    upNext.forward()
+    upNext.forward()
+    val atThree = currentPill()
+    assertEquals("Kept", atThree.source)
+    assertEquals("3 of 5", atThree.figures)
+    assertEquals(2f / 5f, atThree.progress)
+    assertEquals("Kept, 3 of 5. Open the queue", atThree.spoken)
+
+    assertTrue(tabs.previous())
+    val atTwo = currentPill()
+    assertEquals("Kept", atTwo.source)
+    assertEquals("2 of 5", atTwo.figures)
+    assertEquals(2f / 5f, atTwo.progress)
+    assertEquals("Kept, 2 of 5. Open the queue", atTwo.spoken)
+
+    undo.dragClose(p2.id, upNext)
+    assertEquals("p3", shown())
+    val afterDrop = currentPill()
+    assertEquals("Kept", afterDrop.source)
+    assertEquals("3 of 5", afterDrop.figures)
+    assertEquals(2f / 5f, afterDrop.progress)
+    assertEquals("Kept, 3 of 5. Open the queue", afterDrop.spoken)
+  }
+
+  @Test
+  fun aLaterRunPillLowersOnBackAndKeepsItsPlaceAndTotalOnDrop() {
+    val (p1, p2, p3, p4) = block()
+    val p5 = tab("p5")
+    val posts = listOf(p1, p2, p3, p4, p5)
+    posts.forEach { it.markLater() }
+    tabs.startLaterRun(posts.map { it.id })
+
+    upNext.forward()
+    upNext.forward()
+    val atThree = currentPill()
+    assertEquals("Later", atThree.source)
+    assertEquals("3 of 5", atThree.figures)
+    assertEquals(2f / 5f, atThree.progress)
+    assertEquals("Later, 3 of 5. Open the queue", atThree.spoken)
+
+    assertTrue(tabs.previous())
+    val atTwo = currentPill()
+    assertEquals("Later", atTwo.source)
+    assertEquals("2 of 5", atTwo.figures)
+    assertEquals(2f / 5f, atTwo.progress)
+    assertEquals("Later, 2 of 5. Open the queue", atTwo.spoken)
+
+    undo.dragClose(p2.id, upNext)
+    assertEquals("p3", shown())
+    val afterDrop = currentPill()
+    assertEquals("Later", afterDrop.source)
+    assertEquals("3 of 5", afterDrop.figures)
+    assertEquals(2f / 5f, afterDrop.progress)
+    assertEquals("Later, 3 of 5. Open the queue", afterDrop.spoken)
   }
 
   @Test
@@ -127,7 +209,7 @@ class LaterTest {
     undo.dragClose(p2.id, upNext)
     undo.undo()
 
-    assertEquals(KeptProgress(decided = 0, total = 4, later = 0), tabs.blockDecisions(tabs.tabs.value, index("p1")))
+    assertEquals(KeptProgress(decided = 0, total = 4), (tabs.blockPlace(tabs.tabs.value, index("p1")) as BlockPlace.Kept).decisions)
     assertEquals(p1.block, tab("p2").block)
   }
 
@@ -174,14 +256,14 @@ class LaterTest {
     val (p1, p2, p3, p4) = block()
     val p5 = tab("p5")
     tabs.startKeptRun(listOf(p1, p2, p3, p4, p5).map { it.id }, p1.id)
-    assertEquals(KeptProgress(0, 5, 0), tabs.runProgress())
+    assertEquals(RunProgress(place = 1, KeptProgress(0, 5)), tabs.runProgress())
 
     upNext.forward()
     undo.dragClose(p2.id, upNext)
     assertEquals("p3", shown())
     upNext.forward()
     upNext.forward()
-    assertEquals(KeptProgress(4, 5, 3), tabs.runProgress())
+    assertEquals(RunProgress(place = 5, KeptProgress(4, 5)), tabs.runProgress())
     assertEquals("p5", shown())
     upNext.forward()
     assertEquals(UpNextCard.KeptEnd, upNext.card)
@@ -197,13 +279,13 @@ class LaterTest {
     assertNull(upNext.card)
     assertEquals("p1", shown())
     assertEquals(KeptRunKind.Later, tabs.keptRunKind())
-    assertEquals(KeptProgress(0, 4, 4), tabs.runProgress(), "a later pass starts with nothing decided")
+    assertEquals(RunProgress(place = 1, KeptProgress(0, 4)), tabs.runProgress(), "a later pass starts with nothing decided")
 
     upNext.forward()
     assertTrue(tab("p1").later)
     undo.dragClose(tab("p3").id, upNext)
     assertEquals("p4", shown())
-    assertEquals(KeptProgress(2, 4, 3), tabs.runProgress())
+    assertEquals(RunProgress(place = 3, KeptProgress(2, 4)), tabs.runProgress())
   }
 
   @Test
@@ -271,7 +353,7 @@ class LaterTest {
 
     tabs.startKeptRun(listOf(p1.id, p2.id), p2.id)
 
-    assertEquals(KeptProgress(decided = 1, total = 2, later = 1), tabs.runProgress())
+    assertEquals(RunProgress(place = 2, KeptProgress(decided = 1, total = 2)), tabs.runProgress())
   }
 
   @Test

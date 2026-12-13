@@ -212,14 +212,16 @@ class KeptRunTest {
   }
 
   @Test
-  fun thePillCountsTheRunsDecisions() {
-    val text = runPillText(KeptRunKind.Kept, KeptProgress(decided = 24, total = 48, later = 5))
+  fun thePillShowsTheRunsPlaceAndDecisionsBar() {
+    val text = runPillText(KeptRunKind.Kept, RunProgress(place = 3, KeptProgress(decided = 24, total = 48)))
     assertEquals(KEPT_PILL, text.source)
-    assertEquals("24 of 48", text.figures)
-    assertEquals("5 later", text.later)
+    assertEquals("3 of 48", text.figures)
+    assertEquals("Kept, 3 of 48. Open the queue", text.spoken)
     assertEquals(0.5f, text.progress)
-    val later = runPillText(KeptRunKind.Later, KeptProgress(decided = 3, total = 8, later = 6))
+    val later = runPillText(KeptRunKind.Later, RunProgress(place = 2, KeptProgress(decided = 3, total = 8)))
     assertEquals(Tip.LaterHint.text, later.source)
-    assertNull(later.later)
+    assertEquals("2 of 8", later.figures)
+    assertEquals("Later, 2 of 8. Open the queue", later.spoken)
+    assertEquals(3f / 8f, later.progress)
   }
 }
