@@ -54,7 +54,7 @@ class RunStartBackTest {
 
   private fun goThroughKeptFromTheQueuePage() {
     start.openPage()
-    tabs.goThroughKept(keptListed(tabs.tabs.value, gOnly = false) { null }, at = null) { false }
+    tabs.goThroughKept(queueListing(tabs.tabs.value, emptyList(), inline = null, query = null, gOnly = false).keptPosts, at = null) { false }
     start.closePage()
     upNext.itemShown(tabs.activeTab.id, tabs.activeTab.top)
   }

@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku
 
+import dev.marzahn.sankaku.demo.DemoStorage
 import dev.marzahn.sankaku.demo.androidDemoModules
 import dev.marzahn.sankaku.demo.demoCrashReports
 import org.koin.core.module.Module
@@ -10,5 +11,12 @@ class DemoLaunch(buildOverrides: () -> List<Module>) : AndroidLaunch {
 }
 
 internal val launchChoice = LaunchChoice { context, intent, installed ->
-  if (intent.getBooleanExtra("demo", false)) DemoLaunch { androidDemoModules(context) } else installed
+  if (!intent.getBooleanExtra("demo", false)) return@LaunchChoice installed
+  val seedQueue = intent.getIntExtra("seedQueue", 0)
+  val storage = when {
+    seedQueue > 0 -> DemoStorage.SeededDisk(seedQueue)
+    intent.getBooleanExtra("demoDisk", false) -> DemoStorage.Disk
+    else -> DemoStorage.Memory
+  }
+  DemoLaunch { androidDemoModules(context, storage) }
 }

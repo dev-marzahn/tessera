@@ -153,6 +153,7 @@ import dev.marzahn.sankaku.tabs.endLeftoverSourcesOrNull
 import dev.marzahn.sankaku.tabs.UpNextState
 import dev.marzahn.sankaku.tabs.shownSearch
 import dev.marzahn.sankaku.tabs.TabEntry
+import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.TabState
 import dev.marzahn.sankaku.tabs.TabStrip
 import dev.marzahn.sankaku.tabs.TabSwitcher
@@ -168,6 +169,8 @@ import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.UserGestures
 import dev.marzahn.sankaku.ui.observeGestures
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flow
@@ -524,7 +527,7 @@ private fun Shell(
               )
               ConnectivityBanner(connectivityBannerState(offline, unreachable, rejected))
             }
-            if (!platformIsTouch) TabContent(shown = true, tabList) { content(PaddingValues(), it) }
+            if (!platformIsTouch) TabContent(shown = true, tabList, tabs.evicted) { content(PaddingValues(), it) }
           }
           if (!platformIsTouch) {
             SearchOverlay(searchOpen, active.top, searchBounds, fullScreen = fullScreenSearch, onClose = { searchOpen = false })
@@ -532,7 +535,7 @@ private fun Shell(
         }
       }
       if (platformIsTouch) {
-        TabContent(shown = true, tabList) { holder ->
+        TabContent(shown = true, tabList, tabs.evicted) { holder ->
           UnderQueuePage(pageTransitions) {
             Box(Modifier.fillMaxSize().then(if (sortShown || findsShown) Modifier.clearAndSetSemantics {} else Modifier)) {
               content(
@@ -713,8 +716,13 @@ internal fun ShellBox(shared: Boolean, modifier: Modifier, content: @Composable 
 }
 
 @Composable
-internal fun TabContent(shown: Boolean, open: List<TabState>, content: @Composable (SaveableStateHolder) -> Unit) {
-  val tabStates = rememberTabStates(open)
+internal fun TabContent(
+  shown: Boolean,
+  open: List<TabState>,
+  evicted: Flow<TabId> = emptyFlow(),
+  content: @Composable (SaveableStateHolder) -> Unit,
+) {
+  val tabStates = rememberTabStates(open, evicted)
   if (shown) content(tabStates)
 }
 

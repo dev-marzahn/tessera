@@ -19,9 +19,12 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -37,10 +40,16 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.Feed
+import dev.marzahn.sankaku.api.dto.TagSuggestion
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.shell.MenuBadge
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -74,12 +83,13 @@ class QueuePageTest {
     onSort: (() -> Unit)? = null,
     fontScale: Float = 1f,
     size: DpSize = DpSize(PHONE_WIDTH, Dp.Unspecified),
+    folding: Boolean = false,
   ) {
     setContent {
       CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
         SankakuTheme {
           Box(Modifier.width(size.width).height(size.height)) {
-            PhoneQueuePage(controller = tabs, onDismiss = onDismiss, onMenu = onMenu, menuBadge = menuBadge, seen = seen, undo = pill, clearViewed = clearViewed, folding = false, onSort = onSort)
+            PhoneQueuePage(controller = tabs, onDismiss = onDismiss, onMenu = onMenu, menuBadge = menuBadge, seen = seen, undo = pill, clearViewed = clearViewed, folding = folding, onSort = onSort)
           }
         }
       }
@@ -630,6 +640,137 @@ class QueuePageTest {
 
     assertEquals(listOf("B", "Browse", "A"), titles())
     assertEquals("B", tabs.activeTab.title)
+  }
+
+  @Test
+  fun derivedListsRecomputeAndShowAtOnceWhenInputsChange() = runComposeUiTest {
+    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p1"), Route.Post("p1", "m1", listOf("a"), label = "Rosehip", rating = "s")))
+    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p2"), Route.Post("p2", "m2", listOf("a"), label = "Yarrow", rating = "s")))
+    show(onSort = {})
+
+    onNodeWithContentDescription("3 items").assertExists()
+    onNodeWithContentDescription(SORT).assertExists()
+    onNodeWithText("Unseen · 2").assertExists()
+    onNodeWithText("Later · 1").assertDoesNotExist()
+
+    now += 1.minutes
+    seen.record("p1", "m1")
+    waitForIdle()
+
+    onNodeWithText("Unseen · 1").assertExists()
+    onNodeWithContentDescription(CLEAR_VIEWED).assertExists()
+
+    tabs.tabs.value.single { it.title == "Yarrow" }.markLater()
+    waitForIdle()
+
+    onNodeWithText("Later · 1").assertExists()
+    onNodeWithContentDescription("Go through later · 1").assertExists()
+    onNodeWithText("Unseen", substring = true).assertDoesNotExist()
+    onNodeWithContentDescription("Clear viewed, 2 kept posts").assertExists()
+
+    tabs.close(tabs.tabs.value.single { it.title == "B" }.id)
+    waitForIdle()
+
+    onNodeWithContentDescription("2 items").assertExists()
+    onNodeWithContentDescription("Sort 1 new").assertExists()
+  }
+
+  @Test
+  fun rowsAndKeptListRecomputeWhenPostIsSeenMarkedLaterKeptAndClosed() = runComposeUiTest {
+    val a = tabs.tabs.value.single { it.title == "A" }.id
+    val b = tabs.tabs.value.single { it.title == "B" }.id
+    tabs.activate(a)
+    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p1"), Route.Post("p1", "m1", listOf("a"), label = "Rosehip", rating = "s")))
+    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p2"), Route.Post("p2", "m2", listOf("a"), label = "Yarrow", rating = "s")))
+    show(folding = true)
+
+    onNodeWithText("2 not seen", useUnmergedTree = true).assertExists()
+    onNodeWithText("Kept · 2").assertExists()
+    onNodeWithText("Unseen · 2").assertExists()
+
+    now += 1.minutes
+    seen.record("p1", "m1")
+    waitForIdle()
+
+    onNodeWithText("1 seen · 1 not seen", useUnmergedTree = true).assertExists()
+    onNodeWithText("Kept · 2").assertExists()
+    onNodeWithText("Unseen · 1").assertExists()
+
+    tabs.tabs.value.single { it.title == "Yarrow" }.markLater()
+    waitForIdle()
+
+    onNodeWithText("1 later · 1 seen", useUnmergedTree = true).assertExists()
+    onNodeWithText("Kept · 2").assertExists()
+    onNodeWithText("Later · 1").assertExists()
+    onNodeWithText("Unseen", substring = true).assertDoesNotExist()
+
+    now += 1.minutes
+    tabs.activate(b)
+    tabs.openInBlock(listOf(Route.Grid(listOf("b"), at = "p3"), Route.Post("p3", "m3", listOf("b"), label = "Nettle", rating = "s")))
+    waitForIdle()
+
+    onNodeWithText("1 not seen", useUnmergedTree = true).assertExists()
+    onNodeWithText("Kept · 3").assertExists()
+    onNodeWithText("Unseen · 1").assertExists()
+    onNodeWithText("Later · 1").assertExists()
+
+    onNodeWithText("Kept · 3").performClick()
+    waitForIdle()
+    onNodeWithText("Go through kept · 3").assertExists()
+    onNodeWithText("B").assertExists()
+    onNodeWithText("A").assertExists()
+    assertTrue(onNodeWithText("B").getUnclippedBoundsInRoot().top < onNodeWithText("A").getUnclippedBoundsInRoot().top)
+
+    tabs.close(tabs.tabs.value.single { it.title == "Nettle" }.id)
+    waitForIdle()
+
+    onNodeWithText("Kept · 2").assertExists()
+    onNodeWithText("Go through kept · 2").assertExists()
+    onNodeWithText("Unseen", substring = true).assertDoesNotExist()
+    onNodeWithText("B").assertDoesNotExist()
+    onNodeWithText("A").assertExists()
+    onNodeWithText("Go through kept · 2").performClick()
+    waitForIdle()
+    assertEquals("Rosehip", tabs.activeTab.title)
+  }
+
+  @Test
+  fun tagDisplayNamesArrivingAfterCompositionUpdateRows() = runComposeUiTest {
+    val knownTags = MutableStateFlow<Map<String, TagSuggestion>>(emptyMap())
+    val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+    try {
+      val controller = TabsController(
+        background = TabsBackground(scope, Dispatchers.Unconfined),
+        clock = clock,
+        knownTags = knownTags,
+      )
+      controller.open(Route.Grid(listOf("artist_raw")), background = false)
+      controller.openInBlock(listOf(Route.Grid(listOf("artist_raw"), at = "p1"), Route.Post("p1", "m1", emptyList(), label = "One", rating = "s")))
+      controller.close(controller.tabs.value.single { it.top == Route.Grid(listOf("artist_raw")) }.id)
+      controller.open(Route.Grid(listOf("tag_raw")), background = false)
+      controller.openInBlock(listOf(Route.Grid(listOf("tag_raw"), at = "p2"), Route.Post("p2", "m2", emptyList(), label = "Two", rating = "s")))
+
+      setContent {
+        SankakuTheme {
+          PhoneQueuePage(controller = controller, onDismiss = {}, seen = seen, folding = false)
+        }
+      }
+      waitForIdle()
+      onNode(hasText("from Artist Raw (closed)") and isHeading()).assertExists()
+      onNodeWithText("Tag Raw").assertExists()
+      onNodeWithContentDescription("kept from Tag Raw").assertExists()
+
+      knownTags.value = mapOf(
+        "artist_raw" to TagSuggestion("artist_raw", nameEn = "Pretty Artist"),
+        "tag_raw" to TagSuggestion("tag_raw", nameEn = "Pretty Tag"),
+      )
+      waitForIdle()
+      onNode(hasText("from Pretty Artist (closed)") and isHeading()).assertExists()
+      onNodeWithText("Pretty Tag").assertExists()
+      onNodeWithContentDescription("kept from Pretty Tag").assertExists()
+    } finally {
+      scope.cancel()
+    }
   }
 }
 

@@ -248,4 +248,21 @@ class TabsMigrationTest {
 
     assertEquals(place, store.load()!!.tabs.single().place)
   }
+
+  @Test
+  fun saveWritesTheExactSameBytesAsTodaysV2FixtureAndLoadReadsIt() {
+    val fixture = """{"activeIndex":1,"tabs":[{"id":"s1","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],"place":{"post":"p10","cursor":"cur10","page":2,"time":1700000100},"kind":"source","touched":1762000000,"addedIn":"sess-1","mosaic":[{"md5":"m10","rating":"s"}],"posts":42,"refines":["landscape"]},{"id":"k1","routes":[{"type":"dev.marzahn.sankaku.Route.Post","id":"p10","md5":"m10","originTags":["artist_a"],"label":"Post 10","rating":"s"}],"block":"s1","kind":"post","touched":1762000005,"addedIn":"sess-1","keptAt":1762000001,"title":"Monochrome","openedFrom":"s1","later":true}],"version":2,"session":"sess-1","returns":{"s1":"k1"},"jumps":[{"to":"k1","from":"s1","moved":true}],"closed":[{"at":1762000002,"members":[{"index":2,"routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_b"]}],"id":"c1","addedIn":"sess-1","place":{"post":"p20"},"gridTouched":true,"wayBack":"s1"}],"active":0,"keptStay":1,"handedOver":{"to":"s1","from":"c1"}}]}"""
+    val file = InMemoryTextFile(fixture)
+    val backup = InMemoryTextFile()
+    val broken = InMemoryTextFile()
+    val store = FileTabStateStore(file, backup = backup, broken = broken, clock = clock)
+
+    val loaded = store.load()!!
+    val out = InMemoryTextFile()
+    FileTabStateStore(out, clock = clock).save(loaded)
+
+    assertEquals(fixture, out.read())
+    assertNull(backup.read())
+    assertNull(broken.read())
+  }
 }

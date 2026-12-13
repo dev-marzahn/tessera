@@ -35,6 +35,7 @@ kotlin {
   sourceSets {
     commonMain.dependencies {
       implementation(projects.sharedUI)
+      implementation(libs.androidx.navigation3.runtime)
       implementation(libs.ktor.client.mock)
       implementation(libs.okio)
     }
@@ -49,7 +50,6 @@ kotlin {
       implementation(libs.androidx.paging.testing)
       implementation(libs.kotlinx.coroutines.test)
       implementation(libs.java.keyring)
-      implementation(libs.androidx.navigation3.runtime)
       implementation(libs.androidx.lifecycle.viewmodelCompose)
     }
   }

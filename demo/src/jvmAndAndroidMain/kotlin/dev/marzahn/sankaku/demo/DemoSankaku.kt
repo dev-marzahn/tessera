@@ -45,7 +45,7 @@ internal class DemoSankaku(private val media: DemoMedia) {
   private fun MockRequestHandleScope.answer(route: DemoRoute): HttpResponseData = when (route) {
     is DemoRoute.Search -> json(encode(Page.serializer(PostDto.serializer()), search(route.query)))
     DemoRoute.Recommended -> json(encode(ListSerializer(PostDto.serializer()), emptyList()))
-    is DemoRoute.Post -> DemoCatalogue.posts.firstOrNull { it.id == route.id }?.let { json(encode(PostDto.serializer(), dto(it))) } ?: notFound()
+    is DemoRoute.Post -> resolvePost(route.id)?.let { json(encode(PostDto.serializer(), it)) } ?: notFound()
     is DemoRoute.Favourite -> {
       update { it.copy(favourites = if (route.on) it.favourites + route.id else it.favourites - route.id) }
       json(DemoReplies.favourite(route.id))
@@ -82,7 +82,11 @@ internal class DemoSankaku(private val media: DemoMedia) {
   private fun search(query: Parameters): Page<PostDto> {
     val terms = query["tags"].orEmpty().split(' ').filter { it.isNotBlank() }
     val now = account.get()
-    val matching = DemoCatalogue.posts.filter { post ->
+    val seeded = terms
+      .filter { it.startsWith("id:") }
+      .mapNotNull { DemoQueueSeed.resolve(it.substringAfter(':')) }
+    val candidates = if (seeded.isEmpty()) DemoCatalogue.posts else DemoCatalogue.posts + seeded
+    val matching = candidates.filter { post ->
       terms.all { post.matches(it, now) } &&
         post.tagNames.none { it in now.hidden.values } &&
         (query["is_following"] != "true" || post.tagNames.any { it in now.follows })
@@ -103,19 +107,22 @@ internal class DemoSankaku(private val media: DemoMedia) {
     else -> term in tagNames
   }
 
+  private fun resolvePost(id: String): PostDto? =
+    (DemoCatalogue.posts.firstOrNull { it.id == id } ?: DemoQueueSeed.resolve(id))?.let(::dto)
+
   private fun dto(post: DemoPost): PostDto {
     val now = account.get()
     val favourited = post.id in now.favourites
     val vote = now.votes[post.id]
-    val file = served(post.fileName)
+    val file = served(post.fileName, post.seedIndex)
     return PostDto(
       id = post.id,
-      md5 = post.fakeMd5(),
+      md5 = fakeMd5Of(post.id),
       rating = DemoCatalogue.RATING,
       status = "active",
       fileType = post.fileType,
       fileExt = post.extension,
-      previewUrl = served(post.previewName),
+      previewUrl = served(post.previewName, post.seedIndex),
       previewWidth = PREVIEW_WIDTH,
       previewHeight = post.height * PREVIEW_WIDTH / post.width,
       sampleUrl = if (post.isVideo) media.playable(post) else file,
@@ -164,7 +171,10 @@ internal class DemoSankaku(private val media: DemoMedia) {
     const val WIKI = "A tag on Tessera's demo posts."
     val USER = UserSummary(id = "demo-user", name = "Demo")
 
-    fun served(name: String) = "https://$FILE_HOST/data/demo/$name?e=$NEVER_EXPIRES"
+    fun served(name: String, seedIndex: Int?): String {
+      val seed = seedIndex?.let { "&seed=$it" }.orEmpty()
+      return "https://$FILE_HOST/data/demo/$name?e=$NEVER_EXPIRES$seed"
+    }
   }
 }
 

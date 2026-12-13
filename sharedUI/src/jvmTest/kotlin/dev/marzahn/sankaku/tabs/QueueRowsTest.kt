@@ -241,6 +241,61 @@ class QueueRowsTest {
   }
 
   @Test
+  fun queueListingMatchesQueueRowsForAllFoldedAndUnfolded() {
+    tabs.open(Route.Grid(listOf("a")), background = false)
+    keep("p1", "a", rating = "s")
+    keep("p2", "a", rating = "s")
+    keep("p3", "a", rating = "s")
+    val inlineClosed = tabs.close(tabs.tabs.value.single { it.title == "p2" }.id)!!
+
+    tabs.open(Route.Grid(listOf("b")), background = false)
+    keep("b1", "b", rating = "s")
+    keep("b2", "b", rating = "e")
+    tabs.close(tabs.tabs.value.single { it.title == "B" }.id)
+
+    tabs.open(Route.Grid(listOf("rating:e", "adult_only")), background = false)
+    tabs.open(Route.Grid(listOf("rating:e", "adult_with_safe")), background = false)
+    tabs.openInBlock(listOf(Route.Grid(listOf("rating:e", "adult_with_safe"), at = "s1"), post("s1", "s")))
+    tabs.openInBlock(listOf(Route.Grid(listOf("rating:e", "adult_with_safe"), at = "s2"), post("s2", "s")))
+
+    val openHead = tabs.tabs.value.single { it.title == "A" }.id
+    val snapshot = { rows: List<QueueRow> ->
+      rows.map { row ->
+        when (row) {
+          is QueueRow.Item -> "I:${row.tab.id.value}:${row.position}:${row.indented}:${row.adult}:${row.from}:${row.line}:${row.number}:${row.headsBlock}:${row.fold?.let { "${it.head.value}/${it.kept}/${it.seen}/${it.later}/${it.open}/${it.pictures.size}" }}"
+          is QueueRow.ClosedBlock -> "C:${row.head.value}:${row.title}:${row.count}:${row.number}:${row.fold?.let { "${it.head.value}/${it.kept}/${it.seen}/${it.later}/${it.open}/${it.pictures.size}" }}"
+          is QueueRow.Inline -> "U:${row.closed.key}"
+          is QueueRow.HiddenByGOnly -> "H:${row.count}"
+        }
+      }
+    }
+
+    for (gOnly in listOf(false, true)) {
+      for (open in listOf(null, emptySet(), setOf(openHead))) {
+        val fromListing = queueListing(
+          tabs = tabs.tabs.value,
+          closed = tabs.closed.value,
+          inline = inlineClosed,
+          query = null,
+          gOnly = gOnly,
+          filter = QueueFilter.All,
+          open = open,
+        ).rows
+        val fromRows = queueRows(
+          tabs = tabs.tabs.value,
+          closed = tabs.closed.value,
+          inline = inlineClosed,
+          query = null,
+          gOnly = gOnly,
+          filter = QueueFilter.All,
+          open = open,
+        ) { null }
+        assertEquals(snapshot(fromRows), snapshot(fromListing), "gOnly=$gOnly open=$open")
+      }
+    }
+  }
+
+  @Test
   fun queueRowSubtitleCarriesKeptFieldsAndTailWithoutStringParsing() {
     val laterPost = TabState(TabId("p1"), listOf(post("p1", "s")), later = true)
     val subtitle = queueRowSubtitle(laterPost, current = true, seen = true, rating = Rating.R15, from = "artist_x")

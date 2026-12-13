@@ -8,10 +8,6 @@ import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.queue.SessionId
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Clock
 
 @Serializable
@@ -118,17 +114,15 @@ class FileTabStateStore(
 
   override fun load(): SavedTabs? {
     val text = file.read() ?: return null
-    val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
-    if (root != null && root.isEmpty()) return null
-    val saved = root?.let { runCatching { read(it, text) }.getOrNull() }
+    if (text.isEmptyJsonObject()) return null
+    val decoded = runCatching { json.decodeFromString(SavedTabs.serializer(), text) }.getOrNull()
+    val saved = when (decoded?.version) {
+      null -> decoded?.let { migrate(it, clock.now().epochSeconds).also { copy = backup to text } }
+      SavedTabs.VERSION -> decoded
+      else -> null
+    }
     if (saved == null) moveAside(text)
     return saved
-  }
-
-  private fun read(root: JsonObject, text: String): SavedTabs? = when (root["version"]?.jsonPrimitive?.int) {
-    null -> migrate(json.decodeFromString(SavedTabs.serializer(), text), clock.now().epochSeconds).also { copy = backup to text }
-    SavedTabs.VERSION -> json.decodeFromString(SavedTabs.serializer(), text)
-    else -> null
   }
 
   override fun save(tabs: SavedTabs) = write(json.encodeToString(SavedTabs.serializer(), tabs.copy(version = SavedTabs.VERSION)))
@@ -168,4 +162,11 @@ class FileTabStateStore(
       },
     )
   }
+}
+
+private fun String.isEmptyJsonObject(): Boolean {
+  val first = indexOfFirst { !it.isWhitespace() }
+  if (first < 0 || this[first] != '{') return false
+  val last = indexOfLast { !it.isWhitespace() }
+  return last > first && this[last] == '}' && (first + 1 until last).all { this[it].isWhitespace() }
 }

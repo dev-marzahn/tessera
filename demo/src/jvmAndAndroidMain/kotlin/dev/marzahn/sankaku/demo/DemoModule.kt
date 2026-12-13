@@ -13,13 +13,13 @@ import okio.Path
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
-internal fun demoModule(scratch: Path): Module = module {
+internal fun demoModule(scratch: Path, textFiles: TextFiles = MemoryTextFiles()): Module = module {
   single { DemoMedia(scratch / "media") }
   single { DemoSankaku(get()) }
   single<HttpClientEngine> { get<DemoSankaku>().engine }
   single<TokenStore> { InMemoryTokenStore() }
   single { TokenStorageStatus.InMemory }
-  single<TextFiles> { MemoryTextFiles() }
+  single<TextFiles> { textFiles }
   single { FirstLaunch(InMemoryTextFile()).apply { accept() } }
   single<SaveFolder> { MemorySaveFolder() }
   single(CACHE_DIR) { scratch / "cache" }

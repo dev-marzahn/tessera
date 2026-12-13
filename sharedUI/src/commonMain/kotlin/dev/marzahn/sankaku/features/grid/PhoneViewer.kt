@@ -166,6 +166,7 @@ import dev.marzahn.sankaku.PlatformSystemBars
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.data.AccessibilitySettings
 import dev.marzahn.sankaku.data.Variant
+import dev.marzahn.sankaku.features.post.BindVideoPlayerPool
 import dev.marzahn.sankaku.features.post.LocalVideoKeys
 import dev.marzahn.sankaku.features.post.PlayerPreferences
 import dev.marzahn.sankaku.features.post.PostActions
@@ -299,6 +300,7 @@ fun SharedTransitionScope.PhoneViewer(
   val scope = rememberCoroutineScope()
   val video = remember(playerPreferences) { VideoKeys(playerPreferences).apply { previewsDrag = true } }
   rememberSaveable(video, key = VIEWER_VIDEO_KEY, saver = remember(video) { videoPlaceSaver(video) }) { video }
+  BindVideoPlayerPool()
   val density = LocalDensity.current
   val transition = visibilityScope.transition
   val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible

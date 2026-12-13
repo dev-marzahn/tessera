@@ -7,18 +7,44 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.DefaultDatabaseProvider
 import dev.marzahn.sankaku.ExportsFolder
+import dev.marzahn.sankaku.data.DiskTextFile
+import dev.marzahn.sankaku.data.TextFiles
 import dev.marzahn.sankaku.features.post.VideoCacheStorage
 import okio.Path.Companion.toOkioPath
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.io.File
 
-fun androidDemoModules(context: Context): List<Module> {
+sealed interface DemoStorage {
+  data object Memory : DemoStorage
+  data object Disk : DemoStorage
+  data class SeededDisk(val keptCount: Int) : DemoStorage {
+    init {
+      require(keptCount > 0) { "keptCount must be positive" }
+    }
+  }
+}
+
+fun androidDemoModules(context: Context, storage: DemoStorage = DemoStorage.Memory): List<Module> {
   val scratch = File(context.cacheDir, "demo")
   val exports = ExportsFolder.inCache(context.cacheDir).subfolder("demo")
   empty(scratch)
   empty(exports.dir)
-  return listOf(demoModule(scratch.toOkioPath()), androidStorageModule(context, scratch, exports))
+  val textFiles: TextFiles = when (storage) {
+    DemoStorage.Memory -> MemoryTextFiles()
+    DemoStorage.Disk -> diskTextFiles(File(context.cacheDir, "demo-files"))
+    is DemoStorage.SeededDisk -> {
+      val files = File(context.cacheDir, "demo-files")
+      DemoQueueSeed.writeIfMissing(files, storage.keptCount)
+      diskTextFiles(files)
+    }
+  }
+  return listOf(demoModule(scratch.toOkioPath(), textFiles), androidStorageModule(context, scratch, exports))
+}
+
+private fun diskTextFiles(files: File): TextFiles {
+  files.mkdirs()
+  return TextFiles { name -> DiskTextFile(File(files, name)) }
 }
 
 private fun empty(folder: File) {
