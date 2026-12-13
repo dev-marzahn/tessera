@@ -1,9 +1,11 @@
 package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.Route
+import dev.marzahn.sankaku.api.Feed
 import dev.marzahn.sankaku.isBooks
 import dev.marzahn.sankaku.features.grid.Rating
 import dev.marzahn.sankaku.queue.QueueKind
+import dev.marzahn.sankaku.queue.SeenStore
 import kotlin.time.Instant
 
 internal sealed interface QueueRow {
@@ -63,18 +65,412 @@ internal class Fold(val head: TabId, val kept: Int, val seen: Int, val pictures:
 
 internal enum class QueueFilter { All, Kept, Unseen, Later }
 
-internal fun lastKeptByBlock(tabs: List<TabState>): Map<TabId, Instant> {
-  val out = mutableMapOf<TabId, Instant>()
-  for (tab in tabs) {
-    val block = tab.block ?: continue
-    if (block == tab.id || !tab.kind.isKept) continue
-    val at = tab.keptAt ?: Instant.fromEpochSeconds(0)
-    out[block] = out[block]?.let { maxOf(it, at) } ?: at
-  }
-  return out
+internal fun isStartedSource(tab: TabState): Boolean = hasPreview(tab.top) && !isNewSource(tab)
+
+internal class QueueListing(
+  val rows: List<QueueRow>,
+  val keptPosts: List<TabState>,
+  val unseenKept: Int,
+  val later: List<TabState>,
+  val newSources: Int,
+  val counted: Int,
+  val keptCounts: Map<TabId, Int>,
+  val followingTab: TabState?,
+  val followingKept: Int,
+  val clearStatus: ClearViewed.Status,
+  val keptSeenToday: Int,
+  val postIds: Set<String>,
+)
+
+private class TabFacts(
+  val index: Int,
+  val tab: TabState,
+  val top: Route?,
+  val kind: QueueKind,
+  val position: Int,
+  val head: TabId,
+  val member: Boolean,
+  val startsClosedBlock: Boolean,
+  val number: Int?,
+  val closedSource: List<String>?,
+  val block: TabId?,
+  val knownPost: TabPost?,
+  val adult: Boolean,
+  val hiddenByGOnly: Boolean,
+  val isLater: Boolean,
+  val isSeen: Boolean,
+  val keptAt: Instant?,
+) {
+  val isViewed: Boolean get() = isLater || isSeen
+  val inKeptBlock: Boolean get() = member && block != null && block != tab.id
 }
 
-internal fun isStartedSource(tab: TabState): Boolean = hasPreview(tab.top) && !isNewSource(tab)
+private class KeptBlock(var lastKept: Instant, val posts: MutableList<TabState>)
+
+private class KeptAccumulator {
+  val counts = mutableMapOf<TabId, Int>()
+  private val byBlock = LinkedHashMap<TabId, KeptBlock>()
+  private var visibleInBlocks = 0
+  val unseenPosts = mutableListOf<TabState>()
+
+  val unseenCount: Int get() = unseenPosts.size
+
+  fun record(facts: TabFacts) {
+    val tabBlock = facts.block
+    if (tabBlock != null && tabBlock != facts.tab.id) {
+      counts[tabBlock] = (counts[tabBlock] ?: 0) + 1
+    }
+    if (!facts.kind.isKept || facts.hiddenByGOnly || !facts.inKeptBlock) return
+    val block = tabBlock ?: return
+    val at = facts.keptAt ?: EPOCH
+    val group = byBlock.getOrPut(block) { KeptBlock(at, mutableListOf()) }
+    if (at > group.lastKept) group.lastKept = at
+    group.posts += facts.tab
+    visibleInBlocks++
+    if (!facts.isViewed) unseenPosts += facts.tab
+  }
+
+  fun posts(): List<TabState> {
+    if (visibleInBlocks == 0) return emptyList()
+    val ordered = if (byBlock.size <= 1) byBlock.values else byBlock.values.sortedByDescending { it.lastKept }
+    return ArrayList<TabState>(visibleInBlocks).apply {
+      for (group in ordered) addAll(group.posts)
+    }
+  }
+
+  fun lastKeptByBlock(): Map<TabId, Instant> = byBlock.mapValues { it.value.lastKept }
+
+  fun visibleInBlock(block: TabId): Int = byBlock[block]?.posts?.size ?: 0
+}
+
+private class LaterAccumulator {
+  val posts = mutableListOf<TabState>()
+
+  fun record(facts: TabFacts) {
+    if (facts.isLater && !facts.hiddenByGOnly) posts += facts.tab
+  }
+}
+
+private class TodayAccumulator(private val seenToday: ((TabState, Route?) -> Boolean)?) {
+  var keptSeenToday = 0
+    private set
+
+  fun record(facts: TabFacts) {
+    if (seenToday != null && seenToday(facts.tab, facts.top)) {
+      keptSeenToday++
+    }
+  }
+}
+
+private class FollowingAccumulator {
+  var tab: TabState? = null
+    private set
+
+  fun record(facts: TabFacts) {
+    val top = facts.top
+    if (tab == null && facts.kind == QueueKind.Feed && top is Route.Grid && QueueKind.feedOf(top.tags) == Feed.Following) {
+      tab = facts.tab
+    }
+  }
+}
+
+private class ClearAccumulator {
+  private var total = 0
+  private var viewed = 0
+
+  fun record(isViewed: Boolean) {
+    total++
+    if (isViewed) viewed++
+  }
+
+  fun status(): ClearViewed.Status = ClearViewed.Status(viewed, total > 0 && viewed == total)
+}
+
+private class PendingBlock(
+  val header: QueueRow,
+  val head: TabId,
+  val open: Boolean,
+) {
+  var keptCount: Int = 0
+  var seenCount: Int = 0
+  var laterCount: Int = 0
+  val pictures = ArrayList<Route>(FOLD_PICTURES)
+  val under = mutableListOf<QueueRow>()
+}
+
+private fun QueueRow.withFold(fold: Fold): QueueRow = when (this) {
+  is QueueRow.ClosedBlock -> copy(fold = fold)
+  is QueueRow.Item -> copy(fold = fold)
+  else -> this
+}
+
+private fun QueueRow.withLastKept(at: Instant): QueueRow = when (this) {
+  is QueueRow.ClosedBlock -> copy(lastKept = at)
+  is QueueRow.Item -> copy(lastKept = at)
+  else -> this
+}
+
+private class BlockStepper {
+  var blocks: Int = 0
+    private set
+  private var counted: Int = 0
+  private var feedBlock = false
+  private var prevClosedSource: List<String>? = null
+  private var prevBlock: TabId? = null
+  private var prevHead: TabId? = null
+
+  fun step(
+    index: Int,
+    tab: TabState,
+    gOnly: Boolean,
+    seenCheck: (TabState, Route?) -> Boolean,
+    postLookup: (TabState, Route?) -> TabPost?,
+  ): TabFacts {
+    val top = tab.top
+    val kind = queueKind(top)
+    val position = counted
+    if (kind != QueueKind.Feed) counted++
+    val closedSource = tab.closedSource
+    val tabBlock = tab.block
+    val currentHead = tabBlock ?: tab.id
+    val member: Boolean
+    val startsClosedBlock: Boolean
+    val number: Int?
+    if (closedSource != null) {
+      member = true
+      startsClosedBlock = index == 0 || prevClosedSource == null || prevBlock != tabBlock
+      if (startsClosedBlock) blocks++
+      feedBlock = false
+      number = blocks
+    } else if (tabBlock != null && index > 0 && prevHead == tabBlock) {
+      member = true
+      startsClosedBlock = false
+      number = if (feedBlock) null else blocks
+    } else {
+      member = false
+      startsClosedBlock = false
+      feedBlock = kind == QueueKind.Feed
+      if (!feedBlock) blocks++
+      number = if (feedBlock) null else blocks
+    }
+    prevClosedSource = closedSource
+    prevBlock = tabBlock
+    prevHead = currentHead
+
+    val knownPost = postLookup(tab, top)
+    val adult = isAdult(top) { knownPost }
+    val hiddenByGOnly = gOnly && adult
+    val isLater = kind.isKept && tab.isLaterFor(top)
+    val isSeen = kind.isKept && !isLater && seenCheck(tab, top)
+    val keptAt = if (kind.isKept) tab.keptAtFor(top) else null
+    return TabFacts(
+      index = index,
+      tab = tab,
+      top = top,
+      kind = kind,
+      position = position,
+      head = currentHead,
+      member = member,
+      startsClosedBlock = startsClosedBlock,
+      number = number,
+      closedSource = closedSource,
+      block = tabBlock,
+      knownPost = knownPost,
+      adult = adult,
+      hiddenByGOnly = hiddenByGOnly,
+      isLater = isLater,
+      isSeen = isSeen,
+      keptAt = keptAt,
+    )
+  }
+}
+
+private class RowBuilder(
+  private val inlineAt: Int,
+  inline: ClosedTab?,
+  private val query: String?,
+  private val listing: Listing,
+  private val open: Set<TabId>?,
+) {
+  private val reordersByKept = listing is Listing.KeptBlocks
+  private val liftsSources = !reordersByKept && query != null
+  private val lastKept = (listing as? Listing.KeptBlocks)?.lastKept.orEmpty()
+  private val out = mutableListOf<QueueRow>()
+  private val blocks = mutableListOf<Pair<Instant, List<QueueRow>>>()
+  private val liftedSources = mutableListOf<QueueRow>()
+  private val liftedHeads = mutableSetOf<TabId>()
+  private var pending: PendingBlock? = null
+  private var unplaced: ClosedTab? = inline
+  private var hidden = 0
+  private var headListed = false
+  private var closedRow: QueueRow.ClosedBlock? = null
+  private var closedRowListed = false
+  private var headName: String? = null
+  private var blockHead: TabState? = null
+
+  fun onTab(tabs: List<TabState>, facts: TabFacts) {
+    val tab = facts.tab
+    val top = facts.top
+    val kind = facts.kind
+    val position = facts.position
+    val member = facts.member
+    val number = facts.number
+    val closedSource = facts.closedSource
+    val tabBlock = facts.block
+    val adult = facts.adult
+    if (facts.startsClosedBlock && closedSource != null) {
+      val count = closedBlockSize(tabs, facts.index, tabBlock)
+      closedRow = QueueRow.ClosedBlock(facts.head, closedBlockTitle(closedSource, tab.tagNames), count, number = number)
+      closedRowListed = false
+    } else if (!member) {
+      headListed = false
+    }
+    if (!member) blockHead = tab
+    if (facts.hiddenByGOnly) {
+      hidden++
+      return
+    }
+    val block = if (closedSource != null) tabBlock else blockHead?.id
+    if (!listing.lists(tab, block, member)) return
+    if (query != null && !matchesFind(query, tab, facts.knownPost)) return
+
+    val rawIndented = closedSource != null || (member && headListed)
+    val indented = rawIndented && !(liftsSources && closedSource == null && tabBlock in liftedHeads)
+    val from = when {
+      closedSource != null -> closedSourceName(closedSource, tab.tagNames)
+      rawIndented -> headName
+      member && query != null -> blockHead?.title
+      else -> null
+    }
+    if (!member) {
+      headListed = true
+      headName = tab.title
+    }
+    val inlineRow = unplaced?.takeIf { facts.index >= inlineAt }?.let {
+      unplaced = null
+      QueueRow.Inline(it)
+    }
+    if (liftsSources && !indented && !kind.isKept) {
+      if (inlineRow != null) appendUnder(inlineRow)
+      liftedHeads += tab.id
+      liftedSources += QueueRow.Item(tab, position, indented = false, adult = adult, from = from, number = number, headsBlock = !member)
+      return
+    }
+    val startsBlock = !indented || (closedSource != null && !closedRowListed)
+    if (startsBlock) {
+      if (inlineRow != null) appendUnder(inlineRow)
+      flush()
+      if (closedSource != null) {
+        val header = closedRow ?: return
+        closedRowListed = true
+        pending = PendingBlock(header, header.head, open = open == null || header.head in open)
+      } else {
+        val item = QueueRow.Item(tab, position, indented = false, adult = adult, from = from, number = number, headsBlock = !member)
+        pending = PendingBlock(item, tab.id, open = open == null || tab.id in open)
+        return
+      }
+    } else if (inlineRow != null) {
+      appendUnder(inlineRow)
+    }
+    val current = pending
+    if (current != null) {
+      current.keptCount++
+      if (kind.isKept) {
+        if (facts.isLater) current.laterCount++ else if (facts.isSeen) current.seenCount++
+      }
+      if (current.pictures.size < FOLD_PICTURES && top != null) current.pictures += top
+      if (open == null || current.open) {
+        current.under += QueueRow.Item(tab, position, indented = true, adult = adult, from = from, number = number, headsBlock = !member)
+      }
+    } else {
+      out += QueueRow.Item(tab, position, indented = true, adult = adult, from = from, number = number, headsBlock = !member)
+    }
+  }
+
+  fun finish(): List<QueueRow> {
+    unplaced?.let { appendUnder(QueueRow.Inline(it)) }
+    flush()
+    val listed = when {
+      reordersByKept -> {
+        val result = ArrayList<QueueRow>(out.size + blocks.sumOf { it.second.size } + 1)
+        result += out
+        blocks.sortedByDescending { it.first }.forEach { result += it.second }
+        result
+      }
+      liftsSources -> {
+        val result = ArrayList<QueueRow>(liftedSources.size + out.size + 1)
+        result += liftedSources
+        result += out
+        result
+      }
+      else -> out
+    }
+    if (hidden > 0) listed += QueueRow.HiddenByGOnly(hidden)
+    return withBlockLines(listed)
+  }
+
+  private fun appendUnder(row: QueueRow) {
+    pending?.under?.add(row) ?: out.add(row)
+  }
+
+  private fun flush() {
+    val current = pending ?: return
+    pending = null
+    val header = if (current.keptCount == 0 || open == null) {
+      current.header
+    } else {
+      current.header.withFold(
+        Fold(
+          head = current.head,
+          kept = current.keptCount,
+          seen = current.seenCount,
+          pictures = current.pictures,
+          open = current.open,
+          later = current.laterCount,
+        ),
+      )
+    }
+    if (reordersByKept) {
+      val blockHeadId = when (header) {
+        is QueueRow.ClosedBlock -> header.head
+        is QueueRow.Item -> header.tab.head
+        else -> current.head
+      }
+      val at = lastKept[blockHeadId] ?: EPOCH
+      val group = ArrayList<QueueRow>(1 + current.under.size)
+      group += header.withLastKept(at)
+      group += current.under
+      blocks += at to group
+    } else {
+      out += header
+      out += current.under
+    }
+  }
+}
+
+internal fun queueListing(
+  tabs: List<TabState>,
+  closed: List<ClosedTab>,
+  inline: ClosedTab?,
+  query: String?,
+  gOnly: Boolean,
+  filter: QueueFilter = QueueFilter.All,
+  open: Set<TabId>? = null,
+  seen: SeenStore? = null,
+  startOfToday: Instant? = null,
+  known: Map<String, TabPost> = emptyMap(),
+): QueueListing = buildQueueListing(
+  tabs = tabs,
+  closed = closed,
+  inline = inline,
+  query = query,
+  gOnly = gOnly,
+  filter = filter,
+  open = open,
+  seenCheck = if (seen != null) ({ tab, top -> tab.seenSinceKept(top, seen) }) else ({ _, _ -> false }),
+  seenToday = if (seen != null && startOfToday != null) ({ tab, top -> tab.seenSinceKept(top, seen, startOfToday) }) else null,
+  postLookup = { _, top -> if (known.isEmpty()) null else (top as? Route.Post)?.let { known[it.id] } },
+)
 
 internal fun queueRows(
   tabs: List<TabState>,
@@ -86,106 +482,129 @@ internal fun queueRows(
   open: Set<TabId>? = null,
   seen: (TabState) -> Boolean = { false },
   post: (TabState) -> TabPost?,
-): List<QueueRow> {
-  val listing = when (filter) {
-    QueueFilter.All -> Listing.Everything
-    QueueFilter.Kept -> keptBlocks(tabs, gOnly, post)
-    QueueFilter.Unseen -> Listing.OnlyPosts(keptPostsListed(tabs, gOnly, post).filter { waitsUnseen(it, seen) })
-    QueueFilter.Later -> Listing.OnlyPosts(laterPosts(tabs, gOnly, post))
-  }
-  val (main, hidden) = listRows(tabs, closed, inline, query, gOnly, listing, post)
-  val listed = when {
-    listing is Listing.KeptBlocks -> newestKeptFirst(main, listing.lastKept)
-    query != null -> sourcesFirst(main)
-    else -> main
-  }
-  if (hidden > 0) listed += QueueRow.HiddenByGOnly(hidden)
-  return withBlockLines(if (open == null) listed else folded(listed, open, seen))
-}
+): List<QueueRow> = buildQueueListing(
+  tabs = tabs,
+  closed = closed,
+  inline = inline,
+  query = query,
+  gOnly = gOnly,
+  filter = filter,
+  open = open,
+  seenCheck = { tab, _ -> seen(tab) },
+  seenToday = null,
+  postLookup = { tab, _ -> post(tab) },
+).rows
 
-private fun keptBlocks(tabs: List<TabState>, gOnly: Boolean, post: (TabState) -> TabPost?) =
-  Listing.KeptBlocks(lastKeptByBlock(keptLeftByGOnly(tabs, gOnly, post)))
-
-private fun keptPostsListed(tabs: List<TabState>, gOnly: Boolean, post: (TabState) -> TabPost?): List<TabState> =
-  listRows(tabs, emptyList(), null, null, gOnly, keptBlocks(tabs, gOnly, post), post).rows
-    .filterIsInstance<QueueRow.Item>()
-    .map { it.tab }
-    .filter { it.kind.isKept }
-
-private data class ListedRows(val rows: MutableList<QueueRow>, val hidden: Int)
-
-private fun listRows(
+private fun buildQueueListing(
   tabs: List<TabState>,
   closed: List<ClosedTab>,
   inline: ClosedTab?,
   query: String?,
   gOnly: Boolean,
-  listing: Listing,
-  post: (TabState) -> TabPost?,
-): ListedRows {
+  filter: QueueFilter,
+  open: Set<TabId>?,
+  seenCheck: (TabState, Route?) -> Boolean,
+  seenToday: ((TabState, Route?) -> Boolean)?,
+  postLookup: (TabState, Route?) -> TabPost?,
+): QueueListing {
   val inlineAt = inline?.let { closed.first { c -> c == it }.index } ?: 0
-  val main = mutableListOf<QueueRow>()
-  var unplaced = inline
-  var hidden = 0
-  var counted = 0
-  val numbers = queueNumbers(tabs)
-  var headListed = false
-  var closedRow: QueueRow.ClosedBlock? = null
-  var closedRowListed = false
-  var headName: String? = null
-  var blockHead: TabState? = null
-  for ((index, tab) in tabs.withIndex()) {
-    val position = counted
-    if (tab.kind != QueueKind.Feed) counted++
-    val closedSource = tab.closedSource
-    val member: Boolean
-    if (closedSource != null) {
-      member = true
-      val previous = tabs.getOrNull(index - 1)
-      if (previous?.closedSource == null || previous.block != tab.block) {
-        val count = tabs.drop(index).takeWhile { it.closedSource != null && it.block == tab.block }.size
-        closedRow = QueueRow.ClosedBlock(tab.head, closedBlockTitle(closedSource, tab.tagNames), count, number = numbers[index])
-        closedRowListed = false
-      }
-    } else {
-      member = tab.block != null && index > 0 && tabs[index - 1].head == tab.block
-      if (!member) headListed = false
-    }
-    if (!member) blockHead = tab
-    val number = numbers[index]
-    val known = post(tab)
-    val adult = isAdult(tab, known)
-    if (gOnly && adult) {
-      hidden++
-      continue
-    }
-    val block = if (closedSource != null) tab.block else blockHead?.id
-    if (!listing.lists(tab, block, member)) continue
-    if (query != null && !matchesFind(query, tab, known)) continue
-    val indented = closedSource != null || (member && headListed)
-    val from = when {
-      closedSource != null -> closedSourceName(closedSource, tab.tagNames)
-      indented -> headName
-      member && query != null -> blockHead?.title
-      else -> null
-    }
-    val item = QueueRow.Item(tab, position, indented = indented, adult = adult, from = from, number = number, headsBlock = !member)
-    if (!member) {
-      headListed = true
-      headName = tab.title
-    }
-    if (unplaced != null && index >= inlineAt) {
-      main += QueueRow.Inline(unplaced)
-      unplaced = null
-    }
-    if (closedSource != null && !closedRowListed) {
-      closedRow?.let { main += it }
-      closedRowListed = true
-    }
-    main += item
+  val inlineBuilder = if (filter == QueueFilter.All) {
+    RowBuilder(inlineAt, inline, query = query, listing = Listing.Everything, open = open)
+  } else {
+    null
   }
-  if (unplaced != null) main += QueueRow.Inline(unplaced)
-  return ListedRows(main, hidden)
+  val deferredFacts = if (inlineBuilder == null) ArrayList<TabFacts>(tabs.size) else null
+  val stepper = BlockStepper()
+  val kept = KeptAccumulator()
+  val later = LaterAccumulator()
+  val today = TodayAccumulator(seenToday)
+  val following = FollowingAccumulator()
+  val clear = ClearAccumulator()
+  var newSources = 0
+  val postIds = HashSet<String>()
+
+  for (index in tabs.indices) {
+    val facts = stepper.step(index, tabs[index], gOnly, seenCheck, postLookup)
+    val top = facts.top
+    if (top is Route.Post) postIds += top.id
+    following.record(facts)
+    if (facts.head == facts.tab.id && hasPreview(top) && !facts.tab.topIsTouchedGrid && !facts.hiddenByGOnly) {
+      newSources++
+    }
+    if (facts.kind.isKept) {
+      clear.record(facts.isViewed)
+      today.record(facts)
+      later.record(facts)
+    }
+    kept.record(facts)
+    if (inlineBuilder != null) {
+      inlineBuilder.onTab(tabs, facts)
+    } else {
+      deferredFacts?.add(facts)
+    }
+  }
+
+  val rows = inlineBuilder?.finish() ?: buildFilteredRows(
+    tabs = tabs,
+    facts = deferredFacts.orEmpty(),
+    inlineAt = inlineAt,
+    inline = inline,
+    query = query,
+    listing = when (filter) {
+      QueueFilter.All -> Listing.Everything
+      QueueFilter.Kept -> Listing.KeptBlocks(kept.lastKeptByBlock())
+      QueueFilter.Unseen -> Listing.OnlyPosts(kept.unseenPosts)
+      QueueFilter.Later -> Listing.OnlyPosts(later.posts)
+    },
+    open = open,
+  )
+  if (closed.isNotEmpty()) {
+    for (entry in closed) {
+      for (member in entry.members) {
+        (member.top as? Route.Post)?.let { postIds += it.id }
+      }
+    }
+  }
+  return QueueListing(
+    rows = rows,
+    keptPosts = kept.posts(),
+    unseenKept = kept.unseenCount,
+    later = later.posts,
+    newSources = newSources,
+    counted = stepper.blocks,
+    keptCounts = kept.counts,
+    followingTab = following.tab,
+    followingKept = following.tab?.let { kept.visibleInBlock(it.id) } ?: 0,
+    clearStatus = clear.status(),
+    keptSeenToday = today.keptSeenToday,
+    postIds = postIds,
+  )
+}
+
+private fun buildFilteredRows(
+  tabs: List<TabState>,
+  facts: List<TabFacts>,
+  inlineAt: Int,
+  inline: ClosedTab?,
+  query: String?,
+  listing: Listing,
+  open: Set<TabId>?,
+): List<QueueRow> {
+  val builder = RowBuilder(inlineAt, inline, query, listing, open)
+  for (item in facts) builder.onTab(tabs, item)
+  return builder.finish()
+}
+
+private val EPOCH = Instant.fromEpochSeconds(0)
+
+private fun closedBlockSize(tabs: List<TabState>, start: Int, block: TabId?): Int {
+  var count = 1
+  while (start + count < tabs.size) {
+    val next = tabs[start + count]
+    if (next.closedSource == null || next.block != block) break
+    count++
+  }
+  return count
 }
 
 private sealed interface Listing {
@@ -208,125 +627,28 @@ private sealed interface Listing {
   }
 }
 
-internal fun queueNumbers(tabs: List<TabState>): List<Int?> {
-  var blocks = 0
-  var feedBlock = false
-  return tabs.mapIndexed { index, tab ->
-    val previous = tabs.getOrNull(index - 1)
-    when {
-      tab.closedSource != null -> {
-        if (previous?.closedSource == null || previous.block != tab.block) blocks++
-        feedBlock = false
-        blocks
-      }
-      tab.block != null && previous?.head == tab.block -> blocks.takeUnless { feedBlock }
-      else -> {
-        feedBlock = tab.kind == QueueKind.Feed
-        if (!feedBlock) blocks++
-        blocks.takeUnless { feedBlock }
-      }
-    }
-  }
-}
-
-internal fun numberedBlocks(tabs: List<TabState>): Int = queueNumbers(tabs).lastOrNull { it != null } ?: 0
-
-private fun newestKeptFirst(rows: List<QueueRow>, lastKept: Map<TabId, Instant>): MutableList<QueueRow> {
-  val lead = mutableListOf<QueueRow>()
-  val blocks = mutableListOf<Pair<Instant, MutableList<QueueRow>>>()
-  for (row in rows) {
-    val head = when (row) {
-      is QueueRow.ClosedBlock -> row.head
-      is QueueRow.Item -> row.tab.head.takeUnless { row.indented }
-      else -> null
-    }
-    if (head == null) {
-      (blocks.lastOrNull()?.second ?: lead) += row
-      continue
-    }
-    val at = lastKept[head] ?: Instant.fromEpochSeconds(0)
-    val carried = when (row) {
-      is QueueRow.ClosedBlock -> row.copy(lastKept = at)
-      is QueueRow.Item -> row.copy(lastKept = at)
-      else -> row
-    }
-    blocks += at to mutableListOf(carried)
-  }
-  return (lead + blocks.sortedByDescending { it.first }.flatMap { it.second }).toMutableList()
-}
-
-private fun sourcesFirst(rows: List<QueueRow>): MutableList<QueueRow> {
-  val (sources, rest) = rows.partition { it is QueueRow.Item && !it.indented && !it.tab.kind.isKept }
-  val headsUp = sources.mapTo(mutableSetOf()) { (it as QueueRow.Item).tab.id }
-  val after = rest.map { row ->
-    if (row is QueueRow.Item && row.indented && row.tab.closedSource == null && row.tab.block in headsUp) row.copy(indented = false) else row
-  }
-  return (sources + after).toMutableList()
-}
-
-private fun folded(rows: List<QueueRow>, open: Set<TabId>, seen: (TabState) -> Boolean): List<QueueRow> {
-  val out = ArrayList<QueueRow>(rows.size)
-  var at = 0
-  while (at < rows.size) {
-    val row = rows[at]
-    val head = when (row) {
-      is QueueRow.ClosedBlock -> row.head
-      is QueueRow.Item -> row.tab.id.takeUnless { row.indented }
-      else -> null
-    }
-    if (head == null) {
-      out += row
-      at++
-      continue
-    }
-    var end = at + 1
-    val kept = mutableListOf<QueueRow.Item>()
-    while (end < rows.size) {
-      val next = rows[end]
-      if (next is QueueRow.Item && next.indented) kept += next else if (next !is QueueRow.Inline) break
-      end++
-    }
-    if (kept.isEmpty()) {
-      out += row
-      at++
-      continue
-    }
-    val fold = Fold(
-      head,
-      kept = kept.size,
-      seen = kept.count { it.tab.kind.isKept && !it.tab.later && seen(it.tab) },
-      pictures = kept.take(FOLD_PICTURES).mapNotNull { it.tab.top },
-      open = head in open,
-      later = kept.count { it.tab.kind.isKept && it.tab.later },
-    )
-    out += when (row) {
-      is QueueRow.ClosedBlock -> row.copy(fold = fold)
-      is QueueRow.Item -> row.copy(fold = fold)
-      else -> row
-    }
-    val under = rows.subList(at + 1, end)
-    out += if (fold.open) under else under.filterIsInstance<QueueRow.Inline>()
-    at = end
-  }
-  return out
-}
-
 private const val FOLD_PICTURES = 3
 
 private fun withBlockLines(rows: List<QueueRow>): List<QueueRow> {
-  val kept = rows.map { it is QueueRow.Item && it.indented }
-  val listed = rows.indices.filter { rows[it] !is QueueRow.Inline }
-  val nextKept = BooleanArray(rows.size)
-  listed.zipWithNext { at, next -> nextKept[at] = kept[next] }
-  return rows.mapIndexed { index, row ->
-    if (row !is QueueRow.Item) return@mapIndexed row
-    val line = when {
-      row.indented -> if (nextKept[index]) BlockLine.Through else BlockLine.End
-      nextKept[index] -> BlockLine.Head
-      else -> null
+  if (rows.isEmpty()) return rows
+  val out = ArrayList<QueueRow>(rows)
+  var nextKept = false
+  for (index in rows.lastIndex downTo 0) {
+    val row = rows[index]
+    if (row is QueueRow.Inline) continue
+    if (row is QueueRow.Item) {
+      val line = when {
+        row.indented -> if (nextKept) BlockLine.Through else BlockLine.End
+        nextKept -> BlockLine.Head
+        else -> null
+      }
+      if (line != null) out[index] = row.copy(line = line)
+      nextKept = row.indented
+    } else {
+      nextKept = false
     }
-    if (line == null) row else row.copy(line = line)
   }
+  return out
 }
 
 internal class ClosedRow(val closed: ClosedTab, val shown: ClosedTab.Member, val adult: Boolean)
@@ -347,9 +669,6 @@ internal fun closedRows(closed: List<ClosedTab>, gOnly: Boolean, post: (Route.Po
   }
   return ClosedRows(rows, hidden)
 }
-
-internal fun closedPosts(closed: List<ClosedTab>): Set<String> =
-  closed.flatMapTo(mutableSetOf()) { entry -> entry.members.mapNotNull { (it.top as? Route.Post)?.id } }
 
 internal fun isAdult(tab: TabState, post: TabPost?): Boolean = isAdult(tab.top) { post }
 

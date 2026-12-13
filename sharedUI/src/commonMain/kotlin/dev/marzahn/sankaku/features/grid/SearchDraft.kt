@@ -14,18 +14,20 @@ enum class Rating(val code: String, val badge: String, val label: String) {
   companion object {
     private val all = entries.toSet()
 
-    fun ofCode(code: String?): Rating? = code?.let { of("rating:$it")?.singleOrNull() }
+    fun ofCode(code: String?): Rating? = code?.let { fromWord(it) ?: fromWord(it.lowercase()) }
+
+    private fun fromWord(word: String): Rating? = when (word) {
+      "s", "safe" -> G
+      "q", "questionable" -> R15
+      "e", "explicit" -> R18
+      else -> null
+    }
 
     fun of(tag: String): Set<Rating>? {
       val excluded = tag.startsWith("-")
       val body = tag.removePrefix("-").lowercase()
       if (!body.startsWith("rating:")) return null
-      val rating = when (body.removePrefix("rating:")) {
-        "s", "safe" -> G
-        "q", "questionable" -> R15
-        "e", "explicit" -> R18
-        else -> return null
-      }
+      val rating = fromWord(body.removePrefix("rating:")) ?: return null
       return if (excluded) all - rating else setOf(rating)
     }
 

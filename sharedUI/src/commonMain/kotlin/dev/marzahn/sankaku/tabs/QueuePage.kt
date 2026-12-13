@@ -67,6 +67,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -103,7 +104,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.fonts.icons.arrow_back
 import com.google.fonts.icons.arrow_upward
 import androidx.compose.runtime.derivedStateOf
-import dev.marzahn.sankaku.api.Feed
 import dev.marzahn.sankaku.platformUses24HourClock
 import kotlinx.coroutines.launch
 import com.google.fonts.icons.check
@@ -187,12 +187,13 @@ fun QueuePage(
   val (tabs, closed, _, blurAdult) = shown
   var reopened by remember { mutableStateOf<Long?>(null) }
   if (!leaving && reopened != null) SideEffect { reopened = null }
+  val revision by controller.revision.collectAsStateWithLifecycle()
+  val tagNamesRevision by controller.tagNamesRevision.collectAsStateWithLifecycle()
   val seenRevision = seen?.revision?.collectAsStateWithLifecycle()?.value
   val seenSince: (TabState) -> Boolean = remember(seen, seenRevision) {
     { tab -> seen != null && tab.seenSinceKept(seen) }
   }
-  val postIds by remember(tabs, closed) { derivedStateOf { controller.openPosts(tabs) + closedPosts(closed) } }
-  val known by remember(postIds) { posts.of(postIds) }.collectAsStateWithLifecycle(emptyMap())
+  var known by remember { mutableStateOf<Map<String, TabPost>>(emptyMap()) }
   val post: (TabState) -> TabPost? = remember(known) { { tab -> (tab.top as? Route.Post)?.let { known[it.id] } } }
   val closedListed = remember(closed, gOnly, known) { closedRows(closed, gOnly) { known[it.id] } }
   val focused = remember { mutableSetOf<Long>() }
@@ -205,37 +206,54 @@ fun QueuePage(
     mutableStateOf(setOfNotNull(liveTabs.firstOrNull { it.id == active }?.takeIf { it.kind.isKept }?.head))
   }
   val folds = open.takeIf { finding == null && folding }
-  val rows by remember(tabs, closed, inline, finding, gOnly, filter, folds, seenSince, post) {
-    derivedStateOf { queueRows(tabs, closed, inline, finding, gOnly, filter, folds, seenSince, post) }
+  val todayChange = today?.changes?.collectAsStateWithLifecycle()?.value
+  val counts = today?.counts()
+  val hasTodayCounts = counts != null
+  val startOfToday = remember(today, todayChange) { today?.startOfToday() }
+  val seenToday = remember(seen, seenRevision, startOfToday) {
+    if (seen != null && startOfToday != null) seen.countSeenSince(startOfToday) else 0
   }
-  val newSources by remember(tabs, gOnly) { derivedStateOf { newSources(tabs, gOnly).size } }
-  val keptPosts by remember(tabs, gOnly, post) { derivedStateOf { keptListed(tabs, gOnly, post) } }
-  val unseenKept by remember(keptPosts, seenSince) { derivedStateOf { keptPosts.count { waitsUnseen(it, seenSince) } } }
+  val listing = remember(tabs, closed, revision, tagNamesRevision, inline, finding, gOnly, filter, folds, seen, seenRevision, known, startOfToday, hasTodayCounts) {
+    Snapshot.withoutReadObservation {
+      queueListing(
+        tabs = tabs,
+        closed = closed,
+        inline = inline,
+        query = finding,
+        gOnly = gOnly,
+        filter = filter,
+        open = folds,
+        seen = seen,
+        startOfToday = startOfToday.takeIf { hasTodayCounts },
+        known = known,
+      )
+    }
+  }
+  LaunchedEffect(listing.postIds, posts) {
+    posts.of(listing.postIds).collect { known = it }
+  }
+  val rows = listing.rows
+  val newSources = listing.newSources
+  val keptPosts = listing.keptPosts
+  val unseenKept = listing.unseenKept
   val goThroughKept = { at: TabState? ->
     controller.goThroughKept(keptPosts, at, seenSince)
     dismiss()
   }
-  val later by remember(tabs, gOnly, post) { derivedStateOf { laterPosts(tabs, gOnly, post) } }
+  val later = listing.later
   val goThroughLater = { at: TabState? ->
     controller.startLaterRun(later.map { it.id }, at?.id)
     dismiss()
   }
-  val todayChange = today?.changes?.collectAsStateWithLifecycle()?.value
-  val counts = today?.counts()
-  val seenToday = remember(seen, seenRevision, todayChange, today) { today?.let { seen?.countSeenSince(it.startOfToday()) } ?: 0 }
-  val goneThrough = remember(tabs, seen, seenRevision, todayChange, today) {
-    if (today == null || counts == null) 0 else goneThroughToday(tabs, counts, seen, today.startOfToday())
-  }
+  val goneThrough = if (counts == null) 0 else counts.dropped + listing.keptSeenToday
   val currentRows by rememberUpdatedState(rows)
-  val counted by remember(tabs) { derivedStateOf { numberedBlocks(tabs) } }
-  val keptCounts by remember(tabs) { derivedStateOf { keptCountsByBlock(tabs) } }
+  val counted = listing.counted
+  val keptCounts = listing.keptCounts
   val opensAt = remember { (rows.indexOfFirst { it.isTab(active) } - ROWS_ABOVE_CURRENT).coerceAtLeast(0) }
   val list = rememberLazyListState(initialFirstVisibleItemIndex = opensAt)
   var cueAbove by rememberSaveable { mutableStateOf(opensAt > 0) }
-  val followingTab by remember(tabs) { derivedStateOf { tabs.firstOrNull { it.feed == Feed.Following } } }
-  val followingKept by remember(tabs, followingTab, gOnly, post) {
-    derivedStateOf { followingTab?.let { keptInBlock(tabs, it.id, gOnly, post) } ?: 0 }
-  }
+  val followingTab = listing.followingTab
+  val followingKept = listing.followingKept
   val newsState = remember { mutableStateOf(following?.known() ?: FollowingNews(null)) }
   if (following != null) {
     followingTab?.let { feedTab ->
@@ -281,7 +299,7 @@ fun QueuePage(
   var clearingEverything by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
   val activeTab = remember(liveTabs, active) { liveTabs.firstOrNull { it.id == active } }
-  val clearStatus by remember(liveTabs, seen, seenRevision, clearViewed) { derivedStateOf { clearViewed.status() } }
+  val clearStatus = listing.clearStatus
   val clearedShown = shown.undoOf(Closing.Cleared)
   val sort = onSort?.takeIf { newSources > 0 }
   val lineButtons = buildList {
@@ -1332,13 +1350,6 @@ private fun rowContentType(row: QueueRow): RowType = when (row) {
   is QueueRow.ClosedBlock -> RowType.ClosedBlock
   is QueueRow.Inline -> RowType.Inline
   is QueueRow.HiddenByGOnly -> RowType.SectionHeading
-}
-
-private fun keptCountsByBlock(tabs: List<TabState>): Map<TabId, Int> = buildMap {
-  for (tab in tabs) {
-    val block = tab.block ?: continue
-    if (block != tab.id) put(block, (get(block) ?: 0) + 1)
-  }
 }
 
 private fun rowKey(row: QueueRow): Any = when (row) {

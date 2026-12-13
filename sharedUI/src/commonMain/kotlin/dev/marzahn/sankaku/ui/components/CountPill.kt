@@ -134,10 +134,6 @@ fun CountPill(
               Text("·", style = PillSourceStyle, color = colors.onPrimaryContainer.copy(alpha = 0.6f), maxLines = 1)
             }
             Text(text.figures, style = PillCountStyle, color = colors.onPrimaryContainer, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            if (text.later != null) {
-              Text("·", style = PillSourceStyle, color = colors.onPrimaryContainer.copy(alpha = 0.6f), maxLines = 1)
-              Text(text.later, style = PillCountStyle, color = colors.primary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            }
           }
           text.progress?.let { progress ->
             val track = colors.primary.copy(alpha = 0.2f)
@@ -221,13 +217,12 @@ private val PillSourceStyle: TextStyle
 
 private val PillBarHeight = 3.dp
 
-class PillTap(val label: String, val action: () -> Unit)
+class PillTap(val label: String, val hint: String, val action: () -> Unit)
 
 data class CountPillText(
   val source: String?,
   val figures: String,
   val spoken: String,
-  val later: String? = null,
   val progress: Float? = null,
   val short: ShortSource? = null,
 )

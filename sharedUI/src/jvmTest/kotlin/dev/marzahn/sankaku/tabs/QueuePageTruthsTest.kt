@@ -47,7 +47,7 @@ class QueuePageTruthsTest {
     assertEquals(listOf("1 Browse", "2 A", "3 B", "4 C"), rows().described())
     val a = tabs.tabs.value.single { it.title == "A" }.id
     assertEquals(listOf("1 Browse", "2 A", "  p1", "  p2", "3 B", "4 C"), rows(open = setOf(a)).described())
-    assertEquals(4, numberedBlocks(tabs.tabs.value))
+    assertEquals(4, queueListing(tabs.tabs.value, emptyList(), inline = null, query = null, gOnly = false).counted)
   }
 
   @Test
@@ -59,7 +59,7 @@ class QueuePageTruthsTest {
     tabs.close(tabs.tabs.value.single { it.title == "A" }.id)
 
     assertEquals(listOf("1 Browse", "2 [from A (closed)]", "  p1", "3 B", "Following"), rows(open = null).described())
-    assertEquals(listOf(1, 2, 3, null), queueNumbers(tabs.tabs.value))
+    assertEquals(listOf(1, 2, 3, null), rows(open = null).filterIsInstance<QueueRow.Item>().map { it.number })
   }
 
   @Test
@@ -71,7 +71,7 @@ class QueuePageTruthsTest {
     tabs.open(Route.Grid(listOf("b")), background = false)
     keep("p4", "b")
 
-    assertEquals(listOf("p4", "p1", "p2", "p3"), keptListed(tabs.tabs.value, gOnly = false) { null }.map { it.title })
+    assertEquals(listOf("p4", "p1", "p2", "p3"), queueListing(tabs.tabs.value, emptyList(), inline = null, query = null, gOnly = false).keptPosts.map { it.title })
   }
 
   @Test

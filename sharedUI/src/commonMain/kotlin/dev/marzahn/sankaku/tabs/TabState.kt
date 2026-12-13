@@ -109,7 +109,9 @@ class TabState(
 
   private var kept by mutableStateOf(keptRoute(routes.lastOrNull())?.let { route -> keptAt?.let { route to it } })
 
-  val keptAt: Instant? get() = keptRoute(top)?.let { route -> kept?.takeIf { it.first == route }?.second }
+  val keptAt: Instant? get() = keptAtFor(top)
+
+  internal fun keptAtFor(top: Route?): Instant? = keptRoute(top)?.let { route -> kept?.takeIf { it.first == route }?.second }
 
   internal fun touch(now: Instant) {
     var changed = false
@@ -137,7 +139,9 @@ class TabState(
 
   private var laterFor by mutableStateOf(keptRoute(routes.lastOrNull())?.takeIf { later })
 
-  val later: Boolean get() = laterFor != null && keptRoute(top) == laterFor
+  val later: Boolean get() = isLaterFor(top)
+
+  internal fun isLaterFor(top: Route?): Boolean = laterFor != null && keptRoute(top) == laterFor
 
   internal fun markLater() {
     val route = keptRoute(top) ?: return
@@ -147,17 +151,21 @@ class TabState(
     }
   }
 
-  fun seenSinceKept(seen: SeenStore, notBefore: Instant? = null): Boolean {
-    val kept = keptAt ?: return false
+  fun seenSinceKept(seen: SeenStore, notBefore: Instant? = null): Boolean = seenSinceKept(top, seen, notBefore)
+
+  internal fun seenSinceKept(top: Route?, seen: SeenStore, notBefore: Instant? = null): Boolean {
+    val kept = keptAtFor(top) ?: return false
     val at = if (notBefore != null && notBefore > kept) notBefore else kept
-    return when (val route = top) {
-      is Route.Post -> seen.seenSince(route.id, route.md5, at)
-      is Route.Book -> seen.seenSince(bookSeenId(route.id), null, at)
+    return when (top) {
+      is Route.Post -> seen.seenSince(top.id, top.md5, at)
+      is Route.Book -> seen.seenSince(bookSeenId(top.id), null, at)
       else -> false
     }
   }
 
-  fun viewedSinceKept(seen: SeenStore): Boolean = later || seenSinceKept(seen)
+  fun viewedSinceKept(seen: SeenStore): Boolean = viewedSinceKept(top, seen)
+
+  internal fun viewedSinceKept(top: Route?, seen: SeenStore): Boolean = isLaterFor(top) || seenSinceKept(top, seen)
 
   private var grid by mutableStateOf(
     (routes.lastOrNull() as? Route.Grid)
@@ -308,7 +316,7 @@ class TabState(
 
   internal fun routesSnapshot(): List<Route> = backStack.filterIsInstance<Route>()
 
-  val top: Route? get() = backStack.lastOrNull() as? Route
+  val top: Route? get() = backStack.getOrNull(backStack.lastIndex) as? Route
 
   private val titlePost: Route.Post? get() = (top as? Route.Post)?.takeIf { it.label == null }
 

@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
+import dev.marzahn.sankaku.tabs.OPEN_QUEUE
 import dev.marzahn.sankaku.tabs.SHOW_QUEUE
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
@@ -52,7 +53,7 @@ class PillSourceTest {
               pill = {
                 CountPill(
                   text = text,
-                  tap = PillTap(SHOW_QUEUE) {},
+                  tap = PillTap(SHOW_QUEUE, OPEN_QUEUE) {},
                   canReopen = false,
                   onReopen = { false },
                   actions = emptyList(),
@@ -164,14 +165,13 @@ class PillSourceTest {
   }
 
   @Test
-  fun withQueueButtonsOnANarrowPhoneAKeptRunsLaterGivesWayRatherThanThePillGoOverClose() =
+  fun withQueueButtonsOnANarrowPhoneAKeptBlockPillKeepsClearOfClose() =
     runDesktopComposeUiTest(width = px(360.dp), height = px(height)) {
       val text = place("Lighthouse Starry Sky Night", listOf("Lighthouse", "Starry Sky", "Night"), figures = "24 of 48")
-        .copy(later = "5 later", progress = 0.5f)
+        .copy(progress = 0.5f)
       showPill(text, width = 360.dp, buttons = true)
 
       assertWhole("24 of 48")
-      assertCut("5 later")
       val pill = onNodeWithTag(PILL).getUnclippedBoundsInRoot()
       val close = onNodeWithContentDescription(CLOSE_LABEL).getUnclippedBoundsInRoot()
       val next = onNodeWithContentDescription("Next").getUnclippedBoundsInRoot()

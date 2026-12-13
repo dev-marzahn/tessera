@@ -29,8 +29,8 @@ class BlockPlaceTest {
   @Test
   fun aKeptPostIsCountedAmongItsBlocksKeptPosts() {
     assertEquals(listOf("Browse", "Landscape", "p1", "p2", "p3", "Cat"), all().map { it.title })
-    assertEquals(BlockPlace.Kept("Landscape", 1, 3, QueueKind.KeptPost), place("p1"))
-    assertEquals(BlockPlace.Kept("Landscape", 3, 3, QueueKind.KeptPost), place("p3"))
+    assertEquals(BlockPlace.Kept("Landscape", 1, 3, QueueKind.KeptPost, KeptProgress(0, 3)), place("p1"))
+    assertEquals(BlockPlace.Kept("Landscape", 3, 3, QueueKind.KeptPost, KeptProgress(0, 3)), place("p3"))
     assertEquals(true, (place("p3") as BlockPlace.Kept).last)
   }
 
@@ -45,8 +45,8 @@ class BlockPlaceTest {
   fun aClosedSourcesKeptPostsAreNamedByIt() {
     tabs.close(all().single { it.title == "Landscape" }.id)
 
-    assertEquals(BlockPlace.Kept("Landscape", 2, 3, QueueKind.KeptPost, closed = true), place("p2"))
-    assertEquals("Queue, Landscape, closed, kept post 2 of 3, item 3 of 5", pillText(place("p2"), 3, 5, feed = null, card = null).spoken)
+    assertEquals(BlockPlace.Kept("Landscape", 2, 3, QueueKind.KeptPost, KeptProgress(0, 3), closed = true), place("p2"))
+    assertEquals("Landscape, closed, 2 of 3. Open the queue", pillText(place("p2"), 3, 5, feed = null, card = null).spoken)
   }
 
   @Test
@@ -63,13 +63,13 @@ class BlockPlaceTest {
       "Queue, feed Following, after 1 item, 1 kept item follows",
       queueItemDescription(countedPosition(list, feedIndex), countedItems(list), list[feedIndex], null, blockPlace(list, feedIndex)),
     )
-    assertEquals(BlockPlace.Kept("Following", 1, 1, QueueKind.KeptPost), blockPlace(list, list.indexOfFirst { it.title == "f1" }))
+    assertEquals(BlockPlace.Kept("Following", 1, 1, QueueKind.KeptPost, KeptProgress(0, 1)), blockPlace(list, list.indexOfFirst { it.title == "f1" }))
   }
 
   @Test
-  fun thePillSaysTheBlocksPlaceAndTalkBackSaysTheQueuesToo() {
+  fun thePillShowsTheBlocksPlaceAndQueueItems() {
     assertEquals(
-      CountPillText("Landscape", "2 / 3", "Queue, Landscape, kept post 2 of 3, item 4 of 6"),
+      CountPillText("Landscape", "2 of 3", "Landscape, 2 of 3. Open the queue", progress = 0f),
       pillText(place("p2"), position = 4, count = 6, feed = null, card = null),
     )
     assertEquals(
@@ -102,7 +102,7 @@ class BlockPlaceTest {
 
     assertEquals("Next: Cat", blockEndLine(last, "Cat"))
     assertEquals(
-      "Queue, Landscape, kept post 3 of 3, item 5 of 6, last, next Cat",
+      "Landscape, 3 of 3, last, next Cat. Open the queue",
       pillText(last, 5, 6, feed = null, card = null, next = "Cat").spoken,
     )
     assertEquals("Next: End of the queue", blockEndLine(last, END_PANE))

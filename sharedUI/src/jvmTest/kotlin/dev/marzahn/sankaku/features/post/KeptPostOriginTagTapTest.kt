@@ -10,7 +10,9 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithText
@@ -35,6 +37,7 @@ import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.data.PostsRepository
 import dev.marzahn.sankaku.features.grid.GridCursorRequest
 import dev.marzahn.sankaku.features.grid.GridScreen
+import dev.marzahn.sankaku.tabs.COUNT_PILL
 import dev.marzahn.sankaku.tabs.LocalTabEntry
 import dev.marzahn.sankaku.tabs.TabEntry
 import dev.marzahn.sankaku.tabs.TabState
@@ -102,7 +105,7 @@ class KeptPostOriginTagTapTest {
   private val navigator get() = fixture.get<Navigator>()
 
   private val detailsHandle = hasContentDescription("Details") and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)
-  private val sceneryChip = hasText("Scenery") and !hasContentDescription("Queue", substring = true)
+  private val sceneryChip = hasText("Scenery") and !hasAnyAncestor(hasTestTag(COUNT_PILL))
 
   @BeforeTest
   fun startFixtureKoin() {

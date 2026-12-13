@@ -247,7 +247,7 @@ class KeptChipTest {
 
     assertEquals(tab("p3").id, tabs.activeTab.id)
     assertEquals(KeptRunKind.Kept, tabs.keptRunKind())
-    assertEquals(4, tabs.runProgress()?.total)
+    assertEquals(4, tabs.runProgress()?.decisions?.total)
   }
 
   private fun keepRated(into: TabState, id: String, rating: String) {

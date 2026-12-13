@@ -11,6 +11,7 @@ import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -339,7 +340,7 @@ class QueueSaveTest {
       "backLeavesTheRun",
       "backReturnOf",
       "backStep",
-      "blockDecisions",
+      "blockPlace",
       "canClose",
       "duplicateTabs",
       "endKeptRun",
@@ -400,6 +401,69 @@ class QueueSaveTest {
     )
     assertTrue((coveredTabState intersect nonSavingTabState).isEmpty())
     assertEquals(coveredTabState + nonSavingTabState, publicMethodsOf(TabState::class.java))
+  }
+
+  @Test
+  fun pinFeedsNoOpLeavesOrderAndRevisionAlone() {
+    val queue = TabsController()
+    queue.open(Route.Grid(listOf("artist_a")), background = true)
+    val beforeOrder = queue.tabs.value.map { it.id }
+    val beforeRevision = queue.revision.value
+
+    queue.pinFeeds(emptyList())
+    assertEquals(beforeOrder, queue.tabs.value.map { it.id })
+    assertEquals(beforeRevision, queue.revision.value)
+
+    queue.pinFeeds(listOf(Feed.Following))
+    val pinnedOrder = queue.tabs.value.map { it.id }
+    val pinnedRevision = queue.revision.value
+
+    queue.pinFeeds(listOf(Feed.Following))
+    assertEquals(pinnedOrder, queue.tabs.value.map { it.id })
+    assertEquals(pinnedRevision, queue.revision.value)
+  }
+
+  @Test
+  fun pinFeedsForAlreadyPresentFeedUpdatesPinnedAndTrimsBackStack() = runTest {
+    val followingRoute = Route.Grid(listOf(Feed.Following.tag))
+    val recording = RecordingTabStateStore(
+      SavedTabs(
+        activeIndex = 0,
+        tabs = listOf(SavedTab("feed", listOf(followingRoute))),
+      ),
+    )
+    val queue = TabsController(recording, inTheBackgroundOnTheTestThread())
+    runCurrent()
+    val feedTab = queue.tabs.value.single()
+    assertFalse(queue.isFeedItem(feedTab))
+    val beforeRevision = queue.revision.value
+
+    queue.pinFeeds(listOf(Feed.Following))
+    assertTrue(queue.isFeedItem(feedTab))
+    assertEquals(listOf(feedTab.id), queue.tabs.value.map { it.id })
+    assertEquals(beforeRevision, queue.revision.value)
+    settle()
+    assertTrue(recording.saves.isEmpty())
+
+    val trimmedStore = RecordingTabStateStore(
+      SavedTabs(
+        activeIndex = 0,
+        tabs = listOf(SavedTab("feed", listOf(Route.Grid(listOf("artist_a")), followingRoute))),
+      ),
+    )
+    val trimmedQueue = TabsController(trimmedStore, inTheBackgroundOnTheTestThread())
+    runCurrent()
+    val stackedFeed = trimmedQueue.tabs.value.single()
+    assertFalse(trimmedQueue.isFeedItem(stackedFeed))
+    val stackedRevision = trimmedQueue.revision.value
+
+    trimmedQueue.pinFeeds(listOf(Feed.Following))
+    assertTrue(trimmedQueue.isFeedItem(stackedFeed))
+    assertEquals(1, stackedFeed.backStackSize)
+    assertNotEquals(stackedRevision, trimmedQueue.revision.value)
+    settle()
+    assertEquals(1, trimmedStore.saves.size)
+    assertEquals(listOf<Route>(followingRoute), trimmedStore.saves.last().tabs.single().routes)
   }
 
   private fun publicMethodsOf(cls: Class<*>): Set<String> = cls.declaredMethods

@@ -343,7 +343,7 @@ class SortDeck(
   fun itemShown(id: TabId) {
     val source = goneIn ?: return
     if (inKept) {
-      if (pastBlock(source, id)) backOnTheNextCard()
+      if (leavesGoneIn(source, id)) backOnTheNextCard()
       return
     }
     if (open(source) == null) {
@@ -352,16 +352,17 @@ class SortDeck(
       backOnTheNextCard()
       return
     }
-    if (pastBlock(source, id)) backToDeck()
+    if (leavesGoneIn(source, id)) backToDeck()
   }
 
   fun goneInEndsAt(next: TabId?): Boolean {
     val source = goneIn ?: return false
-    return next == null || pastBlock(source, next)
+    return next == null || leavesGoneIn(source, next)
   }
 
-  private fun pastBlock(source: TabId, id: TabId): Boolean {
+  private fun leavesGoneIn(source: TabId, id: TabId): Boolean {
     val all = tabs.tabs.value
+    if (tabs.wayBackPath.returnsToBlock(all, id, source)) return false
     val end = all.indexOfLast { it.id == source || it.block == source }
     return end < 0 || all.indexOfFirst { it.id == id } > end
   }
