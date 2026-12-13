@@ -62,6 +62,25 @@ import kotlin.uuid.Uuid
 @JvmInline
 value class TabId(val value: String)
 
+private class ShownTabState {
+  val viewModelStore = ViewModelStore()
+  val entryStores = mutableMapOf<Any, ViewModelStore>()
+  val described = mutableMapOf<Any, Described>()
+  var coveringRoutes by mutableStateOf(emptySet<Route>())
+
+  fun forget(route: NavKey, backStack: List<NavKey>) {
+    if (route in coveringRoutes && route !in backStack) coveringRoutes = coveringRoutes - (route as Route)
+  }
+
+  fun clear() {
+    entryStores.values.forEach { it.clear() }
+    entryStores.clear()
+    described.clear()
+    coveringRoutes = emptySet()
+    viewModelStore.clear()
+  }
+}
+
 class TabState(
   val id: TabId,
   routes: List<Route>,
@@ -166,31 +185,35 @@ class TabState(
     internal set
 
   val head: TabId get() = block ?: id
-  override val viewModelStore = ViewModelStore()
-  private val entryStores = mutableMapOf<Any, ViewModelStore>()
+  private var shown: ShownTabState? by mutableStateOf(null)
+
+  internal val hasShownState: Boolean get() = shown != null
+
+  private fun shownState(): ShownTabState = shown ?: ShownTabState().also { shown = it }
+
+  override val viewModelStore: ViewModelStore get() = shownState().viewModelStore
 
   fun entryOwner(contentKey: Any): ViewModelStoreOwner {
-    val store = entryStores.getOrPut(contentKey) { ViewModelStore() }
+    val store = shownState().entryStores.getOrPut(contentKey) { ViewModelStore() }
     return object : ViewModelStoreOwner {
       override val viewModelStore = store
     }
   }
 
   fun clearEntry(contentKey: Any) {
-    entryStores.remove(contentKey)?.clear()
-    described.remove(contentKey)
+    val state = shown ?: return
+    state.entryStores.remove(contentKey)?.clear()
+    state.described.remove(contentKey)
   }
 
   fun clear() {
-    entryStores.values.forEach { it.clear() }
-    entryStores.clear()
-    described.clear()
-    viewModelStore.clear()
+    shown?.clear()
+    shown = null
   }
 
   private var touchedGrid by mutableStateOf((routes.lastOrNull() as? Route.Grid)?.takeIf { gridTouched })
 
-  private var movedThroughGrid by mutableStateOf<Route.Grid?>(null)
+  private var movedThroughGrid: Route.Grid? = null
 
   internal fun markMovedThrough() {
     (top as? Route.Grid)?.let { movedThroughGrid = it }
@@ -227,29 +250,29 @@ class TabState(
   private fun forget(route: NavKey) {
     if (route == touchedGrid && route !in backStack) touchedGrid = null
     if (route == movedThroughGrid && route !in backStack) movedThroughGrid = null
-    if (route in coveringRoutes && route !in backStack) coveringRoutes = coveringRoutes - (route as Route)
+    shown?.forget(route, backStack)
   }
 
-  private var coveringRoutes by mutableStateOf(emptySet<Route>())
-
-  val chromeCovered: Boolean get() = top?.isLone == true || top in coveringRoutes
+  val chromeCovered: Boolean get() = top?.isLone == true || (top != null && top in shown?.coveringRoutes.orEmpty())
 
   fun coverChrome(route: Route, covers: Boolean) {
-    if (covers != (route in coveringRoutes)) coveringRoutes = if (covers) coveringRoutes + route else coveringRoutes - route
+    val current = shown?.coveringRoutes.orEmpty()
+    if (covers != (route in current)) {
+      shownState().coveringRoutes = if (covers) current + route else current - route
+    }
   }
-
-  private val described = mutableMapOf<Any, Described>()
 
   fun describe(contentKey: Any, route: Route, shown: () -> TabDescription): Described =
-    Described(route, shown).also { described[contentKey] = it }
+    Described(route, shown).also { shownState().described[contentKey] = it }
 
   fun keepLastShown(contentKey: Any, registered: Described) {
-    if (described[contentKey] === registered) described[contentKey] = registered.lastShown()
+    val map = shown?.described ?: return
+    if (map[contentKey] === registered) map[contentKey] = registered.lastShown()
   }
 
-  fun topContents(): TabContents? = described.values.lastOrNull { it.route == top }?.contents()
+  fun topContents(): TabContents? = shown?.described?.values?.lastOrNull { it.route == top }?.contents()
 
-  fun allContents(): List<TabContents> = described.values.map { it.contents() }
+  fun allContents(): List<TabContents> = shown?.described?.values?.map { it.contents() }.orEmpty()
 
   val top: Route? get() = backStack.lastOrNull() as? Route
 
@@ -426,6 +449,12 @@ class TabsController(
   private var justOpened by mutableStateOf<TabId?>(null)
 
   private val laterOpens = LaterOpens()
+
+  private val shownKeptPosts = LinkedHashSet<TabState>()
+
+  private val _evicted = MutableSharedFlow<TabId>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+  val evicted: SharedFlow<TabId> = _evicted.asSharedFlow()
 
   fun startKeptRun(ids: List<TabId>, at: TabId, endCard: TabId? = null) {
     if (ids.isEmpty()) return
@@ -619,6 +648,7 @@ class TabsController(
     _tabs = MutableStateFlow(tabs)
     val activeId = saved?.tabs?.getOrNull(saved.activeIndex)?.id
     _active = MutableStateFlow((tabs.firstOrNull { it.id.value == activeId } ?: tabs[(saved?.activeIndex ?: 0).coerceIn(tabs.indices)]).id)
+    rememberShown(activeTab)
     saved?.returns.orEmpty().forEach { (head, item) -> returns[TabId(head)] = TabId(item) }
     laterOpens.rebuild(tabs) { placer.openSource(searchSource(it.search)) }
     jumps.restore(saved?.jumps.orEmpty())
@@ -737,7 +767,7 @@ class TabsController(
     pinned = feeds
     val all = _tabs.value
     val leaving = all.filter { it.feed in gone }
-    leaving.forEach { it.clear() }
+    leaving.forEach(::clearTab)
     val ids = leaving.mapTo(mutableSetOf()) { it.id }
     val rest = all.filter { it.id !in ids }
     leaving.forEach { leaveKeptPosts(it, rest) }
@@ -1005,8 +1035,25 @@ class TabsController(
     clearedTo = null
     if (arrival == Arrival.GoTo && tab.id != _active.value) tab.openedFrom = null
     _active.value = tab.id
+    rememberShown(tab)
     returns.entries.filter { it.value == tab.id }.forEach { returns.remove(it.key) }
     tab.touch(clock.now())
+  }
+
+  private fun clearTab(tab: TabState) {
+    shownKeptPosts.remove(tab)
+    tab.clear()
+  }
+
+  private fun rememberShown(tab: TabState) {
+    if (tab.kind != QueueKind.KeptPost) return
+    shownKeptPosts.remove(tab)
+    shownKeptPosts += tab
+    while (shownKeptPosts.size > RECENT_POST_TABS) {
+      val oldest = shownKeptPosts.first()
+      clearTab(oldest)
+      _evicted.tryEmit(oldest.id)
+    }
   }
 
   fun openPosts(tabs: List<TabState>): Set<String> =
@@ -1071,7 +1118,7 @@ class TabsController(
       keptStay = leaveKeptPosts(all[index], all), tagNames = tagNames, closedAt = clock.now(), handedOver = handedOver,
     )
     rememberClosed(closedTab)
-    all[index].clear()
+    clearTab(all[index])
     if (rest.isEmpty()) {
       val fresh = newTab(listOf(Route.Grid(emptyList())))
       order = listOf(fresh)
@@ -1227,7 +1274,7 @@ class TabsController(
       if (feed !in pinned && feed !in unpinned) return@removeAll false
       if (activate === tab) activate = item
       dropped[tab] = item
-      tab.clear()
+      clearTab(tab)
       true
     }
     dropped.forEach { (tab, item) ->
@@ -1281,7 +1328,7 @@ class TabsController(
       droppedFrom.clear()
       val feeds = _tabs.value.filter(::isFeedItem)
       if (feeds.isEmpty()) return
-      feeds.forEach { it.clear() }
+      feeds.forEach(::clearTab)
       val browse = newTab(listOf(Route.Grid(emptyList())))
       order = listOf(browse) + feeds.mapNotNull { it.feed }.map { newTab(listOf(Route.Grid(listOf(it.tag)))) }
       show(browse)
@@ -1300,7 +1347,7 @@ class TabsController(
     }
     return closeBatch(all, indices, cleared = false) { closing, rest ->
       closing.forEach(::dropped)
-      closing.forEach { it.clear() }
+      closing.forEach(::clearTab)
       closing.forEach { leaveKeptPosts(it, rest) }
     }
   }
@@ -1365,7 +1412,7 @@ class TabsController(
     val indices = all.indices.filter { all[it].id in wanted }
     val notToday = today?.startOfToday()?.let { since -> indices.map(all::get).filter { !it.seenSinceKept(seen, since) }.mapTo(HashSet()) { it.id } }
     val batch = closeBatch(all, indices, cleared = true, keptNotToday = notToday.orEmpty()) { closing, _ ->
-      closing.forEach { it.clear() }
+      closing.forEach(::clearTab)
       sessions.startNew()
       droppedFrom.clear()
     }
@@ -1595,6 +1642,8 @@ class TabsController(
     val SAVE_DELAY = 1.seconds
 
     const val REOPENABLE = 20
+
+    const val RECENT_POST_TABS = 10
 
   }
 }

@@ -1,10 +1,10 @@
 package dev.marzahn.sankaku.data
 
+import dev.marzahn.sankaku.api.PostsApi
 import dev.marzahn.sankaku.api.dto.PostDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 
 enum class Variant { Preview, Sample, File }
@@ -55,110 +55,163 @@ fun PostDto.voteState(): VoteState = VoteState(userVote, voteCount, totalScore)
 
 fun PostDto.urls(): PostUrls = PostUrls(previewUrl, sampleUrl, fileUrl)
 
-class PostStateStore {
+class PostStateStore(private val maxCached: Int = MAX_CACHED) {
+  private val lock = Any()
+  private val entries = LinkedHashMap<String, PostOverride>()
   private val _overrides = MutableStateFlow<Map<String, PostOverride>>(emptyMap())
   val overrides: StateFlow<Map<String, PostOverride>> = _overrides.asStateFlow()
 
-  fun beginToggle(id: String, value: Boolean, favCount: Int): Long {
-    var generation = 0L
-    _overrides.update { all ->
-      val current = all[id] ?: PostOverride()
-      generation = current.generation + 1
-      all + (id to current.copy(isFavourited = value, favCount = favCount, inFlight = true, generation = generation))
-    }
-    return generation
+  private fun publish() {
+    _overrides.value = LinkedHashMap(entries)
   }
 
-  fun setFavourite(id: String, value: Boolean, favCount: Int, inFlight: Boolean, generation: Long): Boolean {
-    var written = false
-    _overrides.update { all ->
-      val current = all[id] ?: return@update all
-      if (current.generation != generation) return@update all
-      written = true
-      all + (id to current.copy(isFavourited = value, favCount = favCount, inFlight = inFlight))
-    }
-    return written
+  fun beginToggle(id: String, value: Boolean, favCount: Int): Long = synchronized(lock) {
+    val current = entries[id] ?: PostOverride()
+    val generation = current.generation + 1
+    entries[id] = current.copy(isFavourited = value, favCount = favCount, inFlight = true, generation = generation)
+    publish()
+    generation
   }
 
-  fun beginVote(id: String, vote: VoteState): Long {
-    var generation = 0L
-    _overrides.update { all ->
-      val current = all[id] ?: PostOverride()
-      generation = current.voteGeneration + 1
-      all + (id to current.copy(vote = vote, voteInFlight = true, voteGeneration = generation))
+  fun setFavourite(id: String, value: Boolean, favCount: Int, inFlight: Boolean, generation: Long): Boolean = synchronized(lock) {
+    val current = entries[id] ?: return false
+    if (current.generation != generation) return false
+    val updated = current.copy(isFavourited = value, favCount = favCount, inFlight = inFlight)
+    if (updated != current) {
+      entries[id] = updated
+      publish()
     }
-    return generation
+    true
+  }
+
+  fun beginVote(id: String, vote: VoteState): Long = synchronized(lock) {
+    val current = entries[id] ?: PostOverride()
+    val generation = current.voteGeneration + 1
+    entries[id] = current.copy(vote = vote, voteInFlight = true, voteGeneration = generation)
+    publish()
+    generation
   }
 
   fun setVote(id: String, vote: VoteState, generation: Long, inFlight: Boolean = false) {
-    _overrides.update { all ->
-      val current = all[id] ?: return@update all
-      if (current.voteGeneration != generation) return@update all
-      all + (id to current.copy(vote = vote, voteInFlight = inFlight))
+    synchronized(lock) {
+      val current = entries[id] ?: return
+      if (current.voteGeneration != generation) return
+      val updated = current.copy(vote = vote, voteInFlight = inFlight)
+      if (updated != current) {
+        entries[id] = updated
+        publish()
+      }
     }
   }
 
   fun setServerVote(post: PostDto) {
-    _overrides.update { all ->
-      val current = all[post.id] ?: PostOverride()
-      if (current.voteInFlight) return@update all
-      all + (post.id to current.copy(vote = post.voteState()))
+    synchronized(lock) {
+      val current = entries[post.id]
+      if (current?.voteInFlight == true) return
+      val updated = (current ?: PostOverride()).copy(vote = post.voteState())
+      if (putCached(post.id, current, updated)) publish()
     }
   }
 
   fun restorePending(changes: List<PendingChange>) {
-    _overrides.update { all ->
-      changes.fold(all) { acc, change ->
-        val current = acc[change.id] ?: PostOverride()
+    synchronized(lock) {
+      var changed = false
+      for (change in changes) {
+        val current = entries[change.id] ?: PostOverride()
         when (change) {
-          is PendingChange.Favourite -> acc + (
-            change.postId to current.copy(
+          is PendingChange.Favourite -> {
+            entries[change.postId] = current.copy(
               isFavourited = change.favourited,
               favCount = change.favCount,
               inFlight = true,
               generation = current.generation + 1,
             )
-          )
-          is PendingChange.Vote -> acc + (
-            change.postId to current.copy(vote = change.vote, voteInFlight = true, voteGeneration = current.voteGeneration + 1)
-          )
-          is PendingChange.Follow -> acc
+            changed = true
+          }
+          is PendingChange.Vote -> {
+            entries[change.postId] = current.copy(
+              vote = change.vote,
+              voteInFlight = true,
+              voteGeneration = current.voteGeneration + 1,
+            )
+            changed = true
+          }
+          is PendingChange.Follow -> Unit
         }
       }
+      if (changed) publish()
     }
   }
 
   fun setUrls(post: PostDto) {
-    _overrides.update { all -> all + (post.id to (all[post.id] ?: PostOverride()).copy(urls = post.urls())) }
+    synchronized(lock) {
+      val current = entries[post.id]
+      val updated = (current ?: PostOverride()).copy(urls = post.urls())
+      if (putCached(post.id, current, updated)) publish()
+    }
+  }
+
+  private fun putCached(id: String, previous: PostOverride?, updated: PostOverride): Boolean {
+    entries.remove(id)
+    entries[id] = updated
+    var evicted = false
+    var excess = entries.values.count { !it.isPinned } - maxCached
+    if (excess > 0) {
+      val iterator = entries.entries.iterator()
+      while (iterator.hasNext() && excess > 0) {
+        val entry = iterator.next()
+        if (entry.key != id && !entry.value.isPinned) {
+          iterator.remove()
+          excess--
+          evicted = true
+        }
+      }
+    }
+    return previous != updated || evicted
   }
 
   fun takeListed(posts: List<PostDto>, whenAsked: Map<String, PostOverride>) {
-    _overrides.update { all ->
-      posts.fold(all) { acc, post ->
-        val current = acc[post.id] ?: return@fold acc
+    synchronized(lock) {
+      var changed = false
+      for (post in posts) {
+        val current = entries[post.id] ?: continue
         val before = whenAsked[post.id] ?: PostOverride()
         val favouriteSettled = current.isFavourited != null && !before.inFlight && !current.inFlight &&
           before.generation == current.generation
         val voteSettled = !before.voteInFlight && !current.voteInFlight && before.voteGeneration == current.voteGeneration &&
           before.vote == current.vote
         val listed = post.urls()
-        acc + (
-          post.id to current.copy(
-            isFavourited = if (favouriteSettled) post.isFavorited else current.isFavourited,
-            favCount = if (favouriteSettled) post.favCount else current.favCount,
-            urls = if (current.urls != null && before.urls == current.urls) {
-              PostUrls(listed.preview ?: current.urls.preview, listed.sample ?: current.urls.sample, listed.file ?: current.urls.file)
-            } else {
-              current.urls
-            },
-            vote = if (voteSettled) current.vote?.copy(voteCount = post.voteCount, totalScore = post.totalScore) else current.vote,
-          )
+        val updated = current.copy(
+          isFavourited = if (favouriteSettled) post.isFavorited else current.isFavourited,
+          favCount = if (favouriteSettled) post.favCount else current.favCount,
+          urls = if (current.urls != null && before.urls == current.urls) {
+            PostUrls(listed.preview ?: current.urls.preview, listed.sample ?: current.urls.sample, listed.file ?: current.urls.file)
+          } else {
+            current.urls
+          },
+          vote = if (voteSettled) current.vote?.copy(voteCount = post.voteCount, totalScore = post.totalScore) else current.vote,
         )
+        if (updated != current) {
+          entries[post.id] = updated
+          changed = true
+        }
       }
+      if (changed) publish()
     }
   }
 
   fun clear() {
-    _overrides.value = emptyMap()
+    synchronized(lock) {
+      if (entries.isEmpty()) return
+      entries.clear()
+      _overrides.value = emptyMap()
+    }
+  }
+
+  companion object {
+    const val MAX_CACHED = 8 * PostsApi.PAGE_SIZE
   }
 }
+
+private val PostOverride.isPinned: Boolean
+  get() = isFavourited != null || inFlight || generation > 0L || voteInFlight || voteGeneration > 0L
