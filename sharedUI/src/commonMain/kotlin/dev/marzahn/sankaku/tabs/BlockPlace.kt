@@ -14,6 +14,7 @@ sealed interface BlockPlace {
     val position: Int,
     val count: Int,
     val kind: QueueKind,
+    val decisions: KeptProgress,
     val closed: Boolean = false,
     override val short: ShortSource? = null,
   ) : BlockPlace {
@@ -29,21 +30,23 @@ sealed interface BlockPlace {
   }
 }
 
-internal fun blockPlace(tabs: List<TabState>, index: Int): BlockPlace? {
+internal fun blockPlace(tabs: List<TabState>, index: Int, dropped: (TabId) -> Int = { 0 }): BlockPlace? {
   val tab = tabs.getOrNull(index) ?: return null
   if (tab.kind.isKept) {
     val head = tab.block ?: return null
     val members = tabs.filter { it.block == head && it.kind.isKept }
     val position = members.indexOf(tab) + 1
+    val droppedCount = dropped(head)
+    val decisions = KeptProgress(members.count { it.later } + droppedCount, members.size + droppedCount)
     val source = tabs.firstOrNull { it.id == head }
     val closed = tab.closedSource
     return when {
       source != null && headsKeptPosts(source.kind) ->
-        BlockPlace.Kept(source.title, position, members.size, tab.kind, short = source.shortTitle)
+        BlockPlace.Kept(source.title, position, members.size, tab.kind, decisions, short = source.shortTitle)
       source == null && closed != null -> {
         val route = searchSource(closed)
         val short = shortTitle(route, tab.tagNames)
-        BlockPlace.Kept(tabTitle(route, names = tab.tagNames), position, members.size, tab.kind, closed = true, short = short)
+        BlockPlace.Kept(tabTitle(route, names = tab.tagNames), position, members.size, tab.kind, decisions, closed = true, short = short)
       }
       else -> null
     }
@@ -74,8 +77,8 @@ internal fun pillText(
   feed: String?,
   card: UpNextCard?,
   next: String? = null,
-  decisions: KeptProgress? = null,
   run: KeptRunKind? = null,
+  tapHint: String = OPEN_QUEUE,
 ): CountPillText {
   if (card == UpNextCard.KeptEnd) {
     val kind = run ?: KeptRunKind.Kept
@@ -84,25 +87,14 @@ internal fun pillText(
   if (card != null) return CountPillText("End", "$count", "Queue, end, after $count ${if (count == 1) "item" else "items"}")
   val where = if (feed != null) "after $position ${if (position == 1) "item" else "items"}" else "item $position of $count"
   return when (place) {
-    is BlockPlace.Kept -> if (decisions != null) {
-      val later = laterText(decisions)
-      CountPillText(
-        place.source,
-        decidedText(decisions),
-        "Queue, ${place.source}${place.closedSuffix}, ${decisions.decided} of ${decisions.total} kept posts gone through" +
-          "${later?.let { ", $it" }.orEmpty()}, ${place.spoken}, $where${blockEndSpoken(place, next)}",
-        later = later,
-        progress = decisions.fraction,
-        short = place.short,
-      )
-    } else {
-      CountPillText(
-        place.source,
-        "${place.position} / ${place.count}",
-        "Queue, ${place.source}${place.closedSuffix}, ${place.spoken}, $where${blockEndSpoken(place, next)}",
-        short = place.short,
-      )
-    }
+    is BlockPlace.Kept -> keptPillText(
+      place.source,
+      place.position,
+      place.count,
+      place.decisions,
+      tapHint = tapHint,
+      block = BlockPillDetails(place.closedSuffix, blockEndSpoken(place, next), place.short),
+    )
     is BlockPlace.Head ->
       CountPillText(place.source, "${place.kept} kept", "Queue, ${place.source}, ${place.follow}, $where", short = place.short)
     null -> if (feed != null) CountPillText(null, feed, "Queue, $feed, $where") else CountPillText(null, "$position / $count", "Queue, $where")

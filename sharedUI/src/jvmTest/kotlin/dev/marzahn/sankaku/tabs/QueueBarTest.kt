@@ -135,7 +135,7 @@ class QueueBarTest {
         assertEquals(8f, (pill.left - chip.right).value, 0.5f, "$case: undo $chip, pill $pill")
         assertEquals(pill.centre.y.value, chip.centre.y.value, 0.5f, "$case: undo $chip off the pill's line $pill")
         assertTrue(chip.left >= 8.dp, "$case: undo $chip within 8 dp of the edge")
-        val figures = onNodeWithText(if (titled) "1 of 2" else "1 / 2").getUnclippedBoundsInRoot()
+        val figures = onNodeWithText(if (titled) "1 of 1" else "1 / 2").getUnclippedBoundsInRoot()
         assertTrue(figures.left >= pill.left && figures.right <= pill.right, "$case: figures $figures, pill $pill")
         val before = queue.tabs.value.size
         onNodeWithContentDescription(UNDO_CLOSE_LABEL).performClick()
@@ -540,8 +540,8 @@ class QueueBarTest {
     showBar(controller = queue, closedUndo = ClosedTabUndo(queue), endsAtNextAction = false)
 
     onNodeWithText("Landscape").assertExists()
-    onNodeWithText("0 of 2").assertExists()
-    onNodeWithContentDescription("Queue, Landscape, 0 of 2 kept posts gone through, kept post 1 of 2, item 3 of 5").assertExists()
+    onNodeWithText("1 of 2").assertExists()
+    onNodeWithContentDescription("Landscape, 1 of 2. Open the queue").assertExists()
     onNodeWithText("Next:", substring = true, useUnmergedTree = true).assertDoesNotExist()
 
     runOnIdle { queue.show("Landscape") }
@@ -555,10 +555,10 @@ class QueueBarTest {
     queue.show("p2")
     showBar(controller = queue, closedUndo = ClosedTabUndo(queue), endsAtNextAction = false)
 
-    onNodeWithText("0 of 2").assertExists()
+    onNodeWithText("2 of 2").assertExists()
     onNodeWithText("Next: Cat", useUnmergedTree = true).assertExists()
     onNodeWithText("Next: Cat").assertDoesNotExist()
-    onNodeWithContentDescription("Queue, Landscape, 0 of 2 kept posts gone through, kept post 2 of 2, item 4 of 5, last, next Cat").assertExists()
+    onNodeWithContentDescription("Landscape, 2 of 2, last, next Cat. Open the queue").assertExists()
     val pill = onNodeWithTag(COUNT_PILL).getUnclippedBoundsInRoot()
     val line = onNodeWithText("Next: Cat", useUnmergedTree = true).getUnclippedBoundsInRoot()
     assertTrue(line.bottom <= pill.top, "$line over $pill")
@@ -863,6 +863,31 @@ class QueueBarTest {
     setContent { SankakuTheme { QueueBar(onOpenQueue = {}, controller = tabs, undo = ClosedTabUndo(tabs), settings = settings, tips = tips, upNext = noUpNext(tabs)) } }
     mainClock.advanceTimeBy(1_000)
     onNodeWithText(Tip.TabList.text).assertDoesNotExist()
+  }
+
+  @Test
+  fun inAKeptRunThePillLowersOnBackAndShowsNoLater() = runComposeUiTest {
+    val queue = TabsController()
+    val source = queue.openSource("landscape")
+    val kept = (1..5).map { queue.keepInto(source, "p$it") }
+    queue.startKeptRun(kept.map { it.id }, kept.first().id)
+    showBar(controller = queue, closedUndo = ClosedTabUndo(queue), endsAtNextAction = false)
+
+    runOnIdle {
+      queue.next()
+      queue.next()
+    }
+    onNodeWithText("Kept").assertExists()
+    onNodeWithText("3 of 5").assertExists()
+    onNodeWithText("later", substring = true, ignoreCase = true).assertDoesNotExist()
+    onNodeWithContentDescription("Kept, 3 of 5. Open the queue").assertExists()
+
+    runOnIdle { queue.previous() }
+    onNodeWithText("Kept").assertExists()
+    onNodeWithText("2 of 5").assertExists()
+    onNodeWithText("later", substring = true, ignoreCase = true).assertDoesNotExist()
+    onNodeWithContentDescription("Kept, 2 of 5. Open the queue").assertExists()
+    assertEquals(2f / 5f, queue.runProgress()?.decisions?.fraction)
   }
 }
 

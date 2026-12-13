@@ -2,15 +2,18 @@ package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.ui.Tip
 import dev.marzahn.sankaku.ui.components.CountPillText
+import dev.marzahn.sankaku.ui.components.ShortSource
 
 enum class KeptRunKind(val pill: String, val spoken: String, val endPane: String) {
   Kept(KEPT_PILL, "Kept posts", KEPT_END_PANE),
   Later(Tip.LaterHint.text, "Later posts", LATER_END_PANE),
 }
 
-data class KeptProgress(val decided: Int, val total: Int, val later: Int) {
+data class KeptProgress(val decided: Int, val total: Int) {
   val fraction: Float get() = if (total <= 0) 0f else (decided.toFloat() / total).coerceIn(0f, 1f)
 }
+
+data class RunProgress(val place: Int, val decisions: KeptProgress)
 
 data class KeptTally(val kind: KeptRunKind, val goneThrough: Int, val dropped: List<String?>, val later: Int)
 
@@ -41,18 +44,34 @@ internal fun keptLeftByGOnly(tabs: List<TabState>, gOnly: Boolean, post: (TabSta
 internal fun laterPosts(tabs: List<TabState>, gOnly: Boolean, post: (TabState) -> TabPost?): List<TabState> =
   keptLeftByGOnly(tabs, gOnly, post).filter { it.later }
 
-internal fun decidedText(progress: KeptProgress): String = "${progress.decided} of ${progress.total}"
+internal const val OPEN_QUEUE = "Open the queue"
 
-internal fun laterText(progress: KeptProgress): String? = progress.later.takeIf { it > 0 }?.let { "$it later" }
+internal class BlockPillDetails(
+  val sourceSuffix: String,
+  val figuresSuffix: String,
+  val short: ShortSource?,
+)
 
-internal fun runPillText(kind: KeptRunKind, progress: KeptProgress): CountPillText {
-  val later = laterText(progress).takeIf { kind == KeptRunKind.Kept }
+internal fun keptPillText(
+  source: String,
+  place: Int,
+  total: Int,
+  decisions: KeptProgress,
+  tapHint: String = OPEN_QUEUE,
+  block: BlockPillDetails? = null,
+): CountPillText {
+  val figures = "$place of $total"
+  val sourceSuffix = block?.sourceSuffix.orEmpty()
+  val figuresSuffix = block?.figuresSuffix.orEmpty()
   return CountPillText(
-    kind.pill,
-    decidedText(progress),
-    "${kind.spoken}, ${progress.decided} of ${progress.total} gone through${later?.let { ", $it" }.orEmpty()}. Open the queue",
-    later = later,
-    progress = progress.fraction,
+    source,
+    figures,
+    "$source$sourceSuffix, $figures$figuresSuffix. $tapHint",
+    progress = decisions.fraction,
+    short = block?.short,
   )
 }
+
+internal fun runPillText(kind: KeptRunKind, progress: RunProgress, tapHint: String = OPEN_QUEUE): CountPillText =
+  keptPillText(kind.pill, progress.place, progress.decisions.total, progress.decisions, tapHint)
 

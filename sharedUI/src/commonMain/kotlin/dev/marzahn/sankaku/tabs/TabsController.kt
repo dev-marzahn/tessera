@@ -452,9 +452,11 @@ class TabsController(
 
   fun keptRunKind(): KeptRunKind? = keptRun?.takeIf { it.over || _active.value in it }?.kind
 
-  fun runProgress(): KeptProgress? {
-    val run = keptRun?.takeIf { !it.over && _active.value in it } ?: return null
-    return KeptProgress(run.decided.size, run.ids.size, runLater(run))
+  fun runProgress(): RunProgress? {
+    val run = keptRun?.takeIf { !it.over } ?: return null
+    val at = run.ids.indexOf(_active.value)
+    if (at < 0) return null
+    return RunProgress(at + 1, KeptProgress(run.decided.size, run.ids.size))
   }
 
   fun keptTally(): KeptTally? {
@@ -467,14 +469,8 @@ class TabsController(
     return _tabs.value.count { it.id in ids && it.later }
   }
 
-  fun blockDecisions(tabs: List<TabState>, index: Int): KeptProgress? {
-    val tab = tabs.getOrNull(index)?.takeIf { it.kind.isKept } ?: return null
-    val block = tab.block ?: return null
-    val members = tabs.filter { it.block == block && it.kind.isKept }
-    val later = members.count { it.later }
-    val dropped = droppedFrom[block]?.size ?: 0
-    return KeptProgress(later + dropped, members.size + dropped, later)
-  }
+  fun blockPlace(tabs: List<TabState>, index: Int): BlockPlace? =
+    blockPlace(tabs, index) { droppedFrom[it]?.size ?: 0 }
 
   private fun movedOnFrom(tab: TabState) {
     tab.markMovedThrough()

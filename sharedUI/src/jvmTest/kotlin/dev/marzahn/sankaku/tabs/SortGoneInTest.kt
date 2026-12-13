@@ -95,8 +95,9 @@ class SortGoneInTest {
     assertFalse(deck.shown)
     assertEquals(Ahead.Sort, upNext.ahead())
     assertEquals("Next: Sort", blockEndLine(place(), upNext.ahead().title))
-    val pill = pillText(place(), 3, 4, null, null, upNext.ahead().title)
-    assertTrue(pill.spoken.endsWith(", last, next Sort"), pill.spoken)
+    val pill = pillText(place(), 3, 4, null, null, upNext.ahead().title, tapHint = BACK_TO_SORT)
+    assertTrue(pill.spoken.contains(", last, next Sort"), pill.spoken)
+    assertFalse(pill.spoken.contains(OPEN_QUEUE), pill.spoken)
 
     upNext.forward()
 
@@ -197,7 +198,8 @@ class SortGoneInTest {
     }
   }
 
-  private fun ComposeUiTest.pill(): SemanticsNodeInteraction = onNodeWithContentDescription("Queue, ", substring = true)
+  private fun ComposeUiTest.pill(): SemanticsNodeInteraction =
+    onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
 
   private fun ComposeUiTest.actions(): List<String> =
     pill().fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
@@ -219,13 +221,14 @@ class SortGoneInTest {
   }
 
   @Test
-  fun onAKeptPostGoneIntoThePillShowsHowManyAreGoneThrough() = runComposeUiTest {
+  fun onAKeptPostGoneIntoThePillShowsItsPlaceAndBacksToSort() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")
     goTo("k1")
     showBar()
 
-    onNodeWithContentDescription("Queue, Artist A, 0 of 2 kept posts gone through, kept post 1 of 2", substring = true).assertExists()
+    onNodeWithContentDescription("Artist A, 1 of 2. Back to Sort").assertExists()
+    onNodeWithContentDescription("Open the queue", substring = true).assertDoesNotExist()
     onNodeWithText(SORT).assertDoesNotExist()
   }
 

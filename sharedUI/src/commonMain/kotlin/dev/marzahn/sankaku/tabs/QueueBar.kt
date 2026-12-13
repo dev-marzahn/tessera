@@ -31,6 +31,7 @@ import dev.marzahn.sankaku.ui.components.doneWithLabel
 import dev.marzahn.sankaku.ui.components.CLOSE_LABEL
 import dev.marzahn.sankaku.ui.components.CloseCorner
 import dev.marzahn.sankaku.ui.components.CountPill
+import dev.marzahn.sankaku.ui.components.CountPillText
 import dev.marzahn.sankaku.ui.components.HideOnScroll
 import dev.marzahn.sankaku.ui.components.LiveAnnouncement
 import dev.marzahn.sankaku.ui.components.PillRow
@@ -83,7 +84,6 @@ fun QueueBar(
   }
   val close: () -> Unit = { undo.close(active) }
   val current = tabs.getOrNull(index)
-  val feed = current?.takeIf { it.kind == QueueKind.Feed }?.title
   val closable = current == null || controller.canClose(current)
   val closeName = current?.let { queueCloseLabel(it, controller.keptPostsOf(it)) } ?: CLOSE_LABEL
   val doneWith = blockOffer?.title?.takeIf {
@@ -102,18 +102,24 @@ fun QueueBar(
     undoWords?.let { CustomAccessibilityAction(it.undo) { undo.undo(); true } },
   )
   val slide = Modifier.offset { IntOffset(0, hideOnScroll?.hiddenBy?.roundToInt() ?: 0) }
-  val place = blockPlace(tabs, index)
+  val place = controller.blockPlace(tabs, index)
   val aheadName = if (cardUp || openOnly) null else ahead.title
   val tapBacksToSort = upNext.sortGoneInto != null && !openOnly
   val pillTap = remember(tapBacksToSort, upNext, onOpenQueue) {
-    if (tapBacksToSort) PillTap(BACK_TO_SORT, upNext::backToSort) else PillTap(SHOW_QUEUE, onOpenQueue)
+    if (tapBacksToSort) PillTap(BACK_TO_SORT, BACK_TO_SORT, upNext::backToSort)
+    else PillTap(SHOW_QUEUE, OPEN_QUEUE, onOpenQueue)
   }
   val findsText = if (openOnly) null else blockFinds?.pillText()
-  val runKind = controller.keptRunKind()
-  val keptText = if (openOnly || cardUp || runKind == null) null else controller.runProgress()?.let { runPillText(runKind, it) }
-  val decisions = if (place is BlockPlace.Kept) controller.blockDecisions(tabs, index) else null
-  val text = findsText ?: keptText ?: pillText(
-    place, countedPosition(tabs, index), countedItems(tabs), feed, upNext.card, aheadName, decisions = decisions, run = runKind,
+  val text = queueBarPillText(
+    controller = controller,
+    tabs = tabs,
+    index = index,
+    place = place,
+    card = upNext.card,
+    aheadName = aheadName,
+    openOnly = openOnly,
+    tapHint = pillTap.hint,
+    findsText = findsText,
   )
   val endLine = blockEndLine(place, aheadName)
   val fullPill = !cardUp && !openOnly
@@ -177,6 +183,26 @@ fun QueueBar(
       }
     },
   )
+}
+
+internal fun queueBarPillText(
+  controller: TabsController,
+  tabs: List<TabState>,
+  index: Int,
+  place: BlockPlace? = controller.blockPlace(tabs, index),
+  card: UpNextCard? = null,
+  aheadName: String? = null,
+  openOnly: Boolean = false,
+  tapHint: String = OPEN_QUEUE,
+  findsText: CountPillText? = null,
+): CountPillText {
+  if (findsText != null) return findsText
+  val runKind = controller.keptRunKind()
+  if (!openOnly && card == null && runKind != null) {
+    controller.runProgress()?.let { return runPillText(runKind, it, tapHint) }
+  }
+  val feed = tabs.getOrNull(index)?.takeIf { it.kind == QueueKind.Feed }?.title
+  return pillText(place, countedPosition(tabs, index), countedItems(tabs), feed, card, aheadName, run = runKind, tapHint = tapHint)
 }
 
 internal fun queueCloseLabel(tab: TabState, keptStay: Int): String = closeLabel(tab, keptStay)
