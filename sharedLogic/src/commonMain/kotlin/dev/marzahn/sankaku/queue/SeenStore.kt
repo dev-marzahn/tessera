@@ -5,16 +5,17 @@ import dev.marzahn.sankaku.auth.AuthState
 import dev.marzahn.sankaku.data.HashedPost
 import dev.marzahn.sankaku.data.PreviewHash
 import dev.marzahn.sankaku.data.TextFile
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -35,87 +36,107 @@ class SeenStore(
   private val scope: CoroutineScope? = null,
   private val limit: Int = LIMIT,
   private val onClear: () -> Unit = {},
+  private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
-  private val state: MutableStateFlow<Snapshot>
+  private val lock = Any()
+  private val byId = LinkedHashMap<String, SeenPost>()
+  private val pictures = LinkedHashMap<String, HashedPost>()
+  private val md5Index: Md5Index
+  private var pruned: Instant? = null
+  private var mutation = 0
 
   private val flushes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-
-  init {
-    val saved = file.read()?.let { text -> runCatching { json.decodeFromString(SeenFile.serializer(), text) }.getOrNull() }
-    val posts = LinkedHashMap<String, SeenPost>()
-    saved?.posts.orEmpty().sortedBy { it.at }.forEach { entry ->
-      posts.remove(entry.id)
-      posts[entry.id] = SeenPost(entry.id, entry.md5, Instant.fromEpochSeconds(entry.at))
-    }
-    val pictures = LinkedHashMap<String, HashedPost>()
-    saved?.pictures.orEmpty().forEach { entry ->
-      val hash = PreviewHash.decode(entry.hash) ?: return@forEach
-      pictures.remove(entry.id)
-      pictures[entry.id] = HashedPost(entry.id, hash, entry.parentId, entry.created?.let(Instant::fromEpochSeconds))
-    }
-    state = MutableStateFlow(Snapshot(posts.bounded(), saved?.pruned?.let(Instant::fromEpochSeconds), pictures.boundedPictures()))
-    if (prune()) write(state.value)
-    startSaving(state.value)
-  }
 
   private val _revision = MutableStateFlow(0)
 
   val revision: StateFlow<Int> get() = _revision
 
-  val size: Int get() = state.value.posts.size
+  init {
+    val saved = file.read()?.let { text -> runCatching { json.decodeFromString(SeenFile.serializer(), text) }.getOrNull() }
+    saved?.posts.orEmpty().sortedBy { it.at }.forEach { entry ->
+      byId.remove(entry.id)
+      byId[entry.id] = SeenPost(entry.id, entry.md5, Instant.fromEpochSeconds(entry.at))
+    }
+    while (byId.size > limit) evictOldestPost()
+    saved?.pictures.orEmpty().forEach { entry ->
+      val hash = PreviewHash.decode(entry.hash) ?: return@forEach
+      pictures.remove(entry.id)
+      pictures[entry.id] = HashedPost(entry.id, hash, entry.parentId, entry.created?.let(Instant::fromEpochSeconds))
+    }
+    trimPictures()
+    pruned = saved?.pruned?.let(Instant::fromEpochSeconds)
+    val prunedNow = prune()
+    md5Index = Md5Index(byId.size)
+    byId.values.forEach(md5Index::add)
+    if (prunedNow) write(snapshotLocked())
+    startSaving()
+  }
 
-  val posts: List<SeenPost> get() = state.value.posts.values.toList()
+  val size: Int get() = synchronized(lock) { byId.size }
+
+  val posts: List<SeenPost> get() = synchronized(lock) { byId.values.toList() }
 
   fun record(postId: String, md5: String?) {
     val now = clock.now()
-    change { current ->
-      val posts = LinkedHashMap(current.posts)
-      val known = posts.remove(postId)
-      posts[postId] = SeenPost(postId, md5 ?: known?.md5, now)
-      Snapshot(posts.bounded(), current.pruned, current.pictures)
+    mutate {
+      val known = byId.remove(postId)
+      if (known != null) md5Index.remove(known)
+      val entry = SeenPost(postId, md5 ?: known?.md5, now)
+      byId[postId] = entry
+      md5Index.add(entry)
+      while (byId.size > limit) md5Index.remove(evictOldestPost())
+      true
     }
   }
 
   fun recordPicture(post: HashedPost) {
-    if (state.value.pictures[post.id] == post) return
-    change { current ->
-      val pictures = LinkedHashMap(current.pictures)
-      pictures.remove(post.id)
-      pictures[post.id] = post
-      Snapshot(current.posts, current.pruned, pictures.boundedPictures())
+    mutate {
+      if (pictures[post.id] == post) {
+        false
+      } else {
+        pictures.remove(post.id)
+        pictures[post.id] = post
+        trimPictures()
+        true
+      }
     }
   }
 
-  fun picture(postId: String): HashedPost? = state.value.pictures[postId]
+  fun picture(postId: String): HashedPost? = synchronized(lock) { pictures[postId] }
 
   fun isSeen(postId: String, md5: String? = null): Boolean = lastSeen(postId, md5) != null
 
-  fun lastSeen(postId: String, md5: String? = null): Instant? {
-    val snapshot = state.value
-    val byId = snapshot.posts[postId]?.at
-    val byMd5 = md5?.let { snapshot.byMd5[it.lowercase()] }
-    return listOfNotNull(byId, byMd5).maxOrNull()
+  fun lastSeen(postId: String, md5: String? = null): Instant? = synchronized(lock) {
+    latestOf(byId[postId]?.at, md5?.let(md5Index::get))
   }
 
   fun seenSince(postId: String, md5: String?, keptAt: Instant): Boolean =
     lastSeen(postId, md5)?.let { it > keptAt } == true
 
-  fun countSeenSince(from: Instant): Int =
-    state.value.posts.values.count { it.at >= from && !it.id.startsWith(BOOK_PREFIX) }
+  fun countSeenSince(from: Instant): Int = synchronized(lock) {
+    byId.values.count { it.at >= from && !it.id.startsWith(BOOK_PREFIX) }
+  }
 
   private fun prune(): Boolean {
     val now = clock.now()
-    val current = state.value
-    if (current.pruned != null && now - current.pruned < PRUNE_EVERY) return false
+    val last = pruned
+    if (last != null && now - last < PRUNE_EVERY) return false
     val cutoff = now - KEPT_FOR
-    state.value = Snapshot(LinkedHashMap(current.posts.filterValues { it.at >= cutoff }), pruned = now, current.pictures)
+    val iterator = byId.entries.iterator()
+    while (iterator.hasNext()) {
+      if (iterator.next().value.at < cutoff) iterator.remove()
+    }
+    pruned = now
     return true
   }
 
   fun clear() {
-    state.update { Snapshot(LinkedHashMap(), it.pruned, LinkedHashMap()) }
-    _revision.update { it + 1 }
-    if (scope == null) write(state.value) else flushes.tryEmit(Unit)
+    mutate(flush = true) {
+      byId.clear()
+      md5Index.clear()
+      pictures.clear()
+      true
+    }
     runCatching(onClear)
   }
 
@@ -132,48 +153,93 @@ class SeenStore(
     }
   }
 
-  private fun change(next: (Snapshot) -> Snapshot) {
-    state.update(next)
+  private inline fun mutate(flush: Boolean = false, block: () -> Boolean) {
+    var changed = false
+    val snapshot = synchronized(lock) {
+      changed = block()
+      if (!changed) {
+        null
+      } else {
+        ++mutation
+        if (scope == null) snapshotLocked() else null
+      }
+    }
+    if (!changed) return
     _revision.update { it + 1 }
-    if (scope == null) write(state.value)
-  }
-
-  @OptIn(FlowPreview::class)
-  private fun startSaving(initial: Snapshot) {
-    val scope = scope ?: return
-    scope.launch(Dispatchers.Default) {
-      merge(state.filter { it !== initial }.debounce(SAVE_DELAY), flushes.map { state.value }).collect(::write)
+    when {
+      snapshot != null -> write(snapshot)
+      flush -> flushes.tryEmit(Unit)
     }
   }
 
-  private fun write(snapshot: Snapshot) {
-    val entries = snapshot.posts.values.map { SeenEntry(it.id, it.md5, it.at.epochSeconds) }
-    val pictures = snapshot.pictures.values.map { PictureEntry(it.id, it.hash.encode(), it.parentId, it.created?.epochSeconds) }
-    val saved = SeenFile(VERSION, snapshot.pruned?.epochSeconds, entries, pictures)
-    runCatching { file.write(json.encodeToString(SeenFile.serializer(), saved)) }
+  @OptIn(FlowPreview::class)
+  private fun startSaving() {
+    val scope = scope ?: return
+    scope.launch(io) {
+      var savedMutation = 0
+      merge(_revision.filter { it > 0 }.debounce(SAVE_DELAY), flushes).collect {
+        val snapshot = synchronized(lock) {
+          if (mutation == savedMutation) null else snapshotLocked()
+        } ?: return@collect
+        if (write(snapshot)) savedMutation = snapshot.mutation
+      }
+    }
   }
 
-  private fun LinkedHashMap<String, HashedPost>.boundedPictures(): LinkedHashMap<String, HashedPost> {
-    val excess = size - PICTURES_LIMIT
-    if (excess > 0) keys.take(excess).forEach(::remove)
-    return this
+  private fun snapshotLocked(): WriteSnapshot =
+    WriteSnapshot(mutation, pruned, ArrayList(byId.values), ArrayList(pictures.values))
+
+  private fun write(snapshot: WriteSnapshot): Boolean {
+    val entries = snapshot.posts.map { SeenEntry(it.id, it.md5, it.at.epochSeconds) }
+    val pictureEntries = snapshot.pictures.map { PictureEntry(it.id, it.hash.encode(), it.parentId, it.created?.epochSeconds) }
+    val saved = SeenFile(VERSION, snapshot.pruned?.epochSeconds, entries, pictureEntries)
+    return runCatching { file.write(json.encodeToString(SeenFile.serializer(), saved)) }.isSuccess
   }
 
-  private fun LinkedHashMap<String, SeenPost>.bounded(): LinkedHashMap<String, SeenPost> {
-    val excess = size - limit
-    if (excess <= 0) return this
-    val keys = keys.take(excess)
-    keys.forEach(::remove)
-    return this
+  private fun trimPictures() {
+    while (pictures.size > PICTURES_LIMIT) {
+      val iterator = pictures.entries.iterator()
+      iterator.next()
+      iterator.remove()
+    }
   }
 
-  private class Snapshot(
-    val posts: LinkedHashMap<String, SeenPost>,
+  private fun evictOldestPost(): SeenPost {
+    val iterator = byId.entries.iterator()
+    val oldest = iterator.next().value
+    iterator.remove()
+    return oldest
+  }
+
+  private fun latestOf(a: Instant?, b: Instant?): Instant? =
+    if (a == null) b else if (b == null) a else maxOf(a, b)
+
+  private class WriteSnapshot(
+    val mutation: Int,
     val pruned: Instant?,
-    val pictures: LinkedHashMap<String, HashedPost> = LinkedHashMap(),
-  ) {
-    val byMd5: Map<String, Instant> by lazy {
-      buildMap { posts.values.forEach { post -> post.md5?.lowercase()?.let { put(it, maxOf(get(it) ?: post.at, post.at)) } } }
+    val posts: List<SeenPost>,
+    val pictures: List<HashedPost>,
+  )
+
+  private class Md5Index(initialPosts: Int) {
+    private val holders = HashMap<String, MutableList<SeenPost>>(initialPosts * 4 / 3 + 1)
+
+    operator fun get(md5: String): Instant? = holders[md5.lowercase()]?.maxOf { it.at }
+
+    fun add(post: SeenPost) {
+      val key = post.md5?.lowercase() ?: return
+      holders.getOrPut(key) { ArrayList(1) }.add(post)
+    }
+
+    fun remove(post: SeenPost) {
+      val key = post.md5?.lowercase() ?: return
+      val group = checkNotNull(holders[key]) { "md5 index out of sync" }
+      check(group.removeAll { it.id == post.id }) { "md5 index out of sync" }
+      if (group.isEmpty()) holders.remove(key)
+    }
+
+    fun clear() {
+      holders.clear()
     }
   }
 
