@@ -42,28 +42,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -197,9 +191,9 @@ fun QueuePage(
   val seenSince: (TabState) -> Boolean = remember(seen, seenRevision) {
     { tab -> seen != null && tab.seenSinceKept(seen) }
   }
-  val postIds = controller.openPosts(tabs) + closedPosts(closed)
+  val postIds by remember(tabs, closed) { derivedStateOf { controller.openPosts(tabs) + closedPosts(closed) } }
   val known by remember(postIds) { posts.of(postIds) }.collectAsStateWithLifecycle(emptyMap())
-  val post: (TabState) -> TabPost? = { tab -> (tab.top as? Route.Post)?.let { known[it.id] } }
+  val post: (TabState) -> TabPost? = remember(known) { { tab -> (tab.top as? Route.Post)?.let { known[it.id] } } }
   val closedListed = remember(closed, gOnly, known) { closedRows(closed, gOnly) { known[it.id] } }
   val focused = remember { mutableSetOf<Long>() }
   val inline = shown.undoOf(Closing.OnQueuePage)
@@ -211,15 +205,17 @@ fun QueuePage(
     mutableStateOf(setOfNotNull(liveTabs.firstOrNull { it.id == active }?.takeIf { it.kind.isKept }?.head))
   }
   val folds = open.takeIf { finding == null && folding }
-  val rows = queueRows(tabs, closed, inline, finding, gOnly, filter, folds, seenSince, post)
-  val newSources = newSources(tabs, gOnly).size
-  val keptPosts = remember(tabs, gOnly, known) { keptListed(tabs, gOnly, post) }
-  val unseenKept = keptPosts.count { waitsUnseen(it, seenSince) }
+  val rows by remember(tabs, closed, inline, finding, gOnly, filter, folds, seenSince, post) {
+    derivedStateOf { queueRows(tabs, closed, inline, finding, gOnly, filter, folds, seenSince, post) }
+  }
+  val newSources by remember(tabs, gOnly) { derivedStateOf { newSources(tabs, gOnly).size } }
+  val keptPosts by remember(tabs, gOnly, post) { derivedStateOf { keptListed(tabs, gOnly, post) } }
+  val unseenKept by remember(keptPosts, seenSince) { derivedStateOf { keptPosts.count { waitsUnseen(it, seenSince) } } }
   val goThroughKept = { at: TabState? ->
     controller.goThroughKept(keptPosts, at, seenSince)
     dismiss()
   }
-  val later = laterPosts(tabs, gOnly, post)
+  val later by remember(tabs, gOnly, post) { derivedStateOf { laterPosts(tabs, gOnly, post) } }
   val goThroughLater = { at: TabState? ->
     controller.startLaterRun(later.map { it.id }, at?.id)
     dismiss()
@@ -231,14 +227,20 @@ fun QueuePage(
     if (today == null || counts == null) 0 else goneThroughToday(tabs, counts, seen, today.startOfToday())
   }
   val currentRows by rememberUpdatedState(rows)
-  val counted = numberedBlocks(tabs)
-  val opensAt = (rows.indexOfFirst { it.isTab(active) } - ROWS_ABOVE_CURRENT).coerceAtLeast(0)
+  val counted by remember(tabs) { derivedStateOf { numberedBlocks(tabs) } }
+  val keptCounts by remember(tabs) { derivedStateOf { keptCountsByBlock(tabs) } }
+  val opensAt = remember { (rows.indexOfFirst { it.isTab(active) } - ROWS_ABOVE_CURRENT).coerceAtLeast(0) }
   val list = rememberLazyListState(initialFirstVisibleItemIndex = opensAt)
   var cueAbove by rememberSaveable { mutableStateOf(opensAt > 0) }
-  val followingTab = tabs.firstOrNull { it.feed == Feed.Following }
+  val followingTab by remember(tabs) { derivedStateOf { tabs.firstOrNull { it.feed == Feed.Following } } }
+  val followingKept by remember(tabs, followingTab, gOnly, post) {
+    derivedStateOf { followingTab?.let { keptInBlock(tabs, it.id, gOnly, post) } ?: 0 }
+  }
   val newsState = remember { mutableStateOf(following?.known() ?: FollowingNews(null)) }
-  if (followingTab != null && following != null) {
-    LaunchedEffect(followingTab.id, gOnly) { newsState.value = following.load(followingTab) }
+  if (following != null) {
+    followingTab?.let { feedTab ->
+      LaunchedEffect(feedTab.id, gOnly) { newsState.value = following.load(feedTab) }
+    }
   }
   val followingNews = newsState.value
   var showCurrent by remember { mutableIntStateOf(0) }
@@ -251,8 +253,6 @@ fun QueuePage(
   LaunchedEffect(list) {
     snapshotFlow { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }.collect { top -> if (top) cueAbove = false }
   }
-  val above by remember(list) { derivedStateOf { list.firstVisibleItemIndex } }
-  val cueCount = if (cueAbove && query == null) above else 0
   LaunchedEffect(list) {
     snapshotFlow { list.isScrollInProgress }.first { it }
     interact()
@@ -270,16 +270,18 @@ fun QueuePage(
     val at = currentRows.indexOfFirst { it is QueueRow.Inline && it.closed.key == key }
     if (at >= 0) list.scrollToItem((at - 1).coerceAtLeast(0))
   }
-  val bulk = listOf(
-    BulkClose("Close everything below", controller.tabsToTheRight()),
-    BulkClose("Close duplicates", controller.duplicateTabs()),
-    BulkClose("Close favourited", controller.favouritedTabs { known[it]?.favourited == true }),
-    BulkClose("Close all but current", controller.otherTabs()),
-  )
+  val bulk = {
+    listOf(
+      BulkClose("Close everything below", controller.tabsToTheRight()),
+      BulkClose("Close duplicates", controller.duplicateTabs()),
+      BulkClose("Close favourited", controller.favouritedTabs { known[it]?.favourited == true }),
+      BulkClose("Close all but current", controller.otherTabs()),
+    )
+  }
   var clearingEverything by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
-  val activeTab = liveTabs.firstOrNull { it.id == active }
-  val clearStatus = clearViewed.status()
+  val activeTab = remember(liveTabs, active) { liveTabs.firstOrNull { it.id == active } }
+  val clearStatus by remember(liveTabs, seen, seenRevision, clearViewed) { derivedStateOf { clearViewed.status() } }
   val clearedShown = shown.undoOf(Closing.Cleared)
   val sort = onSort?.takeIf { newSources > 0 }
   val lineButtons = buildList {
@@ -338,14 +340,14 @@ fun QueuePage(
       if (filter == QueueFilter.Kept && keptPosts.isNotEmpty()) {
         GoThroughKeptButton(keptPosts.size, onClick = { goThroughKept(null) })
       }
-      if (followingTab != null) {
+      followingTab?.let { feedTab ->
         FollowingLine(
           followingNews,
-          kept = keptInBlock(tabs, followingTab.id, gOnly, post),
+          kept = followingKept,
           onCatchUp = {
             controller.endKeptRun()
-            controller.jumpTo(followingTab.id)
-            followingNews.catchUpAt?.let { catchUp?.ask(followingTab.id, it) }
+            controller.jumpTo(feedTab.id)
+            followingNews.catchUpAt?.let { catchUp?.ask(feedTab.id, it) }
             dismiss()
           },
         )
@@ -361,13 +363,15 @@ fun QueuePage(
     }
     val density = LocalDensity.current
     val cue: @Composable () -> Unit = {
-      if (cueCount > 0) {
-        MoreAbove(cueCount, onClick = {
+      MoreAboveCue(
+        list = list,
+        visible = cueAbove && query == null,
+        onScrollToTop = {
           interact()
           cueAbove = false
           scope.launch { list.animateScrollToItem(0) }
-        })
-      }
+        },
+      )
     }
     val listPane: @Composable (Modifier) -> Unit = { modifier ->
       Box(modifier.testTag(QUEUE_PAGE_LIST_TAG).onPlaced { onListTop(with(density) { it.positionInRoot().y.toDp() }) }) {
@@ -379,6 +383,7 @@ fun QueuePage(
           },
           rows = rows,
           total = counted,
+          keptCounts = keptCounts,
           active = active,
           listed = if (query == null) closedListed else ClosedRows(emptyList(), 0),
           finding = finding,
@@ -541,7 +546,7 @@ private fun Header(
   gOnly: Boolean,
   gOnlyEnabled: Boolean,
   onGOnly: (Boolean) -> Unit,
-  bulk: List<BulkClose>,
+  bulk: () -> List<BulkClose>,
   onFind: () -> Unit,
   onBulk: (List<TabId>) -> Unit,
   onClearEverything: () -> Unit,
@@ -592,7 +597,7 @@ private fun Header(
           )
         }
         MenuGroup(1, 3) {
-          bulk.forEach { close ->
+          bulk().forEach { close ->
             MenuAction(
               text = { Text("${close.label} (${close.ids.size})") },
               enabled = close.ids.isNotEmpty(),
@@ -693,6 +698,13 @@ private fun continueButton(title: String, onClick: () -> Unit) = LineButton(
 )
 
 @Composable
+private fun MoreAboveCue(list: LazyListState, visible: Boolean, onScrollToTop: () -> Unit) {
+  if (!visible) return
+  val above by remember(list) { derivedStateOf { list.firstVisibleItemIndex } }
+  if (above > 0) MoreAbove(above, onClick = onScrollToTop)
+}
+
+@Composable
 private fun MoreAbove(count: Int, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   Row(
@@ -752,6 +764,7 @@ private fun QueueItems(
   onOpenKept: ((TabState) -> Unit)?,
   rows: List<QueueRow>,
   total: Int,
+  keptCounts: Map<TabId, Int>,
   active: TabId,
   listed: ClosedRows,
   finding: String?,
@@ -776,10 +789,10 @@ private fun QueueItems(
   val now = remember(rows) { Clock.System.now() }
   val zone = remember { TimeZone.currentSystemDefault() }
   val hours24 = platformUses24HourClock()
-  val keptOf = { at: Instant? -> at?.let { keptWords(it, now, zone, hours24) } }
+  val keptOf = remember(now, zone, hours24) { { at: Instant? -> at?.let { keptWords(it, now, zone, hours24) } } }
   LazyColumn(state = list, contentPadding = PaddingValues(bottom = bottomRoom), modifier = Modifier.fillMaxWidth()) {
     if (finding != null && rows.none { it is QueueRow.Item }) {
-      item(key = NO_MATCH) {
+      item(key = NO_MATCH, contentType = RowType.Message) {
         Text(
           "Nothing in the queue matches “$finding”",
           style = MaterialTheme.typography.bodyLarge,
@@ -788,24 +801,25 @@ private fun QueueItems(
         )
       }
     }
-    rows.forEach { row ->
+    items(rows, key = ::rowKey, contentType = ::rowContentType) { row ->
       when (row) {
-        is QueueRow.Inline -> inlineUndoRow(row.closed, firstShow, onUndo)
-        is QueueRow.ClosedBlock -> item(key = rowKey(row)) {
-          ClosedBlockRow(
-            row = row,
-            kept = keptOf(row.lastKept),
-            blurAdult = blurAdult,
-            onToggleFold = { onToggleFold(row.head) },
-            modifier = Modifier.animateItem(),
-          )
-        }
-        is QueueRow.HiddenByGOnly -> item(key = rowKey(row)) {
-          SectionHeading("Hidden by G only · ${row.count}", Modifier.animateItem())
-        }
-        is QueueRow.Item -> item(key = rowKey(row)) {
+        is QueueRow.Inline -> UndoRow(
+          row.closed,
+          firstShow = firstShow,
+          onUndo = { onUndo(row.closed) },
+          modifier = Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp),
+        )
+        is QueueRow.ClosedBlock -> ClosedBlockRow(
+          row = row,
+          kept = keptOf(row.lastKept),
+          blurAdult = blurAdult,
+          onToggleFold = { onToggleFold(row.head) },
+          modifier = Modifier.animateItem(),
+        )
+        is QueueRow.HiddenByGOnly -> SectionHeading("Hidden by G only · ${row.count}", Modifier.animateItem())
+        is QueueRow.Item -> {
           val tab = row.tab
-          val source = !row.indented && hasPreview(tab.top)
+          val source = row.isSource
           var loads by remember(tab.id) { mutableIntStateOf(0) }
           if (source && previews != null) {
             LaunchedEffect(tab.id, tab.top, gOnly) {
@@ -847,15 +861,15 @@ private fun QueueItems(
             },
             onClose = { onClose(tab.id) },
             closable = controller.canClose(tab),
-            closeLabel = closeLabel(tab, controller.keptPostsOf(tab)),
+            closeLabel = closeLabel(tab, keptCounts[tab.id] ?: 0),
             modifier = Modifier.animateItem(),
           )
         }
       }
     }
     if (listed.rows.isNotEmpty() || listed.hidden > 0) {
-      item(key = CLOSED_HEADER) { SectionHeading("Recently closed", Modifier.animateItem()) }
-      items(listed.rows, key = { "$CLOSED_PREFIX${it.closed.key}" }) { row ->
+      item(key = CLOSED_HEADER, contentType = RowType.SectionHeading) { SectionHeading("Recently closed", Modifier.animateItem()) }
+      items(listed.rows, key = { "$CLOSED_PREFIX${it.closed.key}" }, contentType = { RowType.RecentlyClosed }) { row ->
         RecentlyClosedRow(
           row,
           blurAdult = blurAdult,
@@ -868,7 +882,7 @@ private fun QueueItems(
         )
       }
       if (listed.hidden > 0) {
-        item(key = CLOSED_HIDDEN) { SectionHeading("Hidden by G only · ${listed.hidden}", Modifier.animateItem()) }
+        item(key = CLOSED_HIDDEN, contentType = RowType.SectionHeading) { SectionHeading("Hidden by G only · ${listed.hidden}", Modifier.animateItem()) }
       }
     }
   }
@@ -932,20 +946,8 @@ private fun ClosedBlockRow(
   }
 }
 
-private fun LazyListScope.inlineUndoRow(closedTab: ClosedTab, firstShow: (Long) -> Boolean, onUndo: (ClosedTab) -> Unit) {
-  item(key = rowKey(QueueRow.Inline(closedTab))) {
-    UndoRow(
-      closedTab,
-      firstShow = firstShow,
-      onUndo = { onUndo(closedTab) },
-      modifier = Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp),
-    )
-  }
-}
-
 private class SourceRow(val preview: SourcePreview?, val picture: (QueueThumb) -> PostImage, val dot: Color?)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QueueItemRow(
   row: QueueRow.Item,
@@ -968,27 +970,11 @@ private fun QueueItemRow(
   val tab = row.tab
   val number = row.shownNumber
   val closeTab by rememberUpdatedState(onClose)
-  val swipe = rememberSwipeToDismissBoxState(
-    confirmValueChange = { value -> (value == SwipeToDismissBoxValue.EndToStart).also { if (it) closeTab() } },
-    positionalThreshold = { distance -> distance / 2 },
-  )
   val colors = MaterialTheme.colorScheme
   val primary = colors.primary
   val lineColor = colors.outlineVariant
   var menu by remember { mutableStateOf(false) }
-  SwipeToDismissBox(
-    state = swipe,
-    modifier = modifier,
-    enableDismissFromStartToEnd = false,
-    enableDismissFromEndToStart = closable,
-    backgroundContent = {
-      Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-        Box(Modifier.fillMaxHeight().width(ROW_HEIGHT).background(colors.error), contentAlignment = Alignment.Center) {
-          Icon(close, contentDescription = null, tint = colors.onError)
-        }
-      }
-    },
-  ) {
+  SwipeToCloseRow(closable = closable, onClose = closeTab, modifier = modifier) {
     val fold = row.fold
     Row(
       Modifier
@@ -1059,15 +1045,17 @@ private fun QueueItemRow(
                 Modifier,
                 spokenKind = row.from?.let { queueSubtitle(tab, selected, seen, rating, from = it) },
               )
-              GroupedMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                MenuGroup(0, 1) {
-                  MenuAction(
-                    text = { Text(MARK_UNSEEN) },
-                    onClick = {
-                      menu = false
-                      onMarkUnseen()
-                    },
-                  )
+              if (menu) {
+                GroupedMenu(expanded = true, onDismissRequest = { menu = false }) {
+                  MenuGroup(0, 1) {
+                    MenuAction(
+                      text = { Text(MARK_UNSEEN) },
+                      onClick = {
+                        menu = false
+                        onMarkUnseen()
+                      },
+                    )
+                  }
                 }
               }
             }
@@ -1334,6 +1322,24 @@ private const val HIDDEN_BY_G_ONLY = "hidden-by-g-only"
 private const val BLOCK_PREFIX = "closed-source-"
 
 private const val INLINE_PREFIX = "inline-"
+
+private enum class RowType { Source, Kept, ClosedBlock, Inline, SectionHeading, RecentlyClosed, Message }
+
+private val QueueRow.Item.isSource: Boolean get() = !indented && hasPreview(tab.top)
+
+private fun rowContentType(row: QueueRow): RowType = when (row) {
+  is QueueRow.Item -> if (row.isSource) RowType.Source else RowType.Kept
+  is QueueRow.ClosedBlock -> RowType.ClosedBlock
+  is QueueRow.Inline -> RowType.Inline
+  is QueueRow.HiddenByGOnly -> RowType.SectionHeading
+}
+
+private fun keptCountsByBlock(tabs: List<TabState>): Map<TabId, Int> = buildMap {
+  for (tab in tabs) {
+    val block = tab.block ?: continue
+    if (block != tab.id) put(block, (get(block) ?: 0) + 1)
+  }
+}
 
 private fun rowKey(row: QueueRow): Any = when (row) {
   is QueueRow.Item -> row.tab.id.value

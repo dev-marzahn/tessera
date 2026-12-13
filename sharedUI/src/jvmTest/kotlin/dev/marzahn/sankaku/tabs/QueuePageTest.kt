@@ -600,6 +600,39 @@ class QueuePageTest {
     assertEquals(listOf("B", "Browse", "A"), titles())
     assertEquals("B", tabs.activeTab.title)
   }
+
+  @Test
+  fun derivedListsRecomputeAndShowAtOnceWhenInputsChange() = runComposeUiTest {
+    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p1"), Route.Post("p1", "m1", listOf("a"), label = "Rosehip", rating = "s")))
+    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p2"), Route.Post("p2", "m2", listOf("a"), label = "Yarrow", rating = "s")))
+    show(onSort = {})
+
+    onNodeWithContentDescription("3 items").assertExists()
+    onNodeWithContentDescription(SORT).assertExists()
+    onNodeWithText("Unseen · 2").assertExists()
+    onNodeWithText("Later · 1").assertDoesNotExist()
+
+    now += 1.minutes
+    seen.record("p1", "m1")
+    waitForIdle()
+
+    onNodeWithText("Unseen · 1").assertExists()
+    onNodeWithContentDescription(CLEAR_VIEWED).assertExists()
+
+    tabs.tabs.value.single { it.title == "Yarrow" }.markLater()
+    waitForIdle()
+
+    onNodeWithText("Later · 1").assertExists()
+    onNodeWithContentDescription("Go through later · 1").assertExists()
+    onNodeWithText("Unseen", substring = true).assertDoesNotExist()
+    onNodeWithContentDescription("Clear viewed, 2 kept posts").assertExists()
+
+    tabs.close(tabs.tabs.value.single { it.title == "B" }.id)
+    waitForIdle()
+
+    onNodeWithContentDescription("2 items").assertExists()
+    onNodeWithContentDescription("Sort 1 new").assertExists()
+  }
 }
 
 private val PHONE_WIDTH = 412.dp
