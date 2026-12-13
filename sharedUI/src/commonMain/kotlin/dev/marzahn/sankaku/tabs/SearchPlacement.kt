@@ -47,7 +47,7 @@ internal sealed interface BooksPlacement {
 internal class SearchPlacer(
   private val queue: () -> List<TabState>,
   private val pinnedFeeds: () -> List<Feed>,
-  private val returns: Map<TabId, TabId>,
+  private val wayBacks: WayBackPath,
   private val clock: Clock,
 ) {
   fun placement(from: TabState, route: Route.Grid): SearchPlacement {
@@ -68,7 +68,7 @@ internal class SearchPlacer(
     val anchor = all[blockStart(all, index)].id
     val fromOwnBlock = taken?.holds(from.id) == true
     val wayBack = if (fromOwnBlock) {
-      taken.from?.let { returnFor(all, it) } ?: from
+      taken.from?.let { wayBacks.returnFor(all, it) } ?: from
     } else {
       from
     }
@@ -94,9 +94,6 @@ internal class SearchPlacer(
       else -> BooksPlacement.InFront(inFront(from, route, fromItem = true, typed = typed))
     }
   }
-
-  fun returnFor(all: List<TabState>, head: TabId): TabState? =
-    returns[head]?.let { id -> all.firstOrNull { it.id == id } }?.takeIf { it.head != head }
 
   fun foundOnFor(from: TabState, route: Route?, typed: Boolean = false): FoundOn? {
     if (typed || sourceKeyOf(route) == null) return null
