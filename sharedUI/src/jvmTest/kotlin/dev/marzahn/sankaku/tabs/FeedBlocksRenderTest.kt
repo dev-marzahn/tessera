@@ -100,8 +100,8 @@ class FeedBlocksRenderTest {
         "Second fixture kept from Following", "For you", "Fixture kept from For you"),
       tabs.tabs.value.map { it.title },
     )
-    assertEquals(2, onAllNodesWithContentDescription("Kept from Following", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
-    assertEquals(1, onAllNodesWithContentDescription("Kept from For you", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
+    assertEquals(2, onAllNodesWithContentDescription("kept from Following", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
+    assertEquals(1, onAllNodesWithContentDescription("kept from For you", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
     dir?.let { ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(it, "feed-kept-after.png")) }
   }
 }

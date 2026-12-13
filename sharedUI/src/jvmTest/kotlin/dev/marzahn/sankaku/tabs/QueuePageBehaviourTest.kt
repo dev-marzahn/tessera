@@ -81,8 +81,8 @@ class QueuePageBehaviourTest {
     seen.record("g", "md5g")
     show()
 
-    onNodeWithText("Kept · seen").assertExists()
-    onNodeWithText("Kept · R15").assertExists()
+    onNodeWithText("from A · seen").assertExists()
+    onNodeWithText("from A · R15").assertExists()
     onNodeWithText("Newest · current", useUnmergedTree = true).assertExists()
   }
 

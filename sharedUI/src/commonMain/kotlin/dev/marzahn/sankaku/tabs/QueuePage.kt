@@ -1055,9 +1055,8 @@ private fun QueueItemRow(
               RowText(
                 tab.title,
                 tab.untitled,
-                listOfNotNull(queueSubtitle(tab, selected, seen, rating, from = row.from.takeUnless { row.indented }), kept).joinToString(" · "),
+                queueRowSubtitle(tab, selected, seen, rating, from = row.from, extra = kept),
                 Modifier,
-                spokenKind = row.from?.let { queueSubtitle(tab, selected, seen, rating, from = it) },
               )
               GroupedMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 MenuGroup(0, 1) {
@@ -1235,12 +1234,12 @@ private fun RecentlyClosedRow(row: ClosedRow, blurAdult: Boolean, sharing: Boole
       closedTab.size == 1 -> kindOf(closedTab.top)
       else -> "Closed together"
     }
-    RowText(closedTab.title, closedTab.untitled, kind, Modifier.weight(1f))
+    RowText(closedTab.title, closedTab.untitled, QueueSubtitle.Plain(kind), Modifier.weight(1f))
   }
 }
 
 @Composable
-private fun RowText(title: String, untitled: Boolean, kind: String, modifier: Modifier, spokenKind: String? = null) {
+private fun RowText(title: String, untitled: Boolean, subtitle: QueueSubtitle, modifier: Modifier) {
   Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(
       title,
@@ -1249,13 +1248,13 @@ private fun RowText(title: String, untitled: Boolean, kind: String, modifier: Mo
       maxLines = rowTextLines(),
       overflow = TextOverflow.Ellipsis,
     )
-    Text(
-      kind,
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    QueueSubtitleText(
+      subtitle = subtitle,
       maxLines = rowTextLines(),
-      overflow = TextOverflow.Ellipsis,
-      modifier = if (spokenKind != null) Modifier.semantics { contentDescription = spokenKind } else Modifier,
+      modifier = when (subtitle) {
+        is QueueSubtitle.Kept -> Modifier.semantics { contentDescription = subtitle.spoken }
+        is QueueSubtitle.Plain -> Modifier
+      },
     )
   }
 }

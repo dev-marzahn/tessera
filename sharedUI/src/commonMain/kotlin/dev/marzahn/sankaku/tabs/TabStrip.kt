@@ -224,7 +224,7 @@ fun TabStrip(
                 favourited = (tab.top as? Route.Post)?.let { posts[it.id]?.favourited } == true,
                 controller,
                 pulse = pulse.serial.takeIf { tab.id in pulse.tabs },
-                seen = seen != null && seenRevision >= 0 && tab.kind.isKept && tab.seenSinceKept(seen),
+                seen = seen != null && seenRevision >= 0 && tab.kind.isKept && !tab.later && tab.seenSinceKept(seen),
                 underline = place?.takeIf { it.underlined }?.let { tones[it.block % tones.size] },
                 joinsNext = place?.joinsNext == true,
                 maxWidth = tabMax,

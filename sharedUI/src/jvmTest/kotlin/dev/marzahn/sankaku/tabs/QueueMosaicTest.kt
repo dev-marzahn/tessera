@@ -51,7 +51,7 @@ class QueueMosaicTest {
     val restored = TabsController(store).tabs.value.single { it.top == a }
     assertEquals(listOf("m0", "m1", "m2", "m3"), restored.mosaic!!.thumbs.map { it.md5 })
     assertEquals(listOf(true, false, true, true), restored.mosaic!!.thumbs.map { it.isG })
-    assertEquals("Grid · 60 posts", queueSubtitle(restored, current = false, seen = false, rating = null))
+    assertEquals("Grid · 60 posts", queueRowSubtitle(restored, current = false, seen = false, rating = null).text)
   }
 
   @Test
@@ -64,7 +64,7 @@ class QueueMosaicTest {
 
     val restored = TabsController(store).tabs.value.single { it.top == a }
 
-    assertEquals("Grid · place kept", queueSubtitle(restored, current = false, seen = false, rating = null))
+    assertEquals("Grid · place kept", queueRowSubtitle(restored, current = false, seen = false, rating = null).text)
     assertEquals(listOf("m30", "m31", "m32", "m33"), restored.mosaic!!.thumbs.map { it.md5 })
   }
 
