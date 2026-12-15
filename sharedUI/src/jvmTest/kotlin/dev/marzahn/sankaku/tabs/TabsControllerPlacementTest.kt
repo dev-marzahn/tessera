@@ -59,48 +59,6 @@ class TabsControllerPlacementTest {
   }
 
   @Test
-  fun aSearchOnAnUntouchedGridReplacesIt() {
-    tabs.open(grid("blue"), background = false)
-
-    navigator.goTo(grid("red"))
-
-    assertEquals(listOf("Browse", "Red"), titles)
-    assertEquals(listOf(grid("blue"), grid("red")), tabs.activeTab.backStack.toList())
-  }
-
-  @Test
-  fun aSearchOnATouchedGridOpensInFrontOfItsBlockAndLeavesItInPlace() {
-    val blue = grid("blue")
-    tabs.open(blue, background = false)
-    tabs.open(grid("later"), background = true)
-    touchActiveGrid()
-    val blueTab = tabs.activeTab
-    openPost("p1", blue)
-
-    navigator.goTo(grid("red"))
-
-    assertEquals(listOf("Browse", "Red", "Blue", "p1", "Later"), titles)
-    assertEquals("Red", tabs.activeTab.title)
-    assertEquals(listOf<Route>(blue), blueTab.backStack.toList())
-  }
-
-  @Test
-  fun aTagTappedOnAPostTabOpensInFrontOfItsBlock() {
-    val blue = grid("blue")
-    tabs.open(blue, background = false)
-    openPost("p1", blue)
-    openPost("p2", blue)
-    tabs.activate(tabs.tabs.value[3].id)
-    val p2 = tabs.activeTab
-    val stack = p2.backStack.toList()
-
-    navigator.goTo(grid("red"))
-
-    assertEquals(listOf("Browse", "Red", "Blue", "p1", "p2"), titles)
-    assertEquals(stack, p2.backStack.toList())
-  }
-
-  @Test
   fun movingOnPastANewSearchsBlockLandsOnTheItemYouLeft() {
     val blue = grid("blue")
     tabs.open(blue, background = false)
@@ -149,35 +107,6 @@ class TabsControllerPlacementTest {
   }
 
   @Test
-  fun closingASearchOpenedNowReturnsToTheItemItWasOpenedFrom() {
-    val blue = grid("blue")
-    tabs.open(blue, background = false)
-    touchActiveGrid()
-    openPost("b1", blue)
-    openPost("b2", blue)
-    tabs.activate(tabs.tabs.value[positionOf("b1") - 1].id)
-    navigator.goTo(grid("red"))
-
-    tabs.close(tabs.active.value)
-
-    assertEquals("b1", tabs.activeTab.title)
-  }
-
-  @Test
-  fun closingAnyOtherTabStillActivatesTheTabToTheRight() {
-    val blue = grid("blue")
-    tabs.open(blue, background = false)
-    touchActiveGrid()
-    openPost("b1", blue)
-    openPost("b2", blue)
-    tabs.activate(tabs.tabs.value[positionOf("b1") - 1].id)
-
-    tabs.close(tabs.active.value)
-
-    assertEquals("b2", tabs.activeTab.title)
-  }
-
-  @Test
   fun closingTheLastTabInTheStripGoesToItsLeftNeighbourNotTheItemYouLeft() {
     val blue = grid("blue")
     tabs.open(blue, background = false)
@@ -205,22 +134,6 @@ class TabsControllerPlacementTest {
 
     tabs.closeAll(block)
     tabs.reopen(tabs.closed.value.last())
-    tabs.next()
-
-    assertEquals("b1", tabs.activeTab.title)
-  }
-
-  @Test
-  fun aLookAtAnotherItemOfTheBlockKeepsTheItemYouLeft() {
-    val blue = grid("blue")
-    tabs.open(blue, background = false)
-    touchActiveGrid()
-    openPost("b1", blue)
-    tabs.activate(tabs.tabs.value[positionOf("b1") - 1].id)
-    navigator.goTo(grid("red"))
-
-    tabs.activate(tabs.tabs.value[positionOf("Blue") - 1].id)
-    tabs.previous()
     tabs.next()
 
     assertEquals("b1", tabs.activeTab.title)

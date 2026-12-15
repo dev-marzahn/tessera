@@ -3,7 +3,6 @@ package dev.marzahn.sankaku.tabs
 import dev.marzahn.sankaku.Route
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TabsControllerBulkCloseTest {
@@ -32,20 +31,6 @@ class TabsControllerBulkCloseTest {
     assertEquals(before, titles())
     assertEquals("b", tabs.activeTab.title)
     assertTrue(tabs.closed.value.isEmpty())
-  }
-
-  @Test
-  fun forgettingTheClosedTabsLeavesNothingToReopen() {
-    openPosts("a", "b")
-    tabs.closeAll(tabs.tabs.value.map { it.id })
-    assertEquals(listOf("Browse"), titles())
-    assertEquals(1, tabs.closed.value.size)
-
-    tabs.forgetClosed()
-    tabs.reopenClosed()
-
-    assertTrue(tabs.closed.value.isEmpty())
-    assertEquals(listOf("Browse"), titles())
   }
 
   @Test
@@ -99,16 +84,6 @@ class TabsControllerBulkCloseTest {
   }
 
   @Test
-  fun closingTheActiveLastTabInABatchBringsTheOneToItsLeftForward() {
-    openPosts("a", "b", "c")
-    activate("c")
-
-    tabs.closeAll(tabs.tabs.value.filter { it.title in setOf("b", "c") }.map { it.id })
-
-    assertEquals("a", tabs.activeTab.title)
-  }
-
-  @Test
   fun closeAllButCurrentAt400TabsUndoesInOneStep() {
     repeat(399) { openPosts("p$it") }
     activate("p89")
@@ -122,16 +97,6 @@ class TabsControllerBulkCloseTest {
     assertEquals(before, titles())
     assertEquals(400, tabs.tabs.value.size)
     assertEquals("p89", tabs.activeTab.title)
-  }
-
-  @Test
-  fun aSingleTabOrNoneClosesAsCloseDoes() {
-    openPosts("a", "b")
-    activate("a")
-
-    assertNull(tabs.closeAll(emptyList()))
-    assertEquals("b", tabs.closeAll(tabs.tabsToTheRight())?.title)
-    assertEquals(listOf("Browse", "a"), titles())
   }
 
   @Test

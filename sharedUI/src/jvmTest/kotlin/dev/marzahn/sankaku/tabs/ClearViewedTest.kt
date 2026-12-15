@@ -361,7 +361,7 @@ class ClearViewedTest {
     setContent { EndUndoAtNextAction(pill, tabs) }
 
     runOnIdle { ClearViewed(tabs, seen, ClearedUndo { pill.opened(it, Closing.Cleared) })() }
-    mainClock.advanceTimeBy(60_000)
+    mainClock.advanceTimeBy(UNDO_OUTLIVES_TIMER_MS)
     runOnIdle { assertNotNull(pill.pending.value) }
 
     runOnIdle { tabs.open(grid("c"), background = true) }

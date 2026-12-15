@@ -14,11 +14,14 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.Variant
 import dev.marzahn.sankaku.images.PostImage
+import java.lang.ref.Reference
+import java.lang.ref.ReferenceQueue
 import java.lang.ref.WeakReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class DescribeTabTest {
@@ -51,17 +54,19 @@ class DescribeTabTest {
   @Test
   fun aClosedGridIsNoLongerHeldByItsTab() = runComposeUiTest {
     val screen = Screen(grid)
+    val collected = ReferenceQueue<GridState>()
     lateinit var gridState: WeakReference<GridState>
     describing {
       if (screen.shown) {
-        val state = remember { GridState(screen.contents).also { gridState = WeakReference(it) } }
+        val state = remember { GridState(screen.contents).also { gridState = WeakReference(it, collected) } }
         DescribeTab(grid) { state.contents }
       }
     }
 
     change { screen.shown = false }
 
-    assertNull(collected(gridState), "the tab still holds the closed grid's state")
+    assertTrue(isCollected(collected), "the tab still holds the closed grid's state")
+    Reference.reachabilityFence(gridState)
   }
 
   @Test
@@ -115,13 +120,12 @@ class DescribeTabTest {
     assertEquals(listOf(screen.contents), tab.allContents())
   }
 
-  private fun <T : Any> collected(reference: WeakReference<T>): T? {
+  private fun isCollected(queue: ReferenceQueue<*>): Boolean {
     repeat(GC_ROUNDS) {
-      if (reference.get() == null) return null
       System.gc()
-      Thread.sleep(10)
+      if (queue.remove(10) != null) return true
     }
-    return reference.get()
+    return false
   }
 
   private companion object {

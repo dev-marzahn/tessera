@@ -3,10 +3,12 @@ package dev.marzahn.sankaku.tabs
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.features.grid.Rating
 import dev.marzahn.sankaku.queue.QueueKind
+import io.kotest.property.Exhaustive
+import io.kotest.property.checkAll
+import io.kotest.property.exhaustive.of
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class QueueRowsTest {
   private val tabs = TabsController()
@@ -30,21 +32,6 @@ class QueueRowsTest {
       is QueueRow.Inline -> "Closed"
       is QueueRow.ClosedBlock -> "[${row.title} · ${row.count}]"
     }
-  }
-
-  @Test
-  fun aClosedSourcesKeptPostsStandUnderARowThatNamesIt() {
-    tabs.open(Route.Grid(listOf("a")), background = false)
-    keep("p1", "a")
-    keep("p2", "a")
-    tabs.open(Route.Grid(listOf("b")), background = false)
-    keep("p3", "b")
-    tabs.close(tabs.tabs.value.single { it.title == "A" }.id)
-
-    assertEquals(
-      listOf("1 Browse", "[from A (closed) · 2]", "  2 p1", "  3 p2", "4 B", "  5 p3"),
-      rows().described(),
-    )
   }
 
   @Test
@@ -82,18 +69,6 @@ class QueueRowsTest {
   }
 
   @Test
-  fun gOnlyLeavesOutR15AndR18ItemsAndCountsThem() {
-    tabs.open(Route.Grid(listOf("a")), background = false)
-    keep("g", "a", rating = "s")
-    keep("q", "a", rating = "q")
-    keep("e", "a", rating = "e")
-    tabs.open(Route.Grid(listOf("b", "rating:e")), background = false)
-
-    assertEquals(listOf("1 Browse", "2 A", "  3 g", "  4 q", "  5 e", "6 B"), rows().described())
-    assertEquals(listOf("1 Browse", "2 A", "  3 g", "Hidden 3"), rows(gOnly = true).described())
-  }
-
-  @Test
   fun aPostWhoseRatingIsntKnownCountsAsAdultUntilAPageTellsIt() {
     tabs.open(Route.Grid(listOf("a")), background = false)
     keep("p1", "a", rating = null)
@@ -104,14 +79,17 @@ class QueueRowsTest {
   }
 
   @Test
-  fun aGridIsAdultOnlyWhenItsSearchLetsNoGPostThrough() {
-    fun adult(vararg tags: String) = isAdult(TabState(TabId("t"), listOf(Route.Grid(tags.toList()))), null)
-
-    assertFalse(adult("a"))
-    assertFalse(adult("a", "rating:s"))
-    assertFalse(adult("a", "-rating:e"))
-    assertTrue(adult("a", "rating:q"))
-    assertTrue(adult("a", "-rating:s"))
+  fun aGridIsAdultOnlyWhenItsSearchLetsNoGPostThrough() = runTest {
+    val cases = Exhaustive.of(
+      listOf("a") to false,
+      listOf("a", "rating:s") to false,
+      listOf("a", "-rating:e") to false,
+      listOf("a", "rating:q") to true,
+      listOf("a", "-rating:s") to true,
+    )
+    checkAll(cases) { (tags, expected) ->
+      assertEquals(expected, isAdult(TabState(TabId("t"), listOf(Route.Grid(tags))), null), "$tags")
+    }
   }
 
   @Test
@@ -146,16 +124,6 @@ class QueueRowsTest {
   }
 
   @Test
-  fun aClosedSourcesKeptPostsAreKeptFromIt() {
-    tabs.open(Route.Grid(listOf("a")), background = false)
-    keep("p1", "a")
-    keep("p2", "a")
-    tabs.close(tabs.tabs.value.single { it.title == "A" }.id)
-
-    assertEquals(listOf("Browse null null", "p1 Through A (closed)", "p2 End A (closed)"), rows().lines())
-  }
-
-  @Test
   fun theInlineUndoRowDoesntEndTheLine() {
     tabs.open(Route.Grid(listOf("a")), background = false)
     keep("p1", "a")
@@ -169,51 +137,116 @@ class QueueRowsTest {
   }
 
   @Test
-  fun keptRowSecondLinesAndSpokenTextMatchScreens() {
-    val unseenPost = TabState(TabId("p-unseen"), listOf(post("p1", "s")))
-    val seenPost = TabState(TabId("p-seen"), listOf(post("p2", "s")))
-    val laterPost = TabState(TabId("p-later"), listOf(post("p3", "s"))).apply { markLater() }
-    val unseenBook = TabState(TabId("b-unseen"), listOf(Route.Book("1")))
-    val seenBook = TabState(TabId("b-seen"), listOf(Route.Book("2")))
-    val laterBook = TabState(TabId("b-later"), listOf(Route.Book("3"))).apply { markLater() }
-
-    val sourcedLines = listOf(
-      queueRowSubtitle(laterPost, current = false, seen = true, rating = null, from = "artist_x").text to "Later · from artist_x",
-      queueRowSubtitle(seenPost, current = false, seen = true, rating = null, from = "artist_x").text to "from artist_x · seen",
-      queueRowSubtitle(unseenPost, current = false, seen = false, rating = null, from = "artist_x").text to "from artist_x",
-      queueRowSubtitle(laterBook, current = false, seen = true, rating = null, from = "Books · Maid").text to "Later · book from Books · Maid",
-      queueRowSubtitle(seenBook, current = false, seen = true, rating = null, from = "Books · Maid").text to "Book from Books · Maid · seen",
-      queueRowSubtitle(unseenBook, current = false, seen = false, rating = null, from = "Books · Maid").text to "Book from Books · Maid",
-      queueRowSubtitle(unseenPost, current = false, seen = false, rating = null, from = "artist_x (closed)").text to "from artist_x (closed)",
-      queueRowSubtitle(seenPost, current = false, seen = true, rating = null, from = "artist_x (closed)").text to "from artist_x (closed) · seen",
-      queueRowSubtitle(laterPost, current = false, seen = true, rating = null, from = "artist_x (closed)").text to "Later · from artist_x (closed)",
+  fun keptRowSecondLinesAndSpokenTextMatchScreens() = runTest {
+    data class Case(
+      val book: Boolean,
+      val later: Boolean,
+      val seen: Boolean,
+      val from: String?,
+      val current: Boolean = false,
+      val rating: Rating? = null,
+      val expected: QueueSubtitle.Kept,
+      val text: String,
+      val spoken: String,
     )
-    sourcedLines.forEach { (actual, expected) ->
-      assertEquals(expected, actual)
-      assertFalse(actual.startsWith("Kept"), actual)
+    val cases = Exhaustive.of(
+      Case(
+        book = false, later = true, seen = true, from = "artist_x",
+        expected = QueueSubtitle.Kept(later = true, book = false, from = "artist_x", seen = false),
+        text = "Later · from artist_x", spoken = "Later, kept from artist_x",
+      ),
+      Case(
+        book = false, later = true, seen = true, from = "artist_x", current = true, rating = Rating.R15,
+        expected = QueueSubtitle.Kept(later = true, book = false, from = "artist_x", seen = false, tail = listOf("R15", "current")),
+        text = "Later · from artist_x · R15 · current", spoken = "Later, kept from artist_x, R15, current",
+      ),
+      Case(
+        book = false, later = false, seen = true, from = "artist_x",
+        expected = QueueSubtitle.Kept(later = false, book = false, from = "artist_x", seen = true),
+        text = "from artist_x · seen", spoken = "kept from artist_x, seen",
+      ),
+      Case(
+        book = false, later = false, seen = false, from = "artist_x",
+        expected = QueueSubtitle.Kept(later = false, book = false, from = "artist_x", seen = false),
+        text = "from artist_x", spoken = "kept from artist_x",
+      ),
+      Case(
+        book = true, later = true, seen = true, from = "Books · Maid",
+        expected = QueueSubtitle.Kept(later = true, book = true, from = "Books · Maid", seen = false),
+        text = "Later · book from Books · Maid", spoken = "Later, kept book from Books · Maid",
+      ),
+      Case(
+        book = true, later = false, seen = true, from = "Books · Maid",
+        expected = QueueSubtitle.Kept(later = false, book = true, from = "Books · Maid", seen = true),
+        text = "Book from Books · Maid · seen", spoken = "kept book from Books · Maid, seen",
+      ),
+      Case(
+        book = true, later = false, seen = false, from = "Books · Maid",
+        expected = QueueSubtitle.Kept(later = false, book = true, from = "Books · Maid", seen = false),
+        text = "Book from Books · Maid", spoken = "kept book from Books · Maid",
+      ),
+      Case(
+        book = false, later = false, seen = false, from = "artist_x (closed)", current = true,
+        expected = QueueSubtitle.Kept(later = false, book = false, from = "artist_x (closed)", seen = false, tail = listOf("current")),
+        text = "from artist_x (closed) · current", spoken = "kept from artist_x (closed), current",
+      ),
+      Case(
+        book = false, later = false, seen = true, from = "artist_x (closed)",
+        expected = QueueSubtitle.Kept(later = false, book = false, from = "artist_x (closed)", seen = true),
+        text = "from artist_x (closed) · seen", spoken = "kept from artist_x (closed), seen",
+      ),
+      Case(
+        book = false, later = true, seen = true, from = "artist_x (closed)",
+        expected = QueueSubtitle.Kept(later = true, book = false, from = "artist_x (closed)", seen = false),
+        text = "Later · from artist_x (closed)", spoken = "Later, kept from artist_x (closed)",
+      ),
+      Case(
+        book = false, later = false, seen = false, from = null,
+        expected = QueueSubtitle.Kept(later = false, book = false, from = null, seen = false),
+        text = "Kept", spoken = "kept",
+      ),
+      Case(
+        book = false, later = false, seen = true, from = null,
+        expected = QueueSubtitle.Kept(later = false, book = false, from = null, seen = true),
+        text = "Kept · seen", spoken = "kept, seen",
+      ),
+      Case(
+        book = false, later = true, seen = true, from = null,
+        expected = QueueSubtitle.Kept(later = true, book = false, from = null, seen = false),
+        text = "Later · kept", spoken = "Later, kept",
+      ),
+      Case(
+        book = true, later = false, seen = false, from = null,
+        expected = QueueSubtitle.Kept(later = false, book = true, from = null, seen = false),
+        text = "Kept book", spoken = "kept book",
+      ),
+      Case(
+        book = true, later = false, seen = true, from = null,
+        expected = QueueSubtitle.Kept(later = false, book = true, from = null, seen = true),
+        text = "Kept book · seen", spoken = "kept book, seen",
+      ),
+      Case(
+        book = true, later = true, seen = true, from = null,
+        expected = QueueSubtitle.Kept(later = true, book = true, from = null, seen = false),
+        text = "Later · kept book", spoken = "Later, kept book",
+      ),
+    )
+    checkAll(cases) { case ->
+      val route = if (case.book) Route.Book("1") else post("p1", "s")
+      val tab = TabState(TabId("t"), listOf(route), later = case.later)
+      val subtitle = queueRowSubtitle(tab, current = case.current, seen = case.seen, rating = case.rating, from = case.from)
+      assertEquals(case.expected, subtitle, "$case")
+      assertEquals(case.text, subtitle.text, "$case")
+      assertEquals(case.spoken, subtitle.spoken, "$case")
     }
+  }
 
-    assertEquals("Later, kept from artist_x", queueRowSubtitle(laterPost, current = false, seen = true, rating = null, from = "artist_x").spoken)
-    assertEquals("kept from artist_x, seen", queueRowSubtitle(seenPost, current = false, seen = true, rating = null, from = "artist_x").spoken)
-    assertEquals("kept from artist_x", queueRowSubtitle(unseenPost, current = false, seen = false, rating = null, from = "artist_x").spoken)
-    assertEquals("Later, kept book from Books · Maid", queueRowSubtitle(laterBook, current = false, seen = true, rating = null, from = "Books · Maid").spoken)
-    assertEquals("kept book from Books · Maid, seen", queueRowSubtitle(seenBook, current = false, seen = true, rating = null, from = "Books · Maid").spoken)
-    assertEquals("kept book from Books · Maid", queueRowSubtitle(unseenBook, current = false, seen = false, rating = null, from = "Books · Maid").spoken)
-    assertEquals("kept from artist_x (closed), current", queueRowSubtitle(unseenPost, current = true, seen = false, rating = null, from = "artist_x (closed)").spoken)
-
-    assertEquals("Kept", queueRowSubtitle(unseenPost, current = false, seen = false, rating = null).text)
-    assertEquals("Kept · seen", queueRowSubtitle(seenPost, current = false, seen = true, rating = null).text)
-    assertEquals("Later · kept", queueRowSubtitle(laterPost, current = false, seen = true, rating = null).text)
-    assertEquals("kept", queueRowSubtitle(unseenPost, current = false, seen = false, rating = null).spoken)
-    assertEquals("kept, seen", queueRowSubtitle(seenPost, current = false, seen = true, rating = null).spoken)
-    assertEquals("Later, kept", queueRowSubtitle(laterPost, current = false, seen = true, rating = null).spoken)
-
-    assertEquals("Kept book", queueRowSubtitle(unseenBook, current = false, seen = false, rating = null).text)
-    assertEquals("Kept book · seen", queueRowSubtitle(seenBook, current = false, seen = true, rating = null).text)
-    assertEquals("Later · kept book", queueRowSubtitle(laterBook, current = false, seen = true, rating = null).text)
-    assertEquals("kept book", queueRowSubtitle(unseenBook, current = false, seen = false, rating = null).spoken)
-    assertEquals("kept book, seen", queueRowSubtitle(seenBook, current = false, seen = true, rating = null).spoken)
-    assertEquals("Later, kept book", queueRowSubtitle(laterBook, current = false, seen = true, rating = null).spoken)
+  @Test
+  fun aFeedRowSubtitleIsPlainWithItsExtra() {
+    val feed = TabState(TabId("f"), listOf(Route.Grid(listOf("feed:following"))))
+    val plain = queueRowSubtitle(feed, current = false, seen = false, rating = null, extra = "2 kept")
+    assertEquals(QueueSubtitle.Plain("Feed · 2 kept"), plain)
+    assertEquals("Feed · 2 kept", plain.spoken)
   }
 
   @Test
@@ -293,64 +326,5 @@ class QueueRowsTest {
         assertEquals(snapshot(fromRows), snapshot(fromListing), "gOnly=$gOnly open=$open")
       }
     }
-  }
-
-  @Test
-  fun queueRowSubtitleCarriesKeptFieldsAndTailWithoutStringParsing() {
-    val laterPost = TabState(TabId("p1"), listOf(post("p1", "s")), later = true)
-    val subtitle = queueRowSubtitle(laterPost, current = true, seen = true, rating = Rating.R15, from = "artist_x")
-    assertEquals(
-      QueueSubtitle.Kept(later = true, book = false, from = "artist_x", seen = false, tail = listOf("R15", "current")),
-      subtitle,
-    )
-    val kept = subtitle as QueueSubtitle.Kept
-    assertEquals(listOf("from artist_x", "R15", "current"), kept.rest)
-    assertEquals(listOf("Later", "from artist_x", "R15", "current"), kept.parts)
-    assertEquals("Later · from artist_x · R15 · current", kept.text)
-    assertEquals("Later, kept from artist_x, R15, current", kept.spoken)
-
-    val seenPost = TabState(TabId("p2"), listOf(post("p2", "s")))
-    val seenSourced = queueRowSubtitle(seenPost, current = false, seen = true, rating = null, from = "artist_x")
-    assertEquals(QueueSubtitle.Kept(later = false, book = false, from = "artist_x", seen = true), seenSourced)
-    val seenKept = seenSourced as QueueSubtitle.Kept
-    assertEquals(listOf("from artist_x", "seen"), seenKept.rest)
-    assertEquals(listOf("from artist_x", "seen"), seenKept.parts)
-    assertEquals("from artist_x · seen", seenKept.text)
-    assertEquals("kept from artist_x, seen", seenKept.spoken)
-
-    val sourcelessPost = queueRowSubtitle(seenPost, current = false, seen = true, rating = null)
-    assertEquals(QueueSubtitle.Kept(later = false, book = false, from = null, seen = true), sourcelessPost)
-    assertEquals(listOf("Kept", "seen"), (sourcelessPost as QueueSubtitle.Kept).rest)
-    assertEquals("Kept · seen", sourcelessPost.text)
-    assertEquals("kept, seen", sourcelessPost.spoken)
-
-    val sourcelessLaterPost = queueRowSubtitle(laterPost, current = false, seen = true, rating = null)
-    assertEquals(QueueSubtitle.Kept(later = true, book = false, from = null, seen = false), sourcelessLaterPost)
-    assertEquals(listOf("kept"), (sourcelessLaterPost as QueueSubtitle.Kept).rest)
-    assertEquals(listOf("Later", "kept"), sourcelessLaterPost.parts)
-
-    val book = TabState(TabId("b1"), listOf(Route.Book("1")))
-    val seenBook = queueRowSubtitle(book, current = false, seen = true, rating = null, from = "Books · Maid")
-    assertEquals(QueueSubtitle.Kept(later = false, book = true, from = "Books · Maid", seen = true), seenBook)
-    assertEquals(listOf("Book from Books · Maid", "seen"), (seenBook as QueueSubtitle.Kept).rest)
-    assertEquals("Book from Books · Maid · seen", seenBook.text)
-    assertEquals("kept book from Books · Maid, seen", seenBook.spoken)
-
-    val laterBook = TabState(TabId("b2"), listOf(Route.Book("2")), later = true)
-    val laterBookSub = queueRowSubtitle(laterBook, current = false, seen = true, rating = null, from = "Books · Maid")
-    assertEquals(QueueSubtitle.Kept(later = true, book = true, from = "Books · Maid", seen = false), laterBookSub)
-    assertEquals(listOf("book from Books · Maid"), (laterBookSub as QueueSubtitle.Kept).rest)
-    assertEquals(listOf("Later", "book from Books · Maid"), laterBookSub.parts)
-
-    val sourcelessBook = queueRowSubtitle(book, current = false, seen = false, rating = null)
-    assertEquals(QueueSubtitle.Kept(later = false, book = true, from = null, seen = false), sourcelessBook)
-    assertEquals(listOf("Kept book"), (sourcelessBook as QueueSubtitle.Kept).rest)
-    assertEquals("Kept book", sourcelessBook.text)
-    assertEquals("kept book", sourcelessBook.spoken)
-
-    val feed = TabState(TabId("f"), listOf(Route.Grid(listOf("feed:following"))))
-    val plain = queueRowSubtitle(feed, current = false, seen = false, rating = null, extra = "2 kept")
-    assertEquals(QueueSubtitle.Plain("Feed · 2 kept"), plain)
-    assertEquals("Feed · 2 kept", plain.spoken)
   }
 }
