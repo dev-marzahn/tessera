@@ -185,6 +185,10 @@ val mutationTargets = providers.environmentVariable("MUTATION_TARGETS")
   .map { raw -> raw.split(',').map(String::trim).filter(String::isNotEmpty) }
   .orElse(emptyList())
 
+val mutationFullMatrix = providers.environmentVariable("MUTATION_FULL_MATRIX")
+  .map { it.equals("true", ignoreCase = true) }
+  .orElse(false)
+
 val mutationThreads = (Runtime.getRuntime().availableProcessors() / 2 / mutationModules.size).coerceIn(1, 2)
 
 val pitestDefaultsWithoutNullReturns = setOf(
@@ -222,6 +226,7 @@ fun configurePitestTask(target: Project, task: PitestTask, testTask: TaskProvide
   }
   task.targetClasses.set(targets)
   task.outputFormats.set(setOf("XML"))
+  task.fullMutationMatrix.set(mutationFullMatrix)
   task.timestampedReports.set(false)
   task.failWhenNoMutations.set(false)
   task.threads.set(mutationThreads)
@@ -237,6 +242,7 @@ fun configurePitestTask(target: Project, task: PitestTask, testTask: TaskProvide
       "kotlin.ResultKt",
       "kotlinx.coroutines",
       "kotlin.coroutines",
+      "androidx.compose.runtime",
       "java.util.logging",
       "org.slf4j",
       "org.apache.log4j",

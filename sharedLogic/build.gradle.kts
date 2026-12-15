@@ -81,6 +81,7 @@ kotlin {
       implementation(libs.kotlinx.coroutines.test)
       implementation(libs.turbine)
       implementation(libs.androidx.paging.testing)
+      implementation(libs.kotest.property)
     }
     getByName("androidDeviceTest").dependencies {
       implementation(libs.kotlin.test)

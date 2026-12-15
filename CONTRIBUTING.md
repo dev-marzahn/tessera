@@ -95,7 +95,8 @@ Locally, run the narrowest tasks that cover your change: the touched tests
 (`./gradlew :sharedUI:jvmTest --tests '*QueuePageBehaviourTest'`) or the touched module's compile
 (`./gradlew :sharedLogic:compileKotlinJvm`).
 Mutation testing runs on demand with `MUTATION_TARGETS='dev.marzahn.sankaku.data.OutboxSender*' ./gradlew mutation`
-(comma-separated class globs).
+(comma-separated class globs). Set `MUTATION_FULL_MATRIX=true` to record every test that kills each mutant in
+`mutations.xml` rather than stopping at the first.
 
 UI tests assert state, semantics and layout bounds. How a change looks and animates is checked in the running app,
 with screenshots or a recording in the PR. Pixel-capturing tests are slow on CI and break with any design change.
