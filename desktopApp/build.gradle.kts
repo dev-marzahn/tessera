@@ -30,16 +30,6 @@ sourceSets.test {
   runtimeClasspath += demoLauncher.output + demoLauncher.runtimeClasspath
 }
 
-class AppDataDir(@get:Internal val dir: File) : CommandLineArgumentProvider {
-  override fun asArguments() = listOf("-Dsankaku.debug.dataDir=$dir")
-}
-
-tasks.test {
-  val dataDir = layout.buildDirectory.dir("test-app-data").get().asFile
-  jvmArgumentProviders += AppDataDir(dataDir)
-  doFirst { dataDir.deleteRecursively() }
-}
-
 val runDemo by tasks.registering(JavaExec::class) {
   group = "compose desktop"
   description = "Runs the app in demo mode: bundled demo posts, no Sankaku connection, nothing stored."
