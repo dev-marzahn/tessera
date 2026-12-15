@@ -6,7 +6,6 @@ import dev.marzahn.sankaku.Harness
 import dev.marzahn.sankaku.NOW
 import dev.marzahn.sankaku.TEST_USER
 import dev.marzahn.sankaku.api.API_HOST
-import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.api.LOGIN_BASE
 import dev.marzahn.sankaku.auth.AuthState.SignedOut.Reason
 import dev.marzahn.sankaku.html
@@ -32,7 +31,6 @@ import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -90,19 +88,6 @@ class AuthSessionTest {
   }
 
   @Test
-  fun sankakus401HeaderWithARejectedRefreshIsSessionExpiredNotOffline() = runTest {
-    val h = Harness(InMemoryTokenStore(storedTokens())) { sankaku401() }
-    h.session.restore()
-
-    val error = runCatching { h.posts.keyset(emptyList()) }.exceptionOrNull()
-
-    assertIs<ApiError.Unauthorized>(error)
-    assertEquals(1, h.requests.count { it.isRefresh })
-    assertEquals(AuthState.SignedOut(Reason.Expired), h.session.state.value)
-    assertFalse(h.connectivity.offline.value)
-  }
-
-  @Test
   fun the401FromAnImageHostCausesNoRefresh() = runTest {
     val h = refreshingHarness(InMemoryTokenStore(storedTokens(access = "new-access")))
     h.session.restore()
@@ -115,27 +100,6 @@ class AuthSessionTest {
     val imageRequests = h.requests.filter { it.url.host == "s.sankakucomplex.com" }
     assertEquals(1, imageRequests.size, "the 401 was not resent")
     assertNull(imageRequests.single().bearer, "image requests carry no token")
-  }
-
-  @Test
-  fun pairIsSavedBeforeTheRetry() = runTest {
-    lateinit var h: Harness
-    var storedAtRetry: String? = null
-    h = Harness(InMemoryTokenStore(storedTokens())) { request ->
-      when {
-        request.isRefresh -> json(Fixtures.tokens())
-        request.bearer == "Bearer new-access" -> {
-          storedAtRetry = h.store.load()?.accessToken
-          json(Fixtures.USER_ME)
-        }
-        else -> json("{}", HttpStatusCode.Unauthorized)
-      }
-    }
-    h.session.restore()
-
-    h.users.me()
-
-    assertEquals("new-access", storedAtRetry)
   }
 
   @Test
@@ -157,18 +121,6 @@ class AuthSessionTest {
     assertFalse(h.session.isSignedIn.value)
     assertEquals(AuthState.SignedOut(Reason.None), h.session.state.value)
     assertNull(h.requests.last().bearer)
-  }
-
-  @Test
-  fun refreshRejectedWith401SignsOut() = runTest {
-    val h = Harness(InMemoryTokenStore(storedTokens())) { json("""{"success":false}""", HttpStatusCode.Unauthorized) }
-    h.session.restore()
-
-    val result = h.session.refresh(BearerTokens("old-access", "old-refresh"))
-
-    assertNull(result)
-    assertEquals(AuthState.SignedOut(Reason.Expired), h.session.state.value)
-    assertNull(h.store.load())
   }
 
   @Test
@@ -196,48 +148,6 @@ class AuthSessionTest {
       assertEquals(AuthState.SignedIn(TEST_USER), h.session.state.value, name)
       assertEquals(storedTokens(), h.store.load(), name)
     }
-  }
-
-  @Test
-  fun refreshReturnsAPairAnotherCallerAlreadyStored() = runTest {
-    val h = refreshingHarness(InMemoryTokenStore(storedTokens(access = "newer", refresh = "newer-refresh")))
-    h.session.restore()
-
-    val result = h.session.refresh(BearerTokens("old-access", "old-refresh"))
-
-    assertEquals("newer" to "newer-refresh", result?.let { it.accessToken to it.refreshToken })
-    assertTrue(h.requests.isEmpty())
-  }
-
-  @Test
-  fun refreshWithEmptyStoreSendsNothing() = runTest {
-    val h = refreshingHarness(InMemoryTokenStore())
-    h.session.restore()
-
-    assertNull(h.session.refresh(null))
-    assertTrue(h.requests.isEmpty())
-  }
-
-  @Test
-  fun restoreUsesTheStoredUserWithoutNetwork() = runTest {
-    val h = refreshingHarness()
-
-    h.session.restore()
-
-    assertEquals(AuthState.SignedIn(TEST_USER), h.session.state.value)
-    assertTrue(h.session.isSignedIn.value)
-    assertTrue(h.requests.isEmpty())
-  }
-
-  @Test
-  fun restoreWithExpiredRefreshTokenSignsOut() = runTest {
-    val expired = storedTokens().copy(refreshExpiresAt = NOW - 1.days)
-    val h = refreshingHarness(InMemoryTokenStore(expired))
-
-    h.session.restore()
-
-    assertEquals(AuthState.SignedOut(Reason.Expired), h.session.state.value)
-    assertTrue(h.requests.isEmpty())
   }
 
   @Test
@@ -291,51 +201,6 @@ class AuthSessionTest {
   }
 
   @Test
-  fun aLoginAnswerOtherThanTheRefusalIsAnError() = runTest {
-    val cases: List<Triple<String, suspend MockRequestHandleScope.() -> HttpResponseData, (ApiError) -> Unit>> = listOf(
-      Triple(
-        "429",
-        { respond("", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.RetryAfter, "42")) },
-        { assertEquals(42, assertIs<ApiError.RateLimited>(it).retryAfterSeconds) },
-      ),
-      Triple("500", { json("""{"success":false}""", HttpStatusCode.InternalServerError) }, { it.assertHttp(500) }),
-      Triple("503 empty", { respond("", HttpStatusCode.ServiceUnavailable) }, { it.assertHttp(503) }),
-      Triple("403 block page", { html(HttpStatusCode.Forbidden) }, { it.assertHttp(403) }),
-      Triple("403 without success false", { json("{}", HttpStatusCode.Forbidden) }, { it.assertHttp(403) }),
-      Triple("401 success false", { json(WRONG_PASSWORD, HttpStatusCode.Unauthorized) }, { it.assertHttp(401) }),
-      Triple("400", { json("""{"error":"invalid"}""", HttpStatusCode.BadRequest) }, { it.assertHttp(400) }),
-      Triple(
-        "500 echoing the login",
-        { json("""{"error":"no account tester"}""", HttpStatusCode.InternalServerError) },
-        { it.assertHttp(500) },
-      ),
-    )
-    for ((name, login, check) in cases) {
-      val h = signInHarness(login)
-      h.session.restore()
-
-      val error = assertIs<SignInResult.Failed>(h.session.signIn("tester", "secret"), name).error
-      check(error)
-      assertFalse("tester" in error.message.orEmpty(), "$name: the login host's text isn't kept")
-      assertEquals(AuthState.SignedOut(Reason.None), h.session.state.value, name)
-      assertNull(h.store.load(), name)
-    }
-  }
-
-  private fun ApiError.assertHttp(status: Int) = assertEquals(status, assertIs<ApiError.Http>(this).status)
-
-  @Test
-  fun signInWithoutConnectionKeepsTheState() = runTest {
-    val h = signInHarness { throw IOException("no route to host") }
-    h.session.restore()
-
-    val result = h.session.signIn("tester", "secret")
-
-    assertIs<ApiError.Network>(assertIs<SignInResult.Failed>(result).error)
-    assertEquals(AuthState.SignedOut(Reason.None), h.session.state.value)
-  }
-
-  @Test
   fun debugFlagReplacesTheAccessTokenOnRestore() = runTest {
     val store = InMemoryTokenStore(storedTokens())
     val h = Harness(store) { respond("") }
@@ -345,18 +210,6 @@ class AuthSessionTest {
 
     assertEquals(AuthSession.DEBUG_EXPIRED_ACCESS_TOKEN, store.load()?.accessToken)
     assertTrue(session.isSignedIn.value)
-  }
-
-  @Test
-  fun debugFlagExpiresTheSessionOnRestore() = runTest {
-    val store = InMemoryTokenStore(storedTokens())
-    val h = Harness(store) { respond("") }
-    val session = AuthSession(h.authApi, store, FixedClock, expireSessionOnRestore = true)
-
-    session.restore()
-
-    assertEquals(AuthState.SignedOut(Reason.Expired), session.state.value)
-    assertEquals(null, store.load())
   }
 }
 

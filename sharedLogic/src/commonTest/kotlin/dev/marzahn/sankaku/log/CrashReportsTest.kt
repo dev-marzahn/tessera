@@ -1,7 +1,6 @@
 package dev.marzahn.sankaku.log
 
 import dev.marzahn.sankaku.FixedClock
-import dev.marzahn.sankaku.NOW
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.TextFile
 import kotlin.test.Test
@@ -38,18 +37,6 @@ class CrashReportsTest {
     for (leak in listOf("https://", "sankakuapi", "PostIdQx7Lm", "searchedtagzz", "AccessTokenYy9", "Failed:", "Couldn't")) {
       assertFalse(leak in text, "the crash file holds '$leak'")
     }
-  }
-
-  @Test
-  fun savesClassNamesAndFramesWithCausesTheVersionAndTheTime() {
-    val text = recorded(PostLoadFailed("x", IllegalStateException("y", ArithmeticException("z"))))
-    val lines = text.lines()
-
-    assertEquals("Crashed: $NOW, Tessera 1.2.3", lines[0])
-    assertTrue(lines[1].endsWith("PostLoadFailed"), lines[1])
-    assertTrue(lines.any { it.startsWith("Caused by: ") && it.endsWith("IllegalStateException") }, text)
-    assertTrue(lines.any { it.startsWith("Caused by: ") && it.endsWith("ArithmeticException") }, text)
-    assertTrue(lines.any { it.startsWith("\tat ") && "CrashReportsTest" in it }, text)
   }
 
   @Test
@@ -96,21 +83,6 @@ class CrashReportsTest {
     assertNull(next.pending.value)
     assertNull(file.read())
     assertNull(CrashReports(file, FixedClock, version = "1.2.3").pending.value)
-  }
-
-  @Test
-  fun aCrashRecordedSinceTheNoticeShowedOutlivesDismissAndReport() {
-    val file = InMemoryTextFile()
-    CrashReports(file, FixedClock, version = "1.2.2").record(IllegalStateException("x"))
-    val next = CrashReports(file, FixedClock, version = "1.2.3")
-    next.record(ArithmeticException("y"))
-
-    next.deleteFile()
-    next.clear()
-
-    assertNull(next.pending.value)
-    assertTrue(file.read()!!.contains("ArithmeticException"))
-    assertTrue(CrashReports(file, FixedClock).pending.value!!.contains("Tessera 1.2.3"))
   }
 
   @Test

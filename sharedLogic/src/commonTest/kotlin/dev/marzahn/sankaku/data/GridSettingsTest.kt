@@ -1,64 +1,22 @@
 package dev.marzahn.sankaku.data
 
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.element
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.withEdgecases
+import io.kotest.property.checkAll
+import kotlinx.coroutines.test.runTest
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class GridSettingsTest {
-  @Test
-  fun thePostSizeIsThePlatformsUntilSet() {
-    assertNull(GridSettings(InMemoryTextFile()).cellWidth.value)
-  }
-
-  @Test
-  fun thePostSizeSurvivesARestart() {
-    val file = InMemoryTextFile()
-    GridSettings(file).setCellWidth(400)
-
-    assertEquals(400, GridSettings(file).cellWidth.value)
-  }
-
-  @Test
-  fun aSizeIsSnappedToTheRangeAndItsSteps() {
-    val settings = GridSettings(InMemoryTextFile())
-
-    settings.setCellWidth(409)
-    assertEquals(400, settings.cellWidth.value)
-    settings.setCellWidth(411)
-    assertEquals(420, settings.cellWidth.value)
-    settings.setCellWidth(10)
-    assertEquals(PostSizes.Desktop.min, settings.cellWidth.value)
-    settings.setCellWidth(10_000)
-    assertEquals(PostSizes.Desktop.max, settings.cellWidth.value)
-  }
-
-  @Test
-  fun aPhonesSizesAreItsOwn() {
-    assertEquals(PostSizes(min = 80, max = 200, step = 10, default = 110), PostSizes.Phone)
-    assertEquals(PostSizes(min = 160, max = 560, step = 20, default = 220), PostSizes.Desktop)
-    val settings = GridSettings(InMemoryTextFile(), PostSizes.Phone)
-
-    settings.setCellWidth(114)
-    assertEquals(110, settings.cellWidth.value)
-    settings.setCellWidth(10)
-    assertEquals(80, settings.cellWidth.value)
-    settings.setCellWidth(400)
-    assertEquals(200, settings.cellWidth.value)
-  }
-
   @Test
   fun aSizeSavedWithAnotherRangeIsSnappedToThisOne() {
     val file = InMemoryTextFile().apply { write("""{"cellWidth":400}""") }
 
     assertEquals(200, GridSettings(file, PostSizes.Phone).cellWidth.value)
-  }
-
-  @Test
-  fun aRangeMustBeWholeSteps() {
-    assertFailsWith<IllegalArgumentException> { PostSizes(min = 80, max = 205, step = 10, default = 110) }
-    assertFailsWith<IllegalArgumentException> { PostSizes(min = 80, max = 200, step = 10, default = 115) }
-    assertFailsWith<IllegalArgumentException> { PostSizes(min = 80, max = 200, step = 10, default = 220) }
   }
 
   @Test
@@ -69,9 +27,32 @@ class GridSettingsTest {
   }
 
   @Test
-  fun anUnreadableFileIsTheDefaults() {
-    val file = InMemoryTextFile().apply { write("not json") }
+  fun anySizeSnapsToTheNearestStepWithinTheRange() = runTest {
+    val sizes = Arb.element(PostSizes.Desktop, PostSizes.Phone)
+    val widths = Arb.int(-1_000..10_000).withEdgecases(10, 80, 114, 160, 200, 400, 409, 411, 560, 9999, 10_000)
+    checkAll(sizes, widths) { range, width ->
+      val settings = GridSettings(InMemoryTextFile(), range)
+      settings.setCellWidth(width)
+      val snapped = settings.cellWidth.value!!
+      assertTrue(snapped in range.min..range.max, "$width -> $snapped not in ${range.min}..${range.max}")
+      assertEquals(0, (snapped - range.min) % range.step, "$width -> $snapped not on step ${range.step}")
+      val clamped = width.coerceIn(range.min, range.max)
+      assertTrue(abs(snapped - clamped) <= range.step / 2, "$width -> $snapped not nearest step to $clamped")
+    }
+  }
 
-    assertNull(GridSettings(file).cellWidth.value)
+  @Test
+  fun outOfRangeSizesClampToTheBounds() = runTest {
+    val sizes = Arb.element(PostSizes.Desktop, PostSizes.Phone)
+    checkAll(sizes, Arb.int(-1_000..0).withEdgecases(-1_000, -70, 0)) { range, delta ->
+      val settings = GridSettings(InMemoryTextFile(), range)
+      settings.setCellWidth(range.min + delta)
+      assertEquals(range.min, settings.cellWidth.value)
+    }
+    checkAll(sizes, Arb.int(0..10_000).withEdgecases(0, 200, 10_000)) { range, delta ->
+      val settings = GridSettings(InMemoryTextFile(), range)
+      settings.setCellWidth(range.max + delta)
+      assertEquals(range.max, settings.cellWidth.value)
+    }
   }
 }

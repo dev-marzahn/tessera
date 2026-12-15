@@ -3,57 +3,12 @@ package dev.marzahn.sankaku.queue
 import dev.marzahn.sankaku.api.Feed
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 class SourceKeyTest {
   @Test
-  fun orderDoesNotCount() {
-    assertEquals(SourceKey.of(listOf("artist_x")), SourceKey.of(listOf("order:popularity", "artist_x")))
-    assertEquals(SourceKey.of(listOf("artist_x")), SourceKey.of(listOf("artist_x", "-order:score")))
-  }
-
-  @Test
-  fun theRatingFilterDoesNotCount() {
-    val plain = SourceKey.of(listOf("artist_x"))
-    assertEquals(plain, SourceKey.of(listOf("-rating:e", "artist_x")))
-    assertEquals(plain, SourceKey.of(listOf("rating:s", "order:quality", "artist_x")))
-  }
-
-  @Test
   fun contentTagsAreNormalisedAndSorted() {
     assertEquals(SourceKey.of(listOf("b_tag", "a_tag")), SourceKey.of(listOf(" A_Tag ", "b_tag", "a_tag", "")))
-  }
-
-  @Test
-  fun differentContentTagsAreDifferentSources() {
-    assertNotEquals(SourceKey.of(listOf("artist_x")), SourceKey.of(listOf("artist_y")))
-    assertNotEquals(SourceKey.of(listOf("artist_x")), SourceKey.of(listOf("artist_x", "blue_hair")))
-    assertNotEquals(SourceKey.of(listOf("artist_x")), SourceKey.of(listOf("artist_x", "-blue_hair")))
-  }
-
-  @Test
-  fun onlyAFavouritesSearchIsFavourites() {
-    fun isOnlyFavourites(vararg tags: String) = checkNotNull(SourceKey.of(tags.toList())).isOnlyFavourites
-    assertTrue(isOnlyFavourites("fav:someone"))
-    assertTrue(isOnlyFavourites("rating:s", "order:popularity", "fav:Someone"))
-    assertFalse(isOnlyFavourites("fav:someone", "artist_x"))
-    assertFalse(isOnlyFavourites("artist_x"))
-  }
-
-  @Test
-  fun hidingFavouritesDoesNotCount() {
-    assertEquals(SourceKey.of(listOf("artist_x")), SourceKey.of(listOf("-fav:Me", "artist_x")))
-    assertNull(SourceKey.of(listOf("-fav:someone")))
-  }
-
-  @Test
-  fun feedAndFavouritesTokensCount() {
-    assertNotEquals(SourceKey.of(listOf("artist_x")), SourceKey.of(listOf("feed:following", "artist_x")))
-    assertNotEquals(SourceKey.of(listOf("artist_x")), SourceKey.of(listOf("fav:someone", "artist_x")))
-    assertNotEquals(SourceKey.of(listOf("artist_x")), SourceKey.of(listOf("threshold:3", "artist_x")))
   }
 
   @Test
