@@ -95,7 +95,8 @@ Locally, run the narrowest tasks that cover your change: the touched tests
 (`./gradlew :sharedUI:jvmTest --tests '*QueuePageBehaviourTest'`) or the touched module's compile
 (`./gradlew :sharedLogic:compileKotlinJvm`).
 Mutation testing runs on demand with `MUTATION_TARGETS='dev.marzahn.sankaku.data.OutboxSender*' ./gradlew mutation`
-(comma-separated class globs).
+(comma-separated class globs). PIT runs the tests whose names match those globs unless `MUTATION_TESTS` names test
+class globs instead, and `MUTATION_MODULES=':sharedLogic'` limits it to those Gradle projects, all comma-separated.
 
 UI tests assert state, semantics and layout bounds. How a change looks and animates is checked in the running app,
 with screenshots or a recording in the PR. Pixel-capturing tests are slow on CI and break with any design change.
