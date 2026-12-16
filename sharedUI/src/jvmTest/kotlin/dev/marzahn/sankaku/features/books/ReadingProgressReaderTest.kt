@@ -58,6 +58,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class ReadingProgressReaderTest {
@@ -105,7 +107,7 @@ class ReadingProgressReaderTest {
       CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) { BookReaderPage() }
     }
     runOnIdle { reader().open(BookReaderTest.BOOK, "Fixture") }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Page $page of 4").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Page $page of 4").fetchSemanticsNodes().isNotEmpty() }
     waitForIdle()
   }
 
@@ -116,7 +118,7 @@ class ReadingProgressReaderTest {
   }
 
   private fun ComposeUiTest.sent(count: Int): List<Pair<String, Int>> {
-    waitUntil(timeoutMillis = 5_000) { puts.size >= count }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { puts.size >= count }
     Thread.sleep(200)
     waitForIdle()
     return puts.toList()
@@ -160,7 +162,7 @@ class ReadingProgressReaderTest {
         }
       }
     }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Page 1 of 4").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Page 1 of 4").fetchSemanticsNodes().isNotEmpty() }
     waitForIdle()
     onRoot().performClick()
     press(Key.Spacebar, times = 6)

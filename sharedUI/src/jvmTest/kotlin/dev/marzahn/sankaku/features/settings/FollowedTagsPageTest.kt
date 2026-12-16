@@ -39,6 +39,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class FollowedTagsPageTest {
@@ -84,7 +86,7 @@ class FollowedTagsPageTest {
         FollowedTagsPage(onDismiss = {}, onOpenTag = {}, touch = true, list = FollowedTagList(tags), follows = follows, toggle = {}, tagPages = TagPages())
       }
     }
-    waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("followed-tag-rock")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodes(hasTestTag("followed-tag-rock")).fetchSemanticsNodes().isNotEmpty() }
 
     onNode(hasText("Unfollow") and hasAnyAncestor(hasTestTag("followed-tag-rock"))).assertIsDisplayed()
     onNode(hasText("Follow") and hasAnyAncestor(hasTestTag("followed-tag-landscape"))).assertIsDisplayed()
@@ -111,16 +113,16 @@ class FollowedTagsPageTest {
         )
       }
     }
-    waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Unfollow")).fetchSemanticsNodes().size == 2 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodes(hasText("Unfollow")).fetchSemanticsNodes().size == 2 }
     onNodeWithText("landscape", substring = true).assertIsDisplayed()
 
     val artistRow = hasAnyAncestor(hasTestTag("followed-tag-artist_x"))
     onNode(hasText("Unfollow") and artistRow).performClick()
-    waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Follow") and artistRow).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodes(hasText("Follow") and artistRow).fetchSemanticsNodes().isNotEmpty() }
     onNode(hasText("Follow") and artistRow).performClick()
-    waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Unfollow") and artistRow).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodes(hasText("Unfollow") and artistRow).fetchSemanticsNodes().isNotEmpty() }
 
-    waitUntil(timeoutMillis = 5_000) { calls.size == 2 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { calls.size == 2 }
     assertEquals(listOf("DELETE", "POST"), calls.toList())
   }
 }

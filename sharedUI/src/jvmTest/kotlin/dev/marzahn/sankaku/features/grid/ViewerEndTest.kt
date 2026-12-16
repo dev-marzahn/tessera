@@ -16,6 +16,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class ViewerEndTest {
@@ -63,10 +65,10 @@ class ViewerEndTest {
     openTheLastLoadedPost(fixture)
     with(fixture) {
       press(Key.D)
-      waitUntil(timeoutMillis = 5_000) { has(LoadingMorePosts) }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { has(LoadingMorePosts) }
 
       releaseSecondPage()
-      waitUntil(timeoutMillis = 5_000) { has("Fixture 7") }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { has("Fixture 7") }
       assertEquals(7, viewerPost())
       assertFalse(has(LoadingMorePosts))
     }
@@ -78,11 +80,11 @@ class ViewerEndTest {
     openTheLastLoadedPost(fixture)
     with(fixture) {
       press(Key.D)
-      waitUntil(timeoutMillis = 5_000) { onEndPage("Retry") }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onEndPage("Retry") }
 
       secondPage = SecondPage.Serve
       onNode(hasText("Retry") and hasAnyAncestor(hasTestTag(ViewerEndTag))).performClick()
-      waitUntil(timeoutMillis = 5_000) { has("Fixture 7") }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { has("Fixture 7") }
       assertEquals(7, viewerPost())
       assertFalse(onEndPage("Retry"))
     }
@@ -94,7 +96,7 @@ class ViewerEndTest {
     openTheLastLoadedPost(fixture)
     with(fixture) {
       press(Key.D)
-      waitUntil(timeoutMillis = 5_000) { onEndPage("Edit search") }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onEndPage("Edit search") }
       assertFalse(onEndPage("HTTP"))
     }
   }

@@ -64,6 +64,8 @@ import kotlin.random.Random
 import org.koin.core.context.GlobalContext
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 internal class GridScreenFixture(
@@ -205,7 +207,7 @@ internal class GridScreenFixture(
         }
       }
     }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Fixture 1", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Fixture 1", substring = true).fetchSemanticsNodes().isNotEmpty() }
     waitForIdle()
   }
 

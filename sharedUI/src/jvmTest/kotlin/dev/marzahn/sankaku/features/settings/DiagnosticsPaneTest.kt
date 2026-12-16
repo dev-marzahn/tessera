@@ -38,6 +38,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 class DiagnosticsPaneTest {
@@ -94,7 +95,7 @@ class DiagnosticsPaneTest {
     assertEquals(0, onAllNodesWithText("abc123", substring = true).fetchSemanticsNodes().size)
 
     onNodeWithText("Copy log").performClick()
-    waitUntil(timeoutMillis = 5_000) { shown.isNotEmpty() }
+    awaitUntil { shown.isNotEmpty() }
     assertEquals(listOf("Log copied"), shown)
     val copied = (clipboard.entry!!.nativeClipEntry as Transferable).getTransferData(DataFlavor.stringFlavor)
     assertEquals(diagnostics.copyText(), copied)
@@ -137,7 +138,7 @@ class DiagnosticsPaneTest {
     }
     onNodeWithText(ExportQueueHelp).assertExists()
     onNodeWithText("Export queue").performClick()
-    waitUntil(timeoutMillis = 5_000) { exports == 1 }
+    awaitUntil { exports == 1 }
   }
 
   @Test

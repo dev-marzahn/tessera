@@ -43,6 +43,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class SheetStripsTest {
@@ -97,15 +99,15 @@ class SheetStripsTest {
   }
 
   private fun ComposeUiTest.awaitStrips() {
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Recommended").fetchSemanticsNodes().isNotEmpty() }
-    waitUntil(timeoutMillis = 5_000) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Recommended").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       onAllNodesWithContentDescription("Recommended post", substring = true).fetchSemanticsNodes().isNotEmpty()
     }
     waitForIdle()
   }
 
   private fun ComposeUiTest.awaitLabel(label: String) =
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
 
   @Test
   fun aPostWithAParentAndChildrenShowsThemAsThumbnailsInOneRequestEach() = runDesktopComposeUiTest {

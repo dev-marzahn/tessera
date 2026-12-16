@@ -29,6 +29,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class FirstLaunchGateTest {
@@ -74,10 +76,10 @@ class FirstLaunchGateTest {
     assertEquals(0, requests.get())
 
     onNodeWithTag(FirstLaunchContinueTag).performClick()
-    waitUntil(timeoutMillis = 10_000) { requests.get() > 0 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { requests.get() > 0 }
     onNodeWithTag(FirstLaunchTag).assertDoesNotExist()
     assertTrue(KoinPlatform.getKoin().get<FirstLaunch>().accepted.value)
-    waitUntil(timeoutMillis = 10_000) { "api.github.com" in hosts }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { "api.github.com" in hosts }
   }
 
   @Test
@@ -98,7 +100,7 @@ class FirstLaunchGateTest {
     assertTrue(hosts.none { "sankaku" in it }, hosts.toString())
 
     onNodeWithTag(CrashDismissTag).performClick()
-    waitUntil(timeoutMillis = 10_000) { hosts.any { "sankaku" in it } }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { hosts.any { "sankaku" in it } }
     onNodeWithTag(CrashNoticeTag).assertDoesNotExist()
     assertNull(crashFile.read())
   }
@@ -123,7 +125,7 @@ class FirstLaunchGateTest {
     FirstLaunch(firstLaunchFile).accept()
     start()
     setContent { App(onQuit = {}) }
-    waitUntil(timeoutMillis = 10_000) { requests.get() > 0 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { requests.get() > 0 }
     onNodeWithTag(FirstLaunchTag).assertDoesNotExist()
   }
 

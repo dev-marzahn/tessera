@@ -47,6 +47,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class TipAnchorTest {
@@ -60,7 +61,7 @@ class TipAnchorTest {
   }
 
   private fun ComposeUiTest.awaitTip(text: String) =
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
   @Test
   fun aTapOnTheTipEndsItAndReachesWhatsUnderIt() = runDesktopComposeUiTest(width = 400, height = 800) {
@@ -188,7 +189,7 @@ class TipAnchorTest {
     tips.covered = false
     awaitTip(Tip.KeepLoop.text)
     tips.covered = true
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(Tip.KeepLoop.text).fetchSemanticsNodes().isEmpty() }
+    awaitUntil { onAllNodesWithText(Tip.KeepLoop.text).fetchSemanticsNodes().isEmpty() }
   }
 
   @Test

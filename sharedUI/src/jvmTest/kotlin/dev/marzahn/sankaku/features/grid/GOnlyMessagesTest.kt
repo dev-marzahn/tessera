@@ -16,6 +16,7 @@ import dev.marzahn.sankaku.api.dto.TagSuggestion
 import dev.marzahn.sankaku.data.RecentSearches
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class GOnlyMessagesTest {
@@ -220,7 +221,7 @@ class GOnlyMessagesTest {
     showPanel(signedIn = true, safeOnly = true, suggestions = listOf(TagSuggestion("underwater_scenery", rating = "e")))
 
     "underwater".forEach { field.performTextInput(it.toString()) }
-    waitUntil { onAllNodes(hasText("Some tags are hidden while G only is on.")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil { onAllNodes(hasText("Some tags are hidden while G only is on.")).fetchSemanticsNodes().isNotEmpty() }
     onNodeWithText("No tags match", substring = true).assertDoesNotExist()
   }
 

@@ -55,6 +55,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class QueueGridLandingRenderTest {
@@ -171,7 +173,7 @@ class QueueGridLandingRenderTest {
         val loader = koin.get<ImageLoader>()
         val decoded = (1..2).map { MemoryCache.Key(PostImage.cacheKey("fixture-md5-$it", Variant.Preview)) }
         try {
-          waitUntil(timeoutMillis = 3_000) {
+          awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
             repository.cachedFirstPage(searchedTags(target.tags, signedIn = false, safeOnly = false)) != null &&
               loader.memoryCache!!.keys.containsAll(decoded)
           }

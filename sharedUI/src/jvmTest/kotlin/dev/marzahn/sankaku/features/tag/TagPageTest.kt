@@ -78,6 +78,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.koin.core.context.GlobalContext
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class TagPageTest {
@@ -124,7 +126,7 @@ class TagPageTest {
   private fun ComposeUiTest.showPage(signedIn: Boolean = false) {
     startFixtureKoin(signedIn)
     setContent { TagPage(SEED, onClose = { closed++ }, navigator = navigator, onOpenTag = { linked += it.searchName }) }
-    waitUntil(timeoutMillis = 5_000) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithText("Retry", substring = true).fetchSemanticsNodes().isNotEmpty()
     }
     waitForIdle()
@@ -197,7 +199,7 @@ class TagPageTest {
 
     failing = false
     onNodeWithText("Retry").performClick()
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
     onNodeWithText("42 books").assertExists()
   }
 
@@ -229,7 +231,7 @@ class TagPageTest {
     onNodeWithText("Retry").assertExists()
     unreachable = false
     GlobalContext.get().get<ConnectivityState>().requestRetry()
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
   }
 
   @Test
@@ -238,7 +240,7 @@ class TagPageTest {
     startFixtureKoin(signedIn = false)
     var shown by mutableStateOf(true)
     setContent { TagPage(SEED, onClose = { closed++ }, shown = shown, navigator = navigator) }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
     shown = false
     waitForIdle()
     unreachable = false
@@ -246,7 +248,7 @@ class TagPageTest {
     waitForIdle()
     assertEquals(0, pageRequests, "no load while hidden")
     shown = true
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
     assertEquals(1, pageRequests)
   }
 
@@ -283,7 +285,7 @@ class TagPageTest {
     }
     waitForIdle()
     pages.open(SEED)
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
     waitForIdle()
     return pages
   }
@@ -362,7 +364,7 @@ class TagPageTest {
   fun itsMessagesShowOverIt() = runDesktopComposeUiTest {
     showOverShell()
     shellScope.launch { snackbar.showSnackbar("Blacklisted fixture_artist", actionLabel = "Undo") }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Blacklisted fixture_artist").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Blacklisted fixture_artist").fetchSemanticsNodes().isNotEmpty() }
     onNodeWithText("Blacklisted fixture_artist").assertIsDisplayed()
     onNodeWithText("Undo").assertIsDisplayed()
   }
@@ -398,7 +400,7 @@ class TagPageTest {
     startFixtureKoin(signedIn = false)
     var shown by mutableStateOf(true)
     setContent { TagPage(SEED, onClose = { closed++ }, shown = shown, navigator = navigator) }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
     shown = false
     waitForIdle()
     assertTrue(onAllNodesWithText(POSTS).fetchSemanticsNodes().isEmpty(), "hidden: not in the tree")
@@ -435,7 +437,7 @@ class TagPageTest {
   fun aWikiLinkOpensThatTagsPageInPlaceAndBackComesBackToThisOne() = runDesktopComposeUiTest {
     val pages = showOverShell()
     wiki("Draws fixtures.").let { node -> node.performMouseInput { click(at(node, "another")) } }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("7 posts").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("7 posts").fetchSemanticsNodes().isNotEmpty() }
     assertEquals("other_tag", pages.shown.value?.tag?.searchName)
     onNodeWithText("Other Tag").assertExists()
     assertTrue(onAllNodesWithText("Fixture Artist").fetchSemanticsNodes().isEmpty(), "this page shows alone")
@@ -471,7 +473,7 @@ class TagPageTest {
   fun onTouchALongPressOnAWikiLinkOpensASearchForItForLaterNotItsPage() = runDesktopComposeUiTest {
     startFixtureKoin(signedIn = false)
     setContent { TagPage(SEED, onClose = { closed++ }, navigator = navigator, onOpenTag = { linked += it.searchName }, touch = true) }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
     wiki("Draws fixtures.").let { node -> node.performTouchInput { longClick(at(node, "another")) } }
     waitForIdle()
     assertEquals(listOf<Route>(Route.Grid(listOf("order:popularity", "other_tag"))), later)
@@ -500,7 +502,7 @@ class TagPageTest {
     assertEquals(window.height, page.height)
 
     wiki("Draws fixtures.").let { node -> node.performMouseInput { click(at(node, "another")) } }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("7 posts").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("7 posts").fetchSemanticsNodes().isNotEmpty() }
     onNodeWithTag(TAG_PAGE_SCRIM).performMouseInput { click(Offset(10f, 10f)) }
     waitForIdle()
     assertNull(pages.shown.value)
@@ -519,7 +521,7 @@ class TagPageTest {
   private fun ComposeUiTest.showPageUntil(text: String) {
     startFixtureKoin(signedIn = false)
     setContent { TagPage(SEED, onClose = { closed++ }, navigator = navigator) }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     waitForIdle()
   }
 

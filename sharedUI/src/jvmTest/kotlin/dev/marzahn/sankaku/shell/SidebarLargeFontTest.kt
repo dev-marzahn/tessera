@@ -19,6 +19,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class SidebarLargeFontTest {
@@ -54,7 +55,7 @@ class SidebarLargeFontTest {
   @Test
   fun theMemoryReadoutShowsUnderSignIn() = runDesktopComposeUiTest(width = 360, height = 720) {
     setContent { SankakuTheme { Sidebar(open = true, onClose = {}, readMemory = { 300L * 1024 * 1024 }) } }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Memory usage 300.0 MB").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil { onAllNodesWithText("Memory usage 300.0 MB").fetchSemanticsNodes().isNotEmpty() }
 
     val memory = onNodeWithText("Memory usage 300.0 MB").getUnclippedBoundsInRoot()
     val signIn = onNodeWithText("Sign in", substring = true).getUnclippedBoundsInRoot()

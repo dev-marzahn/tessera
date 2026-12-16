@@ -54,6 +54,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class QueuePageFollowingTest {
@@ -137,7 +139,7 @@ class QueuePageFollowingTest {
     val order = tabs.tabs.value.map { it.id }
     show(news())
 
-    waitUntil(timeoutMillis = 5_000) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       runCatching { onNodeWithContentDescription("Following, 3 new, 30 left from last time, 2 kept").assertExists() }.isSuccess
     }
     onNodeWithText("3 new · 30 left from last time · 2 kept", useUnmergedTree = true).assertExists()

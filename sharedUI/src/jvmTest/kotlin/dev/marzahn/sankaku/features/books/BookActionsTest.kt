@@ -58,6 +58,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 class BookActionsTest {
   private val now = Instant.parse("2026-11-06T12:00:00Z")
@@ -243,7 +245,7 @@ class BookActionsTest {
 
     onNodeWithContentDescription("Favourite").performClick()
 
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("12 favourites").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("12 favourites").fetchSemanticsNodes().isNotEmpty() }
     onNodeWithContentDescription("Unfavourite").assertExists()
     assertEquals(0, opened, "the heart doesn't open the book")
     assertEquals(listOf(HttpMethod.Post), rig.favourites)

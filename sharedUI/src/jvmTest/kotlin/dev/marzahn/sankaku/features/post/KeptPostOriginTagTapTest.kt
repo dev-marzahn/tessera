@@ -62,6 +62,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 private val SOURCE_ROUTE = Route.Grid(listOf("scenery"))
 
@@ -144,7 +146,7 @@ class KeptPostOriginTagTapTest {
       onNode(detailsHandle).performClick()
       waitForIdle()
     }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Scenery").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Scenery").fetchSemanticsNodes().isNotEmpty() }
     waitForIdle()
   }
 
@@ -298,11 +300,11 @@ class GridViewerIncludedTagTapTest {
         NavEntry<NavKey>(key) { if (key is Route.Grid) GridScreen(key) }
       }
     }
-    waitUntil(timeoutMillis = 5_000) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       onAllNodes(hasContentDescription("Scenery", substring = true)).fetchSemanticsNodes().isNotEmpty()
     }
     onNode(hasContentDescription("Scenery", substring = true)).performClick()
-    waitUntil(timeoutMillis = 5_000) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       onAllNodesWithText("Scenery").fetchSemanticsNodes().isNotEmpty()
     }
     waitForIdle()

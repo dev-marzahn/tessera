@@ -80,6 +80,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class BookReaderTest {
@@ -157,7 +159,7 @@ class BookReaderTest {
       }
     }
     if (!await) return
-    waitUntil(timeoutMillis = 5_000) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       onAllNodesWithContentDescription(firstPage, substring = true).fetchSemanticsNodes().isNotEmpty() ||
         onAllNodesWithText(NO_PAGES).fetchSemanticsNodes().isNotEmpty()
     }
@@ -172,7 +174,7 @@ class BookReaderTest {
   @Test
   fun aVideoPagePlaysMutedOnScreenAndStopsOutOfView() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showBook(json = VIDEO_BOOK_JSON, firstPage = "Page 1 of 2")
-    waitUntil(timeoutMillis = 5_000) { players.all.any { it.opened > 0 } }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { players.all.any { it.opened > 0 } }
     val player = players.all.single()
     assertTrue(player.isPlaying, "plays in place on screen")
     assertEquals(0f, player.volume, "muted")
@@ -195,7 +197,7 @@ class BookReaderTest {
     setContent {
       if (open) BookReaderScreen(OpenBook(BOOK, "Fixture"), onClose = { open = false }, navigator = navigator, videoPlayback = players.playback)
     }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Page 1 of 4", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Page 1 of 4", substring = true).fetchSemanticsNodes().isNotEmpty() }
     val seen = GlobalContext.get().get<SeenStore>()
     assertFalse(seen.isSeen(bookSeenId(BOOK)), "not while it's shown")
 
@@ -210,10 +212,10 @@ class BookReaderTest {
   fun aBookThatCouldNotBeReachedLoadsWhenTheNetworkIsBack() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     bookUnreachable = true
     showBook(await = false)
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
     bookUnreachable = false
     runOnIdle { KoinPlatform.getKoin().get<ConnectivityState>().requestRetry() }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Page 1 of 4").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Page 1 of 4").fetchSemanticsNodes().isNotEmpty() }
   }
 
   @Test
@@ -513,13 +515,13 @@ class BookReaderTest {
     showBook(signedIn = true)
 
     onRoot().performKeyInput { pressKey(Key.F) }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Unfavourite").fetchSemanticsNodes().isNotEmpty() }
-    waitUntil(timeoutMillis = 5_000) { favouriteCalls.size == 1 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Unfavourite").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { favouriteCalls.size == 1 }
     assertEquals(listOf(HttpMethod.Post), favouriteCalls.toList())
 
     onRoot().performKeyInput { pressKey(Key.F) }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Favourite").fetchSemanticsNodes().isNotEmpty() }
-    waitUntil(timeoutMillis = 5_000) { favouriteCalls.size == 2 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Favourite").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { favouriteCalls.size == 2 }
     assertEquals(listOf(HttpMethod.Post, HttpMethod.Delete), favouriteCalls.toList())
     assertEquals(0, closed)
   }
@@ -592,7 +594,7 @@ class BookReaderTest {
     listOf(KeyEventType.KeyDown, KeyEventType.KeyDown, KeyEventType.KeyDown, KeyEventType.KeyUp).forEach { type ->
       runOnIdle { scene.sendKeyEvent(KeyEvent(Key.F, type)) }
     }
-    waitUntil(timeoutMillis = 5_000) { favouriteCalls.size == 1 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { favouriteCalls.size == 1 }
     Thread.sleep(200)
     waitForIdle()
 
@@ -607,12 +609,12 @@ class BookReaderTest {
     showBook(signedIn = true, under = { Box(Modifier.size(1.dp).focusRequester(elsewhere).focusable()) })
     val scene = (this as SkikoComposeUiTest).scene
     runOnIdle { scene.sendKeyEvent(KeyEvent(Key.F, KeyEventType.KeyDown)) }
-    waitUntil(timeoutMillis = 5_000) { favouriteCalls.size == 1 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { favouriteCalls.size == 1 }
     runOnIdle { elsewhere.requestFocus() }
     waitForIdle()
     runOnIdle { scene.sendKeyEvent(KeyEvent(Key.F, KeyEventType.KeyDown)) }
 
-    waitUntil(timeoutMillis = 5_000) { favouriteCalls.size == 2 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { favouriteCalls.size == 2 }
     assertEquals(listOf(HttpMethod.Post, HttpMethod.Delete), favouriteCalls.toList())
   }
 

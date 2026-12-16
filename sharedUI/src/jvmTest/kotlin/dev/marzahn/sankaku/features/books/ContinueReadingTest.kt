@@ -35,6 +35,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class ContinueReadingTest {
@@ -75,7 +77,7 @@ class ContinueReadingTest {
         BookReaderPage(reader)
       }
     }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(BOOK_ROW_TAG).fetchSemanticsNodes().size >= 3 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithTag(BOOK_ROW_TAG).fetchSemanticsNodes().size >= 3 }
     mainClock.advanceTimeBy(1_000)
     waitForIdle()
   }
@@ -88,7 +90,7 @@ class ContinueReadingTest {
   @Test
   fun theShelfListsTheStartedUnfinishedBooksInSankakusOrder() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList()
-    waitUntil(timeoutMillis = 5_000) { shelf().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
     assertEquals(listOf("Reading one", "Reading three"), shelf())
     assertTrue(onAllNodesWithText(CONTINUE_READING).fetchSemanticsNodes().isNotEmpty())
     assertTrue(onAllNodesWithText("Page 2 / 3", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
@@ -98,9 +100,9 @@ class ContinueReadingTest {
   @Test
   fun aBookOnTheShelfOpensAtItsSavedPage() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList()
-    waitUntil(timeoutMillis = 5_000) { shelf().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
     onAllNodesWithTag(SHELF_BOOK_TAG)[0].performClick()
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Page 2 of 3").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Page 2 of 3").fetchSemanticsNodes().isNotEmpty() }
     mainClock.advanceTimeBy(1_000)
     waitForIdle()
     assertEquals("r1", reader.shown.value?.id)
@@ -111,9 +113,9 @@ class ContinueReadingTest {
   @Test
   fun placesSavedWhileTheReaderIsOpenAskForTheShelfOnceItCloses() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList()
-    waitUntil(timeoutMillis = 5_000) { shelf().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
     onAllNodesWithTag(SHELF_BOOK_TAG)[0].performClick()
-    waitUntil(timeoutMillis = 5_000) { reader.session.value != null }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { reader.session.value != null }
     waitForIdle()
     fun asks() = listed.count { "order:reading" in it }
     val before = asks()
@@ -122,13 +124,13 @@ class ContinueReadingTest {
     repeat(3) { page ->
       val landed = progress.landed.value
       progress.save("r1", BookPlace(sequence = 0, page = page + 1, pages = 3))
-      waitUntil(timeoutMillis = 5_000) { progress.landed.value > landed }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { progress.landed.value > landed }
       waitForIdle()
     }
     assertEquals(before, asks(), "nothing asked while the reader covers the shelf")
 
     runOnIdle { reader.close() }
-    waitUntil(timeoutMillis = 5_000) { asks() > before }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { asks() > before }
     waitForIdle()
     assertEquals(before + 1, asks(), "asked once when the reader closes")
   }
@@ -136,7 +138,7 @@ class ContinueReadingTest {
   @Test
   fun theShelfScrollsAwayWithTheRowsAndAWheelBringsItBack() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList()
-    waitUntil(timeoutMillis = 5_000) { shelf().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
     fun shelfTop() = onAllNodesWithTag(SHELF_TAG).fetchSemanticsNodes().single().boundsInRoot.top
     val shown = shelfTop()
     onRoot().performMouseInput {
@@ -158,14 +160,14 @@ class ContinueReadingTest {
   @Test
   fun aSignOutWhileTheShelfIsntShownForgetsItsBooks() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList()
-    waitUntil(timeoutMillis = 5_000) { shelf().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
     val koin = KoinPlatform.getKoin()
     val shelfModel = ContinueReadingViewModel(koin.get(), koin.get(), koin.get(), koin.get())
     runOnIdle { shelfModel.shown(true) }
-    waitUntil(timeoutMillis = 5_000) { shelfModel.books.value.isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelfModel.books.value.isNotEmpty() }
     runOnIdle { shelfModel.shown(false) }
     runBlocking { koin.get<AuthSession>().signOut() }
-    waitUntil(timeoutMillis = 5_000) { shelfModel.books.value.isEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelfModel.books.value.isEmpty() }
   }
 
   @Test

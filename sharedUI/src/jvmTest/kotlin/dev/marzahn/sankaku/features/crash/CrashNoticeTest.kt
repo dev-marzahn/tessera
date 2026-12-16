@@ -29,6 +29,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 class CrashNoticeTest {
@@ -73,7 +74,7 @@ class CrashNoticeTest {
     onNodeWithText(diagnostics.crashText(crash)).assertExists()
 
     onNodeWithTag(CrashReportTag).performClick()
-    waitUntil(timeoutMillis = 5_000) { opened.isNotEmpty() }
+    awaitUntil { opened.isNotEmpty() }
 
     val copied = (clipboard.entry!!.nativeClipEntry as Transferable).getTransferData(DataFlavor.stringFlavor) as String
     assertEquals(diagnostics.crashText(crash), copied)

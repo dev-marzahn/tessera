@@ -21,6 +21,7 @@ import dev.marzahn.sankaku.api.dto.TagSuggestion
 import dev.marzahn.sankaku.data.RecentSearches
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class SearchPanelTest {
@@ -55,7 +56,7 @@ class SearchPanelTest {
     showPanel()
 
     "blue_ha".forEach { field.performTextInput(it.toString()) }
-    waitUntil { onAllNodes(hasText("blue hat")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil { onAllNodes(hasText("blue hat")).fetchSemanticsNodes().isNotEmpty() }
     field.performKeyInput { pressKey(Key.Tab) }
     onNodeWithText("Rating").performClick()
     onNodeWithText("General").performClick()
@@ -88,7 +89,7 @@ class SearchPanelTest {
     showPanel()
 
     "blue ha".forEach { field.performTextInput(it.toString()) }
-    waitUntil { asked.isNotEmpty() }
+    awaitUntil { asked.isNotEmpty() }
     field.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Enter) } }
     field.performKeyInput { pressKey(Key.Enter) }
 
@@ -109,13 +110,13 @@ class SearchPanelTest {
     showPanel(safeOnly = true, suggestions = scenery)
 
     "scenery".forEach { field.performTextInput(it.toString()) }
-    waitUntil { onAllNodes(hasText("landscape scenery")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil { onAllNodes(hasText("landscape scenery")).fetchSemanticsNodes().isNotEmpty() }
     hiddenByGOnly.forEach { onNodeWithText(it).assertDoesNotExist() }
     onNodeWithText("night scenery").assertExists()
     field.performKeyInput { pressKey(Key.Enter) }
 
     "underwater_scenery".forEach { field.performTextInput(it.toString()) }
-    waitUntil { "underwater_scenery" in asked }
+    awaitUntil { "underwater_scenery" in asked }
     waitForIdle()
     field.performKeyInput { pressKey(Key.Enter) }
     field.performKeyInput { pressKey(Key.Enter) }
@@ -128,7 +129,7 @@ class SearchPanelTest {
     showPanel(suggestions = scenery)
 
     "scenery".forEach { field.performTextInput(it.toString()) }
-    waitUntil { onAllNodes(hasText("landscape scenery")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil { onAllNodes(hasText("landscape scenery")).fetchSemanticsNodes().isNotEmpty() }
     hiddenByGOnly.forEach { onNodeWithText(it).assertExists() }
   }
 
@@ -137,13 +138,13 @@ class SearchPanelTest {
     showPanel(signedIn = false, suggestions = scenery)
 
     "scenery".forEach { field.performTextInput(it.toString()) }
-    waitUntil { onAllNodes(hasText("landscape scenery")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil { onAllNodes(hasText("landscape scenery")).fetchSemanticsNodes().isNotEmpty() }
     hiddenByGOnly.forEach { onNodeWithText(it).assertExists() }
   }
 
   private fun ComposeUiTest.typeAndWaitForSuggestions(text: String) {
     text.forEach { field.performTextInput(it.toString()) }
-    waitUntil { onAllNodes(hasText("blue hat")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil { onAllNodes(hasText("blue hat")).fetchSemanticsNodes().isNotEmpty() }
   }
 
   @Test
@@ -220,7 +221,7 @@ class SearchPanelTest {
 
     "blue ha".forEach { field.performTextInput(it.toString()) }
     field.performTextInput("ir")
-    waitUntil { asked.isNotEmpty() }
+    awaitUntil { asked.isNotEmpty() }
 
     field.assert(hasText("blue hair"))
     assertEquals(listOf("blue_hair"), asked)

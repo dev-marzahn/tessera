@@ -36,6 +36,8 @@ import org.koin.core.context.GlobalContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class LikedTodayGridTest {
@@ -84,7 +86,7 @@ class LikedTodayGridTest {
           }
         }
       }
-      waitUntil(timeoutMillis = 5_000) { tagged(gridCellTag(0)).isNotEmpty() }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { tagged(gridCellTag(0)).isNotEmpty() }
       test()
     }
   }
