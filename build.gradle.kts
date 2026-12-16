@@ -181,9 +181,14 @@ val mutationModules = listOf(
   projects.desktopApp.path,
 )
 
-val mutationTargets = providers.environmentVariable("MUTATION_TARGETS")
-  .map { raw -> raw.split(',').map(String::trim).filter(String::isNotEmpty) }
-  .orElse(emptyList())
+fun listFromEnvironment(name: String): Provider<List<String>> =
+  providers.environmentVariable(name)
+    .map { raw -> raw.split(',').map(String::trim).filter(String::isNotEmpty).distinct() }
+    .orElse(emptyList())
+
+val mutationTargets = listFromEnvironment("MUTATION_TARGETS")
+val chosenMutationTests = listFromEnvironment("MUTATION_TESTS")
+val chosenMutationModules = listFromEnvironment("MUTATION_MODULES")
 
 val mutationThreads = (Runtime.getRuntime().availableProcessors() / 2 / mutationModules.size).coerceIn(1, 2)
 
@@ -221,6 +226,7 @@ fun configurePitestTask(target: Project, task: PitestTask, testTask: TaskProvide
     testTask.get().jvmArgumentProviders.any { it is AppDataDir }
   }
   task.targetClasses.set(targets)
+  task.targetTests.set(chosenMutationTests.zip(targets) { tests, classes -> tests.ifEmpty { classes } })
   task.outputFormats.set(setOf("XML"))
   task.timestampedReports.set(false)
   task.failWhenNoMutations.set(false)
@@ -317,6 +323,7 @@ mutationModules.forEach { configureMutation(project(it)) }
 
 tasks.register("mutation") {
   group = "verification"
-  description = "Runs PIT mutation testing across all JVM test modules (filter with MUTATION_TARGETS)."
-  dependsOn(mutationModules.map { "$it:pitest" })
+  description = "Runs PIT mutation testing in the JVM test modules MUTATION_MODULES names, or all of them (filter with MUTATION_TARGETS)."
+  val chosen = chosenMutationModules.get()
+  dependsOn(mutationModules.filter { chosen.isEmpty() || it in chosen }.map { "$it:pitest" })
 }
