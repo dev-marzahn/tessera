@@ -20,6 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class CellMenuTest {
@@ -86,7 +87,7 @@ class CellMenuTest {
       cursorTo(1)
       press(Key.Spacebar)
       press(Key.Escape)
-      waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(Tip.KeepLoop.text).fetchSemanticsNodes().isNotEmpty() }
+      awaitUntil { onAllNodesWithText(Tip.KeepLoop.text).fetchSemanticsNodes().isNotEmpty() }
       assertFalse(tips.pending(Tip.KeepLoop), "shown, the tip is done")
       mainClock.advanceTimeBy(2_000)
       waitForIdle()
@@ -109,7 +110,7 @@ class CellMenuTest {
       cursorTo(1)
       press(Key.Spacebar)
       press(Key.Escape)
-      waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(Tip.KeepLoop.text).fetchSemanticsNodes().isNotEmpty() }
+      awaitUntil { onAllNodesWithText(Tip.KeepLoop.text).fetchSemanticsNodes().isNotEmpty() }
       press(Key.ShiftLeft)
       press(Key.MetaLeft)
       onAllNodesWithText(Tip.KeepLoop.text).assertCountEquals(1)

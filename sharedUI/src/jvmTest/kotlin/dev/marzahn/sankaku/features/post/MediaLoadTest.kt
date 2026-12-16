@@ -35,6 +35,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class MediaLoadTest {
@@ -71,7 +73,7 @@ class MediaLoadTest {
 
   private fun ComposeUiTest.zoomPastTheSample() {
     setContent { PostImageView(large, Modifier.size(400.dp, 300.dp)) }
-    waitUntil(timeoutMillis = 5_000) { Variant.Sample in gate.calls }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { Variant.Sample in gate.calls }
     waitForIdle()
     onRoot().performTouchInput { doubleClick(center) }
     waitForIdle()
@@ -81,15 +83,15 @@ class MediaLoadTest {
   fun aFullFileThatFailsShowsRetryWhichFetchesOnlyItAgain() = runComposeUiTest {
     gate.failing += Variant.File
     zoomPastTheSample()
-    waitUntil(timeoutMillis = 5_000) { gate.calls.count { it == Variant.File } == 1 }
-    waitUntil(timeoutMillis = 5_000) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { gate.calls.count { it == Variant.File } == 1 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       onAllNodesWithContentDescription("Retry loading the image").fetchSemanticsNodes().isNotEmpty()
     }
     val samples = gate.calls.count { it == Variant.Sample }
 
     gate.failing.clear()
     onNodeWithContentDescription("Retry loading the image").performClick()
-    waitUntil(timeoutMillis = 5_000) { gate.calls.count { it == Variant.File } == 2 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { gate.calls.count { it == Variant.File } == 2 }
     assertEquals(samples, gate.calls.count { it == Variant.Sample })
   }
 
@@ -97,19 +99,19 @@ class MediaLoadTest {
   fun aFullFileThatFailedOfflineLoadsAgainWhenTheConnectionComesBack() = runComposeUiTest {
     gate.failing += Variant.File
     zoomPastTheSample()
-    waitUntil(timeoutMillis = 5_000) { gate.calls.count { it == Variant.File } == 1 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { gate.calls.count { it == Variant.File } == 1 }
     waitForIdle()
 
     gate.failing.clear()
     connectivity.requestRetry()
-    waitUntil(timeoutMillis = 5_000) { gate.calls.count { it == Variant.File } == 2 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { gate.calls.count { it == Variant.File } == 2 }
   }
 
   @Test
   fun aFullFileStillLoadingShowsTheLoadBarAfterHalfASecond() = runComposeUiTest {
     gate.hanging += Variant.File
     zoomPastTheSample()
-    waitUntil(timeoutMillis = 5_000) { Variant.File in gate.calls }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { Variant.File in gate.calls }
     onNodeWithContentDescription(LoadBarDescription).assertDoesNotExist()
 
     mainClock.advanceTimeBy(700)
@@ -137,24 +139,24 @@ class MediaLoadTest {
   fun aGifWhoseSampleFailsShowsRetryAndRetryLoadsItAgain() = runComposeUiTest {
     gate.failing += Variant.Sample
     setContent { PostImageView(gif, Modifier.size(400.dp, 300.dp)) }
-    waitUntil(timeoutMillis = 5_000) { gate.calls.count { it == Variant.Sample } == 1 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { gate.calls.count { it == Variant.Sample } == 1 }
 
     onNodeWithContentDescription("Retry loading the image").assertExists()
     gate.failing.clear()
     onNodeWithContentDescription("Retry loading the image").performClick()
-    waitUntil(timeoutMillis = 5_000) { gate.calls.count { it == Variant.Sample } == 2 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { gate.calls.count { it == Variant.Sample } == 2 }
   }
 
   @Test
   fun aGifThatFailedOfflineLoadsAgainWhenTheConnectionComesBack() = runComposeUiTest {
     gate.failing += Variant.Sample
     setContent { PostImageView(gif, Modifier.size(400.dp, 300.dp)) }
-    waitUntil(timeoutMillis = 5_000) { gate.calls.count { it == Variant.Sample } == 1 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { gate.calls.count { it == Variant.Sample } == 1 }
     waitForIdle()
 
     gate.failing.clear()
     connectivity.requestRetry()
-    waitUntil(timeoutMillis = 5_000) { gate.calls.count { it == Variant.Sample } == 2 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { gate.calls.count { it == Variant.Sample } == 2 }
   }
 
   @Test
@@ -182,7 +184,7 @@ class MediaLoadTest {
   @Test
   fun aLoadedSampleShowsNoLoadBar() = runComposeUiTest {
     setContent { PostImageView(still, Modifier.size(400.dp, 300.dp)) }
-    waitUntil(timeoutMillis = 5_000) { Variant.Sample in gate.calls }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { Variant.Sample in gate.calls }
     mainClock.advanceTimeBy(1_000)
 
     onNodeWithContentDescription(LoadBarDescription).assertDoesNotExist()

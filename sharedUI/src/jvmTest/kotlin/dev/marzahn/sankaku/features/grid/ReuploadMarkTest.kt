@@ -19,6 +19,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class ReuploadMarkTest {
@@ -49,7 +51,7 @@ class ReuploadMarkTest {
       keepFromMenu(1)
       assertEquals(listOf("fixture_tag", "fixture-2"), queue())
 
-      waitUntil(timeoutMillis = 5_000) { "In tab" in description(4) }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { "In tab" in description(4) }
       assertFalse("In tab" in description(2), "another picture isn't marked")
       assertNotNull(GlobalContext.get().get<SeenStore>().picture("fixture-2"))
 

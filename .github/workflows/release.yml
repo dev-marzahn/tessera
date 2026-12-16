@@ -6,6 +6,9 @@ on:
 
 permissions: {}
 
+env:
+  GRADLE_JVMARGS: -Xmx4096m -Dfile.encoding=UTF-8
+
 jobs:
   notes:
     runs-on: ubuntu-latest
@@ -67,6 +70,7 @@ jobs:
           TESSERA_SIGNING_KEY_PASSWORD: ${{ secrets.TESSERA_KEY_PASSWORD }}
         run: >-
           ./gradlew releaseApk --no-daemon --no-configuration-cache --stacktrace
+          -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
           -Pkotlin.compiler.execution.strategy=in-process
       - name: Remove the keystore
         if: always()
@@ -96,6 +100,7 @@ jobs:
       - name: Build the DMG
         run: >-
           ./gradlew releaseMac --no-daemon --stacktrace
+          -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
           -Pkotlin.compiler.execution.strategy=in-process
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

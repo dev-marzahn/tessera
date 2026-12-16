@@ -174,6 +174,34 @@ fun configureIsolatedTestAppData(target: Project, testTask: TaskProvider<Test>) 
   }
 }
 
+val defaultBuildSlotCpus = 2
+val testJvmMaxHeap = "768m"
+val pitestMinionMaxHeap = "1g"
+val parallelTestForkCaps = mapOf(
+  projects.sharedUI.path to 3,
+)
+
+fun resolveBuildSlotCpus(): Int {
+  val raw = providers.environmentVariable("BUILD_SLOT_CPUS").orNull ?: return defaultBuildSlotCpus
+  val parsed = raw.trim().toIntOrNull()
+  require(parsed != null && parsed >= 1) {
+    "BUILD_SLOT_CPUS must be a positive integer, was '$raw'"
+  }
+  return parsed
+}
+
+val buildSlotCpus = resolveBuildSlotCpus()
+
+subprojects {
+  val forkCap = parallelTestForkCaps[path]
+  tasks.withType<Test>().configureEach {
+    maxHeapSize = testJvmMaxHeap
+    if (forkCap != null) {
+      maxParallelForks = buildSlotCpus.coerceAtMost(forkCap)
+    }
+  }
+}
+
 val mutationModules = listOf(
   projects.sharedLogic.path,
   projects.sharedUI.path,
@@ -189,8 +217,6 @@ fun listFromEnvironment(name: String): Provider<List<String>> =
 val mutationTargets = listFromEnvironment("MUTATION_TARGETS")
 val chosenMutationTests = listFromEnvironment("MUTATION_TESTS")
 val chosenMutationModules = listFromEnvironment("MUTATION_MODULES")
-
-val mutationThreads = (Runtime.getRuntime().availableProcessors() / 2 / mutationModules.size).coerceIn(1, 2)
 
 val pitestDefaultsWithoutNullReturns = setOf(
   "CONDITIONALS_BOUNDARY",
@@ -213,7 +239,8 @@ fun pitestJvmArgs(target: Project, testTask: TaskProvider<Test>, pitestDataDir: 
       .filterNot { it is AppDataDir }
       .flatMap { it.asArguments() }
     val pitestAppDataArg = if (usesAppDataDir) AppDataDir(pitestDataDir.get().asFile).asArguments() else emptyList()
-    test.jvmArgs.orEmpty() +
+    listOf("-Xmx$pitestMinionMaxHeap") +
+      test.jvmArgs.orEmpty() +
       test.systemProperties.map { (key, value) -> "-D$key=$value" } +
       inheritedProviders +
       pitestAppDataArg
@@ -230,7 +257,7 @@ fun configurePitestTask(target: Project, task: PitestTask, testTask: TaskProvide
   task.outputFormats.set(setOf("XML"))
   task.timestampedReports.set(false)
   task.failWhenNoMutations.set(false)
-  task.threads.set(mutationThreads)
+  task.threads.set(buildSlotCpus)
   task.reportDir.set(target.layout.buildDirectory.dir("reports/pitest"))
   task.useAdditionalClasspathFile.set(true)
   task.additionalClasspathFile.set(target.layout.buildDirectory.file("pitestClasspath"))
@@ -262,7 +289,7 @@ fun configurePitestTask(target: Project, task: PitestTask, testTask: TaskProvide
       "write\$Self*",
     ),
   )
-  task.childProcessJvmArgs.addAll(pitestJvmArgs(target, testTask, pitestDataDir))
+  task.childProcessJvmArgs.set(pitestJvmArgs(target, testTask, pitestDataDir))
   task.doFirst {
     check(targets.get().isNotEmpty()) {
       "Set MUTATION_TARGETS to comma-separated class globs (for example, MUTATION_TARGETS='dev.marzahn.sankaku.data.OutboxSender*')."
@@ -319,7 +346,22 @@ fun configureMutation(target: Project) {
   }
 }
 
-mutationModules.forEach { configureMutation(project(it)) }
+mutationModules.forEachIndexed { index, modulePath ->
+  val target = project(modulePath)
+  configureMutation(target)
+  val earlierPitestTasks = mutationModules.take(index).map { "$it:pitest" }
+  target.tasks.withType<PitestTask>().configureEach {
+    mustRunAfter(earlierPitestTasks)
+  }
+}
+
+subprojects {
+  if (path !in mutationModules) {
+    tasks.withType<PitestTask>().configureEach {
+      error("$path configures pitest outside mutationModules; add it to mutationModules so pitest tasks run one at a time")
+    }
+  }
+}
 
 tasks.register("mutation") {
   group = "verification"

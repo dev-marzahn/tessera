@@ -23,6 +23,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class RecommendedTapTest {
@@ -68,7 +70,7 @@ class RecommendedTapTest {
     tabs.close(item(cat).id)
     tabs.activate(item(kept).id)
     setContent { SankakuTheme { RecommendedPosts("p1", navigator = navigator, tabs = tabs) } }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription(SheetStrip.Recommended.label).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription(SheetStrip.Recommended.label).fetchSemanticsNodes().isNotEmpty() }
 
     onNodeWithContentDescription(SheetStrip.Recommended.label).performClick()
     waitForIdle()

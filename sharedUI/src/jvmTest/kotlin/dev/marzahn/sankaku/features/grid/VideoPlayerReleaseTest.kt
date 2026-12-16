@@ -23,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class VideoPlayerReleaseTest {
@@ -99,7 +100,7 @@ class VideoPlayerReleaseTest {
         }
       }
     }
-    waitUntil(timeoutMillis = 5_000) { players.live.isNotEmpty() }
+    awaitUntil { players.live.isNotEmpty() }
     assertEquals(1, players.live.size, "the neighbouring video already holds a player")
     val first = players.live.single()
 

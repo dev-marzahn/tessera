@@ -82,6 +82,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.time.Clock
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class SettingsScreenTest {
@@ -242,7 +243,7 @@ class SettingsScreenTest {
     waitForIdle()
     onNodeWithText(clearCacheConfirmText(touch = false)).assertExists()
     onNodeWithText("Clear cache").performClick()
-    waitUntil(timeoutMillis = 5_000) { shown.isNotEmpty() }
+    awaitUntil { shown.isNotEmpty() }
     assertTrue("Cache cleared" in shown)
     onNodeWithText("Cache in use: Empty").assertExists()
   }
@@ -262,7 +263,7 @@ class SettingsScreenTest {
     waitForIdle()
 
     onNodeWithText("8 GB").assertDoesNotExist()
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Up to 8 GB · empty").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil { onAllNodesWithText("Up to 8 GB · empty").fetchSemanticsNodes().isNotEmpty() }
     assertEquals(8L * 1024 * 1024 * 1024, KoinPlatform.getKoin().get<CacheSettings>().imageBytes.value)
   }
 

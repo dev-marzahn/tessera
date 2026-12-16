@@ -14,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class SpaceTogglesViewerTest {
@@ -74,7 +75,7 @@ class SpaceTogglesViewerTest {
       cursorTo(4)
       press(Key.Spacebar)
       assertEquals(4, viewerPost())
-      waitUntil(timeoutMillis = 5_000) { player.isPlaying }
+      awaitUntil { player.isPlaying }
       assertNull(overrides.alsoKey)
 
       press(Key.Spacebar)

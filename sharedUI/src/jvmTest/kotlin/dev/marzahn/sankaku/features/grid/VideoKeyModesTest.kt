@@ -44,6 +44,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class VideoKeyModesTest {
@@ -104,7 +106,7 @@ class VideoKeyModesTest {
         }
       }
     }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Fixture 1", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Fixture 1", substring = true).fetchSemanticsNodes().isNotEmpty() }
     waitForIdle()
     repeat(12) {
       if (cursorPost() == 4) return@repeat
@@ -112,7 +114,7 @@ class VideoKeyModesTest {
     }
     press(Key.Spacebar)
     assertEquals(4, viewerPost())
-    waitUntil(timeoutMillis = 5_000) { player.isPlaying }
+    awaitUntil { player.isPlaying }
   }
 
   @OptIn(InternalComposeUiApi::class)

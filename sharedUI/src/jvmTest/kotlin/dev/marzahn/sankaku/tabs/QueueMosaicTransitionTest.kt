@@ -60,6 +60,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class QueueMosaicTransitionTest {
@@ -170,7 +172,7 @@ class QueueMosaicTransitionTest {
   private fun ComposeUiTest.thumbs() = List(4) { boundsOf(mosaicThumbTag(it)) }
 
   private fun ComposeUiTest.gridLoaded(tabs: TabsController) {
-    waitUntil(timeoutMillis = 5_000) { tabs.activeTab.mosaic?.thumbs?.size == 4 && boundsOf(mosaicCellTag(0)) != null }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { tabs.activeTab.mosaic?.thumbs?.size == 4 && boundsOf(mosaicCellTag(0)) != null }
     mainClock.autoAdvance = false
     settle()
   }

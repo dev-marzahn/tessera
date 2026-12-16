@@ -13,6 +13,9 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  GRADLE_JVMARGS: -Xmx4096m -Dfile.encoding=UTF-8
+
 jobs:
   build:
     name: Build and unit tests
@@ -27,4 +30,4 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
-      - run: ./gradlew build -x :androidApp:assembleRelease --stacktrace -Pkotlin.compiler.execution.strategy=in-process
+      - run: ./gradlew build -x :androidApp:assembleRelease --stacktrace -Dorg.gradle.jvmargs="$GRADLE_JVMARGS" -Pkotlin.compiler.execution.strategy=in-process

@@ -54,6 +54,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class GridFocusCursorTest {
@@ -120,7 +122,7 @@ class GridFocusCursorTest {
           }
         }
       }
-      waitUntil(timeoutMillis = 5_000) { onAllNodes(cell()).fetchSemanticsNodes().isNotEmpty() }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodes(cell()).fetchSemanticsNodes().isNotEmpty() }
       test()
     }
   }
@@ -237,8 +239,8 @@ class GridFocusCursorTest {
     val before = searches
     val refresh = GlobalContext.get().get<GridRefresh>()
     runOnIdle { refresh.request() }
-    waitUntil(timeoutMillis = 5_000) { searches > before && !refresh.running.value }
-    waitUntil(timeoutMillis = 5_000) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { searches > before && !refresh.running.value }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       onAllNodes(cell()).fetchSemanticsNodes().size.let { it <= count && (it == 0) == (count == 0) }
     }
     runOnIdle { keyFocus.returnToContent() }

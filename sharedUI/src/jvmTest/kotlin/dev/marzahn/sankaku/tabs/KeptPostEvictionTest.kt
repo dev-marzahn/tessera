@@ -52,6 +52,8 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class KeptPostEvictionTest {
@@ -206,7 +208,7 @@ class KeptPostEvictionTest {
       assertFalse(sourceCleared)
 
       runOnIdle { tabs.activate(postTabs.first().id) }
-      waitUntil(timeoutMillis = 5_000) { (shownPostState as? PostUiState.Loaded)?.post?.id == "post-1" }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { (shownPostState as? PostUiState.Loaded)?.post?.id == "post-1" }
       assertEquals("post-1", (shownPostState as? PostUiState.Loaded)?.post?.id)
       assertNotSame(firstPostVm, shownPostVm)
       assertTrue(postTabs.first().hasShownState)

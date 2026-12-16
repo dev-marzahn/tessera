@@ -34,6 +34,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class AboutTest {
@@ -109,7 +110,7 @@ class AboutTest {
     onNode(loading).assertExists()
 
     read.complete(export)
-    waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Some Library")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil { onAllNodes(hasText("Some Library")).fetchSemanticsNodes().isNotEmpty() }
     onNode(loading).assertDoesNotExist()
   }
 

@@ -36,6 +36,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class FromTheBookTest {
@@ -73,12 +75,12 @@ class FromTheBookTest {
   @AfterTest
   fun stop() = fixture.stop()
 
-  private fun ComposeUiTest.awaitRow() = waitUntil(timeoutMillis = 5_000) {
+  private fun ComposeUiTest.awaitRow() = awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
     onAllNodesWithContentDescription(ROW).fetchSemanticsNodes().isNotEmpty()
   }
 
   private fun ComposeUiTest.settle() {
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Rating").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Rating").fetchSemanticsNodes().isNotEmpty() }
     waitForIdle()
     Thread.sleep(300)
     waitForIdle()
@@ -133,7 +135,7 @@ class FromTheBookTest {
     open = true
     awaitRow()
     shown = page.copy(id = "4013")
-    waitUntil(timeoutMillis = 5_000) { booksAsked.size == 2 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { booksAsked.size == 2 }
     shown = page
     waitForIdle()
     onNodeWithContentDescription(ROW).assertExists()

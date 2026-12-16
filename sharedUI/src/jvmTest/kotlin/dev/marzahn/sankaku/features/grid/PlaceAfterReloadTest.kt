@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class PlaceAfterReloadTest {
@@ -68,7 +69,7 @@ class PlaceAfterReloadTest {
     assertEquals(before, reported.size, "nothing reported while the list is empty, so the saved place stays")
 
     data.value = PagingData.from(posts)
-    waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeByFrame(); itemCount() > 0 }
+    awaitUntil { mainClock.advanceTimeByFrame(); itemCount() > 0 }
     waitForIdle()
     assertEquals(before + 1, reported.size, "one report once the list is back")
     assertEquals(GridPlace("p28", index = 28), reported.last(), "the refilled grid is where it was")

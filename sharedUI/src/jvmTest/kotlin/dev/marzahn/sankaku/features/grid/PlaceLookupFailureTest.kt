@@ -47,6 +47,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class PlaceLookupFailureTest {
@@ -142,7 +144,7 @@ class PlaceLookupFailureTest {
   private fun ComposeUiTest.shows(text: String) = onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
   private fun ComposeUiTest.runUntil(condition: () -> Boolean) =
-    waitUntil(timeoutMillis = 10_000) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       mainClock.advanceTimeByFrame()
       placesHeld += heldPlace()
       condition()

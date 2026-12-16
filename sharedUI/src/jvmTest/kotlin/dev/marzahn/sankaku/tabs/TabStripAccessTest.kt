@@ -41,6 +41,7 @@ import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class TabStripAccessTest {
@@ -145,7 +146,7 @@ class TabStripAccessTest {
     listOf(NEW_TAB_LABEL, MORE_LABEL).forEach { label ->
       onAllNodesWithText(label).assertCountEquals(0)
       onNodeWithContentDescription(label).performMouseInput { moveTo(center) }
-      waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+      awaitUntil { onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
       onNodeWithContentDescription(label).performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(-200f, -200f)) }
     }
   }

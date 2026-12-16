@@ -65,6 +65,8 @@ import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class QueuePreloadTest {
@@ -225,19 +227,19 @@ class QueuePreloadTest {
         ready = PreloadNeighbours(items[shown], listOfNotNull(items.getOrNull(shown - 1), items.getOrNull(shown + 1)), repository, loader, session, privacy, grid)
       }
     }
-    waitUntil(timeoutMillis = 5_000) { "/data/sample/m1.png" in imageRequests && "/data/sample/m3.png" in imageRequests }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { "/data/sample/m1.png" in imageRequests && "/data/sample/m3.png" in imageRequests }
     try {
-      waitUntil(timeoutMillis = 5_000) { ready.keys.toSet() == setOf("1", "3") }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { ready.keys.toSet() == setOf("1", "3") }
     } catch (e: Throwable) {
       throw AssertionError("ready ${ready.keys}, requests $imageRequests, memory ${loader.memoryCache?.keys}", e)
     }
 
     shown = 2
-    waitUntil(timeoutMillis = 5_000) { "/data/sample/m4.png" in imageRequests && "/data/sample/m1.png" in cancelled }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { "/data/sample/m4.png" in imageRequests && "/data/sample/m1.png" in cancelled }
     waitForIdle()
     assertEquals(listOf("/data/sample/m1.png"), cancelled.toList())
     imageRequests.toList().let { assertEquals(it.distinct(), it) }
-    waitUntil(timeoutMillis = 5_000) { ready.keys.toSet() == setOf("2", "3", "4") }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { ready.keys.toSet() == setOf("2", "3", "4") }
   }
 
   @Test
@@ -254,7 +256,7 @@ class QueuePreloadTest {
     }
     val searched = searchedTags(listOf("scenery"), signedIn = false, safeOnly = false)
     try {
-      waitUntil(timeoutMillis = 5_000) { repository.cachedFirstPage(searched) != null }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { repository.cachedFirstPage(searched) != null }
     } catch (e: Throwable) {
       throw AssertionError("pages $pageRequests, auth ${session.state.value}", e)
     }
@@ -263,7 +265,7 @@ class QueuePreloadTest {
     assertEquals(16, first.size)
     val keys = first.map { PostImage.cacheKey(it.md5, Variant.Preview) }
     try {
-      waitUntil(timeoutMillis = 5_000) { keys.all { MemoryCache.Key(it) in loader.memoryCache!!.keys } }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { keys.all { MemoryCache.Key(it) in loader.memoryCache!!.keys } }
     } catch (e: Throwable) {
       throw AssertionError("requests $imageRequests, memory ${loader.memoryCache?.keys}", e)
     }
@@ -284,16 +286,16 @@ class QueuePreloadTest {
       }
     }
     fun loading() = (pageRequests - cancelledPages.toSet()).toSet() + (imageRequests.filter { it in hanging } - cancelled.toSet()).toSet()
-    waitUntil(timeoutMillis = 5_000) { pageRequests.toSet() == setOf("a", "b") }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { pageRequests.toSet() == setOf("a", "b") }
     assertEquals(setOf("a", "b"), loading())
 
     shown = 2
-    waitUntil(timeoutMillis = 5_000) { "a" in cancelledPages && "/data/sample/m1.png" in imageRequests && "/data/sample/m3.png" in imageRequests }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { "a" in cancelledPages && "/data/sample/m1.png" in imageRequests && "/data/sample/m3.png" in imageRequests }
     waitForIdle()
     assertEquals(setOf("b", "/data/sample/m1.png", "/data/sample/m3.png"), loading())
 
     shown = 3
-    waitUntil(timeoutMillis = 5_000) { "c" in pageRequests && "/data/sample/m1.png" in cancelled }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { "c" in pageRequests && "/data/sample/m1.png" in cancelled }
     waitForIdle()
     assertEquals(setOf("b", "/data/sample/m3.png", "c"), loading())
     assertEquals(listOf("a", "b", "c"), pageRequests.sorted())

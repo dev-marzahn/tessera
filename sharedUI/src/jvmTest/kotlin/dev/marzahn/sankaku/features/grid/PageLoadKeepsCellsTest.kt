@@ -19,6 +19,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class, ExperimentalSharedTransitionApi::class)
 class PageLoadKeepsCellsTest {
@@ -76,12 +77,12 @@ class PageLoadKeepsCellsTest {
         }
       }
     }
-    waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeByFrame(); composed.size >= 6 }
+    awaitUntil { mainClock.advanceTimeByFrame(); composed.size >= 6 }
     waitForIdle()
     val before = composed.toMap()
 
     second.complete(Unit)
-    waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeByFrame(); count() == 40 }
+    awaitUntil { mainClock.advanceTimeByFrame(); count() == 40 }
     waitForIdle()
 
     assertEquals(before, composed.filterKeys { it in before })
@@ -114,10 +115,10 @@ class PageLoadKeepsCellsTest {
         }
       }
     }
-    waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeByFrame(); "p1" in seen }
+    awaitUntil { mainClock.advanceTimeByFrame(); "p1" in seen }
     assertEquals(false, seen["p1"])
 
     data.value = PagingData.from(listOf(first[0].copy(isFavorited = true)) + first.drop(1))
-    waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeByFrame(); seen["p1"] == true }
+    awaitUntil { mainClock.advanceTimeByFrame(); seen["p1"] == true }
   }
 }

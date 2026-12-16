@@ -17,6 +17,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class GridPreviewTest {
@@ -36,7 +38,7 @@ class GridPreviewTest {
 
   @Test
   fun theGridsFirstPageIsTheSourcesPreview() = run(GridScreenFixture()) { fixture ->
-    waitUntil(timeoutMillis = 5_000) { fixture.preview() != null }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { fixture.preview() != null }
 
     val preview = fixture.preview()!!
     assertEquals((1..6).map { "fixture-md5-$it" }, preview.thumbs.map { it.md5 })
@@ -47,25 +49,25 @@ class GridPreviewTest {
 
   @Test
   fun eachPageTheGridLoadsCountsTowardsItsSize() = run(GridScreenFixture(secondPageAtStart = GridScreenFixture.SecondPage.Hold)) { fixture ->
-    waitUntil(timeoutMillis = 5_000) { fixture.preview() != null }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { fixture.preview() != null }
     assertEquals(SourceSize.Counted(6, more = true), fixture.preview()!!.size)
 
     fixture.releaseSecondPage()
-    waitUntil(timeoutMillis = 5_000) { fixture.preview()?.size == SourceSize.Counted(8, more = false) }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { fixture.preview()?.size == SourceSize.Counted(8, more = false) }
     assertEquals((1..8).map { "fixture-md5-$it" }, fixture.preview()!!.thumbs.map { it.md5 })
   }
 
   @Test
   fun aGOnlyChangeAfterARefreshStillRefreshesThePreview() = run(GridScreenFixture(tokens = signedIn())) { fixture ->
-    waitUntil(timeoutMillis = 5_000) { fixture.preview() != null }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { fixture.preview() != null }
     assertFalse(fixture.preview()!!.g)
 
     val refresh = GlobalContext.get().get<GridRefresh>()
     runOnIdle { refresh.request() }
-    waitUntil(timeoutMillis = 5_000) { !refresh.running.value }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { !refresh.running.value }
     GlobalContext.get().get<PrivacySettings>().setGOnly(true)
 
-    waitUntil(timeoutMillis = 5_000) { fixture.preview()?.g == true }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { fixture.preview()?.g == true }
   }
 
   private fun signedIn(): StoredTokens {

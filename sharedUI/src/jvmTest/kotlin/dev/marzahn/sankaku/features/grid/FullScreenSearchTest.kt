@@ -22,6 +22,7 @@ import dev.marzahn.sankaku.data.RecentSearches
 import dev.marzahn.sankaku.ui.components.rememberFullScreenSearchState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class FullScreenSearchTest {
@@ -57,7 +58,7 @@ class FullScreenSearchTest {
 
   private fun ComposeUiTest.typeAndWaitForSuggestions(text: String) {
     text.forEach { field.performTextInput(it.toString()) }
-    waitUntil { onAllNodes(hasText("blue hat")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil { onAllNodes(hasText("blue hat")).fetchSemanticsNodes().isNotEmpty() }
   }
 
   @Test
@@ -129,7 +130,7 @@ class FullScreenSearchTest {
 
     field.performTextInput("blue")
     field.performTextInput(" hair")
-    waitUntil { asked.isNotEmpty() }
+    awaitUntil { asked.isNotEmpty() }
 
     field.assert(hasText("blue hair"))
     assertEquals(listOf("blue_hair"), asked)

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class ShorterReloadTest {
@@ -38,11 +39,11 @@ class ShorterReloadTest {
       count = { items.itemCount }
       if (items.itemCount > 0) Viewer(items, items.itemCount, page = 18)
     }
-    waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeByFrame(); count() == 20 }
+    awaitUntil { mainClock.advanceTimeByFrame(); count() == 20 }
     waitForIdle()
 
     data.value = PagingData.from(posts(19))
-    waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeByFrame(); count() == 19 }
+    awaitUntil { mainClock.advanceTimeByFrame(); count() == 19 }
     waitForIdle()
   }
 
@@ -51,7 +52,7 @@ class ShorterReloadTest {
     val data = MutableStateFlow(PagingData.from(posts(3)))
     lateinit var items: LazyPagingItems<PostDto>
     setContent { items = data.collectAsLazyPagingItems() }
-    waitUntil(timeoutMillis = 5_000) { mainClock.advanceTimeByFrame(); items.itemCount == 3 }
+    awaitUntil { mainClock.advanceTimeByFrame(); items.itemCount == 3 }
 
     assertEquals("p2", items.viewerPageKey(2, ReadingOrder.ListOrder))
     assertEquals(3, items.viewerPageKey(3, ReadingOrder.ListOrder))

@@ -36,6 +36,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class BookPagingTest {
@@ -82,7 +84,7 @@ class BookPagingTest {
   }
 
   private fun ComposeUiTest.waitForPages(id: String) {
-    waitUntil(timeoutMillis = 5_000) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes().isNotEmpty() && reader.shown.value?.id == id
     }
     mainClock.advanceTimeBy(1_000)
@@ -153,11 +155,11 @@ class BookPagingTest {
   fun aSeriesRowsBookContinuesIntoTheNextVolumeInPlace() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     open(FixtureResults(listOf(ResultBook(THREE[0], "s1"), ResultBook(THREE[2]))))
     toEnd()
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription(nextVolumeLabel("Book two")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription(nextVolumeLabel("Book two")).fetchSemanticsNodes().isNotEmpty() }
     onNodeWithContentDescription(nextResultLabel("Book three")).assertExists()
     onNodeWithContentDescription(nextVolumeLabel("Book two")).performClick()
     mainClock.advanceTimeBy(1_000)
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Book two").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Book two").fetchSemanticsNodes().isNotEmpty() }
     assertEquals("b2" to 0, where, "the reader shows the next book, still at the series row")
     toEnd()
     assertEquals(0, nextVolumes())

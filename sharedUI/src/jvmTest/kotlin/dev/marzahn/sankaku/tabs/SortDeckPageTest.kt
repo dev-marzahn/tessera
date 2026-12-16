@@ -74,6 +74,8 @@ import androidx.compose.ui.test.assertHasClickAction
 import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.api.dto.TagType
 import kotlinx.coroutines.Dispatchers
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 private val UPRIGHT = DpSize(412.dp, 760.dp)
 
@@ -244,7 +246,7 @@ class SortDeckPageTest {
       unfollow = {},
     )
     show(onlyB)
-    waitUntil { runOnIdle { deck.nextCard?.let(onlyB::offer) != null } }
+    awaitUntil { runOnIdle { deck.nextCard?.let(onlyB::offer) != null } }
     onNodeWithText(FOLLOW_INSTEAD).assertDoesNotExist()
 
     val front = onNodeWithTag(SORT_CARD).getUnclippedBoundsInRoot()
@@ -737,7 +739,7 @@ class SortDeckPageTest {
   }
 
   private fun ComposeUiTest.awaitPost(n: Int) =
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithContentDescription("Post $n").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Post $n").fetchSemanticsNodes().isNotEmpty() }
 
   private fun assertNear(expected: Dp, actual: Dp) = assertTrue(abs((expected - actual).value) <= 1f, "$actual, not $expected")
 

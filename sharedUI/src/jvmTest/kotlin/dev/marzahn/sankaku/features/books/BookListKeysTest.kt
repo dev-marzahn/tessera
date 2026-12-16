@@ -51,6 +51,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class BookListKeysTest {
@@ -108,7 +110,7 @@ class BookListKeysTest {
         }
       }
     }
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(BOOK_ROW_TAG).fetchSemanticsNodes().size >= 3 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithTag(BOOK_ROW_TAG).fetchSemanticsNodes().size >= 3 }
     mainClock.advanceTimeBy(1_000)
     waitForIdle()
   }
@@ -136,7 +138,7 @@ class BookListKeysTest {
   }
 
   private fun ComposeUiTest.waitForPages(id: String) {
-    waitUntil(timeoutMillis = 5_000) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes().isNotEmpty() && reader.shown.value?.id == id
     }
     mainClock.advanceTimeBy(1_000)
@@ -327,11 +329,11 @@ class BookListKeysTest {
     waitForPages("b1")
     assertEquals(0, reader.session.value?.index)
     val top = shownPageTop()
-    waitUntil(timeoutMillis = 10_000) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       onAllNodes(isFocused() and SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).fetchSemanticsNodes().isNotEmpty()
     }
     key(Key.Spacebar)
-    waitUntil(timeoutMillis = 5_000) { shownPageTopOrNull().let { it == null || it < top - 100f } }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shownPageTopOrNull().let { it == null || it < top - 100f } }
   }
 
   @OptIn(InternalComposeUiApi::class)

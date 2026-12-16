@@ -58,6 +58,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class QueueBacklogTest {
@@ -350,7 +352,7 @@ class QueueBacklogTest {
     assertEquals(emptyList(), pageRequests)
 
     show(previews)
-    waitUntil(timeoutMillis = 5_000) { tabs.tabs.value[0].preview != null }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { tabs.tabs.value[0].preview != null }
     waitForIdle()
 
     val asked = pageRequests.toSet()

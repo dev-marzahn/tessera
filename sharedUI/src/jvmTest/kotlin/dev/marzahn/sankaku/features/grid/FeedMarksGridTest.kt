@@ -57,6 +57,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class FeedMarksGridTest {
@@ -131,7 +133,7 @@ class FeedMarksGridTest {
           }
         }
       }
-      waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagPrefix("grid-cell-").isNotEmpty() }
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithTagPrefix("grid-cell-").isNotEmpty() }
       test(store)
     }
   }
@@ -169,7 +171,7 @@ class FeedMarksGridTest {
     FeedMarks(mark("n0"), at = now - 86_400),
     place = GridPlace("p20", time = time("p20")),
   ) {
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagPrefix(gridCellTag(32)).isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithTagPrefix(gridCellTag(32)).isNotEmpty() }
     onNodeWithTag(gridCellTag(32)).assertIsDisplayed()
     assertTrue(onAllNodesWithTagPrefix("feed-heading-new").isEmpty())
   }
@@ -209,7 +211,7 @@ class FeedMarksGridTest {
   fun furtherDownScrollsToTheLatePost() = following(readWithoutP3(), height = 400) {
     onNode(hasText("Further down") and hasClickAction()).performClick()
 
-    waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagPrefix(gridCellTag(15)).isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithTagPrefix(gridCellTag(15)).isNotEmpty() }
     onNodeWithTag(gridCellTag(15)).assertIsDisplayed()
   }
 
@@ -221,8 +223,8 @@ class FeedMarksGridTest {
     val refresh = GlobalContext.get().get<GridRefresh>()
 
     runOnIdle { refresh.request() }
-    waitUntil(timeoutMillis = 10_000) { followingsReads.get() > before }
-    waitUntil(timeoutMillis = 20_000) { !refresh.running.value }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { followingsReads.get() > before }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { !refresh.running.value }
 
     onNodeWithText("1 new").assertIsDisplayed()
     hold.complete(Unit)
@@ -236,19 +238,19 @@ class FeedMarksGridTest {
 
     onNode(hasText(FOLLOWED_TAGS) and hasClickAction()).performClick()
 
-    waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(FOLLOWED_TAGS)).fetchSemanticsNodes().size >= 2 }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodes(hasText(FOLLOWED_TAGS)).fetchSemanticsNodes().size >= 2 }
   }
 
   @Test
   fun aFirstVisitHasNoHeadingsAndMarksTheTop()= following(null) { store ->
     assertTrue(onAllNodesWithTagPrefix("feed-heading-").isEmpty())
-    waitUntil(timeoutMillis = 5_000) { store.get(Feed.Following) != null }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { store.get(Feed.Following) != null }
     assertEquals("n0", store.get(Feed.Following)?.top?.post)
   }
 
   @Test
   fun seeingTheNewPostsMovesTheTopButNotPastWhatWasReached() = following(FeedMarks(mark("p0"), at = now - 86_400), height = 400) { store ->
-    waitUntil(timeoutMillis = 5_000) { store.get(Feed.Following)?.top?.post == "n0" }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { store.get(Feed.Following)?.top?.post == "n0" }
     val gap = store.get(Feed.Following)?.gap
     assertEquals("p0", gap?.until?.post)
     assertTrue((gap?.left ?: 0) in 1..11, "left: ${gap?.left}")
@@ -261,7 +263,7 @@ class FeedMarksGridTest {
     onNodeWithText("5 new").assertIsDisplayed()
     onNode(hasText("Continue · 9 left") and hasClickAction()).performClick()
 
-    waitUntil(timeoutMillis = 10_000) { onAllNodesWithTagPrefix("feed-heading-continue").isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithTagPrefix("feed-heading-continue").isNotEmpty() }
     onNodeWithTag("feed-heading-continue").assertIsDisplayed()
     onNodeWithText("· 9 left from last time").assertIsDisplayed()
     assertTrue("c1" in cursors, "page 2 was asked for with the stop mark's cursor")
@@ -273,11 +275,11 @@ class FeedMarksGridTest {
     height = 1200,
   ) { store ->
     onNodeWithText("Let go").assertIsDisplayed()
-    waitUntil(timeoutMillis = 5_000) { store.get(Feed.Following)?.gap?.offered == true }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { store.get(Feed.Following)?.gap?.offered == true }
 
     onNodeWithText("Let go").performClick()
 
-    waitUntil(timeoutMillis = 5_000) { store.get(Feed.Following)?.gap == null }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { store.get(Feed.Following)?.gap == null }
     assertTrue(onAllNodesWithTagPrefix("feed-heading-continue").isEmpty())
   }
 
