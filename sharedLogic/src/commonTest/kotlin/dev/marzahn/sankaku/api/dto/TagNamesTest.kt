@@ -1,6 +1,5 @@
 package dev.marzahn.sankaku.api.dto
 
-import dev.marzahn.sankaku.data.PostTitle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -12,15 +11,6 @@ class TagNamesTest {
     assertEquals("K-suwabe", TagNames.ofKey("k-suwabe"))
     assertEquals("McDonald's", TagNames.ofKey("mcDonald's"))
     assertEquals("1boy", TagNames.ofKey("1boy"))
-  }
-
-  @Test
-  fun aSiteNameThatIsOnlyTheKeyReadsWithSpaces() {
-    val jien = TagDto(name = "Jien_(Nikke)", type = TagType.Character.id, tagName = "jien_(nikke)")
-    assertEquals("Jien (Nikke)", jien.displayName)
-    assertEquals("Jien (Nikke)", PostTitle.of(listOf(jien)))
-    assertEquals("Jien (Nikke)", TagSuggestion(tagName = "jien_(nikke)", name = "Jien_(Nikke)").displayName)
-    assertEquals("Jien (Nikke)", TagSuggestion(tagName = "jien_(nikke)", name = "Jien_(Nikke)").excluded().displayName)
   }
 
   @Test

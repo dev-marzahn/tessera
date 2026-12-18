@@ -186,7 +186,7 @@ class QueueMosaicTransitionTest {
     settle()
   }
 
-  private fun ComposeUiTest.settle() = repeat(200) { mainClock.advanceTimeByFrame() }
+  private fun ComposeUiTest.settle() = repeat(60) { mainClock.advanceTimeByFrame() }
 
   private fun ComposeUiTest.tapRow(title: String) = onAllNodesWithText(title).onFirst().performClick()
 

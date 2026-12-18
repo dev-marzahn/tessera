@@ -81,6 +81,7 @@ kotlin {
       implementation(libs.kotlinx.coroutines.test)
       implementation(libs.turbine)
       implementation(libs.androidx.paging.testing)
+      implementation(libs.kotest.property)
     }
     jvmTest.dependencies {
       implementation(libs.kotlin.test.junit5)

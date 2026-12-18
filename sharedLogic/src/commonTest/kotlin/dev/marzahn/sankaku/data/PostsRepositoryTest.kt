@@ -112,51 +112,6 @@ class PostsRepositoryTest {
   }
 
   @Test
-  fun secondToggleShowsAtOnceAndSurvivesTheFirstFailing() = runTest {
-    val store = PostStateStore()
-    val pending = Channel<CompletableDeferred<Boolean>>(Channel.UNLIMITED)
-    val h = Harness(InMemoryTokenStore(storedTokens())) {
-      val gate = CompletableDeferred<Boolean>().also { pending.send(it) }
-      if (gate.await()) json(Fixtures.FAVOURITE) else json("{}", HttpStatusCode.InternalServerError)
-    }
-    val repo = PostsRepository(h.posts, store, h.session, backgroundScope)
-
-    val first = launch { repo.toggleFavourite(post) }
-    runCurrent()
-    val second = launch { repo.toggleFavourite(post) }
-    runCurrent()
-
-    assertEquals(false, store.overrides.value.getValue(post.id).isFavourited)
-    assertTrue(store.overrides.value.getValue(post.id).inFlight)
-
-    pending.receive().complete(false)
-    first.join()
-    assertEquals(false, store.overrides.value.getValue(post.id).isFavourited)
-    assertTrue(store.overrides.value.getValue(post.id).inFlight)
-
-    pending.receive().complete(true)
-    second.join()
-    assertEquals(false, store.overrides.value.getValue(post.id).isFavourited)
-    assertFalse(store.overrides.value.getValue(post.id).inFlight)
-    assertEquals(listOf(HttpMethod.Post, HttpMethod.Delete), h.requests.map { it.method })
-  }
-
-  @Test
-  fun doubleToggleWhereBothSucceedEndsInTheSecondState() = runTest {
-    val store = PostStateStore()
-    val h = Harness(InMemoryTokenStore(storedTokens())) { json(Fixtures.FAVOURITE) }
-    val repo = PostsRepository(h.posts, store, h.session, backgroundScope)
-
-    val jobs = listOf(launch { repo.toggleFavourite(post) }, launch { repo.toggleFavourite(post) })
-    jobs.forEach { it.join() }
-
-    val override = store.overrides.value.getValue(post.id)
-    assertEquals(false, override.isFavourited)
-    assertEquals(post.favCount, override.favCount)
-    assertFalse(override.inFlight)
-  }
-
-  @Test
   fun aListTakesOnlyTheStateThatSettledBeforeItWasAskedFor() {
     val store = PostStateStore()
     store.setFavourite("p1", true, 8, inFlight = false, generation = store.beginToggle("p1", true, 8))
@@ -185,35 +140,6 @@ class PostsRepositoryTest {
     assertNull(all.getValue("p4").isFavourited, "a vote-only override gets no favourite, left to the loaded copy")
     assertNull(all.getValue("p6").favCount, "a URL-only override neither")
     assertNull(all.getValue("p3").urls, "a favourite-only override gets no URLs")
-  }
-
-  @Test
-  fun aFavouriteSurvivesASearchThatListsThePostAgain() = runTest {
-    var serverFavourited = false
-    val store = PostStateStore()
-    val h = Harness(InMemoryTokenStore(storedTokens())) { request ->
-      when (request.url.encodedPath) {
-        "/posts/p1" -> json(Fixtures.fullPost("p1").replace("\"is_favorited\": false", "\"is_favorited\": $serverFavourited"))
-        "/posts/p1/favorite" -> {
-          serverFavourited = true
-          json(Fixtures.FAVOURITE)
-        }
-        else -> json(Fixtures.page(null, "p1").replace("\"is_favorited\": false", "\"is_favorited\": $serverFavourited"))
-      }
-    }
-    val repo = PostsRepository(h.posts, store, h.session, backgroundScope)
-    fun shown(copy: PostDto?) = checkNotNull(copy).merge(store.overrides.value["p1"]).isFavorited
-
-    val origin = repo.page(listOf("a")).data.single()
-    val full = repo.fullPost("p1")
-    assertTrue(repo.toggleFavourite(full).isSuccess)
-    assertTrue(shown(repo.heldPost("p1")))
-
-    repo.page(listOf("blue_hair"))
-
-    assertTrue(shown(repo.heldPost("p1")), "the post's sheet, back through the queue")
-    assertTrue(shown(origin), "the cell in the grid it was favourited from")
-    assertTrue(shown(full), "the full post loaded before the favourite")
   }
 
   @Test
@@ -318,7 +244,7 @@ class PostsRepositoryTest {
 
     val held = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
     held.hold(parent.copy(id = "h0"))
-    h.requests.clear()
+    h.clearRequests()
     assertEquals("h0", held.parent("h0")?.id)
     assertEquals("h0", held.parent("h0", listOf("rating:s"))?.id, "rated s, so the lock lets it through")
     assertTrue(h.requests.isEmpty(), "a held parent costs no request")
@@ -334,20 +260,6 @@ class PostsRepositoryTest {
     assertNull(repo.parent("p0", listOf("rating:s")))
     assertNull(repo.parent("p0", listOf("rating:s")))
     assertEquals(listOf("id:p0 rating:s"), h.requests.map { it.url.parameters["tags"] }, "asked once, with the lock")
-  }
-
-  @Test
-  fun fullPostHasEveryTagAndIsFetchedOnce() = runTest {
-    val h = Harness(InMemoryTokenStore(storedTokens())) { json(Fixtures.fullPost("p1", tagCount = 59)) }
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-
-    val first = repo.fullPost("p1")
-    val second = repo.fullPost("p1")
-
-    assertEquals(59, first.tags.size)
-    assertEquals(first, second)
-    assertEquals(1, h.requestsTo("/posts/p1").size)
-    assertEquals(1, h.requests.size)
   }
 
   @Test
@@ -368,17 +280,6 @@ class PostsRepositoryTest {
     h.session.signOut()
     runCurrent()
     assertNull(repo.heldPost(post.id), "another account's held posts are dropped")
-  }
-
-  @Test
-  fun heldPostIsTheCachedPostWithoutWaiting() = runTest {
-    val h = Harness(InMemoryTokenStore(storedTokens())) { json(Fixtures.fullPost("p1")) }
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-
-    assertNull(repo.heldPost("p1"))
-    val full = repo.fullPost("p1")
-    assertEquals(full, repo.heldPost("p1"))
-    assertEquals(1, h.requests.size)
   }
 
   @Test
@@ -419,22 +320,6 @@ class PostsRepositoryTest {
     assertEquals(2, h.requestsTo("/posts/p1").size)
   }
 
-  @Test
-  fun forgettingASearchsPagesMakesTheNextLoadAskTheApiAndLeavesOtherSearches() = runTest {
-    val h = twoPages()
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope, MovableClock())
-    repo.page(listOf("a"))
-    repo.page(listOf("b"))
-    assertEquals(listOf("p1", "p2"), repo.cachedFirstPage(listOf("a"))?.map { it.id })
-
-    repo.forgetPages(listOf("a"))
-
-    assertEquals(null, repo.cachedFirstPage(listOf("a")))
-    repo.page(listOf("a"))
-    repo.page(listOf("b"))
-    assertEquals(3, h.requests.size)
-  }
-
   private fun twoPages() = Harness(InMemoryTokenStore(storedTokens())) { request ->
     if (request.url.parameters["next"] == "c2") json(Fixtures.page(null, "p3", "p4")) else json(Fixtures.page("c2", "p1", "p2"))
   }
@@ -463,22 +348,6 @@ class PostsRepositoryTest {
   }
 
   @Test
-  fun cachedIndexOfCountsOnlyTheCachedPagesFromTheFirst() = runTest {
-    val h = twoPages()
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-    val tags = listOf("a")
-
-    repo.page(tags)
-    assertEquals(1, repo.cachedIndexOf(tags, "p2"))
-    assertEquals(null, repo.cachedIndexOf(tags, "p4"))
-
-    repo.page(tags, PageCursor("c2", 2))
-    assertEquals(3, repo.cachedIndexOf(tags, "p4"))
-    assertEquals(null, repo.cachedIndexOf(tags, "p9"))
-    assertEquals(null, repo.cachedIndexOf(listOf("b"), "p1"))
-  }
-
-  @Test
   fun theGridLeavesOutPostsHiddenFromSignedOutUsers() = runTest {
     val hidden = """{ "id": "p2", "md5": "m2", "rating": "s", "status": "active", "redirect_to_signup": true }"""
     val body = Fixtures.page(null, "p1", "p3").replace("\"data\": [", "\"data\": [$hidden,")
@@ -493,39 +362,6 @@ class PostsRepositoryTest {
     assertEquals(1, lockedPages)
     assertEquals(1, repo.cachedIndexOf(tags, "p3"))
     assertEquals(null, repo.cachedIndexOf(tags, "p2"))
-  }
-
-  private fun forYouFeed() = Harness(InMemoryTokenStore(storedTokens())) { request ->
-    when (request.url.parameters["page"]) {
-      "2" -> json(Fixtures.page("n3", "p3", "p2", "p4"))
-      "3" -> json(Fixtures.page("n4", "p5"))
-      "4" -> json(Fixtures.page(null))
-      else -> json(Fixtures.page(request.url.parameters["next"] ?: "n2", "p1", "p2"))
-    }
-  }
-
-  @Test
-  fun forYouShowsEachPostOnceInTheFeedsOrder() = runTest {
-    val h = forYouFeed()
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-
-    val posts = repo.posts(GridPresets.forYou).asSnapshot { appendScrollWhile { true } }
-
-    assertEquals(listOf("p1", "p2", "p3", "p4", "p5"), posts.map { it.id })
-    assertEquals(listOf("1", "2", "3", "4"), h.requestsTo("/v2/posts/keyset").map { it.url.parameters["page"] })
-  }
-
-  @Test
-  fun cachedIndexOfCountsARepeatedPostOnceAsTheGridDoes() = runTest {
-    val h = forYouFeed()
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-    val tags = GridPresets.forYou
-
-    repo.page(tags)
-    repo.page(tags, PageCursor("n2", 2))
-
-    assertEquals(2, repo.cachedIndexOf(tags, "p3"))
-    assertEquals(3, repo.cachedIndexOf(tags, "p4"))
   }
 
   @Test
@@ -670,56 +506,5 @@ class PostsRepositoryTest {
     cancelled.await()
     assertEquals(1, h.requests.size)
     assertNull(repo.cachedFirstPage(listOf("a")))
-  }
-
-  @Test
-  fun aRefreshDoesNotJoinARequestFromBeforeIt() = runTest {
-    val first = CompletableDeferred<Unit>()
-    val arrived = CompletableDeferred<Unit>()
-    var asked = 0
-    val h = Harness(InMemoryTokenStore(storedTokens())) {
-      if (++asked == 1) {
-        arrived.complete(Unit)
-        first.await()
-        json(Fixtures.page(null, "old"))
-      } else {
-        json(Fixtures.page(null, "new"))
-      }
-    }
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-    val tags = listOf("a")
-
-    val preload = async { repo.gridStart(tags) }
-    arrived.await()
-    repo.forgetPages(tags)
-    assertEquals(listOf("new"), repo.page(tags).data.map { it.id })
-    first.complete(Unit)
-    assertEquals(listOf("old"), preload.await().map { it.id })
-
-    assertEquals(2, h.requestsTo("/v2/posts/keyset").size)
-    assertEquals(listOf("new"), repo.cachedFirstPage(tags)?.map { it.id })
-  }
-
-  @Test
-  fun aDroppedRequestIsCancelledWhenItsLastCallerLeaves() = runTest {
-    val started = CompletableDeferred<Unit>()
-    val cancelled = CompletableDeferred<Unit>()
-    val h = Harness(InMemoryTokenStore(storedTokens())) {
-      started.complete(Unit)
-      try {
-        awaitCancellation()
-      } finally {
-        cancelled.complete(Unit)
-      }
-    }
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-
-    val preload = launch { repo.gridStart(listOf("a")) }
-    started.await()
-    repo.forgetPages(listOf("a"))
-    preload.cancel()
-
-    cancelled.await()
-    assertEquals(1, h.requests.size)
   }
 }

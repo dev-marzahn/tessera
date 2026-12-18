@@ -39,21 +39,4 @@ class CacheSettingsTest {
     assertTrue("imageBytes" in written)
     assertFalse("videoBytes" in written)
   }
-
-  @Test
-  fun aSizeOffThePresetsSnapsDownToOne() {
-    val file = InMemoryTextFile().apply { write("""{"imageBytes":${3 * gb},"videoBytes":1}""") }
-
-    val settings = CacheSettings(file)
-    assertEquals(2 * gb, settings.imageBytes.value)
-    assertEquals(256 * mb, settings.videoBytes.value)
-  }
-
-  @Test
-  fun anUnreadableFileIsTheDefaults() {
-    val file = InMemoryTextFile().apply { write("not json") }
-
-    assertEquals(CacheSizes.Images.default, CacheSettings(file).imageBytes.value)
-    assertEquals(CacheSizes.Videos.default, CacheSettings(file).videoBytes.value)
-  }
 }

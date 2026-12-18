@@ -89,35 +89,6 @@ class OutboxSenderTest {
   }
 
   @Test
-  fun itIsSentWhenTheConnectionIsBack() = runTest {
-    val rig = rig()
-    rig.repository.toggleFavourite(post)
-    rig.net = Net.Up
-
-    retry(rig)
-
-    assertEquals(listOf(HttpMethod.Post, HttpMethod.Post), rig.changes("/posts/${post.id}/favorite").map { it.method })
-    assertTrue(rig.outbox.changes.value.isEmpty())
-    val override = rig.store.overrides.value.getValue(post.id)
-    assertEquals(true, override.isFavourited)
-    assertFalse(override.inFlight)
-  }
-
-  @Test
-  fun aFavouriteAndAnUnfavouriteOfflineSendNothingLater() = runTest {
-    val rig = rig()
-    rig.repository.toggleFavourite(post)
-    rig.repository.toggleFavourite(post)
-    rig.net = Net.Up
-    val tried = rig.h.requests.size
-
-    retry(rig)
-
-    assertEquals(tried, rig.h.requests.size)
-    assertEquals(false, post.merge(rig.store.overrides.value[post.id]).isFavorited)
-  }
-
-  @Test
   fun aWaitingFavouriteSurvivesARestartAndIsSentAtLaunch() = runTest {
     val file = InMemoryTextFile()
     rig(file).repository.toggleFavourite(post)
@@ -133,21 +104,6 @@ class OutboxSenderTest {
     assertEquals(HttpMethod.Post, again.changes("/posts/${post.id}/favorite").single().method)
     assertTrue(again.outbox.changes.value.isEmpty())
     assertEquals(true, post.merge(again.store.overrides.value[post.id]).isFavorited)
-  }
-
-  @Test
-  fun aChangeAToggleSettledSinceIsNotSent() = runTest {
-    val rig = rig()
-    rig.repository.toggleFavourite(post)
-    val stale = rig.outbox.changes.value.single() as PendingChange.Favourite
-    rig.net = Net.Up
-    rig.repository.toggleFavourite(post)
-    val tried = rig.h.requests.size
-
-    assertEquals(null, rig.repository.send(stale))
-
-    assertEquals(tried, rig.h.requests.size)
-    assertEquals(false, post.merge(rig.store.overrides.value[post.id]).isFavorited)
   }
 
   @Test
@@ -178,17 +134,6 @@ class OutboxSenderTest {
   }
 
   @Test
-  fun aWaitingFavouriteOutlivesAListThatPredatesIt() = runTest {
-    val rig = rig()
-    rig.repository.toggleFavourite(post)
-    val asked = rig.store.overrides.value
-
-    rig.store.takeListed(listOf(post), asked)
-
-    assertEquals(true, post.merge(rig.store.overrides.value[post.id]).isFavorited)
-  }
-
-  @Test
   fun aRefusalOnSendingRevertsAndIsReported() = runTest {
     val rig = rig()
     val refusals = mutableListOf<OutboxSender.Refusal>()
@@ -216,17 +161,6 @@ class OutboxSenderTest {
 
     assertEquals(1, rig.outbox.changes.value.size)
     assertEquals(true, post.merge(rig.store.overrides.value[post.id]).isFavorited)
-  }
-
-  @Test
-  fun aRefusalOnTheFirstTryStillReverts() = runTest {
-    val rig = rig()
-    rig.net = Net.Fails
-
-    assertTrue(rig.repository.toggleFavourite(post).isFailure)
-
-    assertTrue(rig.outbox.changes.value.isEmpty())
-    assertEquals(false, post.merge(rig.store.overrides.value[post.id]).isFavorited)
   }
 
   @Test

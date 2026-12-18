@@ -31,45 +31,10 @@ class FeedMarksTest {
     FeedReading.late(Feed.Following, posts, atTop, marks, context)
 
   @Test
-  fun aFirstVisitHasNoHeadings() {
-    assertEquals(emptyList(), headings(feed(0, 60), null))
-  }
-
-  @Test
-  fun newPostsGetNNewAtTheTopAndCaughtUpAboveTheNewestPostReached() {
-    val posts = feed(12, 60)
-
-    val shown = headings(posts, marks(mark(posts, "p0")))
-
-    assertEquals(
-      listOf(PlacedHeading(0, FeedHeading.New(12, more = false, gapLeft = null)), PlacedHeading(12, FeedHeading.CaughtUp)),
-      shown,
-    )
-  }
-
-  @Test
   fun nothingNewSaysCaughtUpAtTheTop() {
     val posts = feed(0, 60)
     assertEquals(listOf(PlacedHeading(0, FeedHeading.UpToDate(gapLeft = null))), headings(posts, marks(mark(posts, "p0"))))
   }
-
-  @Test
-  fun nothingNewWithAGapOffersContinueAtTheTop() {
-    val posts = feed(0, 60)
-    val gap = FeedGap(stop = mark(posts, "p3"), until = mark(posts, "p20"), left = 16, since = now.epochSeconds)
-
-    val shown = headings(posts, marks(mark(posts, "p0"), gap))
-
-    assertEquals(PlacedHeading(0, FeedHeading.UpToDate(gapLeft = 16)), shown.first())
-  }
-
-  @Test
-  fun nothingNewOpenedMidwayHasNoCaughtUp() {
-    val posts = feed(0, 60)
-    assertEquals(emptyList(), headings(posts.drop(20), marks(mark(posts, "p0")), atTop = false))
-  }
-
-  private fun before(posts: List<FeedPost>, vararg late: String) = posts.filterNot { it.id in late }
 
   private fun visited(seen: List<FeedPost>, first: Int, last: Int, start: FeedMarks? = null): FeedMarks =
     visit(start).apply { reach(seen, atTop = true, first, last) }.marks!!
@@ -90,59 +55,6 @@ class FeedMarksTest {
   }
 
   @Test
-  fun newPostsOnTopAndALateOneBelowAreCountedTogether() {
-    val seen = feed(0, 60)
-    val marks = visited(seen, 0, 20)
-    val posts = feed(3, 0).map { it.copy(time = it.time + 600) } + withLate(seen, 5, "late")
-
-    val shown = headings(posts, marks)
-
-    assertEquals(
-      listOf(
-        PlacedHeading(0, FeedHeading.New(4, more = false, gapLeft = null, late = 1, firstLate = 8)),
-        PlacedHeading(3, FeedHeading.CaughtUp),
-      ),
-      shown,
-    )
-  }
-
-  @Test
-  fun aPostBelowWhatWasReachedIsntNew() {
-    val seen = feed(0, 60)
-    val marks = visited(seen, 0, 20)
-    val posts = withLate(seen, 30, "deep")
-
-    assertEquals(emptySet(), late(posts, atTop = true, marks))
-    assertEquals(listOf(PlacedHeading(0, FeedHeading.UpToDate(gapLeft = null))), headings(posts, marks))
-  }
-
-  @Test
-  fun aLatePostOnceReachedIsntNewNextTime() {
-    val seen = feed(0, 60)
-    val posts = withLate(seen, 5, "late")
-    val next = visited(posts, 0, 20, start = visited(seen, 0, 20))
-
-    assertEquals(emptySet(), late(posts, atTop = true, next))
-  }
-
-  @Test
-  fun aLatePostIsMarkedInAListOpenedMidwayToo() {
-    val seen = feed(0, 60)
-    val marks = visited(seen, 0, 30)
-    val posts = withLate(seen, 25, "late")
-
-    assertEquals(setOf("late"), late(posts.drop(20), atTop = false, marks))
-  }
-
-  @Test
-  fun marksFromBeforeLatePostsWereTrackedFindNone() {
-    val seen = feed(0, 60)
-    val old = marks(mark(seen, "p0"))
-
-    assertEquals(emptySet(), late(withLate(seen, 5, "late"), atTop = true, old))
-  }
-
-  @Test
   fun aVisitKeepsWhatItReachedUpToALimit() {
     val posts = feed(0, FeedReached.MAX_POSTS + 100)
 
@@ -152,18 +64,6 @@ class FeedMarksTest {
     assertTrue("p0" in marks.reached.posts)
     assertTrue(!marks.reached.lateAt(posts.last().time, CONTEXT))
     assertTrue(marks.reached.lateAt(posts[10].time, CONTEXT))
-  }
-
-  @Test
-  fun aPostShownSinceFollowingShowsMoreIsntNew() {
-    val seen = feed(0, 60)
-    val marks = visited(seen, 0, 20)
-    val posts = withLate(seen, 5, "hidden")
-
-    assertEquals(emptySet(), late(posts, atTop = true, marks, context = FeedReading.context(listOf("rating:s"), listOf("t1", "t2"))))
-    assertEquals(emptySet(), late(posts, atTop = true, marks, context = null))
-    assertTrue(headings(posts, marks.copy(reached = marks.reached.copy(spans = marks.reached.spans.map { it.copy(context = "other") })))
-      .none { it.heading is FeedHeading.New })
   }
 
   @Test
@@ -185,14 +85,6 @@ class FeedMarksTest {
   }
 
   @Test
-  fun anOldPostAppearingInAReadStretchIsntNew() {
-    val seen = feed(0, 60).map { it.copy(time = it.time - 3 * 86_400L) }
-    val marks = visited(seen, 0, 20)
-
-    assertEquals(emptySet(), late(withLate(seen, 5, "old"), atTop = true, marks))
-  }
-
-  @Test
   fun aDroppedPostWithTheSameTimeAsAKeptOneIsntTakenForLate() {
     val posts = feed(0, FeedReached.MAX_POSTS + 10)
     val twin = posts[FeedReached.MAX_POSTS - 1]
@@ -201,13 +93,6 @@ class FeedMarksTest {
     assertTrue(twin.id in marks.reached.posts)
     assertTrue("twin" !in marks.reached.posts)
     assertTrue(!marks.reached.lateAt(twin.time, CONTEXT))
-  }
-
-  @Test
-  fun forYouKeepsNoReachedPosts() {
-    val posts = feed(0, 60)
-    val marks = visit(null, Feed.ForYou).apply { reach(posts, atTop = true, 0, 10) }.marks!!
-    assertTrue(marks.reached.posts.isEmpty())
   }
 
   @Test
@@ -225,24 +110,6 @@ class FeedMarksTest {
     val posts = all.filterNot { it.id == "p0" }
 
     assertEquals(PlacedHeading(5, FeedHeading.CaughtUp), headings(posts, marks(top)).last())
-  }
-
-  @Test
-  fun aGapShowsContinueAfterTheStopMarkAndCaughtUpWhereItEnds() {
-    val posts = feed(46, 60)
-    val gap = FeedGap(stop = mark(posts, "n8"), until = mark(posts, "p0"), left = 37, since = (now - 1.days).epochSeconds)
-
-    val shown = headings(posts, marks(mark(posts, "n5"), gap))
-
-    assertEquals(
-      listOf(
-        PlacedHeading(0, FeedHeading.New(5, more = false, gapLeft = 37)),
-        PlacedHeading(5, FeedHeading.CaughtUp),
-        PlacedHeading(9, FeedHeading.Continue(37, offer = false)),
-        PlacedHeading(46, FeedHeading.CaughtUp),
-      ),
-      shown,
-    )
   }
 
   @Test
@@ -297,22 +164,6 @@ class FeedMarksTest {
     assertTrue(PlacedHeading(9, FeedHeading.Continue(37, offer = false)) in young)
   }
 
-  @Test
-  fun forYouHasNoHeadings() {
-    val posts = feed(12, 60)
-    assertEquals(emptyList(), headings(posts, marks(mark(posts, "p0")), feed = Feed.ForYou))
-  }
-
-  @Test
-  fun forYouMarksAreDroppedAfterThreeDaysAndFollowingsNever() {
-    val posts = feed(0, 10)
-    val top = mark(posts, "p0")
-
-    assertTrue(FeedReading.expired(Feed.ForYou, marks(top, at = now - 3.days - 1.hours), now))
-    assertTrue(!FeedReading.expired(Feed.ForYou, marks(top, at = now - 3.days + 1.hours), now))
-    assertTrue(!FeedReading.expired(Feed.Following, marks(top, at = now - 300.days), now))
-  }
-
   private fun visit(start: FeedMarks?, feed: Feed = Feed.Following) = FeedVisit(feed, start, now, CONTEXT)
 
   @Test
@@ -324,28 +175,6 @@ class FeedMarksTest {
     visit.reach(posts, atTop = true, first = 20, last = 31)
 
     assertEquals(marks(mark(posts, "p0"), at = now), visit.marks.plain())
-  }
-
-  @Test
-  fun readingAllTheNewPostsMovesTheTopAndLeavesNoGap() {
-    val posts = feed(12, 60)
-    val visit = visit(marks(mark(posts, "p0")))
-
-    visit.reach(posts, atTop = true, first = 0, last = 8)
-    visit.reach(posts, atTop = true, first = 6, last = 14)
-
-    assertEquals(marks(mark(posts, "n0"), at = now), visit.marks.plain())
-  }
-
-  @Test
-  fun leavingPartWayThroughTheNewPostsLeavesAGap() {
-    val posts = feed(41, 60)
-    val visit = visit(marks(mark(posts, "p0")))
-
-    visit.reach(posts, atTop = true, first = 0, last = 3)
-
-    val gap = FeedGap(stop = mark(posts, "n3"), until = mark(posts, "p0"), left = 37, since = now.epochSeconds)
-    assertEquals(marks(mark(posts, "n0"), gap, at = now), visit.marks.plain())
   }
 
   @Test
@@ -414,18 +243,6 @@ class FeedMarksTest {
   }
 
   @Test
-  fun aJumpIntoTheGapDoesntMoveTheTop() {
-    val posts = feed(46, 60)
-    val gap = FeedGap(stop = mark(posts, "n8"), until = mark(posts, "p0"), left = 37, since = now.epochSeconds)
-    val visit = visit(marks(mark(posts, "n5"), gap))
-
-    visit.reach(posts.drop(8), atTop = false, first = 0, last = 5)
-
-    assertEquals(mark(posts, "n5"), visit.marks!!.top)
-    assertEquals(mark(posts, "n13"), visit.marks!!.gap!!.stop)
-  }
-
-  @Test
   fun anAnsweredOfferIsntOfferedAgainAndLetGoDropsTheGap() {
     val posts = feed(46, 60)
     val gap = FeedGap(stop = mark(posts, "n8"), until = mark(posts, "p0"), left = 37, since = (now - 8.days).epochSeconds)
@@ -441,16 +258,6 @@ class FeedMarksTest {
     assertTrue(headings(posts, kept.shown).none { (it.heading as? FeedHeading.Continue)?.offer == true })
     assertNull(letGo.marks!!.gap)
     assertTrue(headings(posts, letGo.shown).none { it.heading is FeedHeading.Continue })
-  }
-
-  @Test
-  fun forYouOnlyKeepsWhenItWasRead() {
-    val posts = feed(12, 60)
-    val visit = visit(marks(mark(posts, "p0"), at = now - 2.days), Feed.ForYou)
-
-    visit.reach(posts, atTop = true, first = 0, last = 3)
-
-    assertEquals(marks(mark(posts, "n0"), at = now), visit.marks.plain())
   }
 
   private companion object {

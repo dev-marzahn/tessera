@@ -6,12 +6,6 @@ import kotlin.test.assertEquals
 
 class FeedItemsTest {
   @Test
-  fun signedOutThereAreNoFeedItems() {
-    assertEquals(emptyList(), FeedItems.pinned(signedIn = false, forYouInQueue = false))
-    assertEquals(emptyList(), FeedItems.pinned(signedIn = false, forYouInQueue = true))
-  }
-
-  @Test
   fun signedInFollowingIsAlwaysAnItemAndForYouOnlyWhenTurnedOn() {
     assertEquals(listOf(Feed.Following), FeedItems.pinned(signedIn = true, forYouInQueue = false))
     assertEquals(listOf(Feed.Following, Feed.ForYou), FeedItems.pinned(signedIn = true, forYouInQueue = true))

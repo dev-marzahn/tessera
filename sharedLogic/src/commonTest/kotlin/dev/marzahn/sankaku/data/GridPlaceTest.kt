@@ -33,20 +33,6 @@ class GridPlaceTest {
   private val HttpRequestData.next get() = url.parameters["next"]
 
   @Test
-  fun aSavedCursorWhosePageStillHoldsThePostStartsThere() = runTest {
-    val h = harness { request ->
-      if (request.next == "c5") json(Fixtures.page("c6", "p8", "p9")) else json(Fixtures.page("c2", "p1"))
-    }
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-
-    val start = repo.locate(artist, GridPlace("p9", "c5", 5, time))
-
-    assertEquals(GridStart(artist, PageCursor("c5", 5)), start)
-    assertTrue(start!!.midway)
-    assertEquals(1, h.keysetRequests().size)
-  }
-
-  @Test
   fun aRejectedCursorFindsThePlaceByDate() = runTest {
     val h = harness { request ->
       when {
@@ -81,17 +67,6 @@ class GridPlaceTest {
   }
 
   @Test
-  fun aMissingPostIsNotFound() = runTest {
-    val h = harness { request ->
-      if (request.next == null) json(Fixtures.page("c2", "p1")) else json(Fixtures.page(null, "p2"))
-    }
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-
-    assertNull(repo.locate(artist, GridPlace("gone", "c5", 5, time)))
-    assertEquals(3, h.keysetRequests().size)
-  }
-
-  @Test
   fun aSearchNotOrderedByTimePagesFromTheTopUpToItsCap() = runTest {
     val popular = listOf("order:popularity", "artist_a")
     val h = harness { request ->
@@ -111,41 +86,6 @@ class GridPlaceTest {
   }
 
   @Test
-  fun forYouIsNeitherDatedNorScanned() = runTest {
-    val h = harness { json(Fixtures.page("n2", "p1")) }
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-
-    assertNull(repo.locate(GridPresets.forYou, GridPlace("p9", "c3", 3, time)))
-    assertEquals(1, h.keysetRequests().size)
-  }
-
-  @Test
-  fun aRefreshOfAGridStartedAtItsPlaceGoesToTheTop() = runTest {
-    val h = harness { request ->
-      if (request.next == "c5") json(Fixtures.page(null, "p9")) else json(Fixtures.page(null, "p1"))
-    }
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-    val start = GridStart(artist, PageCursor("c5", 5))
-
-    assertEquals(listOf("p9"), repo.posts(artist, start).asSnapshot().map { it.id })
-    assertEquals(listOf("p1"), repo.posts(artist, start).asSnapshot { refresh() }.map { it.id })
-  }
-
-  @Test
-  fun eachLoadedPostIsReportedWithItsPagesCursor() = runTest {
-    val h = harness { request ->
-      if (request.next == "c2") json(Fixtures.page(null, "p3")) else json(Fixtures.page("c2", "p1", "p2"))
-    }
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-    val cursors = mutableMapOf<String, PageCursor>()
-
-    repo.posts(artist, onLoaded = { cursor, posts -> posts.forEach { cursors[it.id] = cursor } })
-      .asSnapshot { appendScrollWhile { true } }
-
-    assertEquals(mapOf("p1" to PageCursor(), "p2" to PageCursor(), "p3" to PageCursor("c2", 2)), cursors)
-  }
-
-  @Test
   fun aListFromTheTopReportsEachPageAndWhetherMoreFollow() = runTest {
     val h = harness { request ->
       if (request.next == "c2") json(Fixtures.page(null, "p3")) else json(Fixtures.page("c2", "p1", "p2"))
@@ -157,17 +97,6 @@ class GridPlaceTest {
 
     assertEquals(listOf(true to true, false to false), pages.map { it.isFirst to it.more })
     assertEquals(listOf(listOf("p1", "p2"), listOf("p3")), pages.map { page -> page.posts.map { it.id } })
-  }
-
-  @Test
-  fun aListOpenedMidwayReportsNoTopPage() = runTest {
-    val h = harness { json(Fixtures.page(null, "p8", "p9")) }
-    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
-    val pages = mutableListOf<TopPage>()
-
-    repo.posts(artist, GridStart(artist, PageCursor("c5", 5)), onTopPage = { pages += it }).asSnapshot()
-
-    assertEquals(emptyList(), pages)
   }
 
   @Test

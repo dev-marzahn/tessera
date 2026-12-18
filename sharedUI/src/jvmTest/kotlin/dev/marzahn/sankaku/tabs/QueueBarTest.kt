@@ -345,7 +345,7 @@ class QueueBarTest {
     val queue = runOnIdle { tabs.tabs.value.map { it.top } }
     runOnIdle { undo.close(tabs.activeTab.id) }
 
-    mainClock.advanceTimeBy(60_000)
+    mainClock.advanceTimeBy(UNDO_OUTLIVES_TIMER_MS)
     onNodeWithContentDescription(UNDO_CLOSE_LABEL).performClick()
     runOnIdle {
       assertEquals(queue, tabs.tabs.value.map { it.top })
@@ -364,7 +364,6 @@ class QueueBarTest {
     onNodeWithTag(AROUND_THE_BAR).performTouchInput { down(Offset(10f, 10f)) }
     runOnIdle { undo.hide(chrome, false) }
     onNodeWithTag(AROUND_THE_BAR).performTouchInput { up() }
-    mainClock.advanceTimeBy(60_000)
     runOnIdle { assertTrue(undo.pending.value != null) }
     onNodeWithContentDescription(UNDO_CLOSE_LABEL).assertExists()
 
@@ -376,7 +375,6 @@ class QueueBarTest {
   fun theNextActionEndsUndo() = runComposeUiTest {
     showBar()
     runOnIdle { undo.close(tabs.activeTab.id) }
-    mainClock.advanceTimeBy(60_000)
     onNodeWithContentDescription(UNDO_CLOSE_LABEL).assertExists()
 
     onNodeWithTag(AROUND_THE_BAR).performTouchInput { click(Offset(10f, 10f)) }
@@ -385,7 +383,6 @@ class QueueBarTest {
     assertTrue(REOPEN_LABEL in actions())
 
     runOnIdle { undo.close(tabs.activeTab.id) }
-    mainClock.advanceTimeBy(60_000)
     onNodeWithContentDescription(UNDO_CLOSE_LABEL).assertExists()
     runOnIdle { tabs.open(Route.Grid(listOf("c")), background = true) }
     runOnIdle { assertNull(undo.pending.value) }

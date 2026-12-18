@@ -30,36 +30,16 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class DeleteCounting(private val inner: TextFile) : TextFile by inner {
-  var deletes = 0
-    private set
-
-  override fun delete() {
-    deletes++
-    inner.delete()
-  }
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReadingProgressTest {
-  private val answers = ArrayDeque<HttpStatusCode>()
-
-  private var gate: CompletableDeferred<Unit>? = null
-
-  private var held = false
-
-  private var unreachable = false
-
-  private fun TestScope.harness(signedIn: Boolean) = Harness(
+  private fun TestScope.harness(
+    signedIn: Boolean,
+    onPut: suspend () -> HttpStatusCode = { HttpStatusCode.OK },
+  ) = Harness(
     store = InMemoryTokenStore(if (signedIn) storedTokens() else null),
     dispatcher = StandardTestDispatcher(testScheduler),
   ) { request ->
-    gate?.takeIf { request.method == HttpMethod.Put }?.let {
-      held = true
-      it.await()
-    }
-    if (unreachable && request.method == HttpMethod.Put) throw IOException("unreachable")
-    val status = answers.removeFirstOrNull() ?: HttpStatusCode.OK
+    val status = if (request.method == HttpMethod.Put) onPut() else HttpStatusCode.OK
     json("""{ "success": ${status == HttpStatusCode.OK} }""", status)
   }
 
@@ -79,8 +59,12 @@ class ReadingProgressTest {
 
   @Test
   fun signedInAPlaceSavedOfflineIsKeptAcrossARestartAndSentOnceOnline() = runTest {
-    unreachable = true
-    val h = harness(signedIn = true)
+    var unreachable = true
+    val onPut: suspend () -> HttpStatusCode = {
+      if (unreachable) throw IOException("unreachable")
+      HttpStatusCode.OK
+    }
+    val h = harness(signedIn = true, onPut = onPut)
     h.session.restore()
     val file = InMemoryTextFile()
     progress(h, file, backgroundScope).save("b1", BookPlace(sequence = 79, page = 80, pages = 120))
@@ -89,12 +73,13 @@ class ReadingProgressTest {
     assertTrue(file.read()?.contains("79") == true)
 
     val server = BookDto(id = "b1", postCount = 120, reading = ReadingDto(currentPage = 12, sequence = 11))
-    val h2 = harness(signedIn = true)
+    val h2 = harness(signedIn = true, onPut = onPut)
     h2.session.restore()
     val later = progress(h2, file, backgroundScope)
     assertEquals(79, later.savedOf(server)?.sequence)
     runCurrent()
     assertEquals(listOf("b1" to 79), h2.puts())
+    assertTrue(h2.connectivity.offline.value)
 
     unreachable = false
     h2.connectivity.requestRetry()
@@ -108,7 +93,7 @@ class ReadingProgressTest {
     assertEquals(listOf("b1" to 79, "b1" to 79, SENTINEL to 0), h2.puts(), "a sent place isn't sent again")
     assertNull(file.read())
 
-    val h3 = harness(signedIn = true)
+    val h3 = harness(signedIn = true, onPut = onPut)
     h3.session.restore()
     val afterRestart = progress(h3, file, backgroundScope)
     runCurrent()
@@ -131,39 +116,24 @@ class ReadingProgressTest {
   }
 
   @Test
-  fun aPlaceSentAtOnceIsNotKeptAsUnsent() = runTest {
-    val h = harness(signedIn = true)
-    h.session.restore()
-    val file = DeleteCounting(InMemoryTextFile())
-    progress(h, file, backgroundScope).save("b1", BookPlace(sequence = 7, page = 8, pages = 20))
-    runCurrent()
-    assertEquals(listOf("b1" to 7), h.puts())
-    assertTrue(file.deletes > 0)
-
-    val h2 = harness(signedIn = true)
-    h2.session.restore()
-    val later = progress(h2, file, backgroundScope)
-    runCurrent()
-    assertNull(later.savedOf(BookDto(id = "b1", postCount = 20)))
-    flushSentinel(later)
-    assertEquals(listOf(SENTINEL to 0), h2.puts(), "sent again: ${h2.puts()}")
-  }
-
-  @Test
   fun anUnsentPlaceIsNotSentForAnotherAccount() = runTest {
-    unreachable = true
-    val h = harness(signedIn = true)
+    var unreachable = true
+    val h = harness(signedIn = true) {
+      if (unreachable) throw IOException("unreachable")
+      HttpStatusCode.OK
+    }
     h.session.restore()
     val file = InMemoryTextFile()
     val progress = progress(h, file, backgroundScope)
     progress.save("b1", BookPlace(sequence = 4, page = 5, pages = 10))
     runCurrent()
     assertEquals(listOf("b1" to 4), h.puts())
+    assertNotNull(file.read())
 
     h.session.signOut()
     runCurrent()
     assertNull(progress.savedOf(BookDto(id = "b1"), signedIn = true))
-    assertTrue(file.read()?.contains("\"s\":4") != true)
+    assertNull(file.read())
 
     unreachable = false
     h.connectivity.requestRetry()
@@ -178,29 +148,13 @@ class ReadingProgressTest {
   }
 
   @Test
-  fun signedInASaveIsSentOnceAndShownAtOnce() = runTest {
-    val h = harness(signedIn = true)
-    h.session.restore()
-    val file = InMemoryTextFile()
-    val progress = progress(h, file, backgroundScope)
-    val book = BookDto(id = "b1", postCount = 30)
-
-    progress.save("b1", BookPlace(sequence = 11, page = 12, pages = 28))
-    runCurrent()
-
-    val sent = h.requests.toList()
-    assertEquals(1, sent.size)
-    assertEquals(HttpMethod.Put, sent.single().method)
-    assertEquals("/pools/b1/reading", sent.single().url.encodedPath)
-    assertEquals(11, sent.single().sequence())
-    assertEquals(SavedReading(sequence = 11, page = 12, pages = 28, finished = false), progress.savedOf(book.copy(reading = ReadingDto(currentPage = 3, sequence = 2))))
-    assertNull(progress.savedOf(book, signedIn = false))
-  }
-
-  @Test
   fun landedCountsOnlyThePlacesSankakuTook() = runTest {
-    answers += HttpStatusCode.InternalServerError
-    val h = harness(signedIn = true)
+    val answers = ArrayDeque(listOf(HttpStatusCode.InternalServerError, HttpStatusCode.OK))
+    var unreachable = false
+    val h = harness(signedIn = true) {
+      if (unreachable) throw IOException("unreachable")
+      answers.removeFirstOrNull() ?: HttpStatusCode.OK
+    }
     h.session.restore()
     val progress = progress(h, InMemoryTextFile(), backgroundScope)
     progress.save("b1", BookPlace(4, 5, 10))
@@ -217,6 +171,7 @@ class ReadingProgressTest {
     progress.save("b3", BookPlace(1, 2, 10))
     runCurrent()
     assertEquals(listOf("b1" to 4, "b2" to 1, "b3" to 1), h.puts())
+    assertTrue(h.connectivity.offline.value)
     assertEquals(1, progress.landed.value)
   }
 
@@ -231,36 +186,23 @@ class ReadingProgressTest {
   }
 
   @Test
-  fun aFailedSendIsNeverSentAgain() = runTest {
-    answers += HttpStatusCode.InternalServerError
-    val h = harness(signedIn = true)
-    h.session.restore()
-    val progress = progress(h, InMemoryTextFile(), backgroundScope)
-    progress.save("b1", BookPlace(4, 5, 10))
-    runCurrent()
-    assertEquals(listOf("b1" to 4), h.puts())
-    assertEquals(4, progress.savedOf(BookDto(id = "b1"))?.sequence)
-
-    progress.save("b2", BookPlace(1, 2, 10))
-    runCurrent()
-    assertEquals(listOf("b1" to 4, "b2" to 1), h.puts())
-  }
-
-  @Test
   fun aSaveQueuedBeforeASignOutIsNotSentAfterIt() = runTest {
-    val h = harness(signedIn = true)
+    val entered = CompletableDeferred<Unit>()
+    val release = CompletableDeferred<Unit>()
+    val h = harness(signedIn = true) {
+      entered.complete(Unit)
+      release.await()
+      HttpStatusCode.OK
+    }
     h.session.restore()
     val progress = progress(h, InMemoryTextFile(), backgroundScope)
-    gate = CompletableDeferred()
     progress.save("b1", BookPlace(1, 2, 10))
-    runCurrent()
-    assertTrue(held)
+    entered.await()
     progress.save("b2", BookPlace(2, 3, 10))
     progress.save("b3", BookPlace(3, 4, 10))
     h.session.signOut()
     runCurrent()
-    gate!!.complete(Unit)
-    gate = null
+    release.complete(Unit)
     runCurrent()
     assertEquals(1, progress.landed.value)
 

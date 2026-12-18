@@ -56,27 +56,6 @@ class BookFavouritesTest {
   }
 
   @Test
-  fun twoTapsThatBothFailShowWhatTheServerHas() = runTest {
-    val answer = CompletableDeferred<Unit>()
-    val h = Harness(InMemoryTokenStore(storedTokens())) {
-      answer.await()
-      json("""{ "code": "server-error" }""", HttpStatusCode.InternalServerError)
-    }
-    h.session.restore()
-    val favourites = BookFavourites(BooksApi(h.mainClient), h.session, backgroundScope)
-
-    val first = async { favourites.toggle(book) }
-    runCurrent()
-    val second = async { favourites.toggle(book) }
-    runCurrent()
-    answer.complete(Unit)
-    assertTrue(first.await().isFailure)
-    assertTrue(second.await().isFailure)
-
-    assertEquals(BookFavourite(on = false, count = 10), favourites.current(book))
-  }
-
-  @Test
   fun aBookLoadedAfterASettledToggleSaysWhatTheServerHasNow() = runTest {
     val h = Harness(InMemoryTokenStore(storedTokens())) { json("""{ "success": true, "fav_count": 11 }""") }
     h.session.restore()

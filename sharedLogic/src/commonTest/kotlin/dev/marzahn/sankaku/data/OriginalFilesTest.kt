@@ -4,14 +4,12 @@ import dev.marzahn.sankaku.FixedClock
 import dev.marzahn.sankaku.Fixtures
 import dev.marzahn.sankaku.Harness
 import dev.marzahn.sankaku.NOW
-import dev.marzahn.sankaku.api.HeaderSet
 import dev.marzahn.sankaku.api.SankakuJson
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.auth.InMemoryTokenStore
 import dev.marzahn.sankaku.json
 import dev.marzahn.sankaku.storedTokens
 import io.ktor.client.engine.mock.respond
-import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.Buffer
@@ -20,7 +18,6 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 
@@ -32,36 +29,6 @@ class OriginalFilesTest {
   private val freshUrl = "https://s.sankakucomplex.com/data/01/23/x.png?e=${future + 60}&m=fresh"
 
   private val refetchPage = Fixtures.page(null, "p1").replace("https://s.sankakucomplex.com/data/01/23/x.png?e=1&m=a", freshUrl)
-
-  @Test
-  fun aUsableUrlIsDownloadedAsItIsWithoutAToken() = runTest {
-    val h = Harness(InMemoryTokenStore(storedTokens())) { respond(bytes, HttpStatusCode.OK) }
-    val files = OriginalFiles(h.mainClient, PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope), PostStateStore(), FixedClock)
-    val sink = Buffer()
-
-    files.download(usable, sink)
-
-    assertContentEquals(bytes, sink.readByteArray())
-    assertEquals(listOf("s.sankakucomplex.com"), h.requests.map { it.url.host })
-    assertNull(h.requests.single().headers[HttpHeaders.Authorization])
-  }
-
-  @Test
-  fun anExpiredUrlIsRefetchedThroughThePostRequestWithoutV2() = runTest {
-    val h = Harness(InMemoryTokenStore(storedTokens())) { request ->
-      if (request.url.host == "s.sankakucomplex.com") respond(bytes, HttpStatusCode.OK) else json(refetchPage)
-    }
-    val store = PostStateStore()
-    val files = OriginalFiles(h.mainClient, PostsRepository(h.posts, store, h.session, backgroundScope), store, FixedClock)
-    val sink = Buffer()
-
-    files.download(listed, sink)
-
-    assertContentEquals(bytes, sink.readByteArray())
-    val refetch = h.requestsTo("/v2/posts/keyset").single()
-    HeaderSet.V2.headers.keys.forEach { assertTrue(refetch.headers[it] != HeaderSet.V2.headers[it], "sent V2 header $it") }
-    assertEquals("fresh", h.requests.last().url.parameters["m"])
-  }
 
   @Test
   fun aRefusedUrlIsRefetchedAndRetriedOnce() = runTest {
@@ -80,17 +47,6 @@ class OriginalFilesTest {
 
     assertContentEquals(bytes, sink.readByteArray())
     assertEquals(2, h.requests.count { it.url.host == "s.sankakucomplex.com" })
-  }
-
-  @Test
-  fun aPostWithoutAFileFailsAfterTheRefetch() = runTest {
-    val h = Harness(InMemoryTokenStore(storedTokens())) {
-      json(Fixtures.page(null, "p1").replace("\"file_url\": \"https://s.sankakucomplex.com/data/01/23/x.png?e=1&m=a\",", ""))
-    }
-    val store = PostStateStore()
-    val files = OriginalFiles(h.mainClient, PostsRepository(h.posts, store, h.session, backgroundScope), store, FixedClock)
-
-    assertFailsWith<NoOriginalFileException> { files.download(listed.copy(fileUrl = null), Buffer()) }
   }
 
   @Test

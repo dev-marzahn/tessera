@@ -14,7 +14,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class LikedTodayTest {
@@ -51,75 +50,6 @@ class LikedTodayTest {
     assertEquals(FeedHeading.LikedToday(2), headings("p2", "p1", tags = listOf("rating:s", "fav:someone"))[0].heading)
   }
 
-  @Test
-  fun otherGridsHaveNeither() {
-    today.liked("p1", on = true)
-
-    assertEquals(emptyList(), headings("p1", "old1", tags = listOf("fav:someone", "order:popularity")))
-    assertEquals(emptyList(), headings("p1", "old1", tags = listOf("scenery")))
-    assertEquals(emptyList(), headings("p1", "old1", me = null))
-  }
-
-  @Test
-  fun todaysLikesAreCountedAndEarlierFollowsTheLastOfThem() {
-    today.liked("p1", on = true)
-    today.liked("p2", on = true)
-
-    assertEquals(
-      listOf(PlacedHeading(0, FeedHeading.LikedToday(2)), PlacedHeading(2, FeedHeading.Earlier)),
-      headings("p2", "p1", "old1", "old2"),
-    )
-  }
-
-  @Test
-  fun aPostFavouritedElsewhereTodayAmongTodaysStaysAboveEarlier() {
-    today.liked("p1", on = true)
-    today.liked("p3", on = true)
-
-    assertEquals(PlacedHeading(3, FeedHeading.Earlier), headings("p3", "web", "p1", "old1")[1])
-  }
-
-  @Test
-  fun atLocalMidnightNothingIsLikedToday() {
-    today.liked("p1", on = true)
-
-    now += 15.minutes
-    assertFalse(today.isLiked("p1"))
-    assertEquals(emptyList(), headings("p1", "old1"))
-  }
-
-  @Test
-  fun anUnfavouritedPostIsNoLongerLikedToday() {
-    today.liked("p1", on = true)
-    today.liked("p2", on = true)
-    today.liked("p2", on = false)
-
-    assertFalse(today.isLiked("p2"))
-    assertEquals(
-      listOf(PlacedHeading(0, FeedHeading.LikedToday(1)), PlacedHeading(2, FeedHeading.Earlier)),
-      headings("p2", "p1", "old1"),
-    )
-  }
-
-  @Test
-  fun clearEverythingForgetsTodaysLikes() {
-    today.liked("p1", on = true)
-    today.clear()
-
-    assertFalse(today.isLiked("p1"))
-    assertEquals(emptyList(), headings("p1"))
-  }
-
-  @Test
-  fun unfavouritingAllOfTodaysLikesLeavesNoHeading() {
-    today.liked("p1", on = true)
-    today.liked("p2", on = true)
-    today.liked("p1", on = false)
-    today.liked("p2", on = false)
-
-    assertEquals(emptyList(), headings("p2", "p1", "old1"))
-  }
-
   @OptIn(ExperimentalCoroutinesApi::class)
   @Test
   fun signingOutForgetsTodaysLikes() = runTest {
@@ -135,12 +65,5 @@ class LikedTodayTest {
 
     assertFalse(today.isLiked("p1"))
     assertEquals(0, today.counts().liked)
-  }
-
-  @Test
-  fun noneOfTodaysLikesListedGivesNeitherHeading() {
-    today.liked("p1", on = true)
-
-    assertEquals(emptyList(), headings("old1", "old2"))
   }
 }

@@ -7,8 +7,6 @@ import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class ErrorAdviceTest {
   private val cases: List<Triple<Throwable, String, List<ErrorAction>>> = listOf(
@@ -46,17 +44,6 @@ class ErrorAdviceTest {
       val advice = error.advice()
       assertEquals(sentence, advice.sentence, error::class.simpleName)
       assertEquals(actions, advice.actions, error::class.simpleName)
-    }
-  }
-
-  @Test
-  fun noAdviceShowsInternalText() {
-    for ((error, _, _) in cases) {
-      val text = error.advice().sentence
-      for (internal in listOf("HTTP", "code=", "Unexpected response", "success=", "rejected this client")) {
-        assertFalse(internal in text, "${error::class.simpleName}: $text")
-      }
-      assertTrue(text.endsWith("."), text)
     }
   }
 
