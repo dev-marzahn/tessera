@@ -14,7 +14,7 @@ shift 5
 [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "commit must be a 40-character SHA, not $commit"
 [ -f "$notes_file" ] || die "notes file not found: $notes_file"
 for asset in "$@"; do
-  [ -f "$asset" ] || die "asset not found: $asset"
+  [ -f "${asset%%#*}" ] || die "asset not found: $asset"
 done
 
 script_dir=$(cd "$(dirname "$0")" && pwd)

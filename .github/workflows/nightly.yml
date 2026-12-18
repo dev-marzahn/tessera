@@ -7,9 +7,12 @@ on:
   pull_request:
     paths:
       - '.github/workflows/nightly.yml'
+      - '.github/workflows/package-prerelease.yml'
       - '.github/gh-exists.sh'
+      - '.github/nightly-assets.sh'
       - '.github/nightly-commit.sh'
       - '.github/nightly-check.sh'
+      - '.github/test-nightly.sh'
       - '.github/nightly-summary.py'
       - '.github/publish-prerelease.sh'
 
@@ -35,6 +38,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Test nightly retry after an incomplete upload
+        if: github.event_name == 'pull_request'
+        run: bash .github/test-nightly.sh
       - name: Compare commit with the nightly prerelease
         id: gate
         env:
@@ -104,9 +110,17 @@ jobs:
           .github/nightly-summary.py . "$GITHUB_SHA" "$outcome" >>"$GITHUB_STEP_SUMMARY"
           [ "$outcome" = "success" ]
 
+  package:
+    needs: heavy-test
+    permissions:
+      contents: read
+    uses: ./.github/workflows/package-prerelease.yml
+    with:
+      channel: nightly
+
   publish:
     name: Publish nightly prerelease
-    needs: [check, heavy-test]
+    needs: [check, package]
     if: >-
       needs.check.outputs.should_run == 'true' &&
       github.ref == 'refs/heads/main' &&
@@ -119,6 +133,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: nightly-*
+          path: dist
+          merge-multiple: true
       - name: Publish the nightly prerelease
         env:
           GH_TOKEN: ${{ github.token }}
@@ -128,9 +147,6 @@ jobs:
             printf 'Green nightly heavyTest for %s.\n\n' "\`$GITHUB_SHA\`"
             printf 'Workflow run: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
           } >"$RUNNER_TEMP/nightly-notes.md"
-          .github/publish-prerelease.sh \
-            nightly \
-            "$GITHUB_SHA" \
-            "$GITHUB_REPOSITORY" \
-            "Tessera nightly ($short_sha)" \
-            "$RUNNER_TEMP/nightly-notes.md"
+          source .github/nightly-assets.sh
+          publish_nightly "$GITHUB_SHA" "$GITHUB_REPOSITORY" "Tessera nightly ($short_sha)" \
+            "$RUNNER_TEMP/nightly-notes.md" dist

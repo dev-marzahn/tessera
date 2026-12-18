@@ -1,0 +1,118 @@
+name: Package prerelease
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        type: string
+        required: true
+
+permissions: {}
+
+env:
+  GRADLE_JVMARGS: -Xmx4096m -Dfile.encoding=UTF-8
+  APK: build/${{ inputs.channel }}/Tessera-${{ inputs.channel }}.apk
+  DMG: build/${{ inputs.channel }}/Tessera-${{ inputs.channel }}.dmg
+
+jobs:
+  apk:
+    name: Build signed ${{ inputs.channel }} APK
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (inputs.channel == 'nightly' && github.event_name == 'schedule') ||
+       (inputs.channel == 'canary' && github.event_name == 'push'))
+    environment: canary
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - &java
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: 25
+      - &gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - name: Decode the keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TESSERA_KEYSTORE_BASE64 }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::The canary environment has no TESSERA_KEYSTORE_BASE64"; exit 1; }
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode >"$RUNNER_TEMP/release.jks"
+      - name: Build the release APK
+        env:
+          TESSERA_SIGNING_STORE_FILE: ${{ runner.temp }}/release.jks
+          TESSERA_SIGNING_STORE_PASSWORD: ${{ secrets.TESSERA_STORE_PASSWORD }}
+          TESSERA_SIGNING_KEY_ALIAS: ${{ secrets.TESSERA_KEY_ALIAS }}
+          TESSERA_SIGNING_KEY_PASSWORD: ${{ secrets.TESSERA_KEY_PASSWORD }}
+        run: >-
+          ./gradlew releaseApk --no-daemon --no-configuration-cache --stacktrace
+          -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
+          -Pkotlin.compiler.execution.strategy=in-process
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+      - name: Stage the signed APK
+        run: |
+          mkdir -p "$(dirname "$APK")"
+          cp build/release/Tessera-*.apk "$APK"
+      - &upload-apk
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.channel }}-apk
+          path: ${{ env.APK }}
+          if-no-files-found: error
+
+  debug-apk:
+    name: Build debug ${{ inputs.channel }} APK
+    if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *java
+      - *gradle
+      - name: Build the debug APK
+        run: >-
+          ./gradlew :androidApp:assembleDebug --stacktrace
+          -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
+          -Pkotlin.compiler.execution.strategy=in-process
+      - name: Stage the debug APK
+        run: |
+          mkdir -p "$(dirname "$APK")"
+          cp androidApp/build/outputs/apk/debug/androidApp-debug.apk "$APK"
+      - *upload-apk
+
+  dmg:
+    name: Build ${{ inputs.channel }} DMG
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *java
+      - *gradle
+      - name: Build the DMG
+        run: >-
+          ./gradlew releaseMac --stacktrace
+          -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
+          -Pkotlin.compiler.execution.strategy=in-process
+      - name: Stage the DMG
+        run: |
+          mkdir -p "$(dirname "$DMG")"
+          cp build/release/Tessera-*.dmg "$DMG"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.channel }}-dmg
+          path: ${{ env.DMG }}
+          if-no-files-found: error
