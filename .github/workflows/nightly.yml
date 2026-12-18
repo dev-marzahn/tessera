@@ -69,8 +69,16 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run heavyTest on emulator
-        id: heavy-test
+      - name: Run JVM and host heavy tests
+        id: heavy-host
+        continue-on-error: true
+        run: >-
+          ./gradlew heavyHostTest --continue --stacktrace
+          -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
+          -Pkotlin.compiler.execution.strategy=in-process
+      - name: Run Android device tests on emulator
+        id: heavy-device
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 34
@@ -79,12 +87,22 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: >-
-            ./gradlew heavyTest --continue --stacktrace
+            ./gradlew heavyDeviceTest --continue --stacktrace
             -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
             -Pkotlin.compiler.execution.strategy=in-process
-      - name: Summarize heavyTest results
+      - name: Summarize host and device heavyTest results and gate job
         if: always()
-        run: .github/nightly-summary.py . "$GITHUB_SHA" "${{ steps.heavy-test.outcome }}" >>"$GITHUB_STEP_SUMMARY"
+        env:
+          HOST_OUTCOME: ${{ steps.heavy-host.outcome }}
+          DEVICE_OUTCOME: ${{ steps.heavy-device.outcome }}
+        run: |
+          if [ "$HOST_OUTCOME" = "success" ] && [ "$DEVICE_OUTCOME" = "success" ]; then
+            outcome=success
+          else
+            outcome=failure
+          fi
+          .github/nightly-summary.py . "$GITHUB_SHA" "$outcome" >>"$GITHUB_STEP_SUMMARY"
+          [ "$outcome" = "success" ]
 
   publish:
     name: Publish nightly prerelease

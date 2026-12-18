@@ -192,6 +192,16 @@ val heavyTest = tasks.register("heavyTest") {
   description = "Runs the heavy test tier (e2e, ui, screenshot, and Android device tests) across every module."
 }
 
+val heavyHostTest = tasks.register("heavyHostTest") {
+  group = "verification"
+  description = "Runs the JVM and Android host heavy tests across every module."
+}
+
+val heavyDeviceTest = tasks.register("heavyDeviceTest") {
+  group = "verification"
+  description = "Runs the Android device heavy tests across every module."
+}
+
 fun moduleHeavyTest(module: Project): TaskProvider<Task> =
   if ("heavyTest" in module.tasks.names) {
     module.tasks.named("heavyTest")
@@ -216,6 +226,7 @@ fun wireHeavyTest(module: Project, fastTaskName: String, heavyTaskName: String) 
     classpath = module.files(Callable { module.tasks.named<Test>(fastTaskName).get().classpath })
   }
   moduleHeavyTest(module).configure { dependsOn(heavy) }
+  heavyHostTest.configure { dependsOn(heavy) }
 }
 
 subprojects {
@@ -258,6 +269,9 @@ subprojects {
           moduleHeavyTest(this@subprojects).configure {
             dependsOn("connectedAndroidDeviceTest")
           }
+          heavyDeviceTest.configure {
+            dependsOn("${this@subprojects.path}:connectedAndroidDeviceTest")
+          }
         }
       }
     }
@@ -282,13 +296,21 @@ subprojects {
   }
 }
 
-val expectedHeavyTasks = mapOf(
+val expectedHeavyHostTasks = mapOf(
   projects.androidApp.path to setOf("heavyDebugUnitTest"),
   projects.demo.path to setOf("heavyJvmTest"),
   projects.desktopApp.path to setOf("heavyJvmTest"),
-  projects.sharedLogic.path to setOf("heavyJvmTest", "heavyAndroidHostTest", "connectedAndroidDeviceTest"),
+  projects.sharedLogic.path to setOf("heavyJvmTest", "heavyAndroidHostTest"),
   projects.sharedUI.path to setOf("heavyJvmTest", "heavyAndroidHostTest"),
 )
+
+val expectedHeavyDeviceTasks = mapOf(
+  projects.sharedLogic.path to setOf("connectedAndroidDeviceTest"),
+)
+
+val expectedHeavyTasks = (expectedHeavyHostTasks.keys + expectedHeavyDeviceTasks.keys).associateWith { path ->
+  expectedHeavyHostTasks[path].orEmpty() + expectedHeavyDeviceTasks[path].orEmpty()
+}
 
 val checkTestTierWiring = tasks.register("checkTestTierWiring") {
   group = "verification"
@@ -297,6 +319,16 @@ val checkTestTierWiring = tasks.register("checkTestTierWiring") {
   val problems = buildList {
     val rootHeavyTask = heavyTest.get()
     val rootHeavyDeps = rootHeavyTask.taskDependencies.getDependencies(rootHeavyTask).map { it.path }.toSet()
+    val expectedHostPaths = expectedHeavyHostTasks.flatMap { (modulePath, tasks) -> tasks.map { "$modulePath:$it" } }.toSet()
+    val actualHostPaths = heavyHostTest.get().let { task -> task.taskDependencies.getDependencies(task).map { it.path }.toSet() }
+    if (actualHostPaths != expectedHostPaths) {
+      add(":heavyHostTest dependencies $actualHostPaths do not match expected $expectedHostPaths")
+    }
+    val expectedDevicePaths = expectedHeavyDeviceTasks.flatMap { (modulePath, tasks) -> tasks.map { "$modulePath:$it" } }.toSet()
+    val actualDevicePaths = heavyDeviceTest.get().let { task -> task.taskDependencies.getDependencies(task).map { it.path }.toSet() }
+    if (actualDevicePaths != expectedDevicePaths) {
+      add(":heavyDeviceTest dependencies $actualDevicePaths do not match expected $expectedDevicePaths")
+    }
     for (module in subprojects) {
       val expectedModuleTasks = expectedHeavyTasks[module.path].orEmpty()
       val hasHeavyTask = "heavyTest" in module.tasks.names
