@@ -120,7 +120,7 @@ class BookListKeysTest {
 
   private fun ComposeUiTest.key(key: Key, shift: Boolean = false) {
     onRoot().performKeyInput { if (shift) withKeyDown(Key.ShiftLeft) { pressKey(key) } else pressKey(key) }
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
   }
 
@@ -144,7 +144,7 @@ class BookListKeysTest {
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes().isNotEmpty() && reader.shown.value?.id == id
     }
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
   }
 
@@ -202,12 +202,12 @@ class BookListKeysTest {
     key(Key.Spacebar)
     waitForPages("b4")
     key(Key.Escape)
-    mainClock.advanceTimeBy(2_000)
+    mainClock.advanceTimeBy(2_000, ignoreFrameDuration = true)
     waitForIdle()
     assertEquals("Book 4", selection())
     assertEquals("Book 4", focusedRow(), "closing the reader gives the focus back to the cursor's row")
     runOnIdle { keyFocus.returnToContent() }
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
     assertEquals("Book 4", focusedRow())
   }
@@ -231,13 +231,13 @@ class BookListKeysTest {
     key(Key.S)
     assertEquals("Book 1", focusedRow())
     onNode(hasScrollToIndexAction()).performScrollToIndex(8)
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
     runOnIdle { keyFocus.returnToContent() }
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
     onNode(hasScrollToIndexAction()).performScrollToIndex(0)
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
     assertNull(focusedRow(), "a stale request took the focus when the row came back")
   }
@@ -266,7 +266,7 @@ class BookListKeysTest {
     key(Key.D)
     waitForPages("b3")
     key(Key.Escape)
-    mainClock.advanceTimeBy(2_000)
+    mainClock.advanceTimeBy(2_000, ignoreFrameDuration = true)
     waitForIdle()
     assertNull(reader.session.value)
     assertEquals("Book 3", cursorRow())
@@ -325,7 +325,7 @@ class BookListKeysTest {
     key(Key.S)
     val scene = (this as SkikoComposeUiTest).scene
     repeat(4) { runOnIdle { scene.sendKeyEvent(KeyEvent(Key.Spacebar, KeyEventType.KeyDown)) } }
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
     assertNull(reader.session.value, "not open while Space is down")
     runOnIdle { scene.sendKeyEvent(KeyEvent(Key.Spacebar, KeyEventType.KeyUp)) }
@@ -349,7 +349,7 @@ class BookListKeysTest {
     key(Key.S)
     assertEquals("Book 2", cursorRow())
     runOnIdle { scene.sendKeyEvent(KeyEvent(Key.Spacebar, KeyEventType.KeyUp)) }
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
     assertNull(reader.session.value, "Space went down on another row: nothing opens")
   }
@@ -367,7 +367,7 @@ class BookListKeysTest {
     key(Key.S)
     assertEquals("Book 1", cursorRow())
     onNode(hasScrollToIndexAction()).performScrollToIndex(6)
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
     key(Key.S)
     val shown = cursorRow()!!.removePrefix("Book ").toInt()
@@ -389,7 +389,7 @@ class BookListKeysTest {
     key(Key.D)
     waitForPages("b3")
     key(Key.Escape)
-    mainClock.advanceTimeBy(2_000)
+    mainClock.advanceTimeBy(2_000, ignoreFrameDuration = true)
     waitForIdle()
     assertNull(reader.session.value)
     assertEquals("Book 3", cursorRow())

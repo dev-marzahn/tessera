@@ -16,6 +16,7 @@ import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.auth.InMemoryTokenStore
 import dev.marzahn.sankaku.data.InMemoryTextFile
+import dev.marzahn.sankaku.data.TextFile
 import dev.marzahn.sankaku.data.PostStateStore
 import dev.marzahn.sankaku.data.PostsRepository
 import dev.marzahn.sankaku.data.BookPlace
@@ -33,10 +34,10 @@ import dev.marzahn.sankaku.tabs.TabsController
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
@@ -71,10 +72,17 @@ class ClearEverythingTest {
     val seenFile = InMemoryTextFile()
     val seen = SeenStore(seenFile)
     seen.record("p1", "aa11")
-    val readingsFile = InMemoryTextFile()
+    val readingsBacked = InMemoryTextFile()
+    val readingsWritten = CompletableDeferred<Unit>()
+    val readingsFile = object : TextFile by readingsBacked {
+      override fun write(text: String) {
+        readingsBacked.write(text)
+        readingsWritten.complete(Unit)
+      }
+    }
     val readings = ReadingProgress(BooksApi(client), session, connectivity, readingsFile, scope)
     readings.save("b1", BookPlace(sequence = 4, page = 5, pages = 9))
-    withTimeout(5_000) { while (readingsFile.read() == null) delay(10) }
+    withTimeout(5_000) { readingsWritten.await() }
     var videosCleared = false
     val marksFile = InMemoryTextFile()
     val marks = FeedMarksStore(marksFile).apply { set(Feed.Following, FeedMarks(FeedMark("p1", 1), at = 1)) }

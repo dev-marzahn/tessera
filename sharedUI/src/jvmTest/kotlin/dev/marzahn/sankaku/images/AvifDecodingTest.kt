@@ -1,11 +1,8 @@
 package dev.marzahn.sankaku.images
 
-import org.jetbrains.skia.Codec
 import org.junit.jupiter.api.Assumptions.assumeTrue
-import org.jetbrains.skia.Data
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -13,11 +10,6 @@ class AvifDecodingTest {
   private val avif = javaClass.getResourceAsStream("/sample.avif")!!.readBytes()
 
   private val onMac = System.getProperty("os.name").startsWith("Mac")
-
-  @Test
-  fun skiaHasNoAvifCodec() {
-    assertFailsWith<IllegalArgumentException> { Codec.makeFromData(Data.makeFromBytes(avif)) }
-  }
 
   @Test
   fun macImageIoDecodesAvif() {

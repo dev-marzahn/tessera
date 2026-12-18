@@ -42,7 +42,9 @@ import dev.marzahn.sankaku.data.SavedReading
 import dev.marzahn.sankaku.data.TextFile
 import dev.marzahn.sankaku.testing.TestKoin
 import dev.marzahn.sankaku.testing.testTokens
-import io.ktor.client.engine.mock.MockEngine
+import dev.marzahn.sankaku.testing.mockEngine
+import dev.marzahn.sankaku.testing.unconfinedAppScope
+import kotlinx.coroutines.Dispatchers
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -56,6 +58,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Tag
 import org.koin.mp.KoinPlatform
 import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -68,6 +71,8 @@ import dev.marzahn.sankaku.testing.awaitUntil
 @Tag("books")
 class ReadingProgressReaderTest {
   private val puts = Collections.synchronizedList(mutableListOf<Pair<String, Int>>())
+  private val sentinels = AtomicInteger()
+  private var barriers = 0
   private var bookJson = BookReaderTest.BOOK_JSON
 
   private val lifecycle = object : LifecycleOwner {
@@ -76,12 +81,13 @@ class ReadingProgressReaderTest {
   }
 
   private val fixture = TestKoin {
-    MockEngine { request ->
+    mockEngine(Dispatchers.Unconfined) { request ->
       val path = request.url.encodedPath
       val body = when {
         request.method == HttpMethod.Put && path.endsWith("/reading") -> {
+          val bookId = path.removePrefix("/pools/").removeSuffix("/reading")
           val sequence = Json.parseToJsonElement((request.body as TextContent).text).jsonObject["sequence"]!!.jsonPrimitive.content.toInt()
-          puts += path.removePrefix("/pools/").removeSuffix("/reading") to sequence
+          if (bookId == SENTINEL) sentinels.incrementAndGet() else puts += bookId to sequence
           """{ "success": true }"""
         }
         path.startsWith("/pools/") -> bookJson
@@ -95,7 +101,10 @@ class ReadingProgressReaderTest {
     setMainThreadChecker { true }
     fixture.start(
       tokens = if (signedIn) testTokens() else null,
-      overrides = { single<TextFile>(READING_FILE) { InMemoryTextFile(readings) } },
+      overrides = {
+        unconfinedAppScope()
+        single<TextFile>(READING_FILE) { InMemoryTextFile(readings) }
+      },
     )
   }
 
@@ -117,13 +126,22 @@ class ReadingProgressReaderTest {
 
   private fun ComposeUiTest.press(key: Key, times: Int = 1) = repeat(times) {
     onRoot().performKeyInput { pressKey(key) }
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
   }
 
   private fun ComposeUiTest.sent(count: Int): List<Pair<String, Int>> {
     val progress = KoinPlatform.getKoin().get<ReadingProgress>()
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { puts.size >= count && progress.landed.value >= count }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { puts.size >= count && progress.landed.value >= count + barriers }
+    waitForIdle()
+    return puts.toList()
+  }
+
+  private fun ComposeUiTest.flushOutbox(): List<Pair<String, Int>> {
+    val progress = KoinPlatform.getKoin().get<ReadingProgress>()
+    val expected = ++barriers
+    progress.save(SENTINEL, BookPlace(sequence = 0, page = 1, pages = 1))
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { sentinels.get() >= expected && progress.landed.value >= puts.size + expected }
     waitForIdle()
     return puts.toList()
   }
@@ -132,14 +150,14 @@ class ReadingProgressReaderTest {
   fun progressIsSentOncePerTriggerAndNeverPerPage() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     openBook()
     press(Key.Spacebar, times = 6)
-    assertTrue(puts.isEmpty(), "sent per page: $puts")
+    assertTrue(flushOutbox().isEmpty(), "sent per page: $puts")
 
     runOnIdle { lifecycle.registry.currentState = Lifecycle.State.CREATED }
     assertEquals(listOf(BookReaderTest.BOOK to 3), sent(1))
     runOnIdle { lifecycle.registry.currentState = Lifecycle.State.RESUMED }
     runOnIdle { lifecycle.registry.currentState = Lifecycle.State.CREATED }
     runOnIdle { lifecycle.registry.currentState = Lifecycle.State.RESUMED }
-    assertEquals(1, sent(1).size)
+    assertEquals(1, flushOutbox().size)
 
     press(Key.PageUp, times = 6)
     press(Key.Escape)
@@ -169,7 +187,7 @@ class ReadingProgressReaderTest {
     waitForIdle()
     onRoot().performClick()
     press(Key.Spacebar, times = 6)
-    assertTrue(puts.isEmpty(), "sent per page: $puts")
+    assertTrue(flushOutbox().isEmpty(), "sent per page: $puts")
 
     runOnIdle { lifecycle.registry.currentState = Lifecycle.State.CREATED }
     assertEquals(listOf(BookReaderTest.BOOK to 3), sent(1))
@@ -190,7 +208,7 @@ class ReadingProgressReaderTest {
     assertEquals(BookReaderTest.BOOK, sent.single().first)
     assertTrue(sent.single().second > 0, "a page past the first: $sent")
     runOnIdle { reader().close() }
-    assertEquals(1, sent(1).size)
+    assertEquals(1, flushOutbox().size)
   }
 
   @Test
@@ -201,8 +219,7 @@ class ReadingProgressReaderTest {
     onNodeWithText(START_OVER).assertExists()
     press(Key.Escape)
     assertEquals(null, savedSequence(signedIn = true))
-    KoinPlatform.getKoin().get<ReadingProgress>().save("sentinel", BookPlace(sequence = 0, page = 1, pages = 1))
-    assertEquals(listOf("sentinel" to 0), sent(1), "a look overwrote the saved place: $puts")
+    assertTrue(flushOutbox().isEmpty(), "a look overwrote the saved place: $puts")
   }
 
   @Test
@@ -218,7 +235,7 @@ class ReadingProgressReaderTest {
   fun startOverGoesToPage1AndSavesIt() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     openBook(SAVED_BOOK_JSON, page = 3)
     onNodeWithText(START_OVER).performClick()
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
     assertEquals(0f, onNodeWithContentDescription("Page 1 of 4").getBoundsInRoot().top.value, 0.5f)
     assertTrue(onAllNodesWithText(START_OVER).fetchSemanticsNodes().isEmpty(), "the chip goes once used")
@@ -234,7 +251,7 @@ class ReadingProgressReaderTest {
     assertTrue(onAllNodesWithText(BACK_TO_BOOKS).fetchSemanticsNodes().isEmpty())
     assertTrue(onAllNodesWithContentDescription("$NEXT_RESULT:", substring = true).fetchSemanticsNodes().isEmpty())
     onNodeWithText(CLOSE_BOOK).performClick()
-    mainClock.advanceTimeBy(2_000)
+    mainClock.advanceTimeBy(2_000, ignoreFrameDuration = true)
     waitForIdle()
     assertEquals(null, reader().session.value)
   }
@@ -303,6 +320,7 @@ class ReadingProgressReaderTest {
   }
 
   private companion object {
+    const val SENTINEL = "sentinel"
     const val WIDTH = BookReaderTest.WIDTH
     const val HEIGHT = BookReaderTest.HEIGHT
 

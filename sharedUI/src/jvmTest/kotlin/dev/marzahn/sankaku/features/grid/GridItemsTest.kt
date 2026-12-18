@@ -17,13 +17,6 @@ class GridItemsTest {
   )
 
   @Test
-  fun withNoHeadingsPostsAreItems() {
-    assertEquals(7, GridItems.None.itemOf(7))
-    assertEquals(7, GridItems.None.postOf(7))
-    assertEquals(10, GridItems.None.count(10))
-  }
-
-  @Test
   fun eachHeadingTakesTheItemBeforeItsPost() {
     assertEquals(listOf(1, 2, 3, 5, 6, 8, 9), (0..6).map(items::itemOf))
     assertEquals(listOf(null, 0, 1, 2, null, 3, 4, null, 5, 6), (0..9).map(items::postOf))

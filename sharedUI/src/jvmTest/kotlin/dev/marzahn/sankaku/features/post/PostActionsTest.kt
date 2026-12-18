@@ -42,7 +42,8 @@ import dev.marzahn.sankaku.log.RequestLog
 import dev.marzahn.sankaku.net.ConnectivityState
 import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
-import io.ktor.client.engine.mock.MockEngine
+import dev.marzahn.sankaku.testing.joinNewDirectChildren
+import dev.marzahn.sankaku.testing.mockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -52,11 +53,11 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -64,10 +65,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -84,7 +86,7 @@ class PostActionsTest {
   private val clock = object : Clock {
     override fun now() = now
   }
-  private val scope = CoroutineScope(SupervisorJob())
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
   private val exchangedTokens = """
     { "success": true, "token_type": "Bearer", "access_token": "new-access", "access_token_ttl": 604800,
       "refresh_token": "new-refresh", "refresh_token_ttl": 7776000,
@@ -102,12 +104,13 @@ class PostActionsTest {
     serverFavourited: Boolean = false,
     refusals: Flow<OutboxSender.Refusal> = emptyFlow(),
     nextAction: suspend () -> Unit = { awaitCancellation() },
+    onMutation: suspend () -> Unit = {},
   ) {
     var requests = 0
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val fullPost =
       """{ "id": "p1", "md5": "${post.md5}", "rating": "s", "status": "active", "is_favorited": $serverFavourited }"""
-    private val engine = MockEngine { request ->
+    private val engine = mockEngine(Dispatchers.Unconfined) { request ->
       when {
         request.url.host == Url(LOGIN_BASE).host -> respond(loginOk, HttpStatusCode.OK, json)
         request.url.encodedPath.endsWith("/sso/token-exchange") -> respond(exchangedTokens, HttpStatusCode.OK, json)
@@ -115,6 +118,7 @@ class PostActionsTest {
           respond(fullPost, HttpStatusCode.OK, json)
         else -> {
           requests++
+          onMutation()
           respond("{}", status, json)
         }
       }
@@ -199,8 +203,7 @@ class PostActionsTest {
     rig.actions.toggleFavourite(favourited.merge(rig.store.overrides.value[post.id]))
     rig.settled(favourited = true)
 
-    message.await().onAction()
-    delay(100)
+    scope.joinNewDirectChildren { message.await().onAction() }
 
     assertEquals(true, rig.store.overrides.value[post.id]?.isFavourited)
     assertEquals(2, rig.requests)
@@ -214,7 +217,7 @@ class PostActionsTest {
     rig.actions.toggleFavourite(favourited)
     val ended = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { message.await().until!!() } }
     rig.settled(favourited = false)
-    delay(50)
+    yield()
     assertFalse(ended.isCompleted)
 
     next.complete(Unit)
@@ -229,7 +232,7 @@ class PostActionsTest {
     rig.actions.toggleFavourite(favourited)
     val ended = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { message.await().until!!() } }
     rig.settled(favourited = false)
-    delay(50)
+    yield()
     assertFalse(ended.isCompleted)
 
     rig.actions.toggleFavourite(favourited.merge(rig.store.overrides.value[post.id]))
@@ -243,10 +246,11 @@ class PostActionsTest {
     rig.actions.showing(post.id)
     val message = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { rig.messages.messages.first() } }
     rig.actions.toggleFavourite(favourited)
-    val ended = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { message.await().until!!() } }
+    val until = message.await().until!!
+    val ended = async(Dispatchers.Unconfined) { withTimeout(5_000) { until() } }
     rig.settled(favourited = false)
     rig.actions.showing(post.id)
-    delay(50)
+    yield()
     assertFalse(ended.isCompleted)
 
     rig.actions.showing("p2")
@@ -256,11 +260,17 @@ class PostActionsTest {
 
   @Test
   fun aRefusedUnfavouriteEndsTheLine() = runBlocking {
-    val rig = Rig(signedIn = true, status = HttpStatusCode.NotFound)
+    val lineStarted = CompletableDeferred<Unit>()
+    val rig = Rig(signedIn = true, status = HttpStatusCode.NotFound, onMutation = { lineStarted.await() })
     val ended = CompletableDeferred<Unit>()
     val messages = async(start = CoroutineStart.UNDISPATCHED) {
       withTimeout(5_000) {
-        rig.messages.messages.take(2).onEach { if (it.until != null) launch { it.until!!(); ended.complete(Unit) } }.toList()
+        rig.messages.messages.take(2).onEach {
+          if (it.until != null) {
+            launch(start = CoroutineStart.UNDISPATCHED) { it.until!!(); ended.complete(Unit) }
+            lineStarted.complete(Unit)
+          }
+        }.toList()
       }
     }
     rig.actions.toggleFavourite(favourited)
@@ -277,12 +287,14 @@ class PostActionsTest {
   fun favouritingStaysSilent() = runBlocking {
     val rig = Rig(signedIn = true)
     val messages = mutableListOf<Message>()
-    val collecting = launch(start = CoroutineStart.UNDISPATCHED) { rig.messages.messages.collect { messages += it } }
+    val collecting = launch(Dispatchers.Unconfined) { rig.messages.messages.collect { messages += it } }
 
-    rig.actions.toggleFavourite(post)
-    rig.actions.addFavourite(favourited)
+    scope.joinNewDirectChildren {
+      rig.actions.toggleFavourite(post)
+      rig.actions.addFavourite(favourited)
+    }
     rig.settled(favourited = true)
-    delay(50)
+    yield()
 
     collecting.cancel()
     assertEquals(emptyList(), messages)
@@ -292,11 +304,11 @@ class PostActionsTest {
   fun unfavouritingFromTheGridSaysNothing() = runBlocking {
     val rig = Rig(signedIn = true)
     val messages = mutableListOf<Message>()
-    val collecting = launch(start = CoroutineStart.UNDISPATCHED) { rig.messages.messages.collect { messages += it } }
+    val collecting = launch(Dispatchers.Unconfined) { rig.messages.messages.collect { messages += it } }
 
-    rig.actions.toggleFavourite(favourited, fromGrid = true)
+    scope.joinNewDirectChildren { rig.actions.toggleFavourite(favourited, fromGrid = true) }
     rig.settled(favourited = false)
-    delay(50)
+    yield()
 
     collecting.cancel()
     assertEquals(emptyList(), messages)
@@ -383,20 +395,15 @@ class PostActionsTest {
 
   @Test
   fun aViewerPlaysOnlyItsShownPostsHearts() = runBlocking {
-    val all = MutableSharedFlow<FavouriteHeart>(extraBufferCapacity = 8)
+    val all = MutableSharedFlow<FavouriteHeart>()
     var shown = "a"
     val played = mutableListOf<Boolean>()
     val collecting = launch(start = CoroutineStart.UNDISPATCHED) { all.forShown { shown }.collect { played += it } }
 
-    suspend fun heart(postId: String, favourited: Boolean) {
-      all.emit(FavouriteHeart(postId, favourited))
-      delay(20)
-    }
-
-    heart("a", true)
+    all.emit(FavouriteHeart("a", true))
     shown = "b"
-    heart("a", false)
-    heart("b", true)
+    all.emit(FavouriteHeart("a", false))
+    all.emit(FavouriteHeart("b", true))
 
     collecting.cancel()
     assertEquals(listOf(true, true), played)
@@ -406,14 +413,14 @@ class PostActionsTest {
   fun noHeartSignedOutOrFromTheGrid() = runBlocking {
     val rig = Rig(signedIn = false)
     val hearts = mutableListOf<FavouriteHeart>()
-    val collecting = launch(start = CoroutineStart.UNDISPATCHED) { rig.actions.hearts.collect { hearts += it } }
+    val collecting = launch(Dispatchers.Unconfined) { rig.actions.hearts.collect { hearts += it } }
 
     rig.actions.toggleFavourite(post)
     rig.session.signIn("tester", "password")
     rig.signIn.succeeded()
     withTimeout(5_000) { rig.store.overrides.first { it[post.id]?.let { o -> o.isFavourited == true && !o.inFlight } == true } }
-    rig.actions.toggleFavourite(post.copy(isFavorited = true), fromGrid = true)
-    delay(100)
+    scope.joinNewDirectChildren { rig.actions.toggleFavourite(post.copy(isFavorited = true), fromGrid = true) }
+    yield()
 
     collecting.cancel()
     assertEquals(emptyList(), hearts)
@@ -497,10 +504,8 @@ class PostActionsTest {
 
     rig.actions.toggleFavourite(post)
     rig.session.signIn("tester", "password")
-    val running = scope.coroutineContext.job.children.count()
-    rig.signIn.succeeded()
+    scope.joinNewDirectChildren { rig.signIn.succeeded() }
 
-    withTimeout(5_000) { while (scope.coroutineContext.job.children.count() > running) delay(10) }
     assertEquals(0, rig.requests)
     assertNull(rig.store.overrides.value[post.id]?.isFavourited)
   }
@@ -561,10 +566,9 @@ class PostActionsTest {
     val rig = Rig(signedIn = true)
     val heart = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { rig.actions.hearts.first() } }
 
-    assertTrue(rig.actions.addFavourite(post.copy(isFavorited = true)))
+    scope.joinNewDirectChildren { assertTrue(rig.actions.addFavourite(post.copy(isFavorited = true))) }
 
     assertEquals(FavouriteHeart(post.id, true), heart.await())
-    delay(100)
     assertEquals(0, rig.requests)
     assertNull(rig.store.overrides.value[post.id])
   }

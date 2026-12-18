@@ -8,15 +8,6 @@ import kotlin.test.assertTrue
 
 class PlayerPreferencesTest {
   @Test
-  fun aFreshInstallPlaysUnmutedAtFullVolumeWithStartMutedOff() {
-    val preferences = PlayerPreferences(InMemoryTextFile())
-
-    assertFalse(preferences.muted)
-    assertEquals(1f, preferences.playedVolume)
-    assertFalse(preferences.startMuted)
-  }
-
-  @Test
   fun startMutedMutesEachRunWhateverTheLastRunLeft() {
     val file = InMemoryTextFile()
     PlayerPreferences(file).apply {

@@ -296,6 +296,7 @@ fun SharedTransitionScope.PhoneViewer(
   playerPreferences: PlayerPreferences = koinInject(),
   tips: Tips = koinInject(),
   messages: Messages = koinInject(),
+  barGrace: Duration = BAR_MOVE_GRACE,
 ) {
   val scope = rememberCoroutineScope()
   val video = remember(playerPreferences) { VideoKeys(playerPreferences).apply { previewsDrag = true } }
@@ -370,7 +371,7 @@ fun SharedTransitionScope.PhoneViewer(
   val barInPlace by remember(docked, floatingBar) { derivedStateOf { !floatingBar || docked() == 1f } }
   var barDragging by remember(opening) { mutableStateOf(false) }
   val barSpot = barSpotTaker(closing, barInPlace, barDragging)
-  val statsTakeTaps = heldFor(settled && barSpot == BarSpotTaker.Stats, BAR_MOVE_GRACE)
+  val statsTakeTaps = heldFor(settled && barSpot == BarSpotTaker.Stats, barGrace)
 
   CoverChrome(enabled = !handBack)
 

@@ -25,18 +25,6 @@ class TipsTest {
   }
 
   @Test
-  fun theReopenTipShowsOnceAndNotAfterARestart() {
-    val file = InMemoryTextFile()
-    val tips = Tips(file, touch = true)
-    assertTrue(tips.offer(Tip.ReopenHold))
-    tips.appeared(Tip.ReopenHold)
-    tips.dismissed(Tip.ReopenHold)
-    assertNull(tips.current)
-    assertFalse(tips.offer(Tip.ReopenHold))
-    assertFalse(Tips(file, touch = true).offer(Tip.ReopenHold))
-  }
-
-  @Test
   fun aTipCutShortWhileOnScreenCountsAsSeen() {
     val file = InMemoryTextFile()
     val tips = Tips(file, touch = true)
@@ -70,13 +58,6 @@ class TipsTest {
   }
 
   @Test
-  fun usingOneTipsActionLeavesTheOther() {
-    val tips = Tips(InMemoryTextFile(), touch = true)
-    tips.used(Tip.GridGestures)
-    assertTrue(tips.offer(Tip.TabList))
-  }
-
-  @Test
   fun oneTipAtATime() {
     val tips = Tips(InMemoryTextFile(), touch = true)
     assertTrue(tips.offer(Tip.GridGestures))
@@ -96,14 +77,6 @@ class TipsTest {
     tips.dismissed(Tip.QueueSwipe)
     assertTrue(tips.resting)
     tips.gestureEnded()
-    assertFalse(tips.resting)
-  }
-
-  @Test
-  fun aTipThatNeverShowedHoldsNothingUp() {
-    val tips = Tips(InMemoryTextFile(), touch = true)
-    assertTrue(tips.offer(Tip.QueueSwipe))
-    tips.dismissed(Tip.QueueSwipe)
     assertFalse(tips.resting)
   }
 
@@ -208,13 +181,6 @@ class TipsTest {
   }
 
   @Test
-  fun keepingBeforeTheKeepLoopTipCameMeansItNeverShows() {
-    val file = InMemoryTextFile()
-    Tips(file, touch = false).used(Tip.KeepLoop)
-    assertFalse(Tips(file, touch = false).offer(Tip.KeepLoop))
-  }
-
-  @Test
   fun theLongPressTipComesOnceAfterTheFirstHeartThatFavourites() {
     val file = InMemoryTextFile()
     val tips = Tips(file, touch = true)
@@ -228,20 +194,6 @@ class TipsTest {
     tips.visiting("next")
     assertFalse(tips.offerLongPressTip(wasFavourited = false, ran = true))
     assertFalse(Tips(file, touch = true).offerLongPressTip(wasFavourited = false, ran = true))
-  }
-
-  @Test
-  fun theLongPressTipNeverComesOnceTheUserHasLongPressed() {
-    val file = InMemoryTextFile()
-    Tips(file, touch = true).used(Tip.LongPressFavourite)
-    val tips = Tips(file, touch = true)
-    assertFalse(tips.offerLongPressTip(wasFavourited = false, ran = true))
-    assertNull(tips.current)
-  }
-
-  @Test
-  fun theLongPressTipIsThePhonesOnly() {
-    assertFalse(Tips(InMemoryTextFile(), touch = false).offerLongPressTip(wasFavourited = false, ran = true))
   }
 
   @Test

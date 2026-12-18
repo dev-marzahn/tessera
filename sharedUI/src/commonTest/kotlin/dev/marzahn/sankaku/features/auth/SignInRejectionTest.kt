@@ -15,10 +15,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -36,7 +34,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class SignInRejectionTest {
   @BeforeTest
-  fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
+  fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
   @AfterTest
   fun tearDown() = Dispatchers.resetMain()
@@ -56,16 +54,10 @@ class SignInRejectionTest {
     return SignInViewModel(session, SignInController().apply { open() })
   }
 
-  private suspend fun TestScope.submitAndSettle(viewModel: SignInViewModel) {
+  private suspend fun submitAndSettle(viewModel: SignInViewModel) {
     viewModel.submit("user", "wrong")
     withContext(Dispatchers.Default) {
-      withTimeout(5.seconds) {
-        advanceUntilIdle()
-        while (viewModel.state.value.submitting) {
-          delay(10)
-          advanceUntilIdle()
-        }
-      }
+      withTimeout(5.seconds) { viewModel.state.first { !it.submitting } }
     }
   }
 
