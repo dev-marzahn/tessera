@@ -17,10 +17,9 @@ fi
 
 sha=$(gh api "repos/$repository/git/ref/tags/nightly" --jq '.object.sha')
 [[ $sha =~ ^[0-9a-f]{40}$ ]] || die "unexpected nightly commit SHA: $sha"
-source "$script_dir/nightly-assets.sh"
-nightly_assets_for "$sha"
-gh api "repos/$repository/releases/tags/nightly" | jq -r --arg sha "$sha" --args '
+gh api "repos/$repository/releases/tags/nightly" | jq -r --arg sha "$sha" '
   [.assets[] | select(.state == "uploaded") | "\(.name)#\(.label)"] as $uploaded
-  | select($ARGS.positional - $uploaded == [])
+  | [("Tessera-nightly.apk", "Tessera-nightly.dmg") | "\(.)#\(.) (\($sha))"] as $expected
+  | select($expected - $uploaded == [])
   | $sha
-' "${nightly_assets[@]}"
+'

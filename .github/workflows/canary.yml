@@ -7,8 +7,7 @@ on:
     paths:
       - '.github/workflows/canary.yml'
       - '.github/workflows/package-prerelease.yml'
-      - '.github/gh-exists.sh'
-      - '.github/publish-prerelease.sh'
+      - '.github/test-canary.sh'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -17,18 +16,39 @@ on:
         default: true
 
 concurrency:
-  group: canary-${{ github.ref }}
+  group: canary-${{ inputs.dry_run && github.run_id || github.ref }}
+  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
 jobs:
+  test-concurrency:
+    name: Test that no canary build is dropped
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash .github/test-canary.sh
+
+  version:
+    permissions:
+      contents: read
+    uses: dev-marzahn/release-workflows/.github/workflows/prerelease-version.yml@v1.0.0
+
   package:
+    needs: version
     permissions:
       contents: read
     uses: ./.github/workflows/package-prerelease.yml
     with:
       channel: canary
+      version: ${{ needs.version.outputs.version }}
     secrets:
       TESSERA_KEYSTORE_BASE64: ${{ secrets.TESSERA_KEYSTORE_BASE64 }}
       TESSERA_STORE_PASSWORD: ${{ secrets.TESSERA_STORE_PASSWORD }}
@@ -36,37 +56,15 @@ jobs:
       TESSERA_KEY_PASSWORD: ${{ secrets.TESSERA_KEY_PASSWORD }}
 
   publish:
-    name: Publish canary prerelease
-    needs: package
+    needs: [version, package]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
     permissions:
       contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          path: dist
-          merge-multiple: true
-      - name: Publish the canary prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          short_sha=${GITHUB_SHA::7}
-          {
-            printf 'Canary build from %s (before nightly heavy tests).\n\n' "\`$GITHUB_SHA\`"
-            printf 'Workflow run: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
-          } >"$RUNNER_TEMP/canary-notes.md"
-          .github/publish-prerelease.sh \
-            canary \
-            "$GITHUB_SHA" \
-            "$GITHUB_REPOSITORY" \
-            "Tessera canary ($short_sha)" \
-            "$RUNNER_TEMP/canary-notes.md" \
-            dist/Tessera-canary.apk \
-            dist/Tessera-canary.dmg
+    uses: dev-marzahn/release-workflows/.github/workflows/publish-prerelease.yml@v1.0.0
+    with:
+      channel: canary
+      app-name: Tessera
+      assets-artifact: canary-*
+      built-version: ${{ needs.version.outputs.version }}

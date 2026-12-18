@@ -6,6 +6,9 @@ on:
       channel:
         type: string
         required: true
+      version:
+        type: string
+        required: true
     secrets:
       TESSERA_KEYSTORE_BASE64:
         required: true
@@ -20,6 +23,7 @@ permissions: {}
 
 env:
   GRADLE_JVMARGS: -Xmx4096m -Dfile.encoding=UTF-8
+  VERSION_LABEL: ${{ inputs.version }}
   APK: build/${{ inputs.channel }}/Tessera-${{ inputs.channel }}.apk
   DMG: build/${{ inputs.channel }}/Tessera-${{ inputs.channel }}.dmg
 
@@ -65,6 +69,7 @@ jobs:
           ./gradlew releaseApk --no-daemon --no-configuration-cache --stacktrace
           -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
           -Pkotlin.compiler.execution.strategy=in-process
+          -Ptessera.versionLabel="$VERSION_LABEL"
       - name: Remove the keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
@@ -95,6 +100,7 @@ jobs:
           ./gradlew :androidApp:assembleDebug --stacktrace
           -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
           -Pkotlin.compiler.execution.strategy=in-process
+          -Ptessera.versionLabel="$VERSION_LABEL"
       - name: Stage the debug APK
         run: |
           mkdir -p "$(dirname "$APK")"
@@ -116,6 +122,7 @@ jobs:
           ./gradlew releaseMac --stacktrace
           -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
           -Pkotlin.compiler.execution.strategy=in-process
+          -Ptessera.versionLabel="$VERSION_LABEL"
       - name: Stage the DMG
         run: |
           mkdir -p "$(dirname "$DMG")"

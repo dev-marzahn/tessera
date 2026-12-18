@@ -9,12 +9,10 @@ on:
       - '.github/workflows/nightly.yml'
       - '.github/workflows/package-prerelease.yml'
       - '.github/gh-exists.sh'
-      - '.github/nightly-assets.sh'
       - '.github/nightly-commit.sh'
       - '.github/nightly-check.sh'
       - '.github/test-nightly.sh'
       - '.github/nightly-summary.py'
-      - '.github/publish-prerelease.sh'
 
 concurrency:
   group: nightly-${{ github.ref }}
@@ -38,7 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Test nightly retry after an incomplete upload
+      - name: Test the nightly gate on incomplete uploads
         if: github.event_name == 'pull_request'
         run: bash .github/test-nightly.sh
       - name: Compare commit with the nightly prerelease
@@ -53,6 +51,13 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             .github/nightly-check.sh "$GITHUB_SHA" "$GITHUB_REPOSITORY"
           fi
+
+  version:
+    needs: check
+    if: github.event_name == 'pull_request' || needs.check.outputs.should_run == 'true'
+    permissions:
+      contents: read
+    uses: dev-marzahn/release-workflows/.github/workflows/prerelease-version.yml@v1.0.0
 
   heavy-test:
     name: Heavy test suites
@@ -111,12 +116,13 @@ jobs:
           [ "$outcome" = "success" ]
 
   package:
-    needs: heavy-test
+    needs: [version, heavy-test]
     permissions:
       contents: read
     uses: ./.github/workflows/package-prerelease.yml
     with:
       channel: nightly
+      version: ${{ needs.version.outputs.version }}
     secrets:
       TESSERA_KEYSTORE_BASE64: ${{ secrets.TESSERA_KEYSTORE_BASE64 }}
       TESSERA_STORE_PASSWORD: ${{ secrets.TESSERA_STORE_PASSWORD }}
@@ -124,34 +130,16 @@ jobs:
       TESSERA_KEY_PASSWORD: ${{ secrets.TESSERA_KEY_PASSWORD }}
 
   publish:
-    name: Publish nightly prerelease
-    needs: [check, package]
+    needs: [check, version, heavy-test, package]
     if: >-
       needs.check.outputs.should_run == 'true' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
     permissions:
       contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          pattern: nightly-*
-          path: dist
-          merge-multiple: true
-      - name: Publish the nightly prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          short_sha=${GITHUB_SHA::7}
-          {
-            printf 'Green nightly heavyTest for %s.\n\n' "\`$GITHUB_SHA\`"
-            printf 'Workflow run: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
-          } >"$RUNNER_TEMP/nightly-notes.md"
-          source .github/nightly-assets.sh
-          publish_nightly "$GITHUB_SHA" "$GITHUB_REPOSITORY" "Tessera nightly ($short_sha)" \
-            "$RUNNER_TEMP/nightly-notes.md" dist
+    uses: dev-marzahn/release-workflows/.github/workflows/publish-prerelease.yml@v1.0.0
+    with:
+      channel: nightly
+      app-name: Tessera
+      assets-artifact: nightly-*
+      built-version: ${{ needs.version.outputs.version }}

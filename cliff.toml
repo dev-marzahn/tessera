@@ -1,24 +1,28 @@
 [changelog]
-header = """
-
-What changed in each release of Tessera.
-
-"""
+header = "# Changelog\n"
 body = """
-{%- for group, commits in commits | group_by(attribute="group") %}
-{%- if group is ending_with("Fixed") and not previous.version %}{% continue %}{% endif %}
+{% set groups = commits | group_by(attribute="group") -%}
+{% if version or groups.Added or groups.Fixed -%}
+{% if get_env(name="TESSERA_CHANGELOG", default="") == "1" %}## {{ version | default(value="Unreleased") | trim_start_matches(pat="v") }}
 
-{% for commit in commits | sort(attribute="scope") %}
-- {{ commit.message | split(pat="\n") | first | trim | upper_first }}
-{%- endfor %}
-{%- endfor %}
+{% endif -%}
+{% if not groups.Added and not groups.Fixed %}No new features or fixes.
+
+{% endif -%}
+{% for group, commits in groups -%}
+{% if group == "Unlisted" %}{% continue %}{% endif %}### {{ group }}
+
+{% for commit in commits | sort(attribute="scope") -%}
+- {% if commit.scope %}**{{ commit.scope | upper_first }}:** {% endif %}{{ commit.message | upper_first }}
+{% endfor %}
+{% endfor -%}
+{% endif -%}
 """
-footer = ""
 trim = false
 
 [git]
 conventional_commits = true
-filter_unconventional = true
+filter_unconventional = false
 split_commits = false
 protect_breaking_commits = false
 filter_commits = true
@@ -34,9 +38,9 @@ commit_preprocessors = [
 ]
 
 commit_parsers = [
-  { message = '^(feat|fix)(\([^)]*\))?!?:\s*(?i:review)\b', skip = true },
-  { field = "scope", pattern = '^(ci|runner|scripts|agents|cli|mirror|auto-merge|m1)$', skip = true },
-  { message = '^feat', group = "<!-- 0 -->Added", default_scope = "" },
-  { message = '^fix', group = "<!-- 1 -->Fixed", default_scope = "" },
-  { message = '.*', skip = true },
+  { message = '^(feat|fix)(\([^)]*\))?!?:\s*(?i:review)\b', group = "Unlisted" },
+  { field = "scope", pattern = '^(ci|runner|scripts|agents|cli|mirror|auto-merge|m1)$', group = "Unlisted" },
+  { message = '^feat(\([^)]*\))?!?:', group = "Added", default_scope = "" },
+  { message = '^fix(\([^)]*\))?!?:', group = "Fixed", default_scope = "" },
+  { message = '.*', group = "Unlisted" },
 ]

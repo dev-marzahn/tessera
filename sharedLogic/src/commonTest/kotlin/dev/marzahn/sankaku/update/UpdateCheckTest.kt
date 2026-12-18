@@ -49,7 +49,7 @@ class UpdateCheckTest {
       file,
       createGitHubClient(MockEngine { requests += it; handler(it) }),
       clock,
-      ReleaseVersion.parse(current),
+      ReleaseVersion.installed(current),
     )
   }
 
@@ -74,6 +74,27 @@ class UpdateCheckTest {
     assertEquals(AvailableUpdate(ReleaseVersion(100, 1, 0), "$PUBLIC_REPO_URL/releases/tag/v100.1.0"), f.check.available.value)
     assertEquals(1, f.requests.size)
     assertEquals(LATEST_RELEASE_URL, f.requests.single().url.toString())
+  }
+
+  @Test
+  fun aPrereleaseBuildComparesAsTheStableReleaseItFollows() = runTest {
+    val newer = Fixture(current = "100.4.0+12.fa9720c") { json(release("v100.5.0")) }
+    newer.check.checkIfDue()
+    advanceUntilIdle()
+    assertEquals(ReleaseVersion(100, 5, 0), newer.check.available.value?.version)
+
+    val same = Fixture(current = "100.4.0+12.fa9720c") { json(release("v100.4.0")) }
+    same.check.checkIfDue()
+    advanceUntilIdle()
+    assertNull(same.check.available.value)
+  }
+
+  @Test
+  fun malformedBuildMetadataIsNotAnUpdate() = runTest {
+    val f = Fixture { json(release("v100.5.0+..")) }
+    f.check.checkIfDue()
+    advanceUntilIdle()
+    assertNull(f.check.available.value)
   }
 
   @Test

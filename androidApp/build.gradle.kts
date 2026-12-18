@@ -44,7 +44,7 @@ android {
     minSdk = libs.versions.android.minSdk.get().toInt()
     targetSdk = libs.versions.android.targetSdk.get().toInt()
     versionCode = appVersionCode
-    versionName = appVersion
+    versionName = providers.gradleProperty("tessera.versionLabel").getOrElse(appVersion)
   }
   if (releaseSigning.values.all { it != null }) {
     signingConfigs {

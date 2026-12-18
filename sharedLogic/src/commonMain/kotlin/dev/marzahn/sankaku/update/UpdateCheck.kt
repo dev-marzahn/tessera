@@ -45,6 +45,8 @@ data class ReleaseVersion(val major: Int, val minor: Int, val patch: Int) : Comp
   companion object {
     private val pattern = Regex("""v?(\d{1,9})\.(\d{1,9})\.(\d{1,9})""")
 
+    fun installed(version: String): ReleaseVersion? = parse(version.substringBefore('+'))
+
     fun parse(text: String): ReleaseVersion? = pattern.matchEntire(text.trim())?.destructured?.let { (a, b, c) ->
       ReleaseVersion(a.toInt(), b.toInt(), c.toInt())
     }
@@ -85,7 +87,7 @@ class UpdateCheck(
   private val file: TextFile,
   private val client: HttpClient,
   private val clock: Clock,
-  private val current: ReleaseVersion? = ReleaseVersion.parse(APP_VERSION),
+  private val current: ReleaseVersion? = ReleaseVersion.installed(APP_VERSION),
 ) {
   private val saved = MutableStateFlow(
     file.read()?.let { runCatching { json.decodeFromString(SavedUpdates.serializer(), it) }.getOrNull() } ?: SavedUpdates(),
