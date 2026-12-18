@@ -29,6 +29,11 @@ jobs:
     uses: ./.github/workflows/package-prerelease.yml
     with:
       channel: canary
+    secrets:
+      TESSERA_KEYSTORE_BASE64: ${{ secrets.TESSERA_KEYSTORE_BASE64 }}
+      TESSERA_STORE_PASSWORD: ${{ secrets.TESSERA_STORE_PASSWORD }}
+      TESSERA_KEY_ALIAS: ${{ secrets.TESSERA_KEY_ALIAS }}
+      TESSERA_KEY_PASSWORD: ${{ secrets.TESSERA_KEY_PASSWORD }}
 
   publish:
     name: Publish canary prerelease
