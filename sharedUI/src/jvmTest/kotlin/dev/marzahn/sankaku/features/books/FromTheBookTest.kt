@@ -81,8 +81,7 @@ class FromTheBookTest {
 
   private fun ComposeUiTest.settle() {
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Rating").fetchSemanticsNodes().isNotEmpty() }
-    waitForIdle()
-    Thread.sleep(300)
+    mainClock.advanceTimeBy(300)
     waitForIdle()
   }
 
@@ -128,8 +127,8 @@ class FromTheBookTest {
         Box(if (open) Modifier else Modifier.height(0.dp)) { PostDetails(shown, navigator = navigator, tabs = tabs) }
       }
     }
+    mainClock.advanceTimeBy(300)
     waitForIdle()
-    Thread.sleep(300)
     assertTrue(booksAsked.isEmpty(), "a sheet at peek or a closed panel asks nothing")
 
     open = true

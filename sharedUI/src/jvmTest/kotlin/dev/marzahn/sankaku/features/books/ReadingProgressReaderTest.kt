@@ -35,6 +35,7 @@ import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.UpNextState
 import dev.marzahn.sankaku.tabs.noTips
 import dev.marzahn.sankaku.api.dto.BookDto
+import dev.marzahn.sankaku.data.BookPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.ReadingProgress
 import dev.marzahn.sankaku.data.SavedReading
@@ -121,8 +122,8 @@ class ReadingProgressReaderTest {
   }
 
   private fun ComposeUiTest.sent(count: Int): List<Pair<String, Int>> {
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { puts.size >= count }
-    Thread.sleep(200)
+    val progress = KoinPlatform.getKoin().get<ReadingProgress>()
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { puts.size >= count && progress.landed.value >= count }
     waitForIdle()
     return puts.toList()
   }
@@ -131,7 +132,6 @@ class ReadingProgressReaderTest {
   fun progressIsSentOncePerTriggerAndNeverPerPage() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     openBook()
     press(Key.Spacebar, times = 6)
-    Thread.sleep(200)
     assertTrue(puts.isEmpty(), "sent per page: $puts")
 
     runOnIdle { lifecycle.registry.currentState = Lifecycle.State.CREATED }
@@ -169,7 +169,6 @@ class ReadingProgressReaderTest {
     waitForIdle()
     onRoot().performClick()
     press(Key.Spacebar, times = 6)
-    Thread.sleep(200)
     assertTrue(puts.isEmpty(), "sent per page: $puts")
 
     runOnIdle { lifecycle.registry.currentState = Lifecycle.State.CREATED }
@@ -201,9 +200,9 @@ class ReadingProgressReaderTest {
     onNodeWithText(resumeLabel(3)).assertExists()
     onNodeWithText(START_OVER).assertExists()
     press(Key.Escape)
-    Thread.sleep(200)
-    assertTrue(puts.isEmpty(), "a look overwrote the saved place: $puts")
     assertEquals(null, savedSequence(signedIn = true))
+    KoinPlatform.getKoin().get<ReadingProgress>().save("sentinel", BookPlace(sequence = 0, page = 1, pages = 1))
+    assertEquals(listOf("sentinel" to 0), sent(1), "a look overwrote the saved place: $puts")
   }
 
   @Test

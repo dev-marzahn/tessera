@@ -16,6 +16,7 @@ import dev.marzahn.sankaku.auth.TokenStore
 import dev.marzahn.sankaku.log.RequestLog
 import dev.marzahn.sankaku.net.ConnectivityState
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
@@ -24,6 +25,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -55,13 +57,19 @@ class Harness(
   val store: TokenStore = InMemoryTokenStore(),
   limiter: RateLimiter = RateLimiter(limits = emptyMap(), defaultPause = Duration.ZERO),
   fingerprint: BrowserFingerprint = BrowserFingerprint.Current,
+  dispatcher: CoroutineDispatcher? = null,
   handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
 ) {
   val requests = mutableListOf<HttpRequestData>()
-  val engine = MockEngine { request ->
-    requests += request
-    handler(request)
-  }
+  val engine = MockEngine(
+    MockEngineConfig().apply {
+      if (dispatcher != null) this.dispatcher = dispatcher
+      addHandler { request ->
+        requests += request
+        handler(request)
+      }
+    },
+  )
   val log = RequestLog(FixedClock)
   val connectivity = ConnectivityState()
   val authClient = createAuthClient(engine, log, limiter, connectivity, fingerprint)

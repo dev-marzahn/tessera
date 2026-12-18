@@ -69,13 +69,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlin.time.Clock
 import kotlin.time.Instant
 import androidx.compose.ui.test.assertHasClickAction
 import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.api.dto.TagType
 import kotlinx.coroutines.Dispatchers
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.TestClock
 import dev.marzahn.sankaku.testing.awaitUntil
 
 private val UPRIGHT = DpSize(412.dp, 760.dp)
@@ -170,9 +170,7 @@ class SortDeckPageTest {
       session = session,
       today = today,
       followInstead = followInstead,
-      clock = object : Clock {
-        override fun now() = Instant.fromEpochSeconds(NOW_SECONDS)
-      },
+      clock = TestClock(Instant.fromEpochSeconds(NOW_SECONDS)),
     )
   }
 

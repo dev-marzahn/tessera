@@ -34,6 +34,7 @@ import dev.marzahn.sankaku.tabs.UpNextState
 import dev.marzahn.sankaku.tabs.keepInto
 import dev.marzahn.sankaku.tabs.openSource
 import dev.marzahn.sankaku.tabs.modeTag
+import dev.marzahn.sankaku.testing.TestClock
 import dev.marzahn.sankaku.testing.TestKoin
 import org.junit.jupiter.api.Tag
 import org.koin.mp.KoinPlatform
@@ -44,15 +45,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class)
 @Tag("ui")
 @Tag("shell")
 class DesktopShellKeysTest {
   private val queueFile = InMemoryTextFile()
+  private val clock = TestClock()
 
   private val fixture = TestKoin(
-    overrides = { single<TextFile>(QUEUE_FILE) { queueFile } },
+    overrides = {
+      single<TextFile>(QUEUE_FILE) { queueFile }
+      single<Clock> { clock }
+    },
   )
 
   @BeforeTest
@@ -135,7 +142,7 @@ class DesktopShellKeysTest {
     waitForIdle()
     tabs.activate(id("l1"))
     waitForIdle()
-    Thread.sleep(20)
+    clock.advanceBy(1.seconds)
     seen.record("l1", null)
     tabs.activate(id("Cat"))
     waitForIdle()

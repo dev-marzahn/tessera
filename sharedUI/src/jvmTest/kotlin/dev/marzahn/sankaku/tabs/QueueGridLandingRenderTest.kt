@@ -98,9 +98,7 @@ class QueueGridLandingRenderTest {
       when {
         request.url.host == "sankakuapi.com" && path == "/v2/posts/keyset" -> {
           pageRequests += path
-          requestLog += "${ms()} ms: page request starts"
-          Thread.sleep(150)
-          requestLog += "${ms()} ms: page request ends"
+          requestLog += "${ms()} ms: page request"
           respond(page(), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
         }
         path.startsWith("/data/preview/") -> {
