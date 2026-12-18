@@ -287,7 +287,8 @@ class QueueMosaicTransitionTest {
       settle()
       val landed = cells()[0]
       assertTrue(landed != null, "the grid loaded meanwhile")
-      assertTrue(cellSizes.isNotEmpty(), "cells appeared during the transition")
+      assertTrue(thumbs().all { it == null }, "mosaic thumbnails are gone after landing")
+      assertTrue(cellSizes.size >= 10, "enough cell frames were recorded across the landing: ${cellSizes.size}")
       assertTrue(cellSizes.all { it.near(landed) }, "its cells come in their place, never in flight: $cellSizes")
     }
   }
