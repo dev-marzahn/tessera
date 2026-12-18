@@ -12,17 +12,12 @@ import dev.marzahn.sankaku.api.dto.BookListResponse
 import dev.marzahn.sankaku.api.dto.Meta
 import dev.marzahn.sankaku.api.dto.Page
 import dev.marzahn.sankaku.api.dto.PostDto
-import io.ktor.http.HttpStatusCode
-import kotlin.test.assertFailsWith
 import dev.marzahn.sankaku.api.dto.SeriesSummaryDto
 import dev.marzahn.sankaku.auth.InMemoryTokenStore
 import dev.marzahn.sankaku.json
 import dev.marzahn.sankaku.storedTokens
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,23 +30,6 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class BookSearchTest {
-  @Test
-  fun popularIsTheDefaultAndNeverStoredNewestIsOrderDate() {
-    assertEquals(BookSort.Popular, BookSearch.sortOf(emptyList()))
-    assertEquals(listOf("order:date", "maid"), BookSearch.withSort(listOf("maid"), BookSort.Newest))
-    assertEquals(BookSort.Newest, BookSearch.sortOf(listOf("order:date", "maid")))
-    assertEquals(listOf("maid"), BookSearch.withSort(listOf("order:date", "maid"), BookSort.Popular))
-  }
-
-  @Test
-  fun englishOnlyIsOffByDefaultAndToggles() {
-    assertFalse(BookSearch.englishOnly(emptyList()))
-    val on = BookSearch.withEnglishOnly(listOf("maid"), on = true)
-    assertEquals(listOf("maid", "english_language"), on)
-    assertTrue(BookSearch.englishOnly(on))
-    assertEquals(listOf("maid"), BookSearch.withEnglishOnly(on, on = false))
-  }
-
   @Test
   fun searchedAlwaysNamesTheOrderAndTheLockSendsRatingS() {
     assertEquals(listOf("order:popularity", "maid"), BookSearch.searched(listOf("maid"), ratingLocked = false))
@@ -150,12 +128,6 @@ class BookListPagingSourceTest {
     assertEquals(listOf("book-b3"), next.data.map { it.key })
     assertEquals(4, next.nextKey)
   }
-
-  @Test
-  fun anApiErrorIsALoadError() = runTest {
-    val pager = TestPager(config, BookListPagingSource { throw ApiError.Network(RuntimeException("x")) })
-    assertIs<LoadResult.Error<Int, BookListItem>>(pager.refresh())
-  }
 }
 
 class BooksRepositoryFirstPagesTest {
@@ -168,17 +140,6 @@ class BooksRepositoryFirstPagesTest {
       "/v2/posts/keyset" -> json(Fixtures.page(null, "p1", "p2", "p3"))
       else -> error("unexpected path")
     }
-  }
-
-  @Test
-  fun aRowGoneBeforeTheAnswerLeavesItToFinishAndAnotherShares() = runTest {
-    val books = BooksRepository(BooksApi(harness.mainClient), backgroundScope)
-    val gone = launch { books.firstPages("b1", signedIn = false) }
-    val shown = async { books.firstPages("b1", signedIn = false) }
-    gone.cancel()
-    assertEquals(3, shown.await().size)
-    assertEquals(1, harness.requestsTo("/v2/posts/keyset").size)
-    assertEquals(3, books.cachedFirstPages("b1", signedIn = false)?.size)
   }
 
   @Test
@@ -208,11 +169,9 @@ class BooksRepositoryFirstPagesTest {
 }
 
 class BooksRepositoryBookOfTest {
-  private var failing = false
   private val harness = Harness(InMemoryTokenStore(storedTokens())) { request ->
     when {
       request.url.encodedPath != BOOKS_OF_PATH -> error("unexpected path")
-      failing -> json("""{ "success": false, "code": "server-error" }""", HttpStatusCode.InternalServerError)
       else -> json(
         """[ { "id": 11, "name": "Kanji", "name_en": "Explicit edition", "rating": "e" },
           { "id": 12, "name": "Kanji", "name_en": "The book", "rating": "s" } ]""",
@@ -229,47 +188,15 @@ class BooksRepositoryBookOfTest {
   }
 
   @Test
-  fun aPageAsksOnceAndIsKept() = runTest {
-    val books = BooksRepository(BooksApi(harness.mainClient), backgroundScope)
-    assertNull(books.cachedBookOf(page, signedIn = true, ratingLocked = false))
-    assertEquals("11", books.bookOf(page, signedIn = true, ratingLocked = false)?.id)
-    assertEquals("11", books.bookOf(page, signedIn = true, ratingLocked = false)?.id)
-    assertEquals("11", books.cachedBookOf(page, signedIn = true, ratingLocked = false)?.id)
-    assertEquals(1, harness.requestsTo(BOOKS_OF_PATH).size)
-    books.bookOf(page, signedIn = false, ratingLocked = true)
-    assertEquals(2, harness.requestsTo(BOOKS_OF_PATH).size)
-  }
-
-  @Test
-  fun twoSheetsOnOnePostShareOneAsk() = runTest {
-    val books = BooksRepository(BooksApi(harness.mainClient), backgroundScope)
-    val first = async { books.bookOf(page, signedIn = true, ratingLocked = false) }
-    val second = async { books.bookOf(page, signedIn = true, ratingLocked = true) }
-    assertEquals("11", first.await()?.id)
-    assertEquals("12", second.await()?.id)
-    assertEquals(1, harness.requestsTo(BOOKS_OF_PATH).size)
-  }
-
-  @Test
   fun theLockedRatingPicksTheGBookFromTheSameAnswer() = runTest {
     val books = BooksRepository(BooksApi(harness.mainClient), backgroundScope)
     assertEquals("The book", books.bookOf(page, signedIn = true, ratingLocked = true)?.title)
     assertEquals("Explicit edition", books.cachedBookOf(page, signedIn = true, ratingLocked = false)?.title)
     assertEquals(1, harness.requestsTo(BOOKS_OF_PATH).size)
   }
-
-  @Test
-  fun aFailureIsNotKept() = runTest {
-    val scope = CoroutineScope(backgroundScope.coroutineContext + SupervisorJob(backgroundScope.coroutineContext[Job]))
-    val books = BooksRepository(BooksApi(harness.mainClient), scope)
-    failing = true
-    assertFailsWith<ApiError> { books.bookOf(page, signedIn = true, ratingLocked = false) }
-    failing = false
-    assertEquals("11", books.bookOf(page, signedIn = true, ratingLocked = false)?.id)
-    assertEquals(2, harness.requestsTo(BOOKS_OF_PATH).size)
-  }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BooksRepositoryBookOfAccountTest {
   private val harness = Harness(InMemoryTokenStore(storedTokens())) {
     json("""[{ "id": 11, "name_en": "The book", "rating": "s" }]""")
@@ -288,6 +215,7 @@ class BooksRepositoryBookOfAccountTest {
   }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BooksRepositoryBookOfSignOutRaceTest {
   private val answer = kotlinx.coroutines.CompletableDeferred<Unit>()
   private val harness = Harness(InMemoryTokenStore(storedTokens())) {

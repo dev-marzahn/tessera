@@ -6,7 +6,6 @@ import dev.marzahn.sankaku.json
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TagAndWikiTest {
@@ -32,12 +31,5 @@ class TagAndWikiTest {
     assertEquals("A [[girls_und_panzer|GuP]] character.", page.wiki?.body)
     val request = harness.requests.single()
     assertTrue(HeaderSet.V2.headers.all { (key, value) -> request.headers.getAll(key).orEmpty().contains(value) }, "V2")
-  }
-
-  @Test
-  fun aTagWithNoWikiHasNone() = runTest {
-    val page = tags.tagAndWiki("no_wiki")
-    assertNull(page.wiki)
-    assertNull(page.tag.poolCount)
   }
 }

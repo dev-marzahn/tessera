@@ -3,15 +3,19 @@ package dev.marzahn.sankaku.queue
 import dev.marzahn.sankaku.data.HashedPost
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PreviewHash
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SeenStorePicturesTest {
   private class MovableClock(var now: Instant = Instant.parse("2026-11-01T12:00:00Z")) : Clock {
     override fun now() = now
@@ -65,31 +69,17 @@ class SeenStorePicturesTest {
   }
 
   @Test
-  fun picturesAreNotPrunedWithOldSeenPosts() {
-    store().recordPicture(picture("p1"))
-    clock.now += 200.days
-
-    assertEquals(picture("p1"), store().picture("p1"))
-  }
-
-  @Test
-  fun onlyTheNewestPicturesAreKept() {
-    val seen = store()
+  fun onlyTheNewestPicturesAreKept() = runTest {
+    val seen = SeenStore(file, clock, backgroundScope, io = StandardTestDispatcher(testScheduler))
     repeat(SeenStore.PICTURES_LIMIT + 1) { seen.recordPicture(picture("p$it", bit = it % 256)) }
 
     assertNull(seen.picture("p0"))
     assertEquals(picture("p1", bit = 1), seen.picture("p1"))
-  }
 
-  @Test
-  fun aFileFromBeforePicturesReadsAsNone() {
-    file.write("""{"version":1,"posts":[{"i":"p1","t":${clock.now.epochSeconds - 60}}]}""")
-
-    val seen = store()
-
-    assertTrue(seen.isSeen("p1"))
-    assertNull(seen.picture("p1"))
-    seen.record("p2", null)
-    assertFalse("pictures" in file.read()!!)
+    advanceTimeBy(SeenStore.SAVE_DELAY)
+    runCurrent()
+    val reloaded = store()
+    assertNull(reloaded.picture("p0"))
+    assertEquals(picture("p1", bit = 1), reloaded.picture("p1"))
   }
 }

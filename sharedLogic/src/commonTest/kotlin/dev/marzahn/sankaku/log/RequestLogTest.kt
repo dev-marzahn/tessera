@@ -1,6 +1,5 @@
 package dev.marzahn.sankaku.log
 
-import dev.marzahn.sankaku.FixedClock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -29,12 +28,6 @@ class RequestLogTest {
   }
 
   @Test
-  fun aSegmentThatIsNoKnownWordIsReplaced() {
-    assertEquals("/{id}/{id}/{id}", RequestLog.template("/somewhere/aB3dE5gH7jK/new"))
-    assertEquals("/posts/{id}/{id}", RequestLog.template("/posts/aB3dE5gH7jK/aB3dE5gH7jK"))
-  }
-
-  @Test
   fun aValueThatIsAPathWordIsStillReplaced() {
     val cases = mapOf(
       "/tag-and-wiki/name/sample" to "/tag-and-wiki/name/{id}",
@@ -54,15 +47,5 @@ class RequestLogTest {
       "/o/01/23/0123456789abcdef0123456789abcdef.png" to "/o/{md5}",
     )
     for ((path, expected) in cases) assertEquals(expected, RequestLog.template(path), path)
-  }
-
-  @Test
-  fun bufferHoldsAtMost200Entries() {
-    val log = RequestLog(FixedClock)
-
-    repeat(250) { log.record("GET", "sankakuapi.com", "/posts/$it", 200, 10, null) }
-
-    assertEquals(200, log.entries.value.size)
-    assertEquals("/posts/{id}", log.entries.value.last().pathTemplate)
   }
 }

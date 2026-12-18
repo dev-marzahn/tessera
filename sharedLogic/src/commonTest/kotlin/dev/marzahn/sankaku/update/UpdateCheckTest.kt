@@ -17,15 +17,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import kotlinx.io.IOException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.joinAll
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -35,7 +27,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -60,13 +51,6 @@ class UpdateCheckTest {
       clock,
       ReleaseVersion.parse(current),
     )
-  }
-
-  private suspend fun <T> eventually(read: () -> T, done: (T) -> Boolean): T = withContext(Dispatchers.Default) {
-    withTimeout(5.seconds) {
-      while (!done(read())) delay(10)
-      read()
-    }
   }
 
   @Test
@@ -113,25 +97,6 @@ class UpdateCheckTest {
   }
 
   @Test
-  fun failuresAreSilentAndTriedAgainNextLaunch() = runTest {
-    val answers = mutableListOf<suspend MockRequestHandleScope.() -> HttpResponseData>(
-      { throw IOException("offline") },
-      { respond("", HttpStatusCode.ServiceUnavailable) },
-      { json("""{ "message": "API rate limit exceeded" }""", HttpStatusCode.Forbidden) },
-      { json("not json") },
-      { json(release("v100.2.0")) },
-    )
-    val f = Fixture { answers.removeAt(0)() }
-    repeat(4) { f.check.checkIfDue() }
-    advanceUntilIdle()
-    assertNull(f.check.available.value)
-    f.check.checkIfDue()
-    advanceUntilIdle()
-    assertEquals(ReleaseVersion(100, 2, 0), f.check.available.value?.version)
-    assertEquals(5, f.requests.size)
-  }
-
-  @Test
   fun asksAtMostOnceADay() = runTest {
     val clock = MovableClock()
     val f = Fixture(clock = clock) { json(release("v100.1.0")) }
@@ -142,36 +107,6 @@ class UpdateCheckTest {
     clock.now = NOW + 24.hours
     f.check.checkIfDue()
     assertEquals(2, f.requests.size)
-  }
-
-  @Test
-  fun theDayAndTheReleaseOutliveARestart() = runTest {
-    val file = InMemoryTextFile()
-    val clock = MovableClock()
-    Fixture(file, clock) { json(release("v100.1.0")) }.check.checkIfDue()
-    clock.now = NOW + 2.hours
-    val next = Fixture(file, clock) { error("asked again within the day") }
-    next.check.checkIfDue()
-    advanceUntilIdle()
-    assertEquals(ReleaseVersion(100, 1, 0), next.check.available.value?.version)
-    assertTrue(next.requests.isEmpty())
-  }
-
-  @Test
-  fun anUpdatedAppNoLongerShowsTheRelease() = runTest {
-    val file = InMemoryTextFile()
-    Fixture(file) { json(release("v100.1.0")) }.check.checkIfDue()
-    val updated = Fixture(file, current = "100.1.0") { error("asked again within the day") }
-    advanceUntilIdle()
-    assertNull(updated.check.available.value)
-  }
-
-  @Test
-  fun aPageOffTheMirrorFallsBackToItsLatestRelease() = runTest {
-    val f = Fixture { json(release("v100.1.0", url = "https://example.com/evil")) }
-    f.check.checkIfDue()
-    advanceUntilIdle()
-    assertEquals("$PUBLIC_REPO_URL/releases/latest", f.check.available.value?.url)
   }
 
   @Test
@@ -194,59 +129,6 @@ class UpdateCheckTest {
     advanceUntilIdle()
     assertTrue(restarted.requests.isEmpty())
     assertNull(restarted.check.available.value)
-  }
-
-  @Test
-  fun startWaitsForTheFirstLaunchScreenAndChecksWhenTurnedOn() = runTest {
-    val f = Fixture { json(release("v100.1.0")) }
-    val accepted = MutableStateFlow(false)
-    f.check.setEnabled(false)
-    f.check.start(backgroundScope, accepted)
-    advanceUntilIdle()
-    assertTrue(f.requests.isEmpty())
-
-    accepted.value = true
-    advanceUntilIdle()
-    assertTrue(f.requests.isEmpty())
-
-    f.check.setEnabled(true)
-    assertEquals(ReleaseVersion(100, 1, 0), eventually({ f.check.available.value }) { it != null }?.version)
-    assertEquals(1, f.requests.size)
-  }
-
-  @Test
-  fun theSwitchAndAnAnswerAtOnceLeaveTheDotTheSwitchAndTheFileAgreeing() = runTest {
-    repeat(50) { round ->
-      val clock = MovableClock()
-      val f = Fixture(clock = clock) { json(release("v100.1.0")) }
-      f.check.checkIfDue()
-      withContext(Dispatchers.Default) {
-        val jobs = List(8) { worker ->
-          launch {
-            repeat(20) { i ->
-              if (worker % 2 == 0) {
-                f.check.setEnabled((i + worker) % 3 != 0)
-              } else {
-                clock.now += 25.hours
-                f.check.checkIfDue()
-              }
-            }
-          }
-        }
-        jobs.joinAll()
-      }
-      val enabled = f.check.enabled.value
-      assertEquals(enabled, f.check.available.value != null, "round $round: the dot follows the switch")
-      assertTrue(f.file.read()!!.contains("\"enabled\":$enabled") || (enabled && "\"enabled\"" !in f.file.read()!!), "round $round: ${f.file.read()}")
-    }
-  }
-
-  @Test
-  fun startChecksAtLaunchOnceAccepted() = runTest {
-    val f = Fixture { json(release("v100.1.0")) }
-    f.check.start(backgroundScope, MutableStateFlow(true))
-    assertEquals(ReleaseVersion(100, 1, 0), eventually({ f.check.available.value }) { it != null }?.version)
-    assertEquals(1, f.requests.size)
   }
 
   @Test

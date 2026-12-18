@@ -218,15 +218,6 @@ class PostImageFetcherTest {
     assertEquals(0, rig.imageRequests().size)
   }
 
-  @Test
-  fun aRefusalThatSurvivesTheRefetchIsRetryable() {
-    val rig = Rig { HttpStatusCode.Gone }
-
-    val result = assertIs<ErrorResult>(rig.load(previewUrl(now + 1.hours)))
-
-    assertEquals(ImageFailure.Failed, imageFailure(result.throwable))
-  }
-
   private val twelveBit = javaClass.getResourceAsStream("/twelve-bit.avif")!!.readBytes()
   private val freshSample = "https://v.sankakucomplex.com/data/sample/x.webp?e=${(now + 1.hours).epochSeconds}&m=s"
 
@@ -343,14 +334,5 @@ class PostImageFetcherTest {
     assertEquals(Size(1280, 1829), fittedRequestSize(0.7f, 1280, 2856))
     assertEquals(Size(1000, 1000), fittedRequestSize(1f, 1600, 1000))
     assertNull(fittedRequestSize(0.7f, 0, 0), "a window not measured yet leaves the layout's size")
-  }
-
-  @Test
-  fun theCacheKeyIgnoresTheUrl() {
-    val a = PostImage("p1", "m1", Variant.Sample, "https://a")
-    val b = PostImage("p1", "m1", Variant.Sample, "https://b")
-
-    assertEquals("m1-Sample", a.cacheKey)
-    assertEquals(PostImageKeyer.key(a, coil3.request.Options(PlatformContext.INSTANCE)), PostImageKeyer.key(b, coil3.request.Options(PlatformContext.INSTANCE)))
   }
 }

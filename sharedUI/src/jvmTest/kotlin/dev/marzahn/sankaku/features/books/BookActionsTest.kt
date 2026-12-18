@@ -32,7 +32,8 @@ import dev.marzahn.sankaku.ui.Messages
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
-import io.ktor.client.engine.mock.MockEngine
+import dev.marzahn.sankaku.testing.joinNewDirectChildren
+import dev.marzahn.sankaku.testing.mockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -42,13 +43,13 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.util.Collections
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
@@ -66,7 +67,7 @@ class BookActionsTest {
   private val clock = object : Clock {
     override fun now() = now
   }
-  private val scope = CoroutineScope(SupervisorJob())
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
   private val exchangedTokens = """
     { "success": true, "token_type": "Bearer", "access_token": "new-access", "access_token_ttl": 604800,
       "refresh_token": "new-refresh", "refresh_token_ttl": 7776000,
@@ -79,11 +80,10 @@ class BookActionsTest {
   private val book = BookDto(id = "b1", favCount = 10)
 
   private inner class Rig(signedIn: Boolean, status: HttpStatusCode = HttpStatusCode.OK, serverFavourited: Boolean = false) {
-    val favourites = mutableListOf<HttpMethod>()
-
+    private val favouriteChannel = Channel<HttpMethod>(Channel.UNLIMITED)
     val bookAsked = CompletableDeferred<Unit>()
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
-    private val engine = MockEngine { request ->
+    private val engine = mockEngine(Dispatchers.Unconfined) { request ->
       when {
         request.url.host == Url(LOGIN_BASE).host -> respond(loginOk, HttpStatusCode.OK, json)
         request.url.encodedPath.endsWith("/sso/token-exchange") -> respond(exchangedTokens, HttpStatusCode.OK, json)
@@ -92,7 +92,7 @@ class BookActionsTest {
           respond("""{ "id": "b1", "is_favorited": $serverFavourited, "fav_count": 20 }""", HttpStatusCode.OK, json)
         }
         request.url.encodedPath == "/pools/b1/favorite" -> {
-          favourites += request.method
+          favouriteChannel.trySend(request.method)
           respond("""{ "success": true, "fav_count": 12 }""", status, json)
         }
         else -> respond("{}", HttpStatusCode.NotFound, json)
@@ -117,10 +117,12 @@ class BookActionsTest {
     val messages = Messages()
     val actions = BookActions(BookFavourites(api, session, scope), session, signIn, messages, scope)
 
-    val hearts: MutableList<BookHeart> = Collections.synchronizedList(mutableListOf())
+    private val heartChannel = Channel<BookHeart>(Channel.UNLIMITED)
 
     init {
-      scope.launch(start = CoroutineStart.UNDISPATCHED) { actions.hearts.collect { hearts += it } }
+      scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        actions.hearts.collect { heartChannel.trySend(it) }
+      }
     }
 
     suspend fun settled(): BookFavourite = withTimeout(5_000) {
@@ -128,8 +130,19 @@ class BookActionsTest {
     }
 
     suspend fun awaitHearts(count: Int): List<BookHeart> = withTimeout(5_000) {
-      while (hearts.size < count) delay(10)
-      hearts.toList()
+      List(count) { heartChannel.receive() }
+    }
+
+    fun drainHearts(): List<BookHeart> = buildList {
+      while (true) add(heartChannel.tryReceive().getOrNull() ?: break)
+    }
+
+    suspend fun awaitFavourites(count: Int): List<HttpMethod> = withTimeout(5_000) {
+      List(count) { favouriteChannel.receive() }
+    }
+
+    fun drainFavourites(): List<HttpMethod> = buildList {
+      while (true) add(favouriteChannel.tryReceive().getOrNull() ?: break)
     }
   }
 
@@ -148,7 +161,7 @@ class BookActionsTest {
     assertEquals(BookFavourite(on = true, count = 12), withTimeout(5_000) {
       rig.actions.favourites.overrides.first { it["b1"]?.count == 12 }.getValue("b1")
     })
-    assertEquals(listOf(HttpMethod.Post), rig.favourites)
+    assertEquals(listOf(HttpMethod.Post), rig.drainFavourites())
   }
 
   @Test
@@ -171,13 +184,13 @@ class BookActionsTest {
     rig.actions.toggleFavourite(book)
     assertTrue(rig.signIn.isOpen.value)
     assertEquals("to favourite", rig.signIn.reason.value)
-    assertTrue(rig.favourites.isEmpty())
+    assertTrue(rig.drainFavourites().isEmpty())
 
     rig.session.signIn("tester", "password")
     rig.signIn.succeeded()
 
     assertEquals(BookFavourite(on = true, count = 12), rig.settled())
-    assertEquals(listOf(HttpMethod.Post), rig.favourites)
+    assertEquals(listOf(HttpMethod.Post), rig.drainFavourites())
   }
 
   @Test
@@ -187,7 +200,7 @@ class BookActionsTest {
     rig.actions.toggleFavourite(book)
     rig.settled()
     rig.actions.toggleFavourite(book)
-    withTimeout(5_000) { while (rig.favourites.size < 2) delay(10) }
+    rig.awaitFavourites(2)
 
     assertEquals(listOf(BookHeart("b1", true), BookHeart("b1", false)), rig.awaitHearts(2))
   }
@@ -207,9 +220,8 @@ class BookActionsTest {
   fun signedOutTheHeartWaitsForTheFavouriteToRun() = runBlocking {
     val rig = Rig(signedIn = false)
 
-    rig.actions.toggleFavourite(book)
-    delay(100)
-    assertTrue(rig.hearts.isEmpty(), "opening sign-in plays nothing")
+    scope.joinNewDirectChildren { rig.actions.toggleFavourite(book) }
+    assertTrue(rig.drainHearts().isEmpty(), "opening sign-in plays nothing")
 
     rig.session.signIn("tester", "password")
     rig.signIn.succeeded()
@@ -248,7 +260,7 @@ class BookActionsTest {
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("12 favourites").fetchSemanticsNodes().isNotEmpty() }
     onNodeWithContentDescription("Unfavourite").assertExists()
     assertEquals(0, opened, "the heart doesn't open the book")
-    assertEquals(listOf(HttpMethod.Post), rig.favourites)
+    assertEquals(listOf(HttpMethod.Post), rig.drainFavourites())
   }
 
   @Test
@@ -257,11 +269,10 @@ class BookActionsTest {
 
     rig.actions.toggleFavourite(book)
     rig.session.signIn("tester", "password")
-    rig.signIn.succeeded()
+    scope.joinNewDirectChildren { rig.signIn.succeeded() }
     withTimeout(5_000) { rig.bookAsked.await() }
-    delay(300)
 
-    assertTrue(rig.favourites.isEmpty(), "not un-favourited by a toggle from what a signed-out list showed")
-    assertTrue(rig.hearts.isEmpty(), "nothing changed, so no heart")
+    assertTrue(rig.drainFavourites().isEmpty(), "not un-favourited by a toggle from what a signed-out list showed")
+    assertTrue(rig.drainHearts().isEmpty(), "nothing changed, so no heart")
   }
 }

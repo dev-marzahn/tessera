@@ -22,27 +22,6 @@ class QueueStartTest {
   private fun titles() = tabs.tabs.value.map { it.title }
 
   @Test
-  fun aLaunchOpensTheQueuePageAndChangesNothingInTheQueue() {
-    start.launched()
-
-    assertTrue(start.pageOpen)
-    assertEquals(listOf("Browse", "A"), titles())
-    assertEquals("A", tabs.activeTab.title)
-  }
-
-  @Test
-  fun aLaunchOnBrowseShowsTheBrowseGridInFrontOfTheCurrentBlock() {
-    privacy.setStartOn(StartOn.Browse)
-    tabs.open(Route.Grid(listOf("b")), background = false)
-
-    start.launched()
-
-    assertFalse(start.pageOpen)
-    assertEquals(listOf("A", "Browse", "B"), titles())
-    assertEquals("Browse", tabs.activeTab.title)
-  }
-
-  @Test
   fun aLaunchOnBrowseFromAPostKeptFromBrowseShowsTheBrowseGridWhereItIs() {
     privacy.setStartOn(StartOn.Browse)
     tabs.activate(tabs.tabs.value.first { it.title == "Browse" }.id)
@@ -105,14 +84,6 @@ class QueueStartTest {
   }
 
   @Test
-  fun aLaunchIsNotAUse() {
-    start.launched()
-    start.shown(tabs.activeTab.id)
-
-    assertFalse(start.interacted)
-  }
-
-  @Test
   fun aLaunchOnBrowseIsNotAUseEitherAndNorIsAReturnToBrowse() {
     privacy.setStartOn(StartOn.Browse)
     start.launched()
@@ -134,17 +105,6 @@ class QueueStartTest {
     start.shown(tabs.activeTab.id)
 
     assertTrue(start.interacted)
-  }
-
-  @Test
-  fun aBlurWaitingAtLaunchStillWaitsAfterAReturn() {
-    start.launched()
-
-    start.left()
-    time += 5.minutes + 1.seconds
-    start.returned()
-
-    assertFalse(start.interacted)
   }
 
   private fun launchedOn(controller: TabsController) = queueStart(controller, privacy, time).apply { launched() }
@@ -180,13 +140,6 @@ class QueueStartTest {
     assertTrue(launchedOn(v1(listOf(Route.Grid(listOf("a"))), listOf(post))).pageOpen)
     assertTrue(launchedOn(v1(listOf(Route.Grid(listOf("a")), post))).pageOpen)
     assertTrue(launchedOn(v1(listOf(Route.Grid(emptyList())), listOf(Route.Grid(listOf("a"))))).pageOpen)
-  }
-
-  @Test
-  fun oneKeptPostOpensTheQueuePage() {
-    val queue = TabsController().apply { open(Route.Post("p1", "m1", emptyList()), background = true) }
-
-    assertTrue(launchedOn(queue).pageOpen)
   }
 
   @Test

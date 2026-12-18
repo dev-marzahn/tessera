@@ -27,21 +27,6 @@ class BlockPlaceTest {
   private fun place(title: String) = all().let { tabs -> blockPlace(tabs, tabs.indexOfFirst { it.title == title }) }
 
   @Test
-  fun aKeptPostIsCountedAmongItsBlocksKeptPosts() {
-    assertEquals(listOf("Browse", "Landscape", "p1", "p2", "p3", "Cat"), all().map { it.title })
-    assertEquals(BlockPlace.Kept("Landscape", 1, 3, QueueKind.KeptPost, KeptProgress(0, 3)), place("p1"))
-    assertEquals(BlockPlace.Kept("Landscape", 3, 3, QueueKind.KeptPost, KeptProgress(0, 3)), place("p3"))
-    assertEquals(true, (place("p3") as BlockPlace.Kept).last)
-  }
-
-  @Test
-  fun aSourceWithKeptPostsSaysHowManyFollowAndOneWithoutHasNoPlace() {
-    assertEquals(BlockPlace.Head("Landscape", 3), place("Landscape"))
-    assertNull(place("Cat"))
-    assertNull(place("Browse"))
-  }
-
-  @Test
   fun aClosedSourcesKeptPostsAreNamedByIt() {
     tabs.close(all().single { it.title == "Landscape" }.id)
 

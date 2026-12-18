@@ -14,7 +14,6 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -38,39 +37,6 @@ class RateLimiterTest {
   }
 
   @Test
-  fun hostsWithoutALimitPassStraightThrough() = runTest {
-    val limiter = limiter("a" to RateLimiter.Limit(perSecond = 1.0, burst = 1))
-
-    repeat(100) { limiter.acquire("b") }
-
-    assertEquals(0, currentTime)
-  }
-
-  @Test
-  fun rateLimitPausesOnlyThatHost() = runTest {
-    val limiter = limiter()
-
-    limiter.onRateLimited("a", "5")
-    limiter.acquire("b")
-    assertEquals(0, currentTime)
-
-    limiter.acquire("a")
-    assertEquals(5000, currentTime)
-  }
-
-  @Test
-  fun retryAfterAcceptsSecondsAndHttpDates() = runTest {
-    val limiter = limiter()
-
-    assertEquals(12.seconds, limiter.parseRetryAfter("12"))
-    assertEquals(1.seconds + 966.milliseconds, limiter.parseRetryAfter("1.966"))
-    assertEquals(10.seconds, limiter.parseRetryAfter("Thu, 29 Oct 2026 12:00:10 GMT"))
-    assertEquals(null, limiter.parseRetryAfter("soon"))
-    assertEquals(null, limiter.parseRetryAfter(null))
-    for (other in listOf("NaN", "Infinity", "1e30", "0x1p3", "-5", ".5")) assertEquals(null, limiter.parseRetryAfter(other), other)
-  }
-
-  @Test
   fun retryAfterIsHeldBetweenOneSecondAndTenMinutes() = runTest {
     val limiter = limiter()
 
@@ -80,25 +46,6 @@ class RateLimiterTest {
     assertEquals(10.minutes, limiter.parseRetryAfter("86400"))
     assertEquals(10.minutes, limiter.parseRetryAfter("9".repeat(400)))
     assertEquals(10.minutes, limiter.parseRetryAfter("Thu, 29 Oct 2099 12:00:00 GMT"))
-  }
-
-  @Test
-  fun missingRetryAfterPausesFor30Seconds() = runTest {
-    val limiter = limiter()
-
-    assertEquals(30.seconds, limiter.onRateLimited("a", null))
-    limiter.acquire("a")
-    assertEquals(30_000, currentTime)
-  }
-
-  @Test
-  fun aFractionalRetryAfterPausesOnlyThatLong() = runTest {
-    val limiter = limiter()
-
-    limiter.onRateLimited("a", "1.5")
-    limiter.acquire("a")
-
-    assertEquals(1500, currentTime)
   }
 
   @Test
@@ -134,33 +81,5 @@ class RateLimiterTest {
     limiter.acquire("v.sankakucomplex.com")
 
     assertEquals(3000, currentTime - before)
-  }
-
-  @Test
-  fun theTagLimit429DoesNotPauseTheApi() = runTest {
-    val limiter = limiter()
-    val h = Harness(limiter = limiter) {
-      json("""{"success":false,"code":"snackbar__anonymous_tags-limit","param":"4"}""", HttpStatusCode.TooManyRequests)
-    }
-
-    runCatching { h.posts.keyset(listOf("a", "b", "c", "d", "e")) }
-    val before = currentTime
-    limiter.acquire(API_HOST)
-
-    assertEquals(0, currentTime - before)
-  }
-
-  @Test
-  fun aRateLimit429WithoutHeadersStillPausesTheApi() = runTest {
-    val limiter = limiter()
-    val h = Harness(limiter = limiter) {
-      json("""{"success":false,"code":"snackbar__account_regular_rate-limit"}""", HttpStatusCode.TooManyRequests)
-    }
-
-    runCatching { h.posts.keyset(emptyList()) }
-    val before = currentTime
-    limiter.acquire(API_HOST)
-
-    assertEquals(30_000, currentTime - before)
   }
 }

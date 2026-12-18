@@ -16,7 +16,6 @@ import dev.marzahn.sankaku.auth.TokenStore
 import dev.marzahn.sankaku.log.RequestLog
 import dev.marzahn.sankaku.net.ConnectivityState
 import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
@@ -60,16 +59,15 @@ class Harness(
   dispatcher: CoroutineDispatcher? = null,
   handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
 ) {
-  val requests = mutableListOf<HttpRequestData>()
-  val engine = MockEngine(
-    MockEngineConfig().apply {
-      if (dispatcher != null) this.dispatcher = dispatcher
-      addHandler { request ->
-        requests += request
-        handler(request)
-      }
-    },
-  )
+  private val recorded = mutableListOf<HttpRequestData>()
+  val requests: List<HttpRequestData> get() = synchronized(recorded) { recorded.toList() }
+  val engine = MockEngine.create {
+    this.dispatcher = dispatcher
+    addHandler { request ->
+      synchronized(recorded) { recorded += request }
+      handler(request)
+    }
+  }
   val log = RequestLog(FixedClock)
   val connectivity = ConnectivityState()
   val authClient = createAuthClient(engine, log, limiter, connectivity, fingerprint)
@@ -81,6 +79,8 @@ class Harness(
   val tags = TagsApi(mainClient)
 
   fun requestsTo(path: String) = requests.filter { it.url.encodedPath == path }
+
+  fun clearRequests() = synchronized(recorded) { recorded.clear() }
 }
 
 object Fixtures {

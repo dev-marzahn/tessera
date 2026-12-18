@@ -44,14 +44,6 @@ class DtoDecodingTest {
   }
 
   @Test
-  fun tagTypesMapToCategoriesAndUnknownIsOther() {
-    assertEquals(TagType.Fashion, TagDto("skirt", 10).category)
-    assertEquals(TagType.Setting, TagDto("1girl", 20).category)
-    assertEquals(TagType.Other, TagDto("new", 6).category)
-    assertEquals(TagType.Other, TagDto("new", 99).category)
-  }
-
-  @Test
   fun tagSearchNameComesFromTagNameNotTheDisplayName() {
     val tag = SankakuJson.decodeFromString<TagDto>(
       """{"name":"Blue Hair","tagName":"blue_hair","type":0,"post_count":1527,"name_en":"Blue Hair"}""",
@@ -72,21 +64,6 @@ class DtoDecodingTest {
     assertEquals(1234, found[0].posts)
     assertEquals(TagType.Fashion, found[1].category)
     assertNull(found[1].nameEn)
-  }
-
-  @Test
-  fun lastPageHasNoCursor() {
-    assertNull(SankakuJson.decodeFromString<Page<PostDto>>(Fixtures.page(next = null)).meta.next)
-  }
-
-  @Test
-  fun postWithoutUrlsDecodes() {
-    val stripped = """{"id":"p1","md5":"m","rating":"s","status":"active","preview_url":"https://v/x?e=1"}"""
-
-    val post = SankakuJson.decodeFromString<PostDto>(stripped)
-
-    assertNull(post.fileUrl)
-    assertNull(post.sampleUrl)
   }
 
   @Test

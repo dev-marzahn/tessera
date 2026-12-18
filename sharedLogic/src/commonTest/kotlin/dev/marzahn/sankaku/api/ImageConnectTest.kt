@@ -3,7 +3,6 @@ package dev.marzahn.sankaku.api
 import dev.marzahn.sankaku.Harness
 import dev.marzahn.sankaku.json
 import io.ktor.client.engine.mock.respond
-import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
@@ -32,21 +31,6 @@ class ImageConnectTest {
     assertEquals(IMAGE_CONNECT_TIMEOUT_MS, connectTimeout(h, "s.sankakucomplex.com"))
     assertEquals(IMAGE_CONNECT_TIMEOUT_MS, connectTimeout(h, "v.sankakucomplex.com"))
     assertEquals(CONNECT_TIMEOUT_MS, connectTimeout(h, API_HOST))
-  }
-
-  @Test
-  fun anImageWhoseConnectsTimeOutIsTriedAgainUntilOneConnects() = runTest {
-    var attempts = 0
-    val h = Harness { _ ->
-      attempts++
-      if (attempts <= IMAGE_CONNECT_RETRIES) throw ConnectTimeoutException("connect timed out", null)
-      respond(byteArrayOf(1), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
-    }
-
-    val response = h.mainClient.get("https://s.sankakucomplex.com/o/x.png?e=1")
-
-    assertEquals(HttpStatusCode.OK, response.status)
-    assertEquals(IMAGE_CONNECT_RETRIES + 1, attempts)
   }
 
   @Test

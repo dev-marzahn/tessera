@@ -20,6 +20,7 @@ java-keyring = "1.0.4"
 jna = "5.19.1"
 koin = "4.2.2"
 koin-plugin = "1.2.4"
+kotest = "6.2.7"
 kotlin = "2.4.20"
 kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.8.0"
@@ -103,6 +104,7 @@ tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
+kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

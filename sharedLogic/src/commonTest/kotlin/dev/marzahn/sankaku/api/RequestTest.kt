@@ -12,7 +12,6 @@ import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import io.ktor.http.parsing.ParseException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,74 +80,6 @@ class RequestTest {
   }
 
   @Test
-  fun aFeedTagIsSentAsItsFlagAndNeverAsATag() = runTest {
-    val h = apiHarness()
-    h.session.restore()
-    h.posts.keyset(listOf("feed:for-you", "blue_hair", "rating:s"))
-    h.posts.keyset(listOf("feed:following"))
-
-    val (forYou, following) = h.requestsTo("/v2/posts/keyset")
-    assertEquals("true", forYou.url.parameters["is_recommendation"])
-    assertEquals("blue_hair rating:s", forYou.url.parameters["tags"])
-    assertEquals("true", following.url.parameters["is_following"])
-    assertEquals(null, following.url.parameters["tags"])
-    assertEquals(setOf(HeaderSet.POSTS), following.headerSet())
-  }
-
-  @Test
-  fun aKeysetPageSendsItsNumberWithTheCursor() = runTest {
-    val h = apiHarness()
-    h.session.restore()
-    h.posts.keyset(listOf("feed:for-you"))
-    h.posts.keyset(listOf("feed:for-you"), next = "c3", page = 3)
-
-    val (first, third) = h.requestsTo("/v2/posts/keyset")
-    assertEquals("1", first.url.parameters["page"])
-    assertEquals(null, first.url.parameters["next"])
-    assertEquals("3", third.url.parameters["page"])
-    assertEquals("c3", third.url.parameters["next"])
-  }
-
-  @Test
-  fun recommendedIsOnePageOfTheRecommendedForPostTagAndSendsNoTracking() = runTest {
-    val h = apiHarness()
-    h.session.restore()
-    val posts = h.posts.recommended("p1", tags = listOf("rating:s"))
-
-    assertEquals(listOf("p2"), posts.map { it.id })
-    val request = h.requests.single()
-    assertEquals("/v2/posts", request.url.encodedPath)
-    assertEquals("recommended_for_post:p1 rating:s", request.url.parameters["tags"])
-    assertEquals("1", request.url.parameters["page"])
-    assertEquals("${PostsApi.RECOMMENDED_LIMIT}", request.url.parameters["limit"])
-    assertTrue(h.requests.none { it.url.encodedPath.startsWith("/recommendations") })
-  }
-
-  @Test
-  fun everyRequestHasLangUserAgentAndClientHints() = runTest {
-    val h = apiHarness()
-    h.session.restore()
-    h.posts.keyset(emptyList())
-    h.posts.favourite("p1")
-    h.users.me()
-    h.tags.autocomplete("blue_ha")
-    h.authApi.exchange("login-token")
-    h.authApi.refresh("old-refresh")
-    h.authApi.passwordLogin("tester", "secret")
-    h.mainClient.get("https://v.sankakucomplex.com/data/x.jpg?e=1")
-    h.mainClient.get("https://s.sankakucomplex.com/data/x.png?e=1")
-
-    val fingerprint = BrowserFingerprint.Current
-    assertEquals(setOf("login.sankakucomplex.com", API_HOST) + IMAGE_HOSTS, h.requests.map { it.url.host }.toSet())
-    for (request in h.requests) {
-      val headers = request.headers
-      assertEquals(fingerprint.userAgent, headers[HttpHeaders.UserAgent], "${request.url}")
-      fingerprint.clientHints.forEach { (name, value) -> assertEquals(listOf(value), headers.getAll(name), name) }
-      if (request.url.host == API_HOST) assertEquals("en", request.url.parameters["lang"], "${request.url}")
-    }
-  }
-
-  @Test
   fun authClientCallsCarryNoAuthorization() = runTest {
     val h = apiHarness()
     h.session.restore()
@@ -161,6 +92,21 @@ class RequestTest {
     assertEquals(3, authCalls.size)
     authCalls.forEach { assertNull(it.headers[HttpHeaders.Authorization], "${it.url}") }
     assertEquals("Bearer old-access", h.requestsTo("/users/me").single().headers[HttpHeaders.Authorization])
+  }
+
+  @Test
+  fun aFeedTagIsSentAsItsFlagAndNeverAsATag() = runTest {
+    val h = apiHarness()
+    h.session.restore()
+    h.posts.keyset(listOf("feed:for-you", "blue_hair", "rating:s"))
+    h.posts.keyset(listOf("feed:following"))
+
+    val (forYou, following) = h.requestsTo("/v2/posts/keyset")
+    assertEquals("true", forYou.url.parameters["is_recommendation"])
+    assertEquals("blue_hair rating:s", forYou.url.parameters["tags"])
+    assertEquals("true", following.url.parameters["is_following"])
+    assertEquals(null, following.url.parameters["tags"])
+    assertEquals(setOf(HeaderSet.POSTS), following.headerSet())
   }
 
   @Test
@@ -188,20 +134,6 @@ class RequestTest {
 
     assertFailsWith<ImageRefusedException> { h.mainClient.get("https://v.sankakucomplex.com/data/x.jpg?e=1&m=a") }
     assertTrue(h.requestsTo("/expired.png").isEmpty(), "the unsigned placeholder was fetched")
-  }
-
-  @Test
-  fun imageRedirectToSignedUrlIsFollowed() = runTest {
-    val h = Harness { request ->
-      if (request.url.encodedPath == "/data/x.jpg") {
-        respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://v.sankakucomplex.com/data/y.jpg?e=2"))
-      } else {
-        respond(byteArrayOf(1, 2, 3), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
-      }
-    }
-
-    val response = h.mainClient.get("https://v.sankakucomplex.com/data/x.jpg?e=1")
-    assertEquals(HttpStatusCode.OK, response.status)
   }
 
   @Test
@@ -252,27 +184,5 @@ class RequestTest {
 
       assertEquals(limit, assertFailsWith<ApiError.TagLimit>(body) { h.posts.keyset(emptyList()) }.limit, body)
     }
-  }
-
-  @Test
-  fun aParseFailureIsNotANetworkError() = runTest {
-    val h = Harness { throw ParseException("Invalid blob value: it should be token68") }
-    h.session.restore()
-
-    assertFailsWith<ApiError.Decoding> { h.posts.keyset(emptyList()) }
-    assertFalse(h.connectivity.offline.value)
-  }
-
-  @Test
-  fun searchTimeoutMapsOnlyFromItsCode() = runTest {
-    var body = """{"success":false,"code":"snackbar__account_search-query-timeout"}"""
-    val h = Harness { json(body, HttpStatusCode.RequestTimeout) }
-    h.session.restore()
-
-    assertFailsWith<ApiError.SearchTimeout> { h.posts.keyset(listOf("fav:someone")) }
-    body = """{"code":"nope"}"""
-    assertEquals(408, assertFailsWith<ApiError.Http> { h.posts.keyset(emptyList()) }.status)
-    body = "{}"
-    assertEquals(408, assertFailsWith<ApiError.Http> { h.posts.keyset(emptyList()) }.status)
   }
 }

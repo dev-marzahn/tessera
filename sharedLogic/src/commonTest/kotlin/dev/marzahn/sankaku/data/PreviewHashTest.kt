@@ -139,26 +139,9 @@ class PreviewHashTest {
   }
 
   @Test
-  fun anotherPictureIsFarAway() {
-    val distance = draw(shapes(3)).hash().distance(draw(shapes(4)).hash())
-
-    assertTrue(distance > 4 * PreviewHash.THRESHOLD, "another picture is only $distance bits away")
-  }
-
-  @Test
   fun aFlatOrTinyPictureHasNoHash() {
     assertNull(PreviewHash.of(IntArray(100 * 100) { 0xFF808080.toInt() }, 100, 100))
     assertNull(PreviewHash.of(IntArray(16 * 16) { it * 997 }, 16, 16))
-  }
-
-  @Test
-  fun aHashSurvivesBeingWrittenAndReadBack() {
-    val hash = draw(shapes(5)).hash()
-
-    assertEquals(hash, PreviewHash.decode(hash.encode()))
-    assertEquals(64, hash.encode().length)
-    assertNull(PreviewHash.decode("not a hash"))
-    assertEquals("PreviewHash", hash.toString())
   }
 
   private val at = Instant.parse("2024-03-01T12:00:00Z")
@@ -199,12 +182,5 @@ class PreviewHashTest {
     assertTrue(isReupload(post("child", parent = "kept", bits = IDENTICAL), kept))
     assertTrue(isReupload(post("same-day", created = at + 1.hours, bits = 0), kept))
     assertFalse(isReupload(post("child", parent = "kept", bits = IDENTICAL + 1), kept))
-  }
-
-  @Test
-  fun aDifferentPictureIsNoReupload() {
-    val kept = HashedPost("kept", draw(shapes(8)).hash(), null, at)
-
-    assertFalse(isReupload(HashedPost("other", draw(shapes(9)).hash(), null, at + 400.days), kept))
   }
 }

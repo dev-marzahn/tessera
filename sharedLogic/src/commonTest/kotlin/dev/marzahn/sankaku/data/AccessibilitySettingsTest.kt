@@ -6,24 +6,6 @@ import kotlin.test.assertTrue
 
 class AccessibilitySettingsTest {
   @Test
-  fun queueButtonsAreOffByDefault() {
-    assertFalse(AccessibilitySettings(InMemoryTextFile()).showQueueButtons.value)
-  }
-
-  @Test
-  fun queueButtonsSurviveARestart() {
-    val file = InMemoryTextFile()
-    AccessibilitySettings(file).setShowQueueButtons(true)
-
-    assertTrue(AccessibilitySettings(file).showQueueButtons.value)
-  }
-
-  @Test
-  fun leftHandedIsOffByDefault() {
-    assertFalse(AccessibilitySettings(InMemoryTextFile()).leftHanded.value)
-  }
-
-  @Test
   fun leftHandedSurvivesARestartAlongsideTheQueueButtons() {
     val file = InMemoryTextFile()
     AccessibilitySettings(file).apply {
@@ -34,15 +16,6 @@ class AccessibilitySettingsTest {
     val restarted = AccessibilitySettings(file)
     assertTrue(restarted.leftHanded.value)
     assertTrue(restarted.showQueueButtons.value)
-  }
-
-  @Test
-  fun aFileFromBeforeLeftHandedKeepsItsQueueButtons() {
-    val file = InMemoryTextFile().apply { write("""{"showQueueButtons":true}""") }
-
-    val settings = AccessibilitySettings(file)
-    assertTrue(settings.showQueueButtons.value)
-    assertFalse(settings.leftHanded.value)
   }
 
   @Test

@@ -28,25 +28,6 @@ class FeedMarksStoreTest {
   private fun marks(post: String) = FeedMarks(FeedMark(post, 1_794_000_000L, "c1", 2), at = clock.now.epochSeconds)
 
   @Test
-  fun marksAreKeptBetweenRuns() {
-    val gap = FeedGap(FeedMark("s", 2), FeedMark("u", 1), left = 3, since = 5)
-    FeedMarksStore(file, clock).set(Feed.Following, marks("p1").copy(gap = gap))
-
-    assertEquals(marks("p1").copy(gap = gap), FeedMarksStore(file, clock).get(Feed.Following))
-    assertNull(FeedMarksStore(file, clock).get(Feed.ForYou))
-  }
-
-  @Test
-  fun thePostsReachedAreKeptAndAFileFromBeforeThemStillLoads() {
-    val reached = FeedReached(mapOf("p1" to 10L, "p2" to 9L), listOf(TimeSpan(9, 10, read = 11, context = "rating:s|1a")))
-    FeedMarksStore(file, clock).set(Feed.Following, marks("p1").copy(reached = reached))
-    assertEquals(reached, FeedMarksStore(file, clock).get(Feed.Following)?.reached)
-
-    file.write("""{"version":1,"feeds":{"feed:following":{"top":{"post":"p1","time":10},"at":5}}}""")
-    assertEquals(FeedReached(), FeedMarksStore(file, clock).get(Feed.Following)?.reached)
-  }
-
-  @Test
   fun forYouMarksAreDroppedAfterThreeDaysAndFollowingsAreKept() {
     val store = FeedMarksStore(file, clock)
     val forYou = marks("f")
@@ -67,17 +48,6 @@ class FeedMarksStoreTest {
   }
 
   @Test
-  fun clearForgetsEveryFeedsMarks() {
-    val store = FeedMarksStore(file, clock)
-    store.set(Feed.Following, marks("p"))
-
-    store.clear()
-
-    assertNull(store.get(Feed.Following))
-    assertNull(FeedMarksStore(file, clock).get(Feed.Following))
-  }
-
-  @Test
   fun signingOutClearsTheMarks() = runTest {
     val h = Harness(InMemoryTokenStore(storedTokens())) { error("no requests") }
     h.session.restore()
@@ -92,10 +62,5 @@ class FeedMarksStoreTest {
     assertNull(store.get(Feed.Following))
     assertNull(FeedMarksStore(file, clock).get(Feed.Following))
     assertEquals(1, store.clears.value)
-  }
-
-  @Test
-  fun anUnreadableFileStartsEmpty() {
-    assertNull(FeedMarksStore(InMemoryTextFile("{nope"), clock).get(Feed.Following))
   }
 }

@@ -39,17 +39,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
+import dev.marzahn.sankaku.testing.mockEngine
+import dev.marzahn.sankaku.testing.unconfinedAppScope
+import kotlinx.coroutines.Dispatchers
+import java.util.Collections
 
 @OptIn(ExperimentalTestApi::class)
 @Tag("ui")
 @Tag("books")
 class BookPagingTest {
   private val reader = BookReader { _, _ -> }
-  private val seriesAsked = mutableListOf<String>()
-  private val booksAsked = mutableListOf<String>()
+  private val seriesAsked = Collections.synchronizedList(mutableListOf<String>())
+  private val booksAsked = Collections.synchronizedList(mutableListOf<String>())
 
   private val fixture = TestKoin {
-    MockEngine { request ->
+    mockEngine(Dispatchers.Unconfined) { request ->
       val path = request.url.encodedPath
       val body = when {
         path == "/graphql" -> SERIES_JSON.also { seriesAsked += path }
@@ -62,7 +66,7 @@ class BookPagingTest {
 
   private fun startFixtureKoin() {
     setMainThreadChecker { true }
-    fixture.start()
+    fixture.start(overrides = { unconfinedAppScope() })
   }
 
   @AfterTest
@@ -88,19 +92,24 @@ class BookPagingTest {
 
   private fun ComposeUiTest.waitForPages(id: String) {
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
-      onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes().isNotEmpty() && reader.shown.value?.id == id
+      id in booksAsked && onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes().isNotEmpty() && reader.shown.value?.id == id
     }
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
   }
 
   private fun ComposeUiTest.key(key: Key) {
     onRoot().performKeyInput { pressKey(key) }
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
   }
 
-  private fun ComposeUiTest.toEnd() = repeat(3) { key(Key.PageDown) }
+  private fun ComposeUiTest.toEnd() {
+    repeat(6) {
+      if (onAllNodesWithText(FINISHED).fetchSemanticsNodes().isNotEmpty()) return
+      key(Key.PageDown)
+    }
+  }
 
   private fun ComposeUiTest.nextVolumes() = onAllNodesWithContentDescription("$NEXT_VOLUME:", substring = true).fetchSemanticsNodes().size
 
@@ -162,10 +171,12 @@ class BookPagingTest {
     onNodeWithContentDescription(nextResultLabel("Book three")).assertExists()
     onNodeWithContentDescription(nextVolumeLabel("Book two")).performClick()
     mainClock.advanceTimeBy(1_000)
+    waitForPages("b2")
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Book two").fetchSemanticsNodes().isNotEmpty() }
     assertEquals("b2" to 0, where, "the reader shows the next book, still at the series row")
     toEnd()
     assertEquals(0, nextVolumes())
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription(nextResultLabel("Book three")).fetchSemanticsNodes().isNotEmpty() }
     onNodeWithContentDescription(nextResultLabel("Book three")).performClick()
     mainClock.advanceTimeBy(1_000)
     waitForPages("b3")
@@ -192,7 +203,7 @@ class BookPagingTest {
     assertEquals(0, nextVolumes())
     assertEquals(0, nextResults())
     onNodeWithText(BACK_TO_BOOKS).performClick()
-    mainClock.advanceTimeBy(2_000)
+    mainClock.advanceTimeBy(2_000, ignoreFrameDuration = true)
     waitForIdle()
     assertEquals(null, reader.session.value, "Back to Books closes the reader")
   }
@@ -209,7 +220,7 @@ class BookPagingTest {
     open(FixtureResults(THREE.map { ResultBook(it) }), index = 1)
     val before = shownPage("Page 1 of 2")
     onRoot().performTouchInput { swipe(center + Offset(20f, 150f), center - Offset(20f, 150f), durationMillis = 300) }
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
     assertEquals("b2" to 1, where)
     val after = shownPage("Page 1 of 2")
@@ -224,12 +235,12 @@ class BookPagingTest {
       val c = center
       pinch(c - Offset(20f, 0f), c - Offset(200f, 0f), c + Offset(20f, 0f), c + Offset(200f, 0f))
     }
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
     assertEquals("b2" to 1, where, "a pinch isn't a swipe")
     val zoomed = shownPage("Page 1 of 2")
     onRoot().performTouchInput { swipe(center, center - Offset(150f, 0f), durationMillis = 300) }
-    mainClock.advanceTimeBy(1_000)
+    mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
     assertEquals("b2" to 1, where, "panned, not paged")
     assertTrue(shownPage("Page 1 of 2").left < zoomed.left - 100f, "panned left")
@@ -247,7 +258,7 @@ class BookPagingTest {
     key(Key.DirectionRight)
     waitForPages("b2")
     key(Key.Escape)
-    mainClock.advanceTimeBy(2_000)
+    mainClock.advanceTimeBy(2_000, ignoreFrameDuration = true)
     waitForIdle()
     assertNull(reader.session.value)
     assertEquals(0, onAllNodesWithText("Book two").fetchSemanticsNodes().size)

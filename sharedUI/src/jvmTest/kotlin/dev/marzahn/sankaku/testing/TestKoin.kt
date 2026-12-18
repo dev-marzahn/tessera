@@ -27,6 +27,7 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -49,7 +50,7 @@ internal fun testTokens(): StoredTokens {
 }
 
 internal fun mockEngine(
-  dispatcher: TestDispatcher? = null,
+  dispatcher: CoroutineDispatcher? = null,
   handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
 ): MockEngine = MockEngine(
   MockEngineConfig().apply {

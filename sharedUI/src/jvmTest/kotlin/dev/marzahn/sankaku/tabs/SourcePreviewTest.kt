@@ -29,8 +29,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.AfterTest
@@ -67,9 +68,15 @@ class SourcePreviewTest {
   private val limiter = RateLimiter(limits = emptyMap())
   private val connectivity = ConnectivityState()
   private val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity)), InMemoryTokenStore())
-  private val repository = PostsRepository(PostsApi(createMainClient(engine, log, limiter, connectivity, session)), PostStateStore(), session, scope)
   private val privacy = PrivacySettings(InMemoryTextFile())
-  private val previews = SourcePreviews(repository, session, privacy)
+  private val previews = sourcePreviews(scope)
+
+  private fun sourcePreviews(scope: CoroutineScope) =
+    SourcePreviews(
+      PostsRepository(PostsApi(createMainClient(engine, log, limiter, connectivity, session)), PostStateStore(), session, scope),
+      session,
+      privacy,
+    )
 
   init {
     runBlocking { session.restore() }
@@ -184,13 +191,19 @@ class SourcePreviewTest {
   }
 
   @Test
-  fun aQueueOfThreeHundredSourcesAsksForNoPreviewAtLaunch() = runBlocking {
-    val tabs = TabsController(FileTabStateStore(InMemoryTextFile(savedQueue(300))), TabsBackground(scope, snapshotThread = EmptyCoroutineContext))
-    delay(200)
+  fun aQueueOfThreeHundredSourcesAsksForNoPreviewAtLaunch() = runTest {
+    val testPreviews = sourcePreviews(backgroundScope)
+    val tabs = TabsController(FileTabStateStore(InMemoryTextFile(savedQueue(300))), TabsBackground(backgroundScope, snapshotThread = EmptyCoroutineContext))
+    tabs.tabs.value.forEach { assertNull(testPreviews.shown(it, gOnly = true)) }
+    advanceUntilIdle()
 
     assertEquals(300, tabs.tabs.value.size)
     assertEquals(emptyList(), pageRequests)
     assertTrue(tabs.tabs.value.all { it.preview == null })
+
+    testPreviews.load(tabs.tabs.value.first())
+    assertEquals(listOf("rating:s artist_1"), pageRequests)
+    assertNotNull(tabs.tabs.value.first().preview)
   }
 
   @Test

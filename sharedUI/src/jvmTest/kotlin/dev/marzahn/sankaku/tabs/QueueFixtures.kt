@@ -8,6 +8,8 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.TimeSource
 import kotlinx.coroutines.test.TestScope
 
+internal const val UNDO_OUTLIVES_TIMER_MS = 35_000L
+
 internal fun noTips() = Tips(InMemoryTextFile(), touch = false)
 
 internal fun TestScope.inTheBackgroundOnTheTestThread() = TabsBackground(backgroundScope, snapshotThread = EmptyCoroutineContext)

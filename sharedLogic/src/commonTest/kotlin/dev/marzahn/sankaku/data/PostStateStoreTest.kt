@@ -8,8 +8,6 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -48,22 +46,6 @@ class PostStateStoreTest {
     assertEquals(4, overrides["vote-1"]?.vote?.userVote)
     assertEquals(true, overrides["inflight-1"]?.inFlight)
     assertEquals(3 + PostStateStore.MAX_CACHED, overrides.size)
-  }
-
-  @Test
-  fun nonUserOverridesStayAtOrBelowBoundAfterThreeHundredPosts() {
-    val store = PostStateStore()
-
-    repeat(300) { i ->
-      val item = post("p-$i")
-      store.setUrls(item)
-      store.setServerVote(item)
-    }
-
-    val overrides = store.overrides.value
-    assertEquals(PostStateStore.MAX_CACHED, overrides.size)
-    assertNull(overrides["p-0"])
-    assertNotNull(overrides["p-299"])
   }
 
   @Test

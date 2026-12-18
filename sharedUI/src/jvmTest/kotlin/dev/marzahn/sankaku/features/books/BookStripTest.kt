@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.features.books
 
 import coil3.PlatformContext
+import coil3.size.Size
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.data.SavedReading
 import dev.marzahn.sankaku.data.Variant
@@ -63,7 +64,20 @@ class BookStripTest {
     assertFalse(needsFullFile(image, 1500f))
     assertTrue(needsFullFile(image, 1501f))
     assertFalse(needsFullFile(image.copy(fileWidth = 1500), 4000f))
+    assertFalse(needsFullFile(image.copy(sampleWidth = null), 4000f))
     assertFalse(needsFullFile(image.copy(fileType = "video/mp4"), 4000f))
+  }
+
+  @Test
+  fun aPageRequestRespectsSignupGOnlySizeAndVariant() {
+    val still = page("a", rating = "q").copy(fileType = "image/jpeg", fileWidth = 300, fileHeight = 600, sampleUrl = "https://v/s.jpg")
+    val video = page("v").copy(fileType = "video/mp4", fileWidth = 300, fileHeight = 600, previewUrl = "https://v/p.jpg")
+    assertNull(pageSize(still, 0))
+    assertEquals(Size(500, 1000), pageSize(still, 500))
+    assertNull(pageRequest(PlatformContext.INSTANCE, still.copy(redirectToSignup = true), 500, gOnly = false))
+    assertNull(pageRequest(PlatformContext.INSTANCE, still, 500, gOnly = true))
+    assertEquals(Variant.Sample, (assertNotNull(pageRequest(PlatformContext.INSTANCE, still, 500, gOnly = false)).data as PostImage).variant)
+    assertEquals(Variant.Preview, (assertNotNull(pageRequest(PlatformContext.INSTANCE, video, 500, gOnly = false)).data as PostImage).variant)
   }
 
   @Test
