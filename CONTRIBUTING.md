@@ -98,6 +98,10 @@ Tests are split into a fast tier and a heavy tier, using JUnit 5 `@Tag`:
   heavy tests (JVM and Android host/unit tests tagged `e2e`, `ui` or `screenshot`) plus Android device tests on an
   emulator. A failed run leaves the last green nightly in place.
 
+Canary and nightly pin both shared workflows to a release tag of
+[dev-marzahn/release-workflows](https://github.com/dev-marzahn/release-workflows). To upgrade, review the changes
+between tags and update all four `uses` references in `canary.yml` and `nightly.yml` in one pull request.
+
 The shared `publish-prerelease.yml` workflow moves the channel's tag (`canary` or `nightly`) to the build commit and
 replaces that channel's GitHub prerelease. File names stay the same, for example `Tessera-canary.apk`. A title like
 `Tessera canary 100.4.0+10 (41cebfe)` means ten commits after `v100.4.0`. The app and Android's `versionName` show
