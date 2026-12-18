@@ -76,8 +76,8 @@ internal class GridScreenFixture(
   private val locked: Set<Int> = emptySet(),
   private val tokens: StoredTokens? = null,
   secondPageAtStart: SecondPage = SecondPage.None,
+  val grid: Route.Grid = Route.Grid(listOf("fixture_tag")),
 ) {
-  val grid = Route.Grid(listOf("fixture_tag"))
   private var collecting: Job? = null
 
   val messages = mutableListOf<String>()
