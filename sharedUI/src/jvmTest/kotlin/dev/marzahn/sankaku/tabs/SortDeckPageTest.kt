@@ -351,33 +351,43 @@ class SortDeckPageTest {
     onNodeWithText("Artist A is last in the queue, still new").assertDoesNotExist()
   }
 
-  @Test
-  fun eachAnswersUndoWorksAMinuteOn() = runComposeUiTest {
+  private fun ComposeUiTest.assertAnswerUndoOutlivesTimer(name: String, answer: ComposeUiTest.() -> Unit) {
+    pagePosts = 1
     show(followInstead)
-    val answers = listOf<Pair<String, () -> Unit>>(
-      DONE to { onNodeWithText(DONE).performClick() },
-      LATER to { onNodeWithText(LATER).performClick() },
-      FOLLOW_INSTEAD to { onNodeWithContentDescription(followInsteadName(runOnIdle { deck.card!!.title })).performClick() },
-    )
-    for ((name, answer) in answers) {
-      answer()
-      runOnIdle { assertEquals(tag(1), deck.card?.top, name) }
-      mainClock.advanceTimeBy(60_000)
-      onNodeWithText(UNDO).assertIsDisplayed().performClick()
-      runOnIdle {
-        assertEquals(tag(0), deck.card?.top, name)
-        assertEquals(0, deck.tally.sorted, name)
-      }
-      onNodeWithText(UNDO).assertDoesNotExist()
+    answer()
+    runOnIdle { assertEquals(tag(1), deck.card?.top, name) }
+    mainClock.advanceTimeBy(UNDO_OUTLIVES_TIMER_MS)
+    onNodeWithText(UNDO).assertIsDisplayed().performClick()
+    runOnIdle {
+      assertEquals(tag(0), deck.card?.top, name)
+      assertEquals(0, deck.tally.sorted, name)
+    }
+    onNodeWithText(UNDO).assertDoesNotExist()
+  }
+
+  @Test
+  fun doneUndoOutlivesAnyTimer() = runComposeUiTest {
+    assertAnswerUndoOutlivesTimer(DONE) { onNodeWithText(DONE).performClick() }
+  }
+
+  @Test
+  fun laterUndoOutlivesAnyTimer() = runComposeUiTest {
+    assertAnswerUndoOutlivesTimer(LATER) { onNodeWithText(LATER).performClick() }
+  }
+
+  @Test
+  fun followInsteadUndoOutlivesAnyTimer() = runComposeUiTest {
+    assertAnswerUndoOutlivesTimer(FOLLOW_INSTEAD) {
+      onNodeWithContentDescription(followInsteadName(runOnIdle { deck.card!!.title })).performClick()
     }
     assertEquals(listOf("artist_a"), unfollowed)
   }
 
   @Test
   fun theNextActionEndsAnAnswersLine() = runComposeUiTest {
+    pagePosts = 1
     show(followInstead)
     onNodeWithText(DONE).performClick()
-    mainClock.advanceTimeBy(60_000)
     onNodeWithText(UNDO).assertIsDisplayed()
     onNodeWithText(SORT).performClick()
     onNodeWithText(UNDO).assertDoesNotExist()

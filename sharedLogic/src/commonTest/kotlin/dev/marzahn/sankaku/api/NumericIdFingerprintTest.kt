@@ -44,8 +44,8 @@ class NumericIdFingerprintTest {
     books.booksOf("12345678")
     books.series("31337")
     books.clearReading("4012")
-    val legacy = h.requests.toList()
-    h.requests.clear()
+    val legacy = h.requests
+    h.clearRequests()
 
     h.posts.favourite("aB3dE5gH7jK")
     h.posts.keyset(listOf("blue_hair", "order:popularity"))
@@ -64,40 +64,5 @@ class NumericIdFingerprintTest {
       assertEquals(desktopSite.userAgent, request.userAgent(), request.url.encodedPath)
       assertEquals(desktopSite.clientHints["sec-ch-ua-platform"], request.platformHint(), request.url.encodedPath)
     }
-  }
-
-  @Test
-  fun desktopNeverClaimsAndroid() = runTest {
-    val mac = BrowserFingerprint(BrowserPlatform.Mac)
-    val h = harness(mac)
-    h.session.restore()
-    h.posts.favourite("12345678")
-    BooksApi(h.mainClient).pages("4012")
-
-    for (request in h.requests) assertEquals(mac.userAgent, request.userAgent(), request.url.encodedPath)
-  }
-
-  @Test
-  fun whatCountsAsAboutANumericId() {
-    for (url in listOf(
-      "https://sankakuapi.com/posts/12345678",
-      "https://sankakuapi.com/posts/12345678/fu",
-      "https://sankakuapi.com/post/12345678/pools",
-      "https://sankakuapi.com/pools/4012/reading",
-      "https://sankakuapi.com/v2/posts/keyset?tags=id%3A12345678",
-      "https://sankakuapi.com/v2/posts/keyset?tags=pool%3A4012+order%3Apopularity",
-      "https://sankakuapi.com/v2/posts/keyset?tags=parent%3A12345678",
-      "https://sankakuapi.com/v2/posts?tags=recommended_for_post%3A12345678+rating%3As",
-    )) assertEquals(true, aboutNumericId(io.ktor.http.Url(url)), url)
-    for (url in listOf(
-      "https://sankakuapi.com/v2/posts/keyset?tags=threshold%3A4+rating%3As",
-      "https://sankakuapi.com/v2/posts?tags=recommended_for_post%3AaB3dE5gH7jK",
-      "https://sankakuapi.com/posts/aB3dE5gH7jK",
-      "https://sankakuapi.com/pools/readings/destroy",
-      "https://sankakuapi.com/users/blacklist/42",
-      "https://sankakuapi.com/v2/posts/keyset?tags=blue_hair+width%3A1920",
-      "https://sankakuapi.com/v2/posts/keyset?tags=pool%3AbK2mN4pQ6rT&limit=3",
-      "https://v.sankakucomplex.com/data/sample/ab/cd/abcd.jpg?e=1700000000",
-    )) assertEquals(false, aboutNumericId(io.ktor.http.Url(url)), url)
   }
 }

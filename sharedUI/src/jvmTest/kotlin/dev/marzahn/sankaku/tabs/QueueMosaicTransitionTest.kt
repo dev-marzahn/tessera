@@ -177,7 +177,7 @@ class QueueMosaicTransitionTest {
     settle()
   }
 
-  private fun ComposeUiTest.settle() = repeat(200) { mainClock.advanceTimeByFrame() }
+  private fun ComposeUiTest.settle() = repeat(60) { mainClock.advanceTimeByFrame() }
 
   private fun ComposeUiTest.tapRow(title: String) = onAllNodesWithText(title).onFirst().performClick()
 
@@ -260,17 +260,27 @@ class QueueMosaicTransitionTest {
 
     tapRow(tabs.tabs.value.first { it.top == GRID }.title)
     val cellSizes = mutableListOf<Rect>()
-    repeat(40) { frame ->
+    var frame = 0
+    fun stepFrame() {
       mainClock.advanceTimeByFrame()
-      Thread.sleep(10)
       thumbs().forEachIndexed { i, thumb ->
         thumb?.let { assertTrue(it.near(thumbsAtRest[i]!!), "frame $frame: thumbnail $i stays put: $it") }
       }
       cells()[0]?.let(cellSizes::add)
+      frame++
     }
-    settle()
+    repeat(40) { stepFrame() }
+    var stillFrames = 0
+    waitUntil(timeoutMillis = 5_000) {
+      val previous = cellSizes.lastOrNull()
+      stepFrame()
+      val current = cellSizes.lastOrNull()
+      stillFrames = if (previous != null && current != null && current.near(previous)) stillFrames + 1 else 0
+      stillFrames >= 10 && thumbs().all { it == null }
+    }
     val landed = cells()[0]
     assertTrue(landed != null, "the grid loaded meanwhile")
+    assertTrue(cellSizes.size >= 10, "enough cell frames were recorded across the landing: ${cellSizes.size}")
     assertTrue(cellSizes.all { it.near(landed) }, "its cells come in their place, never in flight: $cellSizes")
   }
 

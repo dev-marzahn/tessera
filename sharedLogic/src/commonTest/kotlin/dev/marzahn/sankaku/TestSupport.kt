@@ -24,6 +24,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -55,12 +56,17 @@ class Harness(
   val store: TokenStore = InMemoryTokenStore(),
   limiter: RateLimiter = RateLimiter(limits = emptyMap(), defaultPause = Duration.ZERO),
   fingerprint: BrowserFingerprint = BrowserFingerprint.Current,
+  dispatcher: CoroutineDispatcher? = null,
   handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
 ) {
-  val requests = mutableListOf<HttpRequestData>()
-  val engine = MockEngine { request ->
-    requests += request
-    handler(request)
+  private val recorded = mutableListOf<HttpRequestData>()
+  val requests: List<HttpRequestData> get() = synchronized(recorded) { recorded.toList() }
+  val engine = MockEngine.create {
+    this.dispatcher = dispatcher
+    addHandler { request ->
+      synchronized(recorded) { recorded += request }
+      handler(request)
+    }
   }
   val log = RequestLog(FixedClock)
   val connectivity = ConnectivityState()
@@ -73,6 +79,8 @@ class Harness(
   val tags = TagsApi(mainClient)
 
   fun requestsTo(path: String) = requests.filter { it.url.encodedPath == path }
+
+  fun clearRequests() = synchronized(recorded) { recorded.clear() }
 }
 
 object Fixtures {

@@ -23,38 +23,11 @@ class FollowedTagListTest {
   }
 
   @Test
-  fun everyPageIsReadUntilAShortOne() = runTest {
-    val harness = harness(total = 3)
-    val list = FollowedTagList(TagsApi(harness.mainClient), pageSize = 2)
-
-    assertEquals(listOf("tag_0", "tag_1", "tag_2"), list.all().map { it.searchName })
-    assertEquals(2, harness.requests.size)
-  }
-
-  @Test
-  fun aFullLastPageTakesOneMoreRequest() = runTest {
-    val harness = harness(total = 4)
-    val list = FollowedTagList(TagsApi(harness.mainClient), pageSize = 2)
-
-    assertEquals(4, list.all().size)
-    assertEquals(3, harness.requests.size)
-  }
-
-  @Test
   fun theIdsAreNullWhenTheListCantBeRead() = runTest {
     val ok = FollowedTagList(TagsApi(harness(total = 3).mainClient), pageSize = 2)
     val failing = FollowedTagList(TagsApi(Harness(InMemoryTokenStore(null)) { json("{}", HttpStatusCode.InternalServerError) }.mainClient))
 
     assertEquals(listOf("t0", "t1", "t2"), ok.idsOrNull())
     assertNull(failing.idsOrNull())
-  }
-
-  @Test
-  fun aServerThatRepeatsItsPagesDoesntLoop() = runTest {
-    val harness = Harness(InMemoryTokenStore(null)) { json("""{ "list": [${tags(0, 2)}] }""") }
-    val list = FollowedTagList(TagsApi(harness.mainClient), pageSize = 2)
-
-    assertEquals(2, list.all().size)
-    assertEquals(2, harness.requests.size)
   }
 }

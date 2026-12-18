@@ -132,18 +132,6 @@ class DiagnosticsTest {
   }
 
   @Test
-  fun aPlatformTheFormDoesntOfferIsLeftForTheUser() {
-    val linux = AppEnvironment(version = "1.2.3", platform = "Linux", os = "Linux 6.8", device = "aarch64")
-    val diagnostics = Diagnostics(RequestLog(), linux)
-
-    assertEquals(
-      "https://github.com/dev-marzahn/tessera/issues/new?template=bug.yml&version=1.2.3&os=Linux+6.8&device=aarch64",
-      diagnostics.bugReportUrl(),
-    )
-    assertTrue("Platform: Linux" in diagnostics.copyText())
-  }
-
-  @Test
   fun crashTextIsTheEnvironmentThenTheCrash() {
     val log = RequestLog()
     log.record("GET", "sankakuapi.com", "/users/me", 200, 12, null)

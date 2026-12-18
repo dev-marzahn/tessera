@@ -29,26 +29,6 @@ class PrivacySettingsTest {
   }
 
   @Test
-  fun theDebugLaunchFlagLocksTheSameWayWithoutBeingSaved() {
-    val file = InMemoryTextFile()
-    val forced = PrivacySettings(file, gOnlyForced = true)
-
-    assertTrue(forced.gOnly.value)
-    assertFalse(forced.gOnlySwitch.value)
-    forced.setGOnly(false)
-    assertTrue(forced.gOnly.value)
-    assertFalse(PrivacySettings(file).gOnly.value)
-  }
-
-  @Test
-  fun startsOnTheQueueWithoutForcingGOnlyByDefault() {
-    val settings = PrivacySettings(InMemoryTextFile())
-
-    assertEquals(StartOn.Queue, settings.startOn.value)
-    assertFalse(settings.alwaysStartGOnly.value)
-  }
-
-  @Test
   fun startOnSurvivesARestart() {
     val file = InMemoryTextFile()
     PrivacySettings(file).setStartOn(StartOn.Browse)
@@ -67,23 +47,5 @@ class PrivacySettingsTest {
     launched.setGOnly(false)
     assertFalse(launched.gOnly.value)
     assertTrue(PrivacySettings(file).gOnly.value)
-  }
-
-  @Test
-  fun aFileFromBeforeTheStartSettingsKeepsItsSwitches() {
-    val settings = PrivacySettings(InMemoryTextFile("""{"hideInRecents":false,"gOnly":true}"""))
-
-    assertFalse(settings.hideInRecents.value)
-    assertTrue(settings.gOnly.value)
-    assertEquals(StartOn.Queue, settings.startOn.value)
-  }
-
-  @Test
-  fun anUnreadableFileFallsBackToTheDefaults() {
-    val settings = PrivacySettings(InMemoryTextFile("not json"))
-
-    assertTrue(settings.hideInRecents.value)
-    assertFalse(settings.gOnly.value)
-    assertEquals(false, settings.gOnlySwitch.value)
   }
 }

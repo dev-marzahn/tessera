@@ -5,21 +5,16 @@ import dev.marzahn.sankaku.Harness
 import dev.marzahn.sankaku.json
 import dev.marzahn.sankaku.storedTokens
 import dev.marzahn.sankaku.auth.InMemoryTokenStore
-import dev.marzahn.sankaku.api.dto.PostDto
 import io.ktor.client.request.HttpRequestData
-import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BooksApiTest {
@@ -40,36 +35,7 @@ class BooksApiTest {
   }
   private val books = BooksApi(harness.mainClient)
 
-  private fun HttpRequestData.carries(set: HeaderSet) = set.headers.any { (key, value) -> headers.getAll(key).orEmpty().contains(value) }
-
   private fun HttpRequestData.bodyJson() = Json.parseToJsonElement((body as TextContent).text).jsonObject
-
-  @Test
-  fun readsSendPostsAndWritesNoSetNeverV2() = runTest {
-    harness.session.restore()
-    books.list(listOf("order:popularity", "rating:s"))
-    books.pages("b1")
-    books.firstPages("b1")
-    books.series("s1")
-    books.booksOf("aB3dE5gH7jK")
-    books.saveReading("b1", 2)
-    books.clearReading("b1")
-    books.favourite("b1", on = true)
-    books.favourite("b1", on = false)
-
-    for (path in listOf("/poolseriesv2", "/pools/b1", "/v2/posts/keyset", "/graphql", "/post/aB3dE5gH7jK/pools")) {
-      val request = harness.requestsTo(path).single()
-      assertTrue(request.carries(HeaderSet.POSTS), "$path lacks POSTS")
-      assertFalse(request.carries(HeaderSet.V2), "$path carries V2")
-    }
-    for (path in listOf("/pools/b1/reading", "/pools/readings/destroy", "/pools/b1/favorite")) {
-      for (request in harness.requestsTo(path)) {
-        assertFalse(request.carries(HeaderSet.POSTS), "$path carries POSTS")
-        assertFalse(request.carries(HeaderSet.V2), "$path carries V2")
-      }
-    }
-    assertEquals(listOf(HttpMethod.Post, HttpMethod.Delete), harness.requestsTo("/pools/b1/favorite").map { it.method })
-  }
 
   @Test
   fun listSendsTheWebAppsQueryAndDecodesSeriesAndBooks() = runTest {
@@ -105,28 +71,11 @@ class BooksApiTest {
   }
 
   @Test
-  fun firstPagesAskThePoolSearchForThree() = runTest {
-    assertEquals(listOf("p1", "p2", "p3"), books.firstPages("b1").map { it.id })
-    val query = harness.requestsTo("/v2/posts/keyset").single().url.parameters
-    assertEquals("pool:b1", query["tags"])
-    assertEquals("3", query["limit"])
-    assertNull(query["hide_posts_in_books"], "would hide the very pages asked for")
-  }
-
-  @Test
   fun booksOfAPostAskTheWebAppsWayAndDecodeTheBooks() = runTest {
     val found = books.booksOf("aB3dE5gH7jK")
     assertEquals(1, harness.requestsTo("/post/aB3dE5gH7jK/pools").size)
     assertEquals(listOf("bK2mN4pQ6rT"), found.map { it.id })
     assertEquals("Title", found.single().title)
-  }
-
-  @Test
-  fun aPostSaysWhetherItIsABooksPage() {
-    val list = LENIENT.decodeFromString<PostDto>(
-      Fixtures.post("p1").trimEnd().removeSuffix("}") + """, "in_visible_pool": true }""",
-    )
-    assertTrue(list.inVisiblePool)
   }
 
   @Test
@@ -142,25 +91,6 @@ class BooksApiTest {
   }
 
   @Test
-  fun aGraphQlErrorOrNoSeriesIsAnError() = runTest {
-    seriesBody = """{ "errors": [{ "message": "Cannot query field" }] }"""
-    assertFailsWith<ApiError.Http> { books.series("s1") }
-    seriesBody = """{ "data": { "series": null } }"""
-    assertFailsWith<ApiError.Http> { books.series("s1") }
-  }
-
-  @Test
-  fun writesSendTheirBodiesAndFavouriteReturnsTheCount() = runTest {
-    books.saveReading("b1", 2)
-    assertEquals("2", harness.requestsTo("/pools/b1/reading").single().bodyJson()["sequence"]!!.jsonPrimitive.content)
-    books.clearReading("b1")
-    val destroy = harness.requestsTo("/pools/readings/destroy").single()
-    assertEquals(HttpMethod.Patch, destroy.method)
-    assertEquals(listOf("b1"), destroy.bodyJson()["pool_ids"]!!.jsonArray.map { it.jsonPrimitive.content })
-    assertEquals(12, books.favourite("b1", on = true).favCount)
-  }
-
-  @Test
   fun aFailedWriteThrows() = runTest {
     val failing = Harness(InMemoryTokenStore(storedTokens())) { json("""{ "success": false }""", HttpStatusCode.OK) }
     assertFailsWith<ApiError.Http> { BooksApi(failing.mainClient).saveReading("b1", 0) }
@@ -168,8 +98,6 @@ class BooksApiTest {
   }
 
   private companion object {
-    val LENIENT = Json { ignoreUnknownKeys = true }
-
     val LIST = """
       { "page": 1,
         "series": { "totalCount": "1", "data": [

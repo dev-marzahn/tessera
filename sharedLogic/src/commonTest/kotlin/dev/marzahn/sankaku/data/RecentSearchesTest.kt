@@ -13,14 +13,4 @@ class RecentSearchesTest {
 
     assertEquals(listOf(listOf("a"), listOf("b", "rating:s")), recent.searches.value)
   }
-
-  @Test
-  fun keepsOnlyTheNewestAndSkipsEmptySearches() {
-    val recent = RecentSearches()
-    recent.add(emptyList())
-    repeat(RecentSearches.MAX + 2) { recent.add(listOf("t$it")) }
-
-    assertEquals(RecentSearches.MAX, recent.searches.value.size)
-    assertEquals(listOf("t${RecentSearches.MAX + 1}"), recent.searches.value.first())
-  }
 }

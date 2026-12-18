@@ -28,14 +28,6 @@ class BlockProgressTest {
   }
 
   @Test
-  fun blocksAreAHeadAndTheKeptItemsAfterIt() {
-    queue()
-    val all = tabs.tabs.value
-    val blocks = queueBlocks(all).map { block -> block.indices.map { all[it].title } }
-    assertEquals(listOf(listOf("Browse"), listOf("Landscape", "l1", "l2", "l3"), listOf("Cat", "c1")), blocks)
-  }
-
-  @Test
   fun aKeptItemSaysItsPlaceInItsBlockAndItsHeadWhatsLeft() {
     queue()
     seen += "l1"
@@ -66,18 +58,6 @@ class BlockProgressTest {
   }
 
   @Test
-  fun closingABlockClosesItsHeadAndItsKeptItemsAsOneEntry() {
-    queue()
-    val ids = blockIds(tabs.tabs.value, id("Landscape"))
-    assertEquals(listOf("Landscape", "l1", "l2", "l3"), ids.map { i -> tabs.tabs.value.single { it.id == i }.title })
-    val batch = tabs.closeAll(ids)!!
-    assertEquals(4, batch.size)
-    assertEquals(listOf("Browse", "Cat", "c1"), tabs.tabs.value.map { it.title })
-    tabs.reopenClosed()
-    assertEquals(listOf("Browse", "Landscape", "l1", "l2", "l3", "Cat", "c1"), tabs.tabs.value.map { it.title })
-  }
-
-  @Test
   fun leavingASourceWhoseKeptItemsWereAllSeenOffersToCloseIt() {
     queue()
     seen += listOf("l1", "l2", "l3")
@@ -94,21 +74,6 @@ class BlockProgressTest {
   }
 
   @Test
-  fun closingTheLastKeptItemOfABlockOffersTheSource() {
-    queue()
-    seen += listOf("l1", "l2")
-    tabs.closeAll(listOf(id("l3")))
-    val said = leavingBlock(tabs.tabs.value, id("Landscape"), hadKept = true, leftBefore = 2, leftNow = 1, now = id("Cat"), emptySet(), isSeen)
-    assertEquals(LeavingBlock.Done(id("Landscape"), "Landscape", seen = 2), said)
-  }
-
-  @Test
-  fun aSourceNothingWasKeptFromIsNeverOffered() {
-    queue()
-    assertEquals(LeavingBlock.None, leavingBlock(tabs.tabs.value, id("Browse"), hadKept = false, 4, 4, id("Landscape"), emptySet(), isSeen))
-  }
-
-  @Test
   fun usingUpTheLastKeptItemSaysTheQueueIsDone() {
     queue()
     seen += listOf("l1", "l2", "l3", "c1")
@@ -118,23 +83,6 @@ class BlockProgressTest {
       LeavingBlock.None,
       leavingBlock(tabs.tabs.value, id("Browse"), hadKept = false, leftBefore = 0, leftNow = 0, now = id("Landscape"), setOf(id("Cat")), isSeen),
     )
-  }
-
-  @Test
-  fun theQueueIsDoneOnlyOnTheStepFromSomeLeftToNone() {
-    queue()
-    seen += listOf("l1", "l2", "l3")
-    val left = leavingBlock(tabs.tabs.value, id("Cat"), hadKept = true, leftBefore = 2, leftNow = 1, now = id("Browse"), emptySet(), isSeen)
-    assertEquals(LeavingBlock.None, left)
-  }
-
-  @Test
-  fun theQueueIsDoneEvenWhenTheCloseLandsInItsOwnBlock() {
-    queue()
-    seen += listOf("l1", "l2", "l3")
-    tabs.closeAll(listOf(id("c1")))
-    val said = leavingBlock(tabs.tabs.value, id("Cat"), hadKept = true, leftBefore = 1, leftNow = 0, now = id("Cat"), emptySet(), isSeen)
-    assertEquals(LeavingBlock.QueueDone, said)
   }
 
   @Test

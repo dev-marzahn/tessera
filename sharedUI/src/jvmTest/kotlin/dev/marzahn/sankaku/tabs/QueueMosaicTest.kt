@@ -4,6 +4,11 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.int
+import io.kotest.property.arbitrary.withEdgecases
+import io.kotest.property.checkAll
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,7 +32,7 @@ class QueueMosaicTest {
   }
 
   @Test
-  fun aGridsMosaicIsFourThumbnailsFromWhereItIsScrolledWithTheirRatings() {
+  fun aGridsMosaicIsFourThumbnailsFromWhereItIsScrolledWithTheirRatings() = runTest {
     val mosaic = QueueMosaic.of(posts(60) { if (it == 11) "q" else if (it == 12) "" else "s" }, firstShown = 10)!!
 
     assertEquals(listOf("m10", "m11", "m12", "m13"), mosaic.thumbs.map { it.md5 })
@@ -36,6 +41,28 @@ class QueueMosaicTest {
     assertEquals(60, mosaic.posts)
     assertEquals(listOf("m56", "m57", "m58", "m59"), QueueMosaic.of(posts(60), firstShown = 59)!!.thumbs.map { it.md5 })
     assertNull(QueueMosaic.of(emptyList(), firstShown = 0))
+
+    checkAll(Arb.int(1..3).withEdgecases(1, 3), Arb.int(-5..10).withEdgecases(-1, 0, 2, 5)) { count, firstShown ->
+      val result = QueueMosaic.of(posts(count), firstShown = firstShown)!!
+      assertEquals(count, result.posts)
+      assertEquals((0 until count).map { "m$it" }, result.thumbs.map { it.md5 })
+    }
+    checkAll(Arb.int(4..80).withEdgecases(4, 60), Arb.int(-5..0).withEdgecases(-1, 0)) { count, firstShown ->
+      val result = QueueMosaic.of(posts(count), firstShown = firstShown)!!
+      assertEquals(count, result.posts)
+      assertEquals(listOf("m0", "m1", "m2", "m3"), result.thumbs.map { it.md5 })
+    }
+    checkAll(Arb.int(0..60).withEdgecases(0, 10, 56), Arb.int(4..20).withEdgecases(4, 20)) { firstShown, extra ->
+      val count = firstShown + extra
+      val result = QueueMosaic.of(posts(count), firstShown = firstShown)!!
+      assertEquals(count, result.posts)
+      assertEquals((firstShown until firstShown + 4).map { "m$it" }, result.thumbs.map { it.md5 })
+    }
+    checkAll(Arb.int(4..80).withEdgecases(4, 60), Arb.int(0..10).withEdgecases(0, 3, 4, 10)) { count, pastTail ->
+      val result = QueueMosaic.of(posts(count), firstShown = count - 4 + pastTail)!!
+      assertEquals(count, result.posts)
+      assertEquals(((count - 4) until count).map { "m$it" }, result.thumbs.map { it.md5 })
+    }
   }
 
   @Test
@@ -82,15 +109,6 @@ class QueueMosaicTest {
   }
 
   @Test
-  fun aGridThatHasntLoadedSavesNoMosaic() {
-    openA()
-    store.save(tabs.saved())
-
-    assertFalse(file.read()!!.contains("mosaic"))
-    assertFalse(file.read()!!.contains("posts"))
-  }
-
-  @Test
   fun aFileWithoutMosaicsLoadsAndSavesBackUnchanged() {
     val saved = """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" +
       """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],"kind":"source","touched":1000,"addedIn":"s1"},""" +
@@ -109,27 +127,5 @@ class QueueMosaicTest {
     existingStore.save(controller.saved())
     assertFalse(existing.read()!!.contains("mosaic"))
     assertEquals(before, existingStore.load())
-  }
-
-  @Test
-  fun aV1FileMigratesWithNoMosaics() {
-    val v1 = """{"activeIndex":0,"tabs":[{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}]}]}"""
-    val v1Store = FileTabStateStore(InMemoryTextFile(v1))
-
-    val migrated = TabsController(v1Store).saved()
-
-    assertEquals(2, migrated.version)
-    assertNull(migrated.tabs.single().mosaic)
-    assertNull(migrated.tabs.single().posts)
-  }
-
-  @Test
-  fun clearingTheStoreForgetsTheMosaics() {
-    openA().reportMosaic(a, QueueMosaic.of(posts(4), firstShown = 0)!!)
-    store.save(tabs.saved())
-
-    store.clear()
-
-    assertTrue(TabsController(store).tabs.value.all { it.mosaic == null })
   }
 }

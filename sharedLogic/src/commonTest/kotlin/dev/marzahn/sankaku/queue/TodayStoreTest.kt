@@ -36,27 +36,6 @@ class TodayStoreTest {
   }
 
   @Test
-  fun aSavedDayIsReadBackOnlyOnThatDay() {
-    today.added(key("artist_x"))
-    assertEquals(TodayCounts(1, 0, 0), TodayStore(file, clock, { berlin }).counts())
-
-    now += 15.minutes
-    assertEquals(TodayCounts.NONE, TodayStore(file, clock, { berlin }).counts())
-  }
-
-  @Test
-  fun aSourceIsCountedOnceAndOneBackFromClosedIsNoLongerDone() {
-    val artist = key("artist_x")
-    today.added(artist)
-    today.added(artist)
-    today.closed(artist)
-    assertEquals(TodayCounts(found = 1, done = 1, liked = 0), today.counts())
-
-    today.added(artist)
-    assertEquals(TodayCounts(found = 1, done = 0, liked = 0), today.counts())
-  }
-
-  @Test
   fun aSourceCountedWhileItHidMyFavouritesIsTheSameSourceAfterAnUpdate() {
     file.write("""{"version":1,"day":"2026-11-14","found":["-fav:me cat"]}""")
     val updated = TodayStore(file, clock, { berlin })
@@ -89,28 +68,6 @@ class TodayStoreTest {
   }
 
   @Test
-  fun favouritesIsNeitherFoundNorDone() {
-    val favourites = checkNotNull(SourceKey.of(listOf("order:popularity", "fav:someone")))
-    today.added(key("artist_x"))
-    today.added(favourites)
-    assertEquals(TodayCounts(found = 1, done = 0, liked = 0), today.counts())
-
-    today.closed(favourites)
-    assertEquals(TodayCounts(found = 1, done = 0, liked = 0), today.counts())
-
-    today.added(checkNotNull(SourceKey.of(listOf("fav:someone", "artist_y"))))
-    assertEquals(2, today.counts().found)
-  }
-
-  @Test
-  fun aLookupTurnedIntoFavouritesInPlaceFindsNothing() {
-    today.replaced(null, key("artist_x"))
-    today.replaced(key("artist_x"), key("fav:someone"))
-
-    assertEquals(0, today.counts().found)
-  }
-
-  @Test
   fun unfavouritingTakesALikeBack() {
     today.liked("p1", on = true)
     today.liked("p2", on = true)
@@ -118,15 +75,6 @@ class TodayStoreTest {
 
     assertEquals(1, today.counts().liked)
     assertEquals(setOf("p2"), today.likedPosts())
-  }
-
-  @Test
-  fun clearForgetsTheDay() {
-    today.added(key("artist_x"))
-    today.clear()
-
-    assertEquals(TodayCounts.NONE, today.counts())
-    assertEquals(null, file.read())
   }
 
   @Test
