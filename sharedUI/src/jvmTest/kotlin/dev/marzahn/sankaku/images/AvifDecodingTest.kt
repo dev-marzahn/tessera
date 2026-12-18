@@ -1,7 +1,7 @@
 package dev.marzahn.sankaku.images
 
 import org.jetbrains.skia.Codec
-import org.junit.Assume.assumeTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.jetbrains.skia.Data
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -82,6 +82,12 @@ kotlin {
       implementation(libs.turbine)
       implementation(libs.androidx.paging.testing)
     }
+    jvmTest.dependencies {
+      implementation(libs.kotlin.test.junit5)
+    }
+    getByName("androidHostTest").dependencies {
+      implementation(libs.kotlin.test.junit5)
+    }
     getByName("androidDeviceTest").dependencies {
       implementation(libs.kotlin.test)
       implementation(libs.androidx.test.runner)

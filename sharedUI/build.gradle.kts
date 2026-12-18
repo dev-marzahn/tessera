@@ -111,7 +111,11 @@ kotlin {
       implementation(libs.androidx.media3.exoplayer)
     }
     jvmTest.dependencies {
+      implementation(libs.kotlin.test.junit5)
       implementation(libs.compose.uiTest)
+    }
+    getByName("androidHostTest").dependencies {
+      implementation(libs.kotlin.test.junit5)
     }
     commonTest.dependencies {
       implementation(libs.kotlin.test)

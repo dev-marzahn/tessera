@@ -72,6 +72,7 @@ import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.components.UPDATE_AVAILABLE_DOT
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import io.ktor.client.engine.mock.MockEngine
+import org.junit.jupiter.api.Tag
 import org.koin.compose.koinInject
 import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
@@ -85,6 +86,8 @@ import kotlin.test.assertTrue
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("settings")
 class SettingsScreenTest {
   private val shown = mutableListOf<String>()
 

@@ -22,7 +22,7 @@ dependencies {
   implementation(libs.kotlinx.coroutines.swing)
   implementation(libs.jna)
   demoLauncher.implementationConfigurationName(projects.demo)
-  testImplementation(libs.kotlin.test)
+  testImplementation(libs.kotlin.test.junit5)
 }
 
 sourceSets.test {
