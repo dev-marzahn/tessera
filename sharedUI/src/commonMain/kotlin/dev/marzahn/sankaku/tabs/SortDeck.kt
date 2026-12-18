@@ -342,6 +342,7 @@ class SortDeck(
 
   fun itemShown(id: TabId) {
     val source = goneIn ?: return
+    if (tabs.keptRunKind() != null) return endAtStart()
     if (inKept) {
       if (leavesGoneIn(source, id)) backOnTheNextCard()
       return
