@@ -1,104 +1,66 @@
 # Changelog
 
-What changed in each release of Tessera.
-
 ## Unreleased
 
-## 100.4.0 - 2026-12-13
+### Fixed
+
+- **Queue:** Keep going through kept, unseen and later posts on those posts
+
+## 100.4.0
 
 ### Added
 
-- **Queue page:** a post marked Later shows a clock and "Later" on its row, in the primary colour and never dimmed.
-
-### Changed
-
-- **Queue page:** post rows drop the word "Kept" ("from Artist X · seen"), since everything in the queue is kept. A
-  row with no source still reads "Kept".
-- **Count pill:** going through kept or later posts, and on a kept post in its source, the pill shows the post's place
-  ("Kept · 3 of 48") instead of how many you've decided. The bar under it still fills as you go.
-- **Sort:** a run offers only the sources you opened that are still open and untouched; ones you scrolled or opened a
-  post from stay in the queue.
+- **Queue:** Later posts stand out on the queue page, and post rows drop "Kept"
 
 ### Fixed
 
-- **Queue:** after a chain of tags (a kept post, a tag, a post there, another tag), leaving each source goes back one
-  step along the chain until you're on the kept post again, and Sort waits until that post's block is finished.
-- **Queue:** a closed source reopened from a tag goes in front of where you are, so moving on past it comes back to
-  the post you opened it from.
-- **On Android:** with thousands of kept posts, a long run through posts and videos no longer grows memory until the
-  app lags and crashes, and a big queue launches faster.
+- **Queue:** A closed source opened from a tag goes in front of where you are, so moving on comes back there
+- **Queue:** Leaving a source walks back to the post you opened it from, at any depth
+- **Queue:** The count pill shows your place while going through kept and later posts
 
-## 100.3.1 - 2026-12-05
-
-### Changed
-
-- **Queue, on desktop:** moving on from the last item (Shift+D, Ctrl-Tab) shows the End of the queue card first; one
-  more move on goes to item 1.
-- **Queue:** changing a source's order, rating or Hide my favourites no longer adds a Back step. A search typed on a
-  source you've scrolled or kept posts from opens in front of it instead of replacing it.
-- **Done with** stays for 15 seconds, or until you take it, dismiss it or leave its item, and other messages show
-  alongside it.
+## 100.3.1
 
 ### Fixed
 
-- **Queue:** Back from Go through kept, a Later run or Sort returns to where it started: the End of the queue card or
-  the queue page. A start ends the Sort deck, the finds card and the End of the queue card left from before.
-- **Queue:** closing a block of items or Clear viewed lands on its way back, as closing one item does, and Undo puts
-  Back where it was.
-- **Queue:** searches opened for later keep their order through an Undo, a row tap and a relaunch, and moving on
-  from a search goes through the ones opened inside it first. The finds card leaves out searches you've already
-  moved through, and the way-back message names the source you land on.
-- **Recently closed:** reopening a closed source whose search is open again goes to it instead of opening it twice.
-- **Viewer:** on a kept post, the source's own tag reopens or jumps to the source instead of saying "Already
-  searching".
-- Start on Browse reuses the one Browse item, and jumping to a tag already open in another order says so.
-- **On desktop:** the Back arrow shows exactly when Back does something, Esc and mouse back return from a run started
-  on the End of the queue card, and Back right after ⌘T returns to the tab it came from.
+- **Queue:** Queue navigation behaves the way you expect
+- **Queue:** Reopening a closed search that is open again goes to it instead of opening it twice
+- **Queue:** The finds card leaves out searches you already moved through, and the way-back message names where you land
+- **Queue:** Back on the Sort summary returns to the End of the queue card when Sort started there
+- **Viewer:** A kept post's source tag reopens or jumps to its source instead of saying Already searching
 
-## 100.3.0 - 2026-11-30
+## 100.3.0
 
-### Changed
+### Added
 
-- **Queue:** the queue's order follows what you open. Tap a source or a kept post on the queue page and it moves to
-  the front; a source you open for later goes right after the one you're in, in the order you opened them. Rows are
-  no longer dragged or moved up and down.
-- **Queue filters:** All, Unseen (kept posts you haven't seen since keeping them) and Later, in place of New and
-  Started.
+- **Debug:** Demo mode, a debug-only launch on bundled posts that never connects to Sankaku
+- **Queue:** The queue page opens a source at the front, with simpler filters
 
 ### Fixed
 
-- **Viewer, on a phone:** swiping on past a source's last post opens the next queue item, and swiping back returns
-  to the last post.
-- **Session expired** shows once, not again on every theme switch or rotation.
-- The grid's focus ring no longer shows around the open post while the viewer is open.
-- A one-post source reads "1 post".
+- **Session:** "Session expired" no longer shows again on a theme switch
+- **Viewer:** Swiping on past a source's last post on the phone moves to the next queue item
 
-## 100.2.1 - 2026-11-25
+## 100.2.1
 
 ### Fixed
 
-- **Memory, on Android:** the app no longer slows down and crashes as you keep more posts and sources, or when you
-  open a video after a long session. Images are kept to what fits the phone, freed once you've gone past them, freed
-  when a source leaves the screen, and freed when the app goes to the background. Video players are let go when
-  you move on.
-- **Clear viewed** also clears posts left for later, and a tap on the queue bar no longer votes.
-- **Queue:** a swiped row's Undo ends at your next action, like the pill's. The end card stays on screen through a
-  theme change or rotation.
-- **Viewer:** the post's details follow a drag from the moment the viewer opens.
-- Saving the queue is quicker in a long queue.
+- Clear viewed clears posts left for later, and a tap on the queue bar no longer votes
+- **Android:** Images no longer pile up in memory as the queue grows
+- **Memory:** Free decoded images and video players after going through posts
+- **Queue:** End a swiped row's Undo at the next action, like the pill's
+- **Queue:** Keep the end card on screen through a theme change or rotation
+- **Viewer:** The post's details follow a drag from the moment the viewer opens
+- **Viewer:** A drag in the post's details stops moving the sheet once the viewer starts closing
 
-## 100.2.0 - 2026-11-25
+## 100.2.0
 
-### Changed
+### Added
 
-- **On a phone:** Clear viewed and taking a post out of the queue are undone from the queue pill's ↶, like every
-  other close, instead of an Undo on the top line. The queue page's buttons share one line at the bottom, and right
-  after Clear viewed its button is the Undo. On a narrow phone or with large text they go two, then one per row.
+- **Queue:** Undo Clear viewed and unkeep from the count pill, and put the queue page's actions on one line
 
 ### Fixed
 
-- **Sort, on a phone:** inside a source you went into from Sort, the last post says "Next: Sort", since that's where
-  moving on goes, and the pill shows that source's own count instead of Sort's.
+- **Queue:** Say "Next: Sort" and show the block's count while in a source from Sort
 
 ## 100.1.0 - 2026-11-13
 

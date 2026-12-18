@@ -93,10 +93,17 @@ Tests are split into a fast tier and a heavy tier, using JUnit 5 `@Tag`:
 - **PR (`ci.yml`):** `./gradlew build -x :androidApp:assembleRelease` — compiles every module for every target, runs
   lint, and runs the fast tier (`check` excludes tests tagged `e2e`, `ui` or `screenshot`, and runs no emulator,
   browser, Docker or live network).
-- **Canary (`canary.yml`):** on every push to `main`, builds and publishes the `canary` prerelease without waiting for
-  the heavy tier.
-- **Nightly (`nightly.yml`):** runs `./gradlew heavyTest`, which runs every module's heavy tests (JVM and Android
-  host/unit tests tagged `e2e`, `ui` or `screenshot`) plus Android device tests on an emulator.
+- **Canary (`canary.yml`):** publishes on every merge to `main`, before the heavy tests.
+- **Nightly (`nightly.yml`):** the scheduled run publishes only after `./gradlew heavyTest` passes: every module's
+  heavy tests (JVM and Android host/unit tests tagged `e2e`, `ui` or `screenshot`) plus Android device tests on an
+  emulator. A failed run leaves the last green nightly in place.
+
+The shared `publish-prerelease.yml` workflow moves the channel's tag (`canary` or `nightly`) to the build commit and
+replaces that channel's GitHub prerelease. File names stay the same, for example `Tessera-canary.apk`. A title like
+`Tessera canary 100.4.0+10 (41cebfe)` means ten commits after `v100.4.0`. The app and Android's `versionName` show
+`100.4.0+10.41cebfe`, from `prerelease-version.yml`. The notes show what's new since the previous build of that
+channel and everything since the last stable tag, with compare links. Both lists use the same `cliff.toml` as stable
+releases, so write `feat` and `fix` PR titles for someone who uses the app.
 
 Tag a new heavy test class with one kind tag — `@Tag("e2e")`, `@Tag("ui")` or `@Tag("screenshot")` — and one feature
 tag (for example `@Tag("queue")`, `@Tag("viewer")`, `@Tag("grid")`, `@Tag("books")`, `@Tag("settings")`,
@@ -122,9 +129,11 @@ PATCH, so MINOR and PATCH stay below 100.
    version ([Chromium Dash](https://chromiumdash.appspot.com/schedule)).
 2. Run the dependency update check.
 3. Set the `tessera` version.
-4. Draft the version's `CHANGELOG.md` section with [git-cliff](https://git-cliff.org):
-   `git cliff --unreleased --tag v<version> --prepend CHANGELOG.md`, then edit it into what a user wants to read. The
-   section becomes the release's notes.
+4. From a full checkout with tags and `npx` installed, regenerate `CHANGELOG.md` with [git-cliff](https://git-cliff.org):
+   `.github/changelog.sh --tag v<version> > CHANGELOG.md` (replace `<version>` with the new number). Omit `--tag v<version>`
+   to preview Unreleased. Never edit the file by hand. The script keeps the original notes through `100.1.0` from
+   that tag because those releases predate the public commit history. Commit the result with the version bump as
+   `chore(release)`.
 5. Merge that to `main` and wait for a green `Nightly` run on that commit (or run the `Nightly` workflow by hand on
    `main` for a same-day release). The release tag must go on the latest green `nightly` prerelease's commit; find it
    on the `nightly` prerelease page or with `gh api repos/dev-marzahn/tessera/git/ref/tags/nightly --jq .object.sha`, then tag it:
