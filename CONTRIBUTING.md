@@ -88,11 +88,24 @@ Steps 16 and 17 keep a ledger between runs outside the repository, in `~/.sankak
 
 ## Checks
 
-`./gradlew build` compiles every module for every target and runs all unit tests. CI's `build` check runs it without
-the release APK (`-x :androidApp:assembleRelease`).
+Tests are split into a fast tier and a heavy tier, using JUnit 5 `@Tag`:
 
-Locally, run the narrowest tasks that cover your change: the touched tests
-(`./gradlew :sharedUI:jvmTest --tests '*QueuePageBehaviourTest'`) or the touched module's compile
+- **PR (`ci.yml`):** `./gradlew build -x :androidApp:assembleRelease` — compiles every module for every target, runs
+  lint, and runs the fast tier (`check` excludes tests tagged `e2e`, `ui` or `screenshot`, and runs no emulator,
+  browser, Docker or live network).
+- **Canary (`canary.yml`):** on every push to `main`, builds and publishes the `canary` prerelease without waiting for
+  the heavy tier.
+- **Nightly (`nightly.yml`):** runs `./gradlew heavyTest`, which runs every module's heavy tests (JVM and Android
+  host/unit tests tagged `e2e`, `ui` or `screenshot`) plus Android device tests on an emulator.
+
+Tag a new heavy test class with one kind tag — `@Tag("e2e")`, `@Tag("ui")` or `@Tag("screenshot")` — and one feature
+tag (for example `@Tag("queue")`, `@Tag("viewer")`, `@Tag("grid")`, `@Tag("books")`, `@Tag("settings")`,
+`@Tag("shell")` or `@Tag("demo")`). Never tag by release. Android device tests live in `src/androidDeviceTest` and run
+as part of `heavyTest`.
+
+Locally, run the narrowest tasks that cover your change: a fast test
+(`./gradlew :sharedUI:jvmTest --tests '*QueuePageTest'`), a heavy test
+(`./gradlew :sharedUI:heavyJvmTest --tests '*QueuePageBehaviourTest'`), or the touched module's compile
 (`./gradlew :sharedLogic:compileKotlinJvm`).
 Set `BUILD_SLOT_CPUS` to size `:sharedUI`'s parallel test forks (up to 3); it defaults to 2 when unset.
 

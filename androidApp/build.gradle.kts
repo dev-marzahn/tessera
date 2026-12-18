@@ -32,7 +32,7 @@ dependencies {
   implementation(libs.compose.uiToolingPreview)
   debugImplementation(libs.compose.uiTooling)
 
-  testImplementation(libs.kotlin.test.junit)
+  testImplementation(libs.kotlin.test.junit5)
 }
 
 android {

@@ -1,4 +1,11 @@
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
+import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
+import java.util.concurrent.Callable
+
 plugins {
+  base
   alias(libs.plugins.androidApplication) apply false
   alias(libs.plugins.androidMultiplatformLibrary) apply false
   alias(libs.plugins.composeMultiplatform) apply false
@@ -178,17 +185,175 @@ fun resolveBuildSlotCpus(): Int {
 
 val buildSlotCpus = resolveBuildSlotCpus()
 
+val heavyTestKindTags = arrayOf("e2e", "ui", "screenshot")
+
+val heavyTest = tasks.register("heavyTest") {
+  group = "verification"
+  description = "Runs the heavy test tier (e2e, ui, screenshot, and Android device tests) across every module."
+}
+
+fun moduleHeavyTest(module: Project): TaskProvider<Task> =
+  if ("heavyTest" in module.tasks.names) {
+    module.tasks.named("heavyTest")
+  } else {
+    module.tasks.register("heavyTest") {
+      group = "verification"
+      description = "Runs the heavy test tier in ${module.path}."
+    }.also { registered ->
+      heavyTest.configure { dependsOn(registered) }
+    }
+  }
+
+fun wireHeavyTest(module: Project, fastTaskName: String, heavyTaskName: String) {
+  val heavy = module.tasks.register<Test>(heavyTaskName) {
+    group = "verification"
+    description = "Runs tests tagged with ${heavyTestKindTags.joinToString()} from ${module.path}:$fastTaskName."
+    useJUnitPlatform {
+      includeTags(*heavyTestKindTags)
+    }
+    failOnNoDiscoveredTests = false
+    testClassesDirs = module.files(Callable { module.tasks.named<Test>(fastTaskName).get().testClassesDirs })
+    classpath = module.files(Callable { module.tasks.named<Test>(fastTaskName).get().classpath })
+  }
+  moduleHeavyTest(module).configure { dependsOn(heavy) }
+}
+
 subprojects {
   val forkCap = parallelTestForkCaps[path]
-  val dataDir = if (path in isolatedAppDataModules) layout.buildDirectory.dir("test-app-data") else null
+  val isolateAppData = path in isolatedAppDataModules
   tasks.withType<Test>().configureEach {
     maxHeapSize = testJvmMaxHeap
     if (forkCap != null) {
       maxParallelForks = buildSlotCpus.coerceAtMost(forkCap)
     }
-    if (dataDir != null) {
+    if (isolateAppData) {
+      val dataDir = layout.buildDirectory.dir("test-app-data/$name")
       jvmArgumentProviders += AppDataDir(dataDir.get().asFile)
       doFirst { dataDir.get().asFile.deleteRecursively() }
     }
+    if (!name.startsWith("heavy")) {
+      useJUnitPlatform {
+        excludeTags(*heavyTestKindTags)
+      }
+    }
   }
+
+  plugins.withId("org.jetbrains.kotlin.multiplatform") {
+    extensions.configure<KotlinMultiplatformExtension> {
+      targets.withType<KotlinJvmTarget>().configureEach {
+        if (file("src/jvmTest").exists() || file("src/commonTest").exists()) {
+          wireHeavyTest(this@subprojects, "jvmTest", "heavyJvmTest")
+        }
+      }
+    }
+  }
+
+  plugins.withId("com.android.kotlin.multiplatform.library") {
+    extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
+      onVariants { variant ->
+        if (variant.hostTests.isNotEmpty()) {
+          wireHeavyTest(this@subprojects, "testAndroidHostTest", "heavyAndroidHostTest")
+        }
+        if (variant.deviceTests.isNotEmpty()) {
+          moduleHeavyTest(this@subprojects).configure {
+            dependsOn("connectedAndroidDeviceTest")
+          }
+        }
+      }
+    }
+  }
+
+  plugins.withId("org.jetbrains.kotlin.jvm") {
+    if (file("src/test").exists()) {
+      wireHeavyTest(this@subprojects, "test", "heavyJvmTest")
+    }
+  }
+
+  plugins.withId("com.android.application") {
+    if (file("src/test").exists()) {
+      extensions.configure<ApplicationAndroidComponentsExtension> {
+        onVariants(selector().withBuildType("debug")) { variant ->
+          if (variant.hostTests.isNotEmpty()) {
+            wireHeavyTest(this@subprojects, "testDebugUnitTest", "heavyDebugUnitTest")
+          }
+        }
+      }
+    }
+  }
+}
+
+val expectedHeavyTasks = mapOf(
+  projects.androidApp.path to setOf("heavyDebugUnitTest"),
+  projects.demo.path to setOf("heavyJvmTest"),
+  projects.desktopApp.path to setOf("heavyJvmTest"),
+  projects.sharedLogic.path to setOf("heavyJvmTest", "heavyAndroidHostTest", "connectedAndroidDeviceTest"),
+  projects.sharedUI.path to setOf("heavyJvmTest", "heavyAndroidHostTest"),
+)
+
+val checkTestTierWiring = tasks.register("checkTestTierWiring") {
+  group = "verification"
+  description = "Fails if fast/heavy test tag filters or heavyTest task dependencies regress."
+  val expectedTags = heavyTestKindTags.toSet()
+  val problems = buildList {
+    val rootHeavyTask = heavyTest.get()
+    val rootHeavyDeps = rootHeavyTask.taskDependencies.getDependencies(rootHeavyTask).map { it.path }.toSet()
+    for (module in subprojects) {
+      val expectedModuleTasks = expectedHeavyTasks[module.path].orEmpty()
+      val hasHeavyTask = "heavyTest" in module.tasks.names
+      if (expectedModuleTasks.isEmpty() && hasHeavyTask) {
+        add("${module.path}:heavyTest should not be registered")
+      }
+      if (expectedModuleTasks.isNotEmpty()) {
+        if (!hasHeavyTask) {
+          add("${module.path}:heavyTest is missing")
+        } else {
+          val moduleHeavy = module.tasks.named("heavyTest").get()
+          if (moduleHeavy.path !in rootHeavyDeps) {
+            add(":heavyTest does not depend on ${moduleHeavy.path}")
+          }
+          val actualDeps = moduleHeavy.taskDependencies.getDependencies(moduleHeavy).map { it.name }.toSet()
+          for (expected in expectedModuleTasks) {
+            if (expected !in actualDeps) {
+              add("${moduleHeavy.path} does not depend on $expected (actual: $actualDeps)")
+            }
+          }
+        }
+      }
+      if ("check" in module.tasks.names) {
+        val checkTask = module.tasks.named("check").get()
+        val checkDeps = checkTask.taskDependencies.getDependencies(checkTask).map { it.name }.toSet()
+        val leakedHeavy = checkDeps.filter { it == "heavyTest" || it.startsWith("heavy") || it == "connectedAndroidDeviceTest" }
+        if (leakedHeavy.isNotEmpty()) {
+          add("${checkTask.path} depends on heavy tasks: $leakedHeavy")
+        }
+      }
+      module.tasks.withType<Test>().forEach { testTask ->
+        val options = testTask.options as? JUnitPlatformOptions
+        if (options == null) {
+          add("${testTask.path} does not use JUnit Platform")
+        } else if (testTask.name.startsWith("heavy")) {
+          if (!options.includeTags.containsAll(expectedTags)) {
+            add("${testTask.path} includeTags ${options.includeTags} does not contain $expectedTags")
+          }
+          val excluded = options.excludeTags.intersect(expectedTags)
+          if (excluded.isNotEmpty()) {
+            add("${testTask.path} excludes heavy tags: $excluded")
+          }
+        } else {
+          if (!options.excludeTags.containsAll(expectedTags)) {
+            add("${testTask.path} excludeTags ${options.excludeTags} does not contain $expectedTags")
+          }
+        }
+      }
+    }
+  }
+  doLast {
+    check(problems.isEmpty()) {
+      "Test tier wiring check failed:\n" + problems.joinToString("\n") { " - $it" }
+    }
+  }
+}
+
+tasks.named("check") {
+  dependsOn(checkTestTierWiring)
 }

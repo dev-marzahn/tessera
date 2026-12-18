@@ -7,6 +7,7 @@ import androidx.compose.ui.test.centerLeft
 import androidx.compose.ui.test.centerRight
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
+import org.junit.jupiter.api.Tag
 import kotlin.math.abs
 import kotlin.test.assertTrue
 import androidx.compose.ui.test.ComposeUiTest
@@ -40,6 +41,8 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("books")
 class BookPagingTest {
   private val reader = BookReader { _, _ -> }
   private val seriesAsked = mutableListOf<String>()

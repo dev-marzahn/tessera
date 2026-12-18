@@ -52,6 +52,7 @@ import io.ktor.http.headersOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.Tag
 import org.koin.mp.KoinPlatform
 import java.util.Collections
 import kotlin.test.AfterTest
@@ -62,6 +63,8 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("books")
 class ReadingProgressReaderTest {
   private val puts = Collections.synchronizedList(mutableListOf<Pair<String, Int>>())
   private var bookJson = BookReaderTest.BOOK_JSON

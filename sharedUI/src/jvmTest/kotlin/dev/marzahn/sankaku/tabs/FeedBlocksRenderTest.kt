@@ -25,6 +25,7 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
+import org.junit.jupiter.api.Tag
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.AfterTest
@@ -32,6 +33,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
+@Tag("screenshot")
+@Tag("queue")
 class FeedBlocksRenderTest {
   private val tabs = TabsController()
 

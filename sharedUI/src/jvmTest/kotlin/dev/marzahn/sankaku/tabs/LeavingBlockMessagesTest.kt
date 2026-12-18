@@ -17,6 +17,7 @@ import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.UserGestures
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.jupiter.api.Tag
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -24,6 +25,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class LeavingBlockMessagesTest {
   private val tabs = TabsController()
 

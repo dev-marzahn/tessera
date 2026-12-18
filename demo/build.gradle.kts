@@ -46,7 +46,7 @@ kotlin {
       implementation(libs.androidx.media3.exoplayer)
     }
     jvmTest.dependencies {
-      implementation(libs.kotlin.test)
+      implementation(libs.kotlin.test.junit5)
       implementation(libs.androidx.paging.testing)
       implementation(libs.kotlinx.coroutines.test)
       implementation(libs.java.keyring)
@@ -55,7 +55,7 @@ kotlin {
   }
 }
 
-tasks.named<Test>("jvmTest") {
+tasks.withType<Test>().configureEach {
   systemProperty("sankaku.debug.safeOnly", "true")
   timeout.set(Duration.ofMinutes(3))
   testLogging { events("started", "failed") }

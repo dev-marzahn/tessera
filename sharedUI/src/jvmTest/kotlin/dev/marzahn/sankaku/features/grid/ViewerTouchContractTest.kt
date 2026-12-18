@@ -46,12 +46,15 @@ import dev.marzahn.sankaku.features.grid.TapOutcome.ReachesNothing
 import dev.marzahn.sankaku.features.grid.TapOutcome.ReachesVotes
 import dev.marzahn.sankaku.features.grid.TapOutcome.StepsSheet
 import dev.marzahn.sankaku.tabs.TabsController
+import org.junit.jupiter.api.Tag
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@Tag("ui")
+@Tag("viewer")
 class ViewerTouchContractTest {
   @Test
   fun everyTouchDoesWhatTheContractSays() {

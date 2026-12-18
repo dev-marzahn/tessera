@@ -44,6 +44,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -59,6 +60,8 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("screenshot")
+@Tag("queue")
 class QueueGridLandingRenderTest {
   private val thumbnail = 0xFF1565C0.toInt()
   private val lonePostFill = 0xFF2E7D32.toInt()
