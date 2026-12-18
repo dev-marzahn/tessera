@@ -395,7 +395,7 @@ private fun Shell(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { start.left() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { start.returned() }
     LaunchedEffect(activeId) { start.shown(activeId) }
-    LaunchedEffect(activeId, tabList) { sortDeck.itemShown(activeId) }
+    LaunchedEffect(activeId, tabList, tabs.keptRunKind()) { sortDeck.itemShown(activeId) }
     LaunchedEffect(activeId) { blockFinds.itemShown(activeId) }
     LaunchedEffect(upNextCard != null) { if (upNextCard != null) start.interact() }
   }

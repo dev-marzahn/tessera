@@ -234,20 +234,57 @@ class KeptChipTest {
   }
 
   @Test
-  fun anUnseenRowStartsGoThroughKeptAtThatPost() = runComposeUiTest {
-    oneUnseenOneSeenOneLater()
-    showPage()
-
-    onNodeWithText("Unseen · 1").performClick()
-    waitForIdle()
-    onNodeWithContentDescription("1 not seen").performSemanticsAction(SemanticsActions.Expand)
+  fun anUnseenRowStartsAnUnseenRunAtThatPost() = runComposeUiTest {
+    showUnseenAcrossTwoBlocks()
+    onNodeWithContentDescription("2 not seen").performSemanticsAction(SemanticsActions.Expand)
     waitForIdle()
     onNodeWithText("Post p3").performClick()
     waitForIdle()
 
     assertEquals(tab("p3").id, tabs.activeTab.id)
-    assertEquals(KeptRunKind.Kept, tabs.keptRunKind())
-    assertEquals(4, tabs.runProgress()?.decisions?.total)
+    assertEquals(KeptRunKind.Unseen, tabs.keptRunKind())
+    assertEquals(3, tabs.runProgress()?.decisions?.total)
+    assertUnseenRunEndsAfter("p3", "p4")
+  }
+
+  @Test
+  fun goingThroughUnseenVisitsOnlyTheUnseenPostsInTheChipsOrderThenEnds() = runComposeUiTest {
+    showUnseenAcrossTwoBlocks()
+    onNodeWithText("Go through unseen · 3").performClick()
+    waitForIdle()
+
+    assertUnseenRunEndsAfter("p0", "p3", "p4")
+  }
+
+  private fun ComposeUiTest.showUnseenAcrossTwoBlocks() {
+    val a = source("artist_a")
+    val b = source("artist_b")
+    keepInto(a, "p0")
+    keepInto(a, "p1")
+    keepInto(a, "p2")
+    keepInto(a, "p3")
+    keepInto(b, "p4")
+    keepInto(b, "p5")
+    now += 5.minutes
+    seen.record("p1", "mp1")
+    seen.record("p5", "mp5")
+    tab("p2").markLater()
+    tabs.activate(a.id)
+    showPage()
+
+    onNodeWithText("Unseen · 3").performClick()
+    waitForIdle()
+  }
+
+  private fun assertUnseenRunEndsAfter(vararg posts: String) {
+    val upNext = noUpNext(tabs)
+    for (post in posts) {
+      assertNull(upNext.card)
+      assertEquals(post, (tabs.activeTab.top as Route.Post).id)
+      upNext.forward()
+    }
+    assertEquals(UpNextCard.KeptEnd, upNext.card)
+    assertEquals(KeptRunKind.Unseen, tabs.keptTally()?.kind)
   }
 
   private fun keepRated(into: TabState, id: String, rating: String) {

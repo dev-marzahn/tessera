@@ -70,7 +70,7 @@ internal fun isStartedSource(tab: TabState): Boolean = hasPreview(tab.top) && !i
 internal class QueueListing(
   val rows: List<QueueRow>,
   val keptPosts: List<TabState>,
-  val unseenKept: Int,
+  val unseenKept: List<TabState>,
   val later: List<TabState>,
   val newSources: Int,
   val counted: Int,
@@ -112,8 +112,6 @@ private class KeptAccumulator {
   private val byBlock = LinkedHashMap<TabId, KeptBlock>()
   private var visibleInBlocks = 0
   val unseenPosts = mutableListOf<TabState>()
-
-  val unseenCount: Int get() = unseenPosts.size
 
   fun record(facts: TabFacts) {
     val tabBlock = facts.block
@@ -568,7 +566,7 @@ private fun buildQueueListing(
   return QueueListing(
     rows = rows,
     keptPosts = kept.posts(),
-    unseenKept = kept.unseenCount,
+    unseenKept = kept.unseenPosts,
     later = later.posts,
     newSources = newSources,
     counted = stepper.blocks,

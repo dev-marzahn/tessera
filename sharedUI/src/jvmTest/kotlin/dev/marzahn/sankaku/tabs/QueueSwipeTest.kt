@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -87,6 +88,33 @@ class QueueSwipeTest {
     assertEquals(QueueMove.Stay, swipeTarget(-399f, -1000f, 400f, 400f, card.back, card.forward))
     assertEquals(QueueMove.Previous, swipeTarget(201f, 0f, 400f, 400f, card.back, card.forward))
     assertEquals(QueueMove.Previous, swipeTarget(20f, 1000f, 400f, 400f, card.back, card.forward))
+  }
+
+  @Test
+  fun startingARunOnTheShownPostChangesThePreviousPeek() = runComposeUiTest {
+    val tabs = TabsController()
+    val source = tabs.openSource("artist")
+    val first = tabs.keepInto(source, "first")
+    val skipped = tabs.keepInto(source, "skipped")
+    val shown = tabs.keepInto(source, "shown")
+    tabs.activate(shown.id)
+    val upNext = noUpNext(tabs)
+    val undo = ClosedTabUndo(tabs)
+    var neighbours = emptyList<TabState>()
+    setContent {
+      QueueSwipeHost(shown, tabs = tabs, upNext = upNext, undo = undo, preload = { _, near ->
+        SideEffect { neighbours = near }
+        emptyMap()
+      }, content = {})
+    }
+    runOnIdle {
+      assertSame(skipped, neighbours.first())
+      tabs.startKeptRun(listOf(first.id, shown.id), shown.id)
+    }
+    runOnIdle {
+      assertSame(shown, tabs.activeTab)
+      assertSame(first, neighbours.single())
+    }
   }
 
   private fun landsOn(count: Int = 3, gesture: TouchInjectionScope.() -> Unit): Int {

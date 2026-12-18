@@ -89,7 +89,12 @@ class ClosedTabUndo(
     undo(pending.closed, pending.closing)
   }
 
-  fun reopen(closed: ClosedTab, closing: Closing = Closing.of(closed)): TabsController.Reopened? =
+  fun reopen(closed: ClosedTab): TabsController.Reopened? {
+    controller.endKeptRun()
+    return reopen(closed, Closing.of(closed))
+  }
+
+  private fun reopen(closed: ClosedTab, closing: Closing): TabsController.Reopened? =
     messages?.let { controller.reopenSaying(closed, it, closing) } ?: controller.reopen(closed, closing)
 
   fun undo(closed: ClosedTab, closing: Closing) {

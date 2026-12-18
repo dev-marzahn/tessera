@@ -188,14 +188,19 @@ class TabsController(
 
   fun startKeptRun(ids: List<TabId>, at: TabId, endCard: TabId? = null) {
     if (ids.isEmpty()) return
-    val later = _tabs.value.filter { it.id in ids && it.later }.mapTo(mutableSetOf()) { it.id }
-    keptRun = KeptRun(KeptRunKind.Kept, ids, decided = later, endCard = endCard)
+    val members = ids.toSet()
+    val later = _tabs.value.asSequence().filter { it.later && it.id in members }.map { it.id }.toSet()
+    keptRun = KeptRun(KeptRunKind.Kept, ids, at, decided = later, endCard = endCard)
     activate(at)
   }
 
-  fun startLaterRun(ids: List<TabId>, at: TabId? = null, endCard: TabId? = null) {
+  fun startUnseenRun(ids: List<TabId>, at: TabId? = null) = startFilteredRun(KeptRunKind.Unseen, ids, at, endCard = null)
+
+  fun startLaterRun(ids: List<TabId>, at: TabId? = null, endCard: TabId? = null) = startFilteredRun(KeptRunKind.Later, ids, at, endCard)
+
+  private fun startFilteredRun(kind: KeptRunKind, ids: List<TabId>, at: TabId?, endCard: TabId?) {
     val first = at?.takeIf { it in ids } ?: ids.firstOrNull() ?: return
-    keptRun = KeptRun(KeptRunKind.Later, ids, endCard = endCard)
+    keptRun = KeptRun(kind, ids, first, endCard = endCard)
     activate(first)
   }
 
@@ -205,21 +210,21 @@ class TabsController(
 
   fun runEndCard(open: List<TabState> = _tabs.value): TabId? = keptRun?.endCard?.takeIf { over -> open.any { it.id == over } }
 
-  fun backLeavesTheRun(id: TabId): Boolean = inKeptRun(id) && tabOf(id)?.backStackSize == 1
+  fun backLeavesTheRun(id: TabId): Boolean = liveRun?.current == id && tabOf(id)?.backStackSize == 1
 
   fun runEndCardBehind(id: TabId, open: List<TabState> = _tabs.value): TabId? = runEndCard(open)?.takeIf { backLeavesTheRun(id) }
 
-  fun keptRunKind(): KeptRunKind? = keptRun?.takeIf { it.over || _active.value in it }?.kind
+  fun keptRunKind(): KeptRunKind? = keptRun?.takeIf { it.over || _active.value == it.current }?.kind
 
   fun runProgress(): RunProgress? {
-    val run = keptRun?.takeIf { !it.over } ?: return null
+    val run = liveRun?.takeIf { it.current == _active.value } ?: return null
     val at = run.ids.indexOf(_active.value)
     if (at < 0) return null
     return RunProgress(at + 1, KeptProgress(run.decided.size, run.ids.size))
   }
 
   fun keptTally(): KeptTally? {
-    val run = keptRun?.takeIf { it.over || _active.value in it } ?: return null
+    val run = keptRun?.takeIf { it.over || _active.value == it.current } ?: return null
     return KeptTally(run.kind, run.decided.size, run.dropped.values.toList(), runLater(run))
   }
 
@@ -252,30 +257,23 @@ class TabsController(
 
   fun keptPlace(): Pair<Int, Int>? {
     val id = _active.value
-    if (!inKeptRun(id)) return null
-    val left = keptLeft(_tabs.value)
-    return (left.indexOf(id) + 1) to left.size
+    val left = liveRun?.survivors(_tabs.value) ?: return null
+    val index = left.keys.indexOf(id)
+    return if (index < 0) null else (index + 1) to left.size
   }
 
-  private fun inKeptRun(id: TabId) = keptRun?.takeUnless { it.over }?.contains(id) == true
+  private val liveRun get() = keptRun?.takeUnless { it.over }
+
+  private fun inKeptRun(id: TabId) = liveRun?.contains(id) == true
+
+  private fun endExhaustedRun(rest: List<TabState>) {
+    if (liveRun?.survivors(rest)?.isEmpty() == true) endKeptRun()
+  }
 
   fun keptRunOver(): Boolean = keptRun?.over == true
 
-  private fun leaveKeptRunUnless(id: TabId?) {
-    if (keptRun != null && (id == null || !inKeptRun(id))) keptRun = null
-  }
-
-  private fun keptLeft(all: List<TabState>): List<TabId> {
-    val present = all.mapTo(mutableSetOf()) { it.id }
-    return keptRun?.ids.orEmpty().filter { it in present }
-  }
-
-  private fun keptNeighbour(all: List<TabState>, id: TabId, forward: Boolean): TabState? {
-    val run = keptRun?.ids ?: return null
-    val at = run.indexOf(id)
-    if (at < 0) return null
-    val ids = if (forward) run.drop(at + 1) else run.take(at.coerceAtLeast(0)).asReversed()
-    return ids.firstNotNullOfOrNull { next -> all.firstOrNull { it.id == next } }
+  private fun leaveKeptRunUnless(id: TabId) {
+    if (!inKeptRun(id)) endKeptRun()
   }
 
   private val loaded = mutableStateMapOf<String, String>()
@@ -572,7 +570,7 @@ class TabsController(
 
   private fun jump(target: TabState) {
     val from = activeTab
-    show(target)
+    showWithoutAdvancingRun(target, Arrival.GoTo)
     jumps.remember(Jump(target.id, from.id))
   }
 
@@ -757,7 +755,7 @@ class TabsController(
       inKeptRun(landing.id) -> jumps.forgetInto(listOf(landing.id))
       else -> from?.let { jumps.remember(Jump(landing.id, it.id, moved = true)) }
     }
-    if (fromRun) return@mutate
+    if (fromRun || inKeptRun(landing.id)) return@mutate
     if (from != null && wayOut?.to?.id == landing.id) _wayBacks.tryEmit(wayOut.opener.title)
     if (move.forward && index >= 0 && index == blockEnd(all, index)) leftBlock(all, index, landing)
   }
@@ -767,7 +765,7 @@ class TabsController(
   val wayBacks: SharedFlow<String> = _wayBacks.asSharedFlow()
 
   private fun landing(all: List<TabState>, index: Int, forward: Boolean, wrap: Boolean, wayOut: TabState?): TabState? {
-    all.getOrNull(index)?.let { shown -> if (inKeptRun(shown.id)) return keptNeighbour(all, shown.id, forward) }
+    liveRun?.let { return it.landing(all, all[index].id, forward) }
     wayOut?.let { return it }
     val next = index + if (forward) 1 else -1
     if (!wrap && next !in all.indices) return null
@@ -784,6 +782,11 @@ class TabsController(
   }
 
   private fun show(tab: TabState, arrival: Arrival = Arrival.GoTo) {
+    liveRun?.let { run -> if (tab.id != run.current && tab.id in run) keptRun = run.copy(current = tab.id) }
+    showWithoutAdvancingRun(tab, arrival)
+  }
+
+  private fun showWithoutAdvancingRun(tab: TabState, arrival: Arrival) {
     justOpened = tab.id.takeIf { arrival == Arrival.Opened }
     backClosedTo = null
     clearedTo = null
@@ -859,15 +862,19 @@ class TabsController(
     return mutate {
       dropped(all[index])
       val rest = all - all[index]
-      val landing = if (_active.value != id || rest.isEmpty()) {
-        null
-      } else if (inKeptRun(id)) {
-        keptNeighbour(rest, id, forward = !toPrevious) ?: keptNeighbour(rest, id, forward = toPrevious)
-          ?: rest[(if (toPrevious) index - 1 else index).coerceIn(0, rest.lastIndex)].also { keptRun = keptRun?.copy(over = true) }
+      val opener = landOn?.let { target -> rest.firstOrNull { it.id == target } }
+      val landing = if (_active.value != id) null else if (opener != null) {
+        if (inKeptRun(id)) leaveKeptRunUnless(opener.id)
+        opener
       } else {
+        val runTarget = liveRun?.landing(rest, id, !toPrevious)
+        if (runTarget == null && inKeptRun(id)) keptRun = keptRun?.copy(over = true)
         val back = if (!toPrevious && index == blockEnd(all, index)) wayBackPath.wayOut(all, index, targets = rest)?.to else null
-        rest.firstOrNull { it.id == landOn } ?: back ?: rest[(if (toPrevious) index - 1 else index).coerceIn(0, rest.lastIndex)]
+        runTarget ?: back
+          ?: rest.getOrNull(if (toPrevious) index - 1 else index)
+          ?: if (toPrevious) rest.firstOrNull() else rest.lastOrNull()
       }
+      endExhaustedRun(rest)
       val wayBack = landing?.id?.takeIf { it == wayBackPath[all[index].head] }
       val handedOver = if (landOn == null) stepsBack.handedOver(all[index], landing, gone = setOf(id)) else null
       val closedTab = ClosedTab(
@@ -885,7 +892,7 @@ class TabsController(
         order = rest
         landing?.let { show(it, Arrival.Back) }
         handedOver?.let(jumps::remember)
-        if (landing != null && landOn == null && !toPrevious && !inKeptRun(id) && index == blockEnd(all, index)) leftBlock(all, index, landing)
+        if (landing != null && landOn == null && !toPrevious && keptRun == null && index == blockEnd(all, index)) leftBlock(all, index, landing)
       }
       closedTab
     }
@@ -1135,7 +1142,6 @@ class TabsController(
       closedAt = clock.now(),
       handedOver = handedOver,
     )
-    val inRun = inKeptRun(shown.id)
     rememberClosed(batch)
     val rest = all.filter { it.id !in wanted }
     val closing = indices.map(all::get)
@@ -1150,7 +1156,7 @@ class TabsController(
       landing?.let { show(it, Arrival.Back) }
       handedOver?.let(jumps::remember)
     }
-    if (activeMember != null && inRun) leaveKeptRunUnless(_active.value)
+    endExhaustedRun(rest)
     batch
   }
 
@@ -1186,9 +1192,7 @@ class TabsController(
   private fun closedLanding(all: List<TabState>, index: Int, gone: Set<TabId>): TabState? {
     val shown = all[index]
     val rest = all.filter { it.id !in gone }
-    if (inKeptRun(shown.id)) {
-      (keptNeighbour(rest, shown.id, forward = true) ?: keptNeighbour(rest, shown.id, forward = false))?.let { return it }
-    }
+    liveRun?.landing(rest, shown.id, forward = true)?.let { return it }
     val next = after(all, index, gone)
     if (next?.head != shown.head) {
       val standing = all.filter { it.id !in gone || it === shown }

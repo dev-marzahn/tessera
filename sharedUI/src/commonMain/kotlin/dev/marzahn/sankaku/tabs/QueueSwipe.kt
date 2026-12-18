@@ -461,7 +461,7 @@ fun QueueSwipeHost(
     }
   }
   val index = tabList.indexOf(active)
-  val previous = remember(tabList, active) { tabs.neighbour(forward = false) }
+  val previous = tabs.neighbour(forward = false)
   val opener = tabs.openerOf(active)
   val returnTo = tabs.backReturnOf(active, moves = !deckWaiting)
   val card = upNext.card
