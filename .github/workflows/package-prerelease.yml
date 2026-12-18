@@ -6,6 +6,15 @@ on:
       channel:
         type: string
         required: true
+    secrets:
+      TESSERA_KEYSTORE_BASE64:
+        required: true
+      TESSERA_STORE_PASSWORD:
+        required: true
+      TESSERA_KEY_ALIAS:
+        required: true
+      TESSERA_KEY_PASSWORD:
+        required: true
 
 permissions: {}
 
