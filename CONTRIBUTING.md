@@ -125,9 +125,19 @@ PATCH, so MINOR and PATCH stay below 100.
 4. Draft the version's `CHANGELOG.md` section with [git-cliff](https://git-cliff.org):
    `git cliff --unreleased --tag v<version> --prepend CHANGELOG.md`, then edit it into what a user wants to read. The
    section becomes the release's notes.
-5. Merge that to `main`, then tag it: `git tag -a v<version> -m "Tessera <version>" && git push origin v<version>`.
-6. The tag starts `release.yml`. It checks the tag against the catalog and the changelog, builds the DMG, and builds
-   the signed APK once the `release` environment is approved. Check the release and its attestations:
+5. Merge that to `main` and wait for a green `Nightly` run on that commit (or run the `Nightly` workflow by hand on
+   `main` for a same-day release). The release tag must go on the latest green `nightly` prerelease's commit; find it
+   on the `nightly` prerelease page or with `gh api repos/dev-marzahn/tessera/git/ref/tags/nightly --jq .object.sha`, then tag it:
+
+   ```sh
+   nightly=$(gh api repos/dev-marzahn/tessera/git/ref/tags/nightly --jq .object.sha)
+   git fetch origin main
+   git tag -a v<version> "$nightly" -m "Tessera <version>" && git push origin v<version>
+   ```
+
+6. The tag starts `release.yml`. It checks that the tagged commit matches the latest green `nightly` prerelease, checks
+   the tag against the catalog and the changelog, builds the DMG, and builds the signed APK once the `release`
+   environment is approved. Check the release and its attestations:
 
    ```sh
    gh release download v<version> --repo dev-marzahn/tessera --pattern 'Tessera-*' --dir /tmp/tessera-<version>

@@ -1,0 +1,118 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/nightly.yml'
+      - '.github/gh-exists.sh'
+      - '.github/nightly-commit.sh'
+      - '.github/nightly-check.sh'
+      - '.github/nightly-summary.py'
+      - '.github/publish-prerelease.sh'
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+env:
+  GRADLE_JVMARGS: -Xmx4096m -Dfile.encoding=UTF-8
+
+jobs:
+  check:
+    name: Check whether main changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      should_run: ${{ steps.gate.outputs.should_run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compare commit with the nightly prerelease
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Nightly can only be started by hand on main (got $GITHUB_REF)."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            .github/nightly-check.sh "$GITHUB_SHA" "$GITHUB_REPOSITORY"
+          fi
+
+  heavy-test:
+    name: Heavy test suites
+    needs: check
+    if: github.event_name == 'pull_request' || needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run heavyTest on emulator
+        id: heavy-test
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: >-
+            ./gradlew heavyTest --continue --stacktrace
+            -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
+            -Pkotlin.compiler.execution.strategy=in-process
+      - name: Summarize heavyTest results
+        if: always()
+        run: .github/nightly-summary.py . "$GITHUB_SHA" "${{ steps.heavy-test.outcome }}" >>"$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Publish nightly prerelease
+    needs: [check, heavy-test]
+    if: >-
+      needs.check.outputs.should_run == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Publish the nightly prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          short_sha=${GITHUB_SHA::7}
+          {
+            printf 'Green nightly heavyTest for %s.\n\n' "\`$GITHUB_SHA\`"
+            printf 'Workflow run: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+          } >"$RUNNER_TEMP/nightly-notes.md"
+          .github/publish-prerelease.sh \
+            nightly \
+            "$GITHUB_SHA" \
+            "$GITHUB_REPOSITORY" \
+            "Tessera nightly ($short_sha)" \
+            "$RUNNER_TEMP/nightly-notes.md"
