@@ -105,10 +105,18 @@ replaces that channel's GitHub prerelease. File names stay the same, for example
 channel and everything since the last stable tag, with compare links. Both lists use the same `cliff.toml` as stable
 releases, so write `feat` and `fix` PR titles for someone who uses the app.
 
+To build with that label locally, pass `-Ptessera.versionLabel=100.4.0+10.41cebfe`. Android's `versionCode` and the
+DMG's version still come from the catalog.
+
 Tag a new heavy test class with one kind tag — `@Tag("e2e")`, `@Tag("ui")` or `@Tag("screenshot")` — and one feature
 tag (for example `@Tag("queue")`, `@Tag("viewer")`, `@Tag("grid")`, `@Tag("books")`, `@Tag("settings")`,
 `@Tag("shell")` or `@Tag("demo")`). Never tag by release. Android device tests live in `src/androidDeviceTest` and run
 as part of `heavyTest`.
+
+CI doesn't run actionlint. For workflow changes, run `actionlint` locally. Version 1.7.12 doesn't recognize GitHub's
+[`queue` key](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency) in
+`canary.yml`. With that version, run `actionlint -ignore 'unexpected key "queue" for "concurrency" section'`
+and `bash .github/test-canary.sh`.
 
 Locally, run the narrowest tasks that cover your change: a fast test
 (`./gradlew :sharedUI:jvmTest --tests '*QueuePageTest'`), a heavy test
