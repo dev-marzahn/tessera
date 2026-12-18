@@ -6,8 +6,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -18,6 +21,7 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.marzahn.sankaku.data.AccessibilitySettings
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.queue.SeenStore
@@ -129,6 +133,37 @@ class KeptEndCardTest {
         assertTrue(text.multiParagraph.height <= text.size.height + 0.5f, "$label is cut at $scale×")
       }
     }
+  }
+
+  @Test
+  fun anUnseenRunSaysUnseenInItsPillAndOnItsEndCard() = runComposeUiTest {
+    val source = tabs.openSource("artist_a")
+    val unseen = listOf("p1", "p2").map { tabs.keepInto(source, it) }
+    tabs.startUnseenRun(unseen.map { it.id })
+    val open = tabs.tabs.value
+    assertEquals(0f, queueBarPillText(tabs, open, open.indexOf(tabs.activeTab), card = upNext.card).progress)
+    val undo = ClosedTabUndo(tabs)
+    val settings = AccessibilitySettings(InMemoryTextFile())
+    val tips = noTips()
+    setContent {
+      SankakuTheme {
+        Box(Modifier.size(PHONE, 640.dp)) {
+          if (upNext.card != null) UpNextCardView(state = upNext, leftovers = null)
+          QueueBar(onOpenQueue = {}, undo = undo, settings = settings, tips = tips, upNext = upNext)
+        }
+      }
+    }
+
+    onNodeWithText("Unseen").assertIsDisplayed()
+    onNodeWithText("1 of 2").assertIsDisplayed()
+    onNodeWithContentDescription("Unseen, 1 of 2. Open the queue").assertIsDisplayed()
+    runOnIdle { repeat(unseen.size) { upNext.forward() } }
+    assertEquals(UpNextCard.KeptEnd, upNext.card)
+    onNodeWithText("Unseen").assertIsDisplayed()
+    onNodeWithText("end").assertIsDisplayed()
+    onNodeWithContentDescription("Unseen posts, end").assertIsDisplayed()
+    onNodeWithText("END OF THE UNSEEN POSTS", useUnmergedTree = true).assertIsDisplayed()
+    onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "End of the unseen posts")).assertExists()
   }
 
   private companion object {

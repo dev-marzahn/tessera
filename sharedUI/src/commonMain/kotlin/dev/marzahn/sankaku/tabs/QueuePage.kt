@@ -240,6 +240,10 @@ fun QueuePage(
     controller.goThroughKept(keptPosts, at, seenSince)
     dismiss()
   }
+  val goThroughUnseen = { at: TabState? ->
+    controller.startUnseenRun(unseenKept.map { it.id }, at?.id)
+    dismiss()
+  }
   val later = listing.later
   val goThroughLater = { at: TabState? ->
     controller.startLaterRun(later.map { it.id }, at?.id)
@@ -348,15 +352,16 @@ fun QueuePage(
       QueueChips(
         filter,
         keptPosts.size,
-        unseenKept,
+        unseenKept.size,
         later.size,
         onFilter = {
           filter = it
           cueAbove = false
         },
       )
-      if (filter == QueueFilter.Kept && keptPosts.isNotEmpty()) {
-        GoThroughKeptButton(keptPosts.size, onClick = { goThroughKept(null) })
+      when {
+        filter == QueueFilter.Kept && keptPosts.isNotEmpty() -> GoThroughButton("Go through kept", keptPosts.size) { goThroughKept(null) }
+        filter == QueueFilter.Unseen && unseenKept.isNotEmpty() -> GoThroughButton("Go through unseen", unseenKept.size) { goThroughUnseen(null) }
       }
       followingTab?.let { feedTab ->
         FollowingLine(
@@ -395,7 +400,8 @@ fun QueuePage(
       Box(modifier.testTag(QUEUE_PAGE_LIST_TAG).onPlaced { onListTop(with(density) { it.positionInRoot().y.toDp() }) }) {
         QueueItems(
           onOpenKept = when {
-            (filter == QueueFilter.Kept || filter == QueueFilter.Unseen) && keptPosts.isNotEmpty() -> ({ goThroughKept(it) })
+            filter == QueueFilter.Kept && keptPosts.isNotEmpty() -> ({ goThroughKept(it) })
+            filter == QueueFilter.Unseen && unseenKept.isNotEmpty() -> ({ goThroughUnseen(it) })
             filter == QueueFilter.Later && later.isNotEmpty() -> ({ tab -> if (tab.later) goThroughLater(tab) else goThroughLater(null) })
             else -> null
           },
@@ -742,8 +748,8 @@ private fun MoreAbove(count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun GoThroughKeptButton(count: Int, onClick: () -> Unit) {
-  PrimaryIconButton("Go through kept · ${grouped(count)}", play_arrow, onClick, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+private fun GoThroughButton(label: String, count: Int, onClick: () -> Unit) {
+  PrimaryIconButton("$label · ${grouped(count)}", play_arrow, onClick, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
 }
 
 @Composable

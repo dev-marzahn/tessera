@@ -411,5 +411,7 @@ internal const val KEPT_END_PANE = "End of the kept posts"
 private const val KEPT_END_TITLE = "That's every kept post"
 private const val CLEAR_VIEWED = "Clear viewed"
 
+internal const val UNSEEN_END_PANE = "End of the unseen posts"
+
 internal const val LATER_END_PANE = "End of the later posts"
 internal const val GO_THROUGH_LATER = "Go through later"

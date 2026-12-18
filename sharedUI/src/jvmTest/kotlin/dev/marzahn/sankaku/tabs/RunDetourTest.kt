@@ -18,6 +18,7 @@ private class RunFixture {
   fun start(kind: KeptRunKind) {
     when (kind) {
       KeptRunKind.Kept -> tabs.startKeptRun(ids, ids.first())
+      KeptRunKind.Unseen -> tabs.startUnseenRun(ids)
       KeptRunKind.Later -> {
         posts.forEach { it.markLater() }
         tabs.startLaterRun(ids)

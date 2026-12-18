@@ -379,6 +379,7 @@ class QueueSaveTest {
       "sourceOf",
       "startKeptRun",
       "startLaterRun",
+      "startUnseenRun",
       "tabsToTheRight",
       "viewedKeptPosts",
     )

@@ -6,6 +6,7 @@ import dev.marzahn.sankaku.ui.components.ShortSource
 
 enum class KeptRunKind(val pill: String, val spoken: String, val endPane: String) {
   Kept(KEPT_PILL, "Kept posts", KEPT_END_PANE),
+  Unseen("Unseen", "Unseen posts", UNSEEN_END_PANE),
   Later(Tip.LaterHint.text, "Later posts", LATER_END_PANE),
 }
 
