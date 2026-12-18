@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/canary.yml'
+      - '.github/workflows/package-prerelease.yml'
       - '.github/gh-exists.sh'
       - '.github/publish-prerelease.sh'
   workflow_dispatch:
@@ -21,105 +22,17 @@ concurrency:
 
 permissions: {}
 
-env:
-  GRADLE_JVMARGS: -Xmx4096m -Dfile.encoding=UTF-8
-
 jobs:
-  apk:
-    name: Build canary APK
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    environment: ${{ github.ref == 'refs/heads/main' && 'canary' || '' }}
+  package:
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
-      - name: Decode the keystore
-        if: github.ref == 'refs/heads/main'
-        env:
-          KEYSTORE_BASE64: ${{ secrets.TESSERA_KEYSTORE_BASE64 }}
-        run: |
-          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::The canary environment has no TESSERA_KEYSTORE_BASE64"; exit 1; }
-          umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode >"$RUNNER_TEMP/release.jks"
-      - name: Build the release APK
-        if: github.ref == 'refs/heads/main'
-        env:
-          TESSERA_SIGNING_STORE_FILE: ${{ runner.temp }}/release.jks
-          TESSERA_SIGNING_STORE_PASSWORD: ${{ secrets.TESSERA_STORE_PASSWORD }}
-          TESSERA_SIGNING_KEY_ALIAS: ${{ secrets.TESSERA_KEY_ALIAS }}
-          TESSERA_SIGNING_KEY_PASSWORD: ${{ secrets.TESSERA_KEY_PASSWORD }}
-        run: >-
-          ./gradlew releaseApk --no-daemon --no-configuration-cache --stacktrace
-          -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
-          -Pkotlin.compiler.execution.strategy=in-process
-      - name: Remove the keystore
-        if: always()
-        run: rm -f "$RUNNER_TEMP/release.jks"
-      - name: Build the debug APK
-        if: github.ref != 'refs/heads/main'
-        run: >-
-          ./gradlew :androidApp:assembleDebug --stacktrace
-          -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
-          -Pkotlin.compiler.execution.strategy=in-process
-      - name: Stage the canary APK
-        run: |
-          mkdir -p build/canary
-          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
-            apks=(build/release/Tessera-*.apk)
-            [ ${#apks[@]} -eq 1 ] && [ -f "${apks[0]}" ] || { echo "::error::Expected one release APK in build/release"; exit 1; }
-            cp "${apks[0]}" build/canary/Tessera-canary.apk
-          else
-            cp androidApp/build/outputs/apk/debug/androidApp-debug.apk build/canary/Tessera-canary.apk
-          fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: canary-apk
-          path: build/canary/Tessera-canary.apk
-          if-no-files-found: error
-
-  dmg:
-    name: Build canary DMG
-    runs-on: macos-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
-      - name: Build the DMG
-        run: >-
-          ./gradlew releaseMac --stacktrace
-          -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
-          -Pkotlin.compiler.execution.strategy=in-process
-      - name: Stage the canary DMG
-        run: |
-          mkdir -p build/canary
-          dmgs=(build/release/Tessera-*.dmg)
-          [ ${#dmgs[@]} -eq 1 ] && [ -f "${dmgs[0]}" ] || { echo "::error::Expected one release DMG in build/release"; exit 1; }
-          cp "${dmgs[0]}" build/canary/Tessera-canary.dmg
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: canary-dmg
-          path: build/canary/Tessera-canary.dmg
-          if-no-files-found: error
+    uses: ./.github/workflows/package-prerelease.yml
+    with:
+      channel: canary
 
   publish:
     name: Publish canary prerelease
-    needs: [apk, dmg]
+    needs: package
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
