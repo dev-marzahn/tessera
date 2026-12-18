@@ -36,6 +36,7 @@ import dev.marzahn.sankaku.tabs.openSource
 import dev.marzahn.sankaku.tabs.modeTag
 import dev.marzahn.sankaku.testing.TestClock
 import dev.marzahn.sankaku.testing.TestKoin
+import org.junit.jupiter.api.Tag
 import org.koin.mp.KoinPlatform
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -48,6 +49,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("shell")
 class DesktopShellKeysTest {
   private val queueFile = InMemoryTextFile()
   private val clock = TestClock()

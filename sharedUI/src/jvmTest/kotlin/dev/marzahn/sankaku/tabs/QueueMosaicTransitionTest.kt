@@ -55,6 +55,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -68,6 +69,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class QueueMosaicTransitionTest {
   private val png = ByteArrayOutputStream().also {
     val image = BufferedImage(300, 400, BufferedImage.TYPE_INT_RGB)

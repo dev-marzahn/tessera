@@ -31,6 +31,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Dp
+import org.junit.jupiter.api.Tag
 import kotlin.math.abs
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.AuthApi
@@ -82,6 +83,8 @@ private val UPRIGHT = DpSize(412.dp, 760.dp)
 private const val NOW_SECONDS = 1_794_657_600L
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class SortDeckPageTest {
   @Volatile private var requests = 0
 

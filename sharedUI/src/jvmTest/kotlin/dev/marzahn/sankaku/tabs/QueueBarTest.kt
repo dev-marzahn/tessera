@@ -56,6 +56,7 @@ import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
+import org.junit.jupiter.api.Tag
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -66,6 +67,8 @@ import kotlin.test.assertTrue
 private const val AROUND_THE_BAR = "aroundTheBar"
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class QueueBarTest {
   private val tabs = TabsController().apply {
     open(Route.Grid(listOf("a")), background = true)

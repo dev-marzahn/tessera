@@ -31,12 +31,15 @@ import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Tag
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("settings")
 class AboutTest {
   private val export = """
     {"libraries": [{"uniqueId": "a:lib", "name": "Some Library", "artifactVersion": "1.2", "licenses": ["MIT"], "targets": ["jvm"]}],

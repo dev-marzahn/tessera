@@ -30,6 +30,7 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
+import org.junit.jupiter.api.Tag
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.AfterTest
@@ -40,6 +41,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
+@Tag("screenshot")
+@Tag("queue")
 class QueuePageBlurRenderTest {
   private val tabs = TabsController()
 

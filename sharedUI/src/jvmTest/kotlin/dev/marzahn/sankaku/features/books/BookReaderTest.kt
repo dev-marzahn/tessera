@@ -52,6 +52,7 @@ import dev.marzahn.sankaku.DebugFlags
 import dev.marzahn.sankaku.Navigator
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.features.auth.SignInController
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import dev.marzahn.sankaku.features.tag.TagPages
 import dev.marzahn.sankaku.tabs.TabId
@@ -87,6 +88,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("books")
 class BookReaderTest {
   private val opened = mutableListOf<Route>()
   private var closed = 0
