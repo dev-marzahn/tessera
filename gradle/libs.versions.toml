@@ -33,8 +33,6 @@ multiplatform-lifecycle = "2.11.0"
 multiplatform-nav3 = "1.2.0"
 multiplatform-navigationevent = "1.1.0"
 okio = "3.18.2"
-pitest = "1.30.2"
-pitest-plugin = "1.19.0"
 slf4j = "2.0.20"
 tessera = "100.4.0"
 zoomimage = "1.7.0"
@@ -119,4 +117,3 @@ aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "abo
 ben-manes-versions = { id = "com.github.ben-manes.versions", version.ref = "ben-manes-versions" }
 version-catalog-update = { id = "nl.littlerobots.version-catalog-update", version.ref = "version-catalog-update" }
 foojay-resolver = { id = "org.gradle.toolchains.foojay-resolver-convention", version.ref = "foojay-resolver" }
-pitest = { id = "info.solidsoft.pitest", version.ref = "pitest-plugin" }
