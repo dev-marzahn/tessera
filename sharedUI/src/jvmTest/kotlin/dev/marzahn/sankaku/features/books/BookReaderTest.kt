@@ -55,24 +55,29 @@ import dev.marzahn.sankaku.features.auth.SignInController
 import org.koin.core.context.GlobalContext
 import dev.marzahn.sankaku.features.tag.TagPages
 import dev.marzahn.sankaku.tabs.TabId
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.TestKoin
+import dev.marzahn.sankaku.testing.awaitUntil
+import dev.marzahn.sankaku.testing.mockEngine
+import dev.marzahn.sankaku.testing.settleWith
 import dev.marzahn.sankaku.testing.testTokens
-import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.tabs.bookSeenId
 import kotlin.test.assertFalse
-import io.ktor.http.HttpMethod
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.test.SkikoComposeUiTest
 import java.util.Collections
 import dev.marzahn.sankaku.net.ConnectivityState
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.io.IOException
 import org.koin.mp.KoinPlatform
 import kotlin.concurrent.Volatile
@@ -80,8 +85,6 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
-import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class BookReaderTest {
@@ -101,27 +104,29 @@ class BookReaderTest {
 
   private val favouriteCalls = Collections.synchronizedList(mutableListOf<HttpMethod>())
 
-  private val fixture = TestKoin {
-    MockEngine { request ->
-      if (bookUnreachable && request.url.encodedPath == "/pools/$BOOK") throw IOException("unreachable")
-      val body = when (request.url.encodedPath) {
-        "/pools/$BOOK" -> bookJson
-        "/pools/$BOOK/favorite" -> {
-          favouriteCalls += request.method
-          """{ "success": true, "fav_count": ${if (request.method == HttpMethod.Post) 8 else 7} }"""
-        }
-        "/graphql" -> SERIES_JSON
-        else -> """{ "meta": {}, "data": [] }"""
+  private fun bookEngine(dispatcher: TestDispatcher? = null) = mockEngine(dispatcher) { request ->
+    if (bookUnreachable && request.url.encodedPath == "/pools/$BOOK") throw IOException("unreachable")
+    val body = when (request.url.encodedPath) {
+      "/pools/$BOOK" -> bookJson
+      "/pools/$BOOK/favorite" -> {
+        favouriteCalls += request.method
+        """{ "success": true, "fav_count": ${if (request.method == HttpMethod.Post) 8 else 7} }"""
       }
-      respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+      "/graphql" -> SERIES_JSON
+      else -> """{ "meta": {}, "data": [] }"""
     }
+    respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
   }
 
-  private fun startFixtureKoin(gOnly: Boolean, signedIn: Boolean = false) {
+  private val fixture = TestKoin { bookEngine() }
+
+  private fun startFixtureKoin(gOnly: Boolean, signedIn: Boolean = false, dispatcher: TestDispatcher? = null) {
     setMainThreadChecker { true }
     fixture.start(
       tokens = if (signedIn) testTokens() else null,
+      dispatcher = dispatcher,
       overrides = { single { DebugFlags(safeOnly = gOnly) } },
+      engine = { bookEngine(dispatcher) },
     )
   }
 
@@ -138,10 +143,11 @@ class BookReaderTest {
     touch: Boolean = false,
     koin: Boolean = true,
     await: Boolean = true,
+    dispatcher: TestDispatcher? = null,
     under: @Composable () -> Unit = {},
   ) {
     bookJson = json
-    if (koin) startFixtureKoin(gOnly, signedIn)
+    if (koin) startFixtureKoin(gOnly, signedIn, dispatcher)
     setContent {
       Box {
         CompositionLocalProvider(LocalOpenTabList provides { queueOpened++ }) {
@@ -159,6 +165,10 @@ class BookReaderTest {
       }
     }
     if (!await) return
+    if (dispatcher != null) {
+      settleWith(dispatcher)
+      return
+    }
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
       onAllNodesWithContentDescription(firstPage, substring = true).fetchSemanticsNodes().isNotEmpty() ||
         onAllNodesWithText(NO_PAGES).fetchSemanticsNodes().isNotEmpty()
@@ -533,14 +543,11 @@ class BookReaderTest {
     return onAllNodes(heart, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
   }
 
-  private fun ComposeUiTest.awaitBurst(favourited: Boolean) {
-    val deadline = System.currentTimeMillis() + 5_000
-    while (!burstShown(favourited)) {
-      check(System.currentTimeMillis() < deadline) { "no ${if (favourited) "filled" else "broken"} heart" }
+  private fun ComposeUiTest.awaitBurst(favourited: Boolean) =
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS, "no ${if (favourited) "filled" else "broken"} heart") {
       mainClock.advanceTimeByFrame()
-      Thread.sleep(5)
+      burstShown(favourited)
     }
-  }
 
   @Test
   fun fPlaysTheFilledHeartThenTheBrokenOne() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
@@ -578,7 +585,6 @@ class BookReaderTest {
     onRoot().performKeyInput { pressKey(Key.F) }
     repeat(10) {
       mainClock.advanceTimeByFrame()
-      Thread.sleep(5)
       assertFalse(burstShown())
     }
     val signIn = GlobalContext.get().get<SignInController>()
@@ -588,18 +594,19 @@ class BookReaderTest {
 
   @OptIn(InternalComposeUiApi::class)
   @Test
-  fun aHeldFTogglesOnce() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
-    showBook(signedIn = true)
-    val scene = (this as SkikoComposeUiTest).scene
-    listOf(KeyEventType.KeyDown, KeyEventType.KeyDown, KeyEventType.KeyDown, KeyEventType.KeyUp).forEach { type ->
-      runOnIdle { scene.sendKeyEvent(KeyEvent(Key.F, type)) }
-    }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { favouriteCalls.size == 1 }
-    Thread.sleep(200)
-    waitForIdle()
+  fun aHeldFTogglesOnce() {
+    val dispatcher = StandardTestDispatcher()
+    runDesktopComposeUiTest(width = WIDTH, height = HEIGHT, effectContext = dispatcher) {
+      showBook(signedIn = true, dispatcher = dispatcher)
+      val scene = (this as SkikoComposeUiTest).scene
+      listOf(KeyEventType.KeyDown, KeyEventType.KeyDown, KeyEventType.KeyDown, KeyEventType.KeyUp).forEach { type ->
+        runOnIdle { scene.sendKeyEvent(KeyEvent(Key.F, type)) }
+      }
+      settleWith(dispatcher)
 
-    assertEquals(listOf(HttpMethod.Post), favouriteCalls.toList())
-    onNodeWithContentDescription("Unfavourite").assertExists()
+      assertEquals(listOf(HttpMethod.Post), favouriteCalls.toList())
+      onNodeWithContentDescription("Unfavourite").assertExists()
+    }
   }
 
   @OptIn(InternalComposeUiApi::class)
@@ -619,18 +626,20 @@ class BookReaderTest {
   }
 
   @Test
-  fun cmdFIsNotTheReadersFavourite() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
-    showBook(signedIn = true)
-    onRoot().performKeyInput {
-      keyDown(Key.MetaLeft)
-      pressKey(Key.F)
-      keyUp(Key.MetaLeft)
-    }
-    waitForIdle()
-    Thread.sleep(200)
+  fun cmdFIsNotTheReadersFavourite() {
+    val dispatcher = StandardTestDispatcher()
+    runDesktopComposeUiTest(width = WIDTH, height = HEIGHT, effectContext = dispatcher) {
+      showBook(signedIn = true, dispatcher = dispatcher)
+      onRoot().performKeyInput {
+        keyDown(Key.MetaLeft)
+        pressKey(Key.F)
+        keyUp(Key.MetaLeft)
+      }
+      settleWith(dispatcher)
 
-    assertTrue(favouriteCalls.isEmpty())
-    onNodeWithContentDescription("Favourite").assertExists()
+      assertTrue(favouriteCalls.isEmpty())
+      onNodeWithContentDescription("Favourite").assertExists()
+    }
   }
 
   internal companion object {

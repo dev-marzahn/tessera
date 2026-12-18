@@ -21,14 +21,23 @@ import dev.marzahn.sankaku.log.CrashReports
 import dev.marzahn.sankaku.tabs.TabStateStore
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respondError
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.TestDispatcher
 import okio.Path.Companion.toOkioPath
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.module.Module
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import java.io.File
 import java.nio.file.Files
 import kotlin.time.Clock
@@ -39,12 +48,23 @@ internal fun testTokens(): StoredTokens {
   return StoredTokens("access", "refresh", now + 7.days, now + 90.days, UserSummary(id = "42", name = "tester", avatarUrl = null))
 }
 
+internal fun mockEngine(
+  dispatcher: TestDispatcher? = null,
+  handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
+): MockEngine = MockEngine(
+  MockEngineConfig().apply {
+    if (dispatcher != null) this.dispatcher = dispatcher
+    addHandler(handler)
+  },
+)
+
 internal enum class TestImages { Stub, Real }
 
 internal class TestKoin(
   private val tokens: StoredTokens? = null,
   private val images: TestImages = TestImages.Stub,
   private val tabStateStore: TabStateStore? = null,
+  private val dispatcher: TestDispatcher? = null,
   private val overrides: Module.() -> Unit = {},
   private val engine: () -> HttpClientEngine = { MockEngine { respondError(HttpStatusCode.NotFound) } },
 ) {
@@ -59,6 +79,7 @@ internal class TestKoin(
     tokens: StoredTokens? = this.tokens,
     images: TestImages = this.images,
     tabStateStore: TabStateStore? = this.tabStateStore,
+    dispatcher: TestDispatcher? = this.dispatcher,
     overrides: Module.() -> Unit = this.overrides,
     engine: () -> HttpClientEngine = this.engine,
   ) {
@@ -80,6 +101,7 @@ internal class TestKoin(
       single<HttpClientEngine> { engine() }
       if (images == TestImages.Stub) single<ImageLoader> { ImageLoader.Builder(PlatformContext.INSTANCE).build() }
       tabStateStore?.let { store -> single<TabStateStore> { store } }
+      dispatcher?.let { testDispatcher -> single<CoroutineScope> { CoroutineScope(SupervisorJob() + testDispatcher) } onClose { it?.cancel() } }
       overrides()
     }
     started = startKoin {

@@ -14,6 +14,7 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.Variant
 import dev.marzahn.sankaku.images.PostImage
+import java.lang.ref.ReferenceQueue
 import java.lang.ref.WeakReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -51,17 +52,18 @@ class DescribeTabTest {
   @Test
   fun aClosedGridIsNoLongerHeldByItsTab() = runComposeUiTest {
     val screen = Screen(grid)
+    val queue = ReferenceQueue<GridState>()
     lateinit var gridState: WeakReference<GridState>
     describing {
       if (screen.shown) {
-        val state = remember { GridState(screen.contents).also { gridState = WeakReference(it) } }
+        val state = remember { GridState(screen.contents).also { gridState = WeakReference(it, queue) } }
         DescribeTab(grid) { state.contents }
       }
     }
 
     change { screen.shown = false }
 
-    assertNull(collected(gridState), "the tab still holds the closed grid's state")
+    assertNull(collected(gridState, queue), "the tab still holds the closed grid's state")
   }
 
   @Test
@@ -115,11 +117,10 @@ class DescribeTabTest {
     assertEquals(listOf(screen.contents), tab.allContents())
   }
 
-  private fun <T : Any> collected(reference: WeakReference<T>): T? {
+  private fun <T : Any> collected(reference: WeakReference<T>, queue: ReferenceQueue<T>): T? {
     repeat(GC_ROUNDS) {
-      if (reference.get() == null) return null
       System.gc()
-      Thread.sleep(10)
+      if (reference.get() == null || queue.remove(10) != null) return null
     }
     return reference.get()
   }

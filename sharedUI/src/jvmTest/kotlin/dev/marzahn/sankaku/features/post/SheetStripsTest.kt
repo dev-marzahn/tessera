@@ -142,13 +142,13 @@ class SheetStripsTest {
         Box(if (open) Modifier else Modifier.height(0.dp)) { PostDetails(post, navigator = navigator, tabs = tabs) }
       }
     }
-    waitForIdle()
-    Thread.sleep(300)
+    mainClock.advanceTimeBy(300)
     waitForIdle()
     assertEquals(emptyList(), asked.toList(), "nothing asked while closed")
 
     open = true
     awaitStrips()
+    awaitLabel("Parent post, favourited")
     awaitLabel("Child post")
     open = false
     waitForIdle()

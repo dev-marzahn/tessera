@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.features.firstlaunch
 
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,9 +18,11 @@ import dev.marzahn.sankaku.features.crash.CrashDismissTag
 import dev.marzahn.sankaku.features.crash.CrashNoticeTag
 import dev.marzahn.sankaku.log.CrashReports
 import dev.marzahn.sankaku.testing.TestKoin
-import io.ktor.client.engine.mock.MockEngine
+import dev.marzahn.sankaku.testing.mockEngine
+import dev.marzahn.sankaku.testing.settleWith
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.koin.mp.KoinPlatform
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -29,19 +32,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
-import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class FirstLaunchGateTest {
+  private val dispatcher = StandardTestDispatcher()
   private val requests = AtomicInteger()
   private val hosts: MutableSet<String> = ConcurrentHashMap.newKeySet()
   private val firstLaunchFile = InMemoryTextFile()
 
   private val crashFile = InMemoryTextFile()
 
-  private val fixture = TestKoin {
-    MockEngine {
+  private val fixture = TestKoin(dispatcher = dispatcher) {
+    mockEngine(dispatcher) {
       requests.incrementAndGet()
       hosts += it.url.host
       respondError(HttpStatusCode.NotFound)
@@ -58,60 +60,63 @@ class FirstLaunchGateTest {
     )
   }
 
+  private fun ComposeUiTest.settle() = settleWith(dispatcher)
+
   @AfterTest
   fun stop() = fixture.stop()
 
   @Test
-  fun nothingIsRequestedUntilContinue() = runComposeUiTest {
+  fun nothingIsRequestedUntilContinue() = runComposeUiTest(effectContext = dispatcher) {
     start()
     setContent { App(onQuit = {}) }
-    waitForIdle()
+    settle()
     onNodeWithTag(FirstLaunchTag).assertIsDisplayed()
     onNodeWithText(FirstLaunchAbout).assertIsDisplayed()
     onNodeWithText(FirstLaunchRisk).assertIsDisplayed()
     onNodeWithText(FirstLaunchAge).assertIsDisplayed()
     mainClock.advanceTimeBy(5_000)
-    Thread.sleep(500)
-    waitForIdle()
+    settle()
     assertEquals(0, requests.get())
 
     onNodeWithTag(FirstLaunchContinueTag).performClick()
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { requests.get() > 0 }
+    settle()
+    assertTrue(requests.get() > 0)
     onNodeWithTag(FirstLaunchTag).assertDoesNotExist()
     assertTrue(KoinPlatform.getKoin().get<FirstLaunch>().accepted.value)
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { "api.github.com" in hosts }
+    assertTrue("api.github.com" in hosts, hosts.toString())
   }
 
   @Test
-  fun aCrashNoticeWaitsForContinueThenDismissStartsTheApp() = runComposeUiTest {
+  fun aCrashNoticeWaitsForContinueThenDismissStartsTheApp() = runComposeUiTest(effectContext = dispatcher) {
     CrashReports(crashFile).record(IllegalStateException())
     start()
     setContent { App(onQuit = {}) }
-    waitForIdle()
+    settle()
     onNodeWithTag(FirstLaunchTag).assertIsDisplayed()
     onNodeWithTag(CrashNoticeTag).assertDoesNotExist()
 
     onNodeWithTag(FirstLaunchContinueTag).performClick()
-    waitForIdle()
+    settle()
     onNodeWithTag(CrashNoticeTag).assertIsDisplayed()
     mainClock.advanceTimeBy(5_000)
-    Thread.sleep(500)
-    waitForIdle()
+    settle()
+    assertTrue("api.github.com" in hosts, hosts.toString())
     assertTrue(hosts.none { "sankaku" in it }, hosts.toString())
 
     onNodeWithTag(CrashDismissTag).performClick()
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { hosts.any { "sankaku" in it } }
+    settle()
+    assertTrue(hosts.any { "sankaku" in it }, hosts.toString())
     onNodeWithTag(CrashNoticeTag).assertDoesNotExist()
     assertNull(crashFile.read())
   }
 
   @Test
-  fun quitExitsWithoutAcceptingOrLoading() = runComposeUiTest {
+  fun quitExitsWithoutAcceptingOrLoading() = runComposeUiTest(effectContext = dispatcher) {
     start()
     var quits = 0
     setContent { App(onQuit = { quits++ }) }
     onNodeWithTag(FirstLaunchQuitTag).performClick()
-    waitForIdle()
+    settle()
 
     assertEquals(1, quits)
     assertFalse(KoinPlatform.getKoin().get<FirstLaunch>().accepted.value)
@@ -121,20 +126,21 @@ class FirstLaunchGateTest {
   }
 
   @Test
-  fun onceAcceptedTheNextLaunchGoesStraightToTheApp() = runComposeUiTest {
+  fun onceAcceptedTheNextLaunchGoesStraightToTheApp() = runComposeUiTest(effectContext = dispatcher) {
     FirstLaunch(firstLaunchFile).accept()
     start()
     setContent { App(onQuit = {}) }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { requests.get() > 0 }
+    settle()
+    assertTrue(requests.get() > 0)
     onNodeWithTag(FirstLaunchTag).assertDoesNotExist()
   }
 
   @Test
-  fun continueLeavesTheGOnlyDefaultsAsTheyWere() = runComposeUiTest {
+  fun continueLeavesTheGOnlyDefaultsAsTheyWere() = runComposeUiTest(effectContext = dispatcher) {
     start()
     setContent { App(onQuit = {}) }
     onNodeWithTag(FirstLaunchContinueTag).performClick()
-    waitForIdle()
+    settle()
 
     val privacy = KoinPlatform.getKoin().get<PrivacySettings>()
     assertFalse(privacy.gOnlySwitch.value)
@@ -142,12 +148,12 @@ class FirstLaunchGateTest {
   }
 
   @Test
-  fun alwaysStartInGOnlyStillStartsInGOnlyPastTheScreen() = runComposeUiTest {
+  fun alwaysStartInGOnlyStillStartsInGOnlyPastTheScreen() = runComposeUiTest(effectContext = dispatcher) {
     val privacyFile = InMemoryTextFile().also { PrivacySettings(it).setAlwaysStartGOnly(true) }
     start(privacy = privacyFile)
     setContent { App(onQuit = {}) }
     onNodeWithTag(FirstLaunchContinueTag).performClick()
-    waitForIdle()
+    settle()
 
     assertTrue(KoinPlatform.getKoin().get<PrivacySettings>().gOnly.value)
   }

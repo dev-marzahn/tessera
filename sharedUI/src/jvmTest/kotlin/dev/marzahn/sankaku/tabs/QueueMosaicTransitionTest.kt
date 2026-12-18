@@ -38,17 +38,23 @@ import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.features.grid.GridScreen
 import dev.marzahn.sankaku.features.grid.mosaicCellTag
 import dev.marzahn.sankaku.rememberQueuePageTransitions
+import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.TestImages
 import dev.marzahn.sankaku.testing.TestKoin
+import dev.marzahn.sankaku.testing.awaitUntil
+import dev.marzahn.sankaku.testing.mockEngine
+import dev.marzahn.sankaku.testing.settleWith
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
-import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
 import org.koin.core.context.GlobalContext
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -60,8 +66,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
-import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
-import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
 class QueueMosaicTransitionTest {
@@ -77,6 +81,7 @@ class QueueMosaicTransitionTest {
 
   private var pageOpen by mutableStateOf(false)
   private var interacted by mutableStateOf(true)
+  private var pageGate: CompletableDeferred<Unit>? = null
 
   @AfterTest
   fun tearDown() {
@@ -94,22 +99,23 @@ class QueueMosaicTransitionTest {
     return """{"meta":{"next":null,"prev":null},"data":[$posts]}"""
   }
 
-  private val fixture = TestKoin(images = TestImages.Real) {
-    MockEngine { request ->
-      val path = request.url.encodedPath
-      when {
-        request.url.host == "sankakuapi.com" && path == "/v2/posts/keyset" -> {
-          val rating = if (request.url.parameters.getAll("tags").orEmpty().any { "fixture_r15" in it }) "q" else "s"
-          respond(page(rating), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
-        }
-        path.startsWith("/data/preview/") -> respond(png, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
-        else -> respondError(HttpStatusCode.NotFound)
+  private fun gridEngine(dispatcher: TestDispatcher? = null) = mockEngine(dispatcher) { request ->
+    val path = request.url.encodedPath
+    when {
+      request.url.host == "sankakuapi.com" && path == "/v2/posts/keyset" -> {
+        pageGate?.await()
+        val rating = if (request.url.parameters.getAll("tags").orEmpty().any { "fixture_r15" in it }) "q" else "s"
+        respond(page(rating), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
       }
+      path.startsWith("/data/preview/") -> respond(png, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
+      else -> respondError(HttpStatusCode.NotFound)
     }
   }
 
-  private fun startFixtureKoin(): TabsController {
-    fixture.start()
+  private val fixture = TestKoin(images = TestImages.Real) { gridEngine() }
+
+  private fun startFixtureKoin(dispatcher: TestDispatcher? = null): TabsController {
+    fixture.start(dispatcher = dispatcher, engine = { gridEngine(dispatcher) })
     SingletonImageLoader.setUnsafe(fixture.get<ImageLoader>())
     runBlocking { fixture.get<AuthSession>().restore() }
     return fixture.get()
@@ -243,35 +249,44 @@ class QueueMosaicTransitionTest {
   }
 
   @Test
-  fun aGridStillLoadingKeepsThePlainFade() = runDesktopComposeUiTest(WIDTH, HEIGHT) {
-    val tabs = startFixtureKoin()
-    tabs.only(GRID)
-    tabs.activate(tabs.tabs.value.first { it.top == LONE_POST }.id)
-    val grid = tabs.tabs.value.first { it.top == GRID }
-    grid.reportMosaic(GRID, QueueMosaic((1..4).map { QueueThumb("fixture-md5-$it", "s") }, 30))
-    pageOpen = true
-    shell(tabs)
-    mainClock.autoAdvance = false
-    settle()
-    tabs.activate(grid.id)
-    mainClock.advanceTimeByFrame()
-    val thumbsAtRest = thumbs()
-    assertTrue(thumbsAtRest.all { it != null })
-
-    tapRow(tabs.tabs.value.first { it.top == GRID }.title)
-    val cellSizes = mutableListOf<Rect>()
-    repeat(40) { frame ->
+  fun aGridStillLoadingKeepsThePlainFade() {
+    val dispatcher = StandardTestDispatcher()
+    runDesktopComposeUiTest(WIDTH, HEIGHT, effectContext = dispatcher) {
+      val gate = CompletableDeferred<Unit>()
+      pageGate = gate
+      val tabs = startFixtureKoin(dispatcher)
+      tabs.only(GRID)
+      tabs.activate(tabs.tabs.value.first { it.top == LONE_POST }.id)
+      val grid = tabs.tabs.value.first { it.top == GRID }
+      grid.reportMosaic(GRID, QueueMosaic((1..4).map { QueueThumb("fixture-md5-$it", "s") }, 30))
+      pageOpen = true
+      shell(tabs)
+      mainClock.autoAdvance = false
+      settle()
+      tabs.activate(grid.id)
       mainClock.advanceTimeByFrame()
-      Thread.sleep(10)
-      thumbs().forEachIndexed { i, thumb ->
-        thumb?.let { assertTrue(it.near(thumbsAtRest[i]!!), "frame $frame: thumbnail $i stays put: $it") }
+      val thumbsAtRest = thumbs()
+      assertTrue(thumbsAtRest.all { it != null })
+
+      tapRow(tabs.tabs.value.first { it.top == GRID }.title)
+      val cellSizes = mutableListOf<Rect>()
+      repeat(40) { frame ->
+        if (frame == 5) {
+          gate.complete(Unit)
+          settleWith(dispatcher)
+        }
+        mainClock.advanceTimeByFrame()
+        thumbs().forEachIndexed { i, thumb ->
+          thumb?.let { assertTrue(it.near(thumbsAtRest[i]!!), "frame $frame: thumbnail $i stays put: $it") }
+        }
+        cells()[0]?.let(cellSizes::add)
       }
-      cells()[0]?.let(cellSizes::add)
+      settle()
+      val landed = cells()[0]
+      assertTrue(landed != null, "the grid loaded meanwhile")
+      assertTrue(cellSizes.isNotEmpty(), "cells appeared during the transition")
+      assertTrue(cellSizes.all { it.near(landed) }, "its cells come in their place, never in flight: $cellSizes")
     }
-    settle()
-    val landed = cells()[0]
-    assertTrue(landed != null, "the grid loaded meanwhile")
-    assertTrue(cellSizes.all { it.near(landed) }, "its cells come in their place, never in flight: $cellSizes")
   }
 
   @Test

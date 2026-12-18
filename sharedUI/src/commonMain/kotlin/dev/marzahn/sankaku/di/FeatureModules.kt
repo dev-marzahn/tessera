@@ -87,7 +87,7 @@ import org.koin.dsl.navigation3.navigation
 @OptIn(KoinExperimentalAPI::class)
 val shellModule = module {
   single(createdAtStart = true) {
-    TabsController(get(), TabsBackground(get(), get(SNAPSHOT_THREAD)), knownTags = getOrNull<TagsRepository>()?.known, today = getOrNull())
+    TabsController(get(), TabsBackground(get(), get(SNAPSHOT_THREAD)), clock = get(), knownTags = getOrNull<TagsRepository>()?.known, today = getOrNull())
       .also { it.pinFeeds(pinnedFeeds(getOrNull(), getOrNull())) }
   }
   single<Navigator> { TabsNavigator(get(), get()) }

@@ -6,21 +6,17 @@ import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.queue.SourceKey
+import dev.marzahn.sankaku.testing.TestClock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Instant
 
 class TabsQueueTest {
-  private var now = Instant.parse("2026-11-01T12:00:00Z")
-  private val clock = object : Clock {
-    override fun now() = now
-  }
+  private val clock = TestClock()
   private val tabs = TabsController(clock = clock)
   private val navigator = TabsNavigator(tabs)
   private val artist = Route.Grid(listOf("artist_x"))
@@ -202,16 +198,16 @@ class TabsQueueTest {
   fun showingOrScrollingATabTouchesIt() {
     tabs.open(artist, background = true)
     val tab = tabOf(artist)
-    val opened = now
+    val opened = clock.now
 
-    now += 5.minutes
+    clock.advanceBy(5.minutes)
     assertEquals(opened, tab.touched)
     tabs.activate(tab.id)
-    assertEquals(now, tab.touched)
+    assertEquals(clock.now, tab.touched)
 
-    now += 5.minutes
+    clock.advanceBy(5.minutes)
     tabs.touch(tab.id)
-    assertEquals(now, tab.touched)
+    assertEquals(clock.now, tab.touched)
   }
 
   @Test
@@ -220,13 +216,13 @@ class TabsQueueTest {
     val post = Route.Post("p1", "m1", artist.tags)
     navigator.openInNewTab(post)
     val kept = tabs.tabs.value.single { it.top == post }
-    val first = now
+    val first = clock.now
     assertEquals(first, kept.keptAt)
 
-    now += 10.minutes
+    clock.advanceBy(10.minutes)
     assertEquals(tabs.tabs.value.indexOf(kept) + 1, navigator.openInNewTab(post))
 
-    assertEquals(now, kept.keptAt)
+    assertEquals(clock.now, kept.keptAt)
   }
 
   @Test
@@ -239,12 +235,12 @@ class TabsQueueTest {
     assertFalse(kept.seenSinceKept(seen))
     assertFalse(tabs.keptPostSeen("p1", seen))
 
-    now += 10.minutes
+    clock.advanceBy(10.minutes)
     seen.record("p1", "m1")
     assertTrue(kept.seenSinceKept(seen))
     assertTrue(tabs.keptPostSeen("p1", seen))
 
-    now += 1.minutes
+    clock.advanceBy(1.minutes)
     val wasSeen = tabs.keptPostSeen("p1", seen)
     navigator.openInNewTab(post)
 
@@ -261,11 +257,11 @@ class TabsQueueTest {
     val post = Route.Post("p1", "m1", artist.tags)
     navigator.openInNewTab(post)
     val kept = tabs.tabs.value.single { it.top == post }
-    now += 10.minutes
+    clock.advanceBy(10.minutes)
     seen.record("p2", "m1")
     assertTrue(kept.seenSinceKept(seen))
 
-    now += 1.minutes
+    clock.advanceBy(1.minutes)
     tabs.keepAgain(kept.id)
 
     assertFalse(kept.seenSinceKept(seen))
@@ -277,24 +273,24 @@ class TabsQueueTest {
     val tab = tabs.activeTab
     assertNull(tab.keptAt)
 
-    now += 1.minutes
+    clock.advanceBy(1.minutes)
     tab.backStack.add(Route.Post("p1", "m1", emptyList()))
     tabs.touch(tab.id)
 
-    assertEquals(now, tab.keptAt)
+    assertEquals(clock.now, tab.keptAt)
   }
 
   @Test
   fun aLonePostIsKeptFromItsSource() {
     navigator.goTo(artist)
     val source = tabs.activeTab
-    now += 1.minutes
+    clock.advanceBy(1.minutes)
 
     navigator.goTo(Route.Post("p1", "m1", artist.tags))
 
     val lone = tabs.activeTab
     assertEquals(QueueKind.KeptPost, lone.kind)
-    assertEquals(now, lone.keptAt)
+    assertEquals(clock.now, lone.keptAt)
     assertSame(source, tabs.sourceOf(lone))
     assertNull(source.keptAt)
   }
@@ -307,7 +303,7 @@ class TabsQueueTest {
     val keptAt = kept.keptAt
 
     tabs.close(kept.id)
-    now += 1.minutes
+    clock.advanceBy(1.minutes)
     tabs.reopenClosed()
 
     val back = tabs.tabs.value.single { it.kind == QueueKind.KeptPost }
