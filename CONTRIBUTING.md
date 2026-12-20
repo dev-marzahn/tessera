@@ -82,8 +82,8 @@ Discovery steps `d16` and `d17` keep a ledger between runs outside the repositor
 ## Versions
 
 Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins from JitPack
-in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins and the shared
-workflow references in `ci.yml`, `canary.yml` and `nightly.yml` on the same release. The Renovate preset in
+in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins and all shared workflow and signing action
+references in `.github/workflows/` on the same release. The Renovate preset in
 `renovate.json` groups those updates and the Gradle wrapper bump in one PR. CI's `drift` job fails if the
 oldest pin falls more than one release behind.
 
@@ -98,6 +98,12 @@ major and minor version.
 that require a higher Android API level than Tessera's minimum (31). Kotlin warnings count as errors except in
 `:sharedUI` tests. The fast tier excludes JUnit 5 tests tagged `e2e`, `ui` or `screenshot`.
 
+`check` also runs `cpdCheck`, the [copy-paste check](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#copy-paste-check).
+It fails on repeated blocks of 17 or more Kotlin tokens in a module's main sources that aren't in its baseline.
+Check the files and lines in the error. Remove new copies. If you renamed a file and the same copies have different
+paths, run `./gradlew cpdBaseline` from the repository root. This replaces each module's `config/cpd/baseline.txt`
+with all current matches. Review the diff before committing so you don't accept unrelated copies.
+
 On a PR, `ci.yml` runs `./gradlew check assemble -x :androidApp:assembleRelease`. Neither `check` nor this PR
 build runs Android Lint. To run it locally, use `./gradlew lint`. It checks the debug and release app variants
 and the shared modules' Android targets. Look for existing findings in each Android module's `lint-baseline.xml`
@@ -108,8 +114,9 @@ APK or DMG.
 
 - **Canary (`canary.yml`):** publishes on pushes to `main` without waiting for heavy tests.
 - **Nightly:** runs `./gradlew heavyHostTest` for tagged JVM and Android host tests and `./gradlew heavyDeviceTest`
-  on an emulator. Both must pass to publish. A failed run leaves the last green nightly in place. Scheduled and
-  manual runs skip heavy tests, Lint and packaging if the current nightly already points to the same commit.
+  on an emulator. If either test task or Lint fails, the workflow leaves the last nightly in place. Scheduled and
+  manual runs skip heavy tests, Lint and packaging only if the `nightly` tag points to the run's commit and both
+  the uploaded APK and DMG carry that commit's SHA in their labels.
 
 A PR that changes a file listed under either workflow's `pull_request.paths` runs that workflow without publishing.
 For example, changing `package-prerelease.yml` triggers both. Canary tests concurrency and packages the apps;
@@ -178,7 +185,16 @@ PATCH, so MINOR and PATCH stay below 100.
    gh attestation verify /tmp/tessera-<version>/Tessera-<version>.dmg --repo dev-marzahn/tessera
    ```
 
-`./gradlew release` builds the same files locally (`releaseApk` and `releaseMac`), for testing before a tag and as the
-fallback. It reads the signing settings from `~/.gradle/gradle.properties` (`tessera.signing.storeFile`,
-`storePassword`, `keyAlias`, `keyPassword`; for notarizing, `tessera.mac.signingIdentity` and
-`tessera.mac.notaryProfile`) and names any that are missing.
+### Signing
+
+In CI, the `apk` job in `package-prerelease.yml` uses the `canary` environment for both canary and nightly builds.
+The `apk` job in `release.yml` uses `release`. PR jobs use neither environment. In each environment, set four secrets
+for the [shared Android signing action](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#signing):
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+
+To build locally, run `./gradlew releaseApk` for the APK, `./gradlew releaseMac` for the DMG or `./gradlew release`
+for both. Before building the APK, export `ANDROID_KEYSTORE_FILE` with the absolute path to the keystore instead of
+`ANDROID_KEYSTORE_BASE64`. Export the two passwords and the alias under the same names as in CI.
+
+To notarize the DMG, set both `tessera.mac.signingIdentity` and `tessera.mac.notaryProfile` in
+`~/.gradle/gradle.properties`. Leave both unset to skip notarization.
