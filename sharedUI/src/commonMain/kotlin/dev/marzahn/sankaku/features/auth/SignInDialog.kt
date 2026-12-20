@@ -71,7 +71,7 @@ internal fun termsNotice(storage: TokenStorageStatus): String {
 internal const val LoginFieldTag = "sign-in-login"
 internal const val PasswordFieldTag = "sign-in-password"
 
-private val FieldLabelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true)
+private val FieldLabelPosition = TextFieldLabelPosition.Cutout(isAlwaysMinimized = true)
 
 internal const val ShowPasswordTag = "sign-in-show-password"
 internal const val SignInButtonTag = "sign-in-button"

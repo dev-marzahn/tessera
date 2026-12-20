@@ -10,7 +10,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -71,7 +71,7 @@ actual fun AnimatedImage(file: Path, modifier: Modifier, onShown: () -> Unit) {
     val left = (size.width - width) / 2
     val top = (size.height - height) / 2
     drawIntoCanvas {
-      it.nativeCanvas.drawImageRect(
+      it.skiaCanvas.drawImageRect(
         image,
         Rect.makeWH(image.width.toFloat(), image.height.toFloat()),
         Rect.makeXYWH(left, top, width, height),

@@ -14,7 +14,7 @@ can browse and search posts, open them in tabs, and favourite, vote and react wi
 
 ## Install
 
-Every release is on the [Releases page](../../releases/latest): `Tessera-<version>.apk` for Android and
+Every release is on the [Releases page](../../releases): `Tessera-<version>.apk` for Android and
 `Tessera-<version>.dmg` for macOS.
 
 ### Android
@@ -49,7 +49,7 @@ Updates. Download its DMG, replace the app in Applications, and allow the new ve
 
 ## Check a download
 
-Each APK and DMG on the Releases page has a build provenance attestation: it shows that GitHub's release workflow built
+Each stable release's APK and DMG have a build provenance attestation: it shows that GitHub's release workflow built
 the file from this repository's tag. With the [GitHub CLI](https://cli.github.com):
 
 ```sh
@@ -62,8 +62,9 @@ gh attestation verify Tessera-<version>.dmg --repo dev-marzahn/tessera
 Tessera contacts only two services:
 
 - **Sankaku:** its API, sign-in and image servers, for everything you browse. Signing in is optional.
-- **GitHub:** once a day at most, at launch, it asks GitHub's API for this repository's newest release, without any
-  account or token. Settings → Updates → **Check for updates** turns this off.
+- **GitHub:** at launch or when you turn on Settings → Updates → **Check for updates**, Tessera checks GitHub's API
+  for the latest release without an account or token. A completed check prevents another for 24 hours. A failed
+  request doesn't start that wait. Turn the setting off to stop these checks.
 
 There are no analytics, no telemetry and no ads, and no crash or bug report is ever sent automatically. Your password is sent only to
 Sankaku when you sign in, and stored nowhere. Settings → Diagnostics shows a log of the app's requests (paths, statuses
@@ -85,8 +86,11 @@ Everything Tessera stores stays on your device:
 | Settings: Hide in Recents, G only and how it starts (`privacy.json`), the update check and the newest release it found (`updates.json`), the queue (`queue.json`), video volume (`player.json`), post size (`grid.json`), tips already shown (`tips.json`) | App data | App storage |
 | Android-only settings: queue buttons (`accessibility.json`) | — | App storage |
 | The last crash that closed the app: when, the version, and the exceptions' class names and stack frames, never their messages (`crash.txt`). It stays until the next launch shows it and you report or dismiss it; a crash after that waits for the launch after | App data | App storage |
-| Image cache: previews, samples and full images, up to 1 GB | `~/Library/Caches/Tessera/images/` | App cache (`cache/images/`) |
-| Video cache, up to 128 MB | — (videos stream without one) | App cache (`cache/video/`), with its index in `databases/exoplayer_internal.db` |
+| Today's queue activity: sources added or closed and ids of posts liked or dropped (`today.json`). Signing out clears the likes. | App data | App storage |
+| Copy of the queue and seen posts for sharing when you export the queue | — | App cache (`cache/exports/tessera-queue.json`) |
+| Cache limits you choose in Settings → Storage (`cache.json`) | App data | App storage |
+| Image cache: previews, samples and full images, 2 GB by default | `~/Library/Caches/Tessera/images/` | App cache (`cache/images/`) |
+| Video cache, 1 GB by default | — (videos stream without one) | App cache (`cache/video/`), with its index in `databases/exoplayer_internal.db` |
 | Posts you save | `~/Downloads/Tessera/` | `Download/Tessera/`, visible to other apps |
 
 - **App data** on macOS is `~/Library/Application Support/Tessera/`, which also holds `instance.lock`, so that only
@@ -109,14 +113,9 @@ To work on Tessera itself, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Build from source
 
-You need a JDK (Gradle downloads JDK 25 for itself if needed) and the Android SDK, with its path in `local.properties`
-(`sdk.dir=…`).
-
-```sh
-./gradlew :desktopApp:run              # run the desktop app
-./gradlew :androidApp:assembleDebug    # a debug APK, in androidApp/build/outputs/apk/debug/
-./gradlew build                        # every target and all tests
-```
+Set up the [JDK and Android SDK](CONTRIBUTING.md#prerequisites), then [run the desktop app](CONTRIBUTING.md#running)
+or run `./gradlew :androidApp:assembleDebug` from the repository root to build a debug APK in
+`androidApp/build/outputs/apk/debug/`. See [Checks](CONTRIBUTING.md#checks) for tests and Android Lint.
 
 A debug APK is signed with another key than the releases, so Android installs it only after you uninstall a release,
 which deletes the app's data.

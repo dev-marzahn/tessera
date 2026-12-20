@@ -47,7 +47,7 @@ internal class FollowingsSteps(private val smoke: SmokeSteps) {
       var unfollow: RawResponse? = null
       val listed = undoing({
         unfollow = smoke.authClient.probe(HttpMethod.Delete, API_BASE, "/users/followings", HeaderSet.V2, bearer = token, query = LANG, body = body)
-        if (unfollow!!.status !in 200..299) fail("unfollow answered ${unfollow!!.status}: unfollow $FOLLOW_TAG by hand")
+        if (unfollow.status !in 200..299) fail("unfollow answered ${unfollow.status}: unfollow $FOLLOW_TAG by hand")
       }) {
         val ids = allIds(token!!).toList()
         place = when (ids.indexOf(id)) {
@@ -59,7 +59,7 @@ internal class FollowingsSteps(private val smoke: SmokeSteps) {
         id in ids
       }
       val gone = id !in allIds(token!!)
-      unfollow!! to "follow=${follow.status}, listed=${yesNo(listed)}, unfollow=${unfollow!!.status}, gone=${yesNo(gone)}"
+      unfollow!! to "follow=${follow.status}, listed=${yesNo(listed)}, unfollow=${unfollow.status}, gone=${yesNo(gone)}"
     }
     smoke.discover("d25 the list agrees with is_following", "d25-list-agrees", requires = bearer?.let { smoke.firstPostId }, "not signed in or no post") { postId ->
       val listedIds = allIds(bearer!!)

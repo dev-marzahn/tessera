@@ -1,0 +1,253 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:BookSteps.kt:BookSteps$private suspend fun appProgress: Pair&lt;String, String&gt;</ID>
+    <ID>CyclomaticComplexMethod:BookSteps.kt:BookSteps$private suspend fun bookToSeries</ID>
+    <ID>CyclomaticComplexMethod:BookSteps.kt:BookSteps$private suspend fun discovery</ID>
+    <ID>CyclomaticComplexMethod:BookSteps.kt:BookSteps$suspend fun run</ID>
+    <ID>CyclomaticComplexMethod:FeedAnalysis.kt:fun cursorShape: String</ID>
+    <ID>CyclomaticComplexMethod:PreviewHashDiscovery.kt:PreviewHashDiscovery$private fun pairs</ID>
+    <ID>CyclomaticComplexMethod:RateProbe.kt:RateProbe$suspend fun run</ID>
+    <ID>CyclomaticComplexMethod:SmokeSteps.kt:SmokeSteps$private suspend fun discoveryStep24</ID>
+    <ID>CyclomaticComplexMethod:SmokeSteps.kt:SmokeSteps$suspend fun run</ID>
+    <ID>ImplicitDefaultLocale:BacklogDiscovery.kt:BacklogDiscovery.Companion$"%+.2f%%".format((count - wiki) * 100.0 / wiki.coerceAtLeast(1))</ID>
+    <ID>ImplicitDefaultLocale:RateProbe.kt:RateProbe$"%.1f".format(level.size * 1000.0 / elapsedMs.coerceAtLeast(1))</ID>
+    <ID>ImplicitDefaultLocale:SmokeSteps.kt:SmokeSteps$query.format(postId)</ID>
+    <ID>ImplicitDefaultLocale:SmokeSteps.kt:SmokeSteps$query.format(t.postId)</ID>
+    <ID>ImplicitDefaultLocale:SmokeSteps.kt:SmokeSteps$tags.format(name)</ID>
+    <ID>InjectDispatcher:PreviewHashDiscovery.kt:PreviewHashDiscovery$IO</ID>
+    <ID>LargeClass:SmokeSteps.kt:SmokeSteps</ID>
+    <ID>LongMethod:BookSteps.kt:BookSteps$private suspend fun bookToSeries</ID>
+    <ID>LongMethod:BookSteps.kt:BookSteps$private suspend fun discovery</ID>
+    <ID>LongMethod:BookSteps.kt:BookSteps$suspend fun run</ID>
+    <ID>LongMethod:SmokeSteps.kt:SmokeSteps$private suspend fun discoveryStep1</ID>
+    <ID>LongMethod:SmokeSteps.kt:SmokeSteps$private suspend fun discoveryStep18</ID>
+    <ID>LongMethod:SmokeSteps.kt:SmokeSteps$suspend fun run</ID>
+    <ID>LongParameterList:SmokeSteps.kt:SmokeSteps$internal suspend fun &lt;T : Any&gt; discover</ID>
+    <ID>LongParameterList:SmokeSteps.kt:SmokeSteps$private suspend fun capture: Boolean</ID>
+    <ID>LongParameterList:SmokeSteps.kt:SmokeSteps$private suspend fun keysetProbe</ID>
+    <ID>LoopWithTooManyJumpStatements:BacklogDiscovery.kt:BacklogDiscovery$for</ID>
+    <ID>LoopWithTooManyJumpStatements:BookSteps.kt:BookSteps$for</ID>
+    <ID>LoopWithTooManyJumpStatements:PreviewHashDiscovery.kt:PreviewHashDiscovery$for</ID>
+    <ID>LoopWithTooManyJumpStatements:RateProbe.kt:RateProbe$for</ID>
+    <ID>LoopWithTooManyJumpStatements:SmokeSteps.kt:SmokeSteps$for</ID>
+    <ID>MagicNumber:BacklogDiscovery.kt:BacklogDiscovery$3</ID>
+    <ID>MagicNumber:BacklogDiscovery.kt:BacklogDiscovery$6</ID>
+    <ID>MagicNumber:BacklogDiscovery.kt:BacklogDiscovery.Companion$100</ID>
+    <ID>MagicNumber:BacklogDiscovery.kt:BacklogDiscovery.Companion$100.0</ID>
+    <ID>MagicNumber:BacklogDiscovery.kt:BacklogDiscovery.Companion$100_000</ID>
+    <ID>MagicNumber:BacklogDiscovery.kt:BacklogDiscovery.Companion$10_000</ID>
+    <ID>MagicNumber:BacklogDiscovery.kt:BacklogDiscovery.Companion$1_000</ID>
+    <ID>MagicNumber:BookSteps.kt:BookSteps$15</ID>
+    <ID>MagicNumber:BookSteps.kt:BookSteps$200</ID>
+    <ID>MagicNumber:FeedAnalysis.kt:3600</ID>
+    <ID>MagicNumber:FeedAnalysis.kt:3600L</ID>
+    <ID>MagicNumber:FeedAnalysis.kt:6</ID>
+    <ID>MagicNumber:FeedAnalysis.kt:60</ID>
+    <ID>MagicNumber:FeedAnalysis.kt:86400</ID>
+    <ID>MagicNumber:PreviewHashDiscovery.kt:PreviewHashDiscovery$30</ID>
+    <ID>MagicNumber:PreviewHashDiscovery.kt:PreviewHashDiscovery$8</ID>
+    <ID>MagicNumber:RateProbe.kt:RateProbe$0.5</ID>
+    <ID>MagicNumber:RateProbe.kt:RateProbe$0.95</ID>
+    <ID>MagicNumber:RateProbe.kt:RateProbe$10</ID>
+    <ID>MagicNumber:RateProbe.kt:RateProbe$1000</ID>
+    <ID>MagicNumber:RateProbe.kt:RateProbe$1000.0</ID>
+    <ID>MagicNumber:RateProbe.kt:RateProbe$20_000</ID>
+    <ID>MagicNumber:RateProbe.kt:RateProbe$429</ID>
+    <ID>MagicNumber:RateProbe.kt:RateProbe$5_000</ID>
+    <ID>MagicNumber:RateProbe.kt:RateProbe$60</ID>
+    <ID>MagicNumber:RateProbe.kt:RateProbe$600_000</ID>
+    <ID>MagicNumber:SmokeSteps.kt:SmokeSteps$100</ID>
+    <ID>MagicNumber:SmokeSteps.kt:SmokeSteps$200</ID>
+    <ID>MagicNumber:SmokeSteps.kt:SmokeSteps$299</ID>
+    <ID>MagicNumber:SmokeSteps.kt:SmokeSteps$3</ID>
+    <ID>MagicNumber:SmokeSteps.kt:SmokeSteps$3600</ID>
+    <ID>MagicNumber:SmokeSteps.kt:SmokeSteps$4</ID>
+    <ID>MagicNumber:SmokeSteps.kt:SmokeSteps$5</ID>
+    <ID>MagicNumber:SmokeSteps.kt:SmokeSteps$50</ID>
+    <ID>MaxLineLength:BacklogDiscovery.kt:BacklogDiscovery$"${where.first?.plus(1) ?: "not in the first pages"}, the new one at ${where.second?.plus(1) ?: "not in the first pages"} "</ID>
+    <ID>MaxLineLength:BacklogDiscovery.kt:BacklogDiscovery$println(" read: posts=${listed.size}, with created_at=${dates.size}, uploaded later than the one before=$outOfOrder")</ID>
+    <ID>MaxLineLength:BacklogDiscovery.kt:BacklogDiscovery$val carrying = page.mapNotNull { post -&gt; post.tags.firstOrNull { it.searchName.equals(tag, ignoreCase = true) } }</ID>
+    <ID>MaxLineLength:BacklogDiscovery.kt:BacklogDiscovery$val popular = posts.keyset(listOf("order:popularity", "rating:s"), limit = 20).data.filterNot { it.redirectToSignup }</ID>
+    <ID>MaxLineLength:BlacklistSteps.kt:BlacklistSteps$"DELETE=${delete.status} keys=${delete.keys()} success=${delete.json.str("success")}; gone=${yesNo(ruleId !in after.ids)}, "</ID>
+    <ID>MaxLineLength:BlacklistSteps.kt:BlacklistSteps$delete</ID>
+    <ID>MaxLineLength:BlacklistSteps.kt:BlacklistSteps$if (removed.status !in 200..299) fail("DELETE answered ${removed.status}: remove the $BLACKLIST_TAG rule by hand")</ID>
+    <ID>MaxLineLength:BlacklistSteps.kt:BlacklistSteps$raw</ID>
+    <ID>MaxLineLength:BlacklistSteps.kt:BlacklistSteps$removed = smoke.authClient.probe(HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2, bearer = token, query = LANG)</ID>
+    <ID>MaxLineLength:BlacklistSteps.kt:BlacklistSteps$smoke</ID>
+    <ID>MaxLineLength:BlacklistSteps.kt:BlacklistSteps$val again = smoke.authClient.probe(HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2, bearer = token, query = LANG)</ID>
+    <ID>MaxLineLength:BlacklistSteps.kt:BlacklistSteps.Rules$val tags = rules.flatMap { (it["tags"] as? JsonArray).orEmpty().mapNotNull { t -&gt; (t as? JsonPrimitive)?.content } }.toSet()</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$"d26 order:reading"</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$"its sequence saved=${yesNo(after.str("sequence") == "0")}, the earlier save's kept=${yesNo(after.str("sequence") == "1")}, "</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$"poolV2 fields that validate=$poolFields, poolV2.parent of the series' first ${parents.size} books=${parents.distinct()}; "</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$"the app reads the same page: ${yesNo(shownMiddle?.page == middle + 1)}; last page: percent=100: ${yesNo(lastPercent == 100.0)}, "</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$"the app's save: reading.series_id=${seriesIdNote(plain.str("series_id"), id)}; a save with series_id: ${answer.status}, "</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$"with another tag=${yesNo(english.isNotEmpty())}, page 2 repeats page 1=${yesNo(page2.isNotEmpty() &amp;&amp; page2.map { it.str("id") } == reading.map { it.str("id") })}, "</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$(if (android) ", books of a flagged one=${booksOf(flagged.firstOrNull())}, of an unflagged one=${booksOf(plain.firstOrNull { it !in flagged })}" else "")</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$.</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$HttpMethod.Delete</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$HttpMethod.Put</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$blurred</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$booksStep</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$else -&gt; "${p.str("__typename")}, the series' id=${yesNo(p.str("id") == id)}, the book's own=${yesNo(p.str("id") == b.id)}"</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$fun RawResponse.errors</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$fun seriesIdNote</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$if (check.bySequence != check.books) fail("pages not in sequence order for ${check.books - check.bySequence} of ${check.books} books")</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$if (check.inOrder != check.books) fail("first pages out of order for ${check.books - check.inOrder} of ${check.books} books")</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$if (read.reading?.sequence != sequence) fail("the book shows sequence ${read.reading?.sequence}, not the one saved")</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$if (removed.status != 200) fail("the $visibility rule on $BLUR_TAG wasn't removed (${removed.status}): remove it by hand")</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$marker</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$marker to "pages=${pages.size} of post_count ${b.postCount}, middle percent=${atMiddle.reading?.percent}, last percent=$lastPercent"</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$put("query", "query S(\$id: StringOrInt!) { seriesV2(id: \$id) { pools { coverPost { previewUrl sampleUrl } } } }")</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$query = mapOf("lang" to "en", "limit" to "40", "page" to "1", "tags" to "order:popularity", "includes[]" to "pools")</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$query = mapOf("lang" to "en", "page" to "1", "limit" to "5", "filledPools" to "true", "includes[]" to "pools", p to member.id)</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$raw</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$shape = "listed ${reading.size}, finished $finished, rating:s ${locked.size}, english ${english.size}, page 2 ${page2.size}"</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$smoke</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$val</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$val candidates = (list.filter { it.postCount &gt;= 30 }.take(3) + list.filter { it.postCount in 2..29 }.take(3)).distinctBy { it.id }</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$val openedNote = "opened books in the list's ${listed.size} series=${opened.size}, their reading.series_id=${openedSeriesIds.distinct()}"</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$val openedSeriesIds = opened.map { (s, b) -&gt; seriesIdNote((rawBook(b).json as? JsonObject)?.get("reading").str("series_id"), s) }</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$val pools = (((raw.json as? JsonObject)?.get("data") as? JsonObject)?.get("seriesV2") as? JsonObject)?.get("pools") as? JsonArray</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$val progress = ReadingProgress(books, smoke.session, ConnectivityState(), InMemoryTextFile(), CoroutineScope(coroutineContext + job))</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$val put = answered().getOrNull(saves - 1) ?: fail("the PUT got no answer in ${PUT_WAITS * PUT_WAIT_MS / 1000} s")</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps$val r = graphql("query S(\$id: StringOrInt!) { poolV2(id: \$id) { parent { __typename id } } }", buildJsonObject { put("id", b.id) })</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps.Companion$"poolseriesv2 is_reading" to ("/poolseriesv2" to LIST_QUERY + mapOf("tags" to "rating:s", "is_reading" to "true"))</ID>
+    <ID>MaxLineLength:BookSteps.kt:BookSteps.Companion$val ROOT_SERIES_FIELDS = listOf("series", "seriesV2", "seriesByPool", "seriesOfPool", "poolSeries", "seriesList", "seriesListV2", "seriesV2List")</ID>
+    <ID>MaxLineLength:FeedAnalysis.kt:val parts = mutableListOf("${fresh.size} new posts in the span it covered, ${below.size} of them below its newest post")</ID>
+    <ID>MaxLineLength:FeedLedger.kt:FeedLedger$java.nio.file.Files.createFile(file.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))</ID>
+    <ID>MaxLineLength:FollowingsSteps.kt:FollowingsSteps$private suspend</ID>
+    <ID>MaxLineLength:FollowingsSteps.kt:FollowingsSteps$raw</ID>
+    <ID>MaxLineLength:FollowingsSteps.kt:FollowingsSteps$smoke</ID>
+    <ID>MaxLineLength:FollowingsSteps.kt:FollowingsSteps$tag = ((raw.obj()?.get("tag")) as? JsonObject)?.takeIf { t -&gt; t.str("is_following") == "false" &amp;&amp; t.str("id") != null }</ID>
+    <ID>MaxLineLength:FollowingsSteps.kt:FollowingsSteps$unfollow = smoke.authClient.probe(HttpMethod.Delete, API_BASE, "/users/followings", HeaderSet.V2, bearer = token, query = LANG, body = body)</ID>
+    <ID>MaxLineLength:FollowingsSteps.kt:FollowingsSteps$val follow = smoke.authClient.probe(HttpMethod.Post, API_BASE, "/users/followings", HeaderSet.V2, bearer = token, query = LANG, body = body)</ID>
+    <ID>MaxLineLength:FollowingsSteps.kt:FollowingsSteps$val raw = smoke.authClient.probe(HttpMethod.Get, API_BASE, "/posts/$postId", HeaderSet.POSTS, bearer = bearer, query = LANG)</ID>
+    <ID>MaxLineLength:FollowingsSteps.kt:FollowingsSteps$val raw = smoke.authClient.probe(HttpMethod.Get, API_BASE, "/tag-and-wiki/name/$FOLLOW_TAG", HeaderSet.V2, bearer = it, query = LANG)</ID>
+    <ID>MaxLineLength:FollowingsSteps.kt:FollowingsSteps$val tags = (raw.obj()?.get("tags") as? JsonArray).orEmpty().filterIsInstance&lt;JsonObject&gt;().filter { it.str("id") != null }</ID>
+    <ID>MaxLineLength:PreviewHashDiscovery.kt:PreviewHashDiscovery$" ≤$d: ${table.getValue(Kind.Family)[i]}, ${table.getValue(Kind.OneBatch)[i]}, ${table.getValue(Kind.Apart)[i]} "</ID>
+    <ID>MaxLineLength:PreviewHashDiscovery.kt:PreviewHashDiscovery$val artists = env["SANKAKU_PHASH_ARTISTS"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: busyArtists()</ID>
+    <ID>MaxLineLength:RateProbe.kt:RateProbe$engine</ID>
+    <ID>MaxLineLength:RateProbe.kt:RateProbe$headers.filterKeys { RATE_HEADER.containsMatchIn(it) }.toSortedMap().entries.joinToString(", ") { "${it.key}=${it.value}" }</ID>
+    <ID>MaxLineLength:RateProbe.kt:RateProbe$println("429: hint '${raw.hint}'; headers: $headers; date=${raw.headers["date"]}, local epoch ${System.currentTimeMillis() / 1000}")</ID>
+    <ID>MaxLineLength:RateProbe.kt:RateProbe$query = mapOf("limit" to "40", "page" to "1", "hide_posts_in_books" to "in-larger-tags", "tags" to "rating:s $tag")</ID>
+    <ID>MaxLineLength:RateProbe.kt:RateProbe$val trailing = listOf(1, 2, 3, 5, 10).joinToString(", ") { s -&gt; "${samples.count { it.startMs in (startMs - s * 1000)..startMs }} in $s s" }</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$"${posts.size} posts over ${cursors.size + if (cursorOnEveryPage) 0 else 1} pages, a next cursor on every page: ${yesNo(cursorOnEveryPage)}"</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$"file_url=${yesNo(children.all { it.fileUrl != null })}, preview_url=${yesNo(children.all { it.previewUrl != null })}; "</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$"full=${yesNo(total != null &amp;&amp; tags.size &gt;= total)}, type+post_count=${yesNo(typed)}, file_url=${yesNo(obj.str("file_url") != null)}"</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$"nothing outside [start, end): ${yesNo(inHour.created.all { it &gt;= h0 &amp;&amp; it &lt; h0 + 3600 } &amp;&amp; before.page().created.all { it &lt; h0 })}"</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$"status ${raw.status}$code, ${page.posts.size} posts, same page as when saved: ${yesNo(digestOf(page.ids) == e.digest)}, "</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$"with a parent: ${list.count { it.parentId != null }} of ${list.size}, has_children in the list: ${list.count { it.hasChildren }}; "</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$?.</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$RawResponse(response.statusCode(), null, "", "", emptySet()) to "status=${response.statusCode()} content-type=$type"</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$capture("following", "rating:s", "is_following", 40, bearer, cursor = it.cursors.last(), page = it.cursors.size + 1)</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$discover</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$discover("d27 tag limit, signed in", "d27-tag-limit-signed-in", requires = token, "not signed in") { tagLimitProbe(it) }</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$if ((parentWithLock != null) != (parent.rating == "s")) fail("id: with rating:s doesn't follow the parent's rating")</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$if (created.isNotEmpty()) offset = "the plain list's first post is ${position - created.first()} s older than Following's last"</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$if (removedTo != before || after != before) fail("used_rules $removedTo after the DELETE, $after listed, $before before")</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$internal val androidClient by lazy { createAuthClient(engine, log, limiter, connectivity, BrowserFingerprint(BrowserPlatform.Android)) }</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$keysetProbe("$tags date:${dateBound(from)}..${dateBound(to)}".trim(), bearer, flag, next = next, page = page, limit = limit)</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$range = if (present.isEmpty()) "" else "video_duration ${present.min()}..${present.max()}, whole seconds: $whole of ${present.size}"</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$raw to "post found: ${yesNo(target.postId in page.ids)}, inside the range: ${yesNo(page.created.all { it &gt;= start &amp;&amp; it &lt; start + 3600 })}"</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$report.add("d17 cursor replay", StepResult(true, "", "", "no cursor saved by an earlier run yet; one is saved now", skipped = true))</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$return</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$return raw to "posts&gt;0: ${yesNo(first != null)}, file_url=${yesNo(first.str("file_url") != null)}, next=${yesNo(next != null)}"</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$step</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$suspend</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$suspend fun ask</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$unfollow to "follow=${follow.status} success=${follow.json.str("success")}, unfollow success=${unfollow.json.str("success")}"</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$unvote to "vote=${vote.status} success=${vote.json.str("success")}, user_vote after=$userVote, unvote success=${unvote.json.str("success")}"</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val after = authClient.probe(HttpMethod.Get, API_BASE, "/posts/${p.id}", HeaderSet.POSTS, bearer = bearer, query = lang)</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val follow = authClient.probe(HttpMethod.Post, API_BASE, "/users/followings", HeaderSet.V2, bearer = bearer, query = lang, body = it)</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val followPost = anonPosts.firstOrNull()?.takeIf { session.isSignedIn.value &amp;&amp; env["SANKAKU_TRY_FOLLOW"] != "false" }</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val off = List(2) { authClient.probe(HttpMethod.Delete, API_BASE, "/users/followings", HeaderSet.V2, bearer = bearer, query = lang, body = body) }</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val off = List(2) { authClient.probe(HttpMethod.Delete, API_BASE, path, HeaderSet.V2, bearer = bearer, query = lang) }</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val on = List(2) { authClient.probe(HttpMethod.Post, API_BASE, "/users/followings", HeaderSet.V2, bearer = bearer, query = lang, body = body) }</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val on = List(2) { authClient.probe(HttpMethod.Put, API_BASE, path, HeaderSet.V2, bearer = bearer, query = lang, body = body) }</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val raw = authClient.probe(HttpMethod.Get, API_BASE, "/posts/${p.id}", HeaderSet.POSTS, bearer = bearer, query = lang)</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val rejected = positions.count { i -&gt; ask(cursor.replaceRange(i, i + 1, if (cursor[i] == 'A') "B" else "A")).status == 400 }</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val shownWith = undoing({ removedTo = blacklist.remove(rule.ruleId) }) { posts.keyset(search, limit = 5).data.size }</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val target = posts.recommended(p.id).firstOrNull { !it.isFavorited &amp;&amp; !it.redirectToSignup } ?: fail("no unfavourited recommendation")</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val unfollow = authClient.probe(HttpMethod.Delete, API_BASE, "/users/followings", HeaderSet.V2, bearer = bearer, query = lang, body = it)</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$val unvote = authClient.probe(HttpMethod.Delete, API_BASE, "/posts/${p.id}/vote", HeaderSet.V2, bearer = bearer, query = lang)</ID>
+    <ID>MaxLineLength:SmokeSteps.kt:SmokeSteps$yesNo(page.created.all { it &gt;= from &amp;&amp; it &lt;= (firstPage.created.minOrNull() ?: Long.MAX_VALUE) } &amp;&amp; page.ids.none { it in firstPage.ids })</ID>
+    <ID>MemberNameEqualsClassName:BlacklistSteps.kt:BlacklistSteps.Rules$private val rules = (root?.get("list") as? JsonArray).orEmpty().filterIsInstance&lt;JsonObject&gt;()</ID>
+    <ID>NoNameShadowing:BookSteps.kt:BookSteps${ !it.redirectToSignup &amp;&amp; it.status == "active" }</ID>
+    <ID>NoNameShadowing:BookSteps.kt:BookSteps${ books.series(it.id) }</ID>
+    <ID>NoNameShadowing:BookSteps.kt:BookSteps${ it.coverPost?.sampleUrl != null }</ID>
+    <ID>NoNameShadowing:BookSteps.kt:BookSteps${ it.firstPool != null }</ID>
+    <ID>NoNameShadowing:BookSteps.kt:BookSteps${ it.rating }</ID>
+    <ID>NoNameShadowing:BookSteps.kt:BookSteps${ it.redirectToSignup }</ID>
+    <ID>NoNameShadowing:BookSteps.kt:BookSteps${ it.status == "active" &amp;&amp; it.postCount &gt; 1 }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ !it.tagName.startsWith("-") }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ capture("following", "rating:s", "is_following", 40, bearer, cursor = it.cursors.last(), page = it.cursors.size + 1) }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ capture("tag", "rating:s ${it.tag}", null, 2, bearer, walk = 1) }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it !in setOf("s", "q", "e") }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it % 1.0 == 0.0 }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it &lt; h0 }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it == null || it == 0.0 }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it &gt; 0 }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it &gt;= from &amp;&amp; it &lt;= (firstPage.created.minOrNull() ?: Long.MAX_VALUE) }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it &gt;= h0 &amp;&amp; it &lt; h0 + 3600 }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it in first.postIds() }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it in firstPage.ids }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.cursors.isNotEmpty() }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.fileUrl != null }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.hasChildren }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.id != parentId }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.id == child.id }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.id == parentId }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.isNotEmpty() }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.parentId != null &amp;&amp; !it.redirectToSignup }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.parentId != null }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.parentId != parentId }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.previewUrl != null }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.rating }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.redirectToSignup }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.str("file_ext") }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.str("file_type") }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.str("file_url") != null }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.str(key)?.toDoubleOrNull() }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it.tagName == "blue_hair" }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ java.net.URI(it).path.substringAfterLast('.', "-") }</ID>
+    <ID>ReturnCount:BacklogDiscovery.kt:BacklogDiscovery$private suspend fun favouriteOrder</ID>
+    <ID>ReturnCount:Main.kt:fun main</ID>
+    <ID>ReturnCount:PreviewHashDiscovery.kt:PreviewHashDiscovery$private suspend fun hash: Hashed?</ID>
+    <ID>ReturnCount:RateProbe.kt:RateProbe$suspend fun run</ID>
+    <ID>ReturnCount:SmokeSteps.kt:SmokeSteps$private suspend fun artistTarget: ArtistTarget?</ID>
+    <ID>ReturnCount:SmokeSteps.kt:SmokeSteps$private suspend fun capture: Boolean</ID>
+    <ID>SpreadOperator:SmokeSteps.kt:SmokeSteps$(*off.toTypedArray())</ID>
+    <ID>SpreadOperator:SmokeSteps.kt:SmokeSteps$(*on.toTypedArray())</ID>
+    <ID>StringShouldBeRawString:BookSteps.kt:BookSteps$"argument \"([A-Za-z_]+)\" of type \"([A-Za-z!\\[\\]]+)\" is required"</ID>
+    <ID>StringShouldBeRawString:SmokeSteps.kt:SmokeSteps$"\"[^\"]*\""</ID>
+    <ID>StringShouldBeRawString:SmokeSteps.kt:SmokeSteps$raw to "WWW-Authenticate=${raw.headers["www-authenticate"]?.replace(Regex("\"[^\"]*\""), "\"…\"") ?: "none"}"</ID>
+    <ID>SwallowedException:SmokeSteps.kt:SmokeSteps$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:BacklogDiscovery.kt:BacklogDiscovery$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RateProbe.kt:RateProbe$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SmokeSteps.kt:SmokeSteps$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SmokeSteps.kt:e: Throwable</ID>
+    <ID>TooManyFunctions:BookSteps.kt:BookSteps</ID>
+    <ID>TooManyFunctions:SmokeSteps.kt:SmokeSteps</ID>
+    <ID>UnsafeCallOnNullableType:BlacklistSteps.kt:BlacklistSteps$removed!!</ID>
+    <ID>UnsafeCallOnNullableType:BlacklistSteps.kt:BlacklistSteps$token!!</ID>
+    <ID>UnsafeCallOnNullableType:FeedAnalysis.kt:added!!</ID>
+    <ID>UnsafeCallOnNullableType:FollowingsSteps.kt:FollowingsSteps$bearer!!</ID>
+    <ID>UnsafeCallOnNullableType:FollowingsSteps.kt:FollowingsSteps$t.str("id")!!</ID>
+    <ID>UnsafeCallOnNullableType:FollowingsSteps.kt:FollowingsSteps$token!!</ID>
+    <ID>UnsafeCallOnNullableType:FollowingsSteps.kt:FollowingsSteps$unfollow!!</ID>
+    <ID>UnsafeCallOnNullableType:PreviewHashDiscovery.kt:PreviewHashDiscovery$post.previewUrl!!</ID>
+    <ID>UnsafeCallOnNullableType:SmokeSteps.kt:SmokeSteps$c.parentId!!</ID>
+    <ID>UnsafeCallOnNullableType:SmokeSteps.kt:SmokeSteps$child.parentId!!</ID>
+    <ID>UnsafeCallOnNullableType:SmokeSteps.kt:SmokeSteps$h0!!</ID>
+    <ID>UnsafeCallOnNullableType:SmokeSteps.kt:SmokeSteps$last!!</ID>
+    <ID>UnsafeCallOnNullableType:SmokeSteps.kt:SmokeSteps$lastRaw!!</ID>
+    <ID>UnsafeCallOnNullableType:SmokeSteps.kt:SmokeSteps$post!!</ID>
+    <ID>UnsafeCallOnNullableType:SmokeSteps.kt:SmokeSteps$tag.id!!</ID>
+    <ID>UnusedPrivateProperty:RateProbe.kt:RateProbe$val</ID>
+    <ID>UseOrEmpty:Recordings.kt:Recordings$observed.marker?.let { ": $it" } ?: ""</ID>
+  </CurrentIssues>
+</SmellBaseline>

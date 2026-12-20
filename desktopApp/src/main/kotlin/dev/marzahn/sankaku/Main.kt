@@ -67,7 +67,7 @@ fun runApp(launch: DesktopLaunch) {
       Window(
         onCloseRequest = ::exitApplication,
         title = "Tessera",
-        icon = painterResource("icon.png"),
+        icon = @Suppress("DEPRECATION") painterResource("icon.png"),
         state = windowState,
         onPreviewKeyEvent = { firstLaunch.accepted.value && tabShortcuts(it, tabs, upNext, newTab, refresh, clearViewed, messages) },
       ) {

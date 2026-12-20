@@ -1,12 +1,12 @@
 plugins {
-  alias(libs.plugins.kotlinJvm)
-  alias(libs.plugins.kotlinx.serialization)
+  id("conventions.kotlin-jvm")
+  alias(conventions.plugins.kotlin.serialization)
   application
 }
 
 dependencies {
   implementation(projects.sharedLogic)
-  implementation(libs.ktor.client.okhttp)
+  implementation(conventions.ktor.client.okhttp)
   runtimeOnly(libs.slf4j.nop)
 }
 

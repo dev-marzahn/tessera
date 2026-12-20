@@ -1,14 +1,16 @@
 # Contributing
 
-Bug reports and feature requests are welcome as [issues](../../issues/new/choose), through the bug and feature forms.
-Every pull request needs the `build` check green before it merges.
+For bug reports and feature requests, see the [README](README.md#report-a-bug).
+Before merging, check that **Build and unit tests** and the conventions drift check pass.
 
-The repository, modules and Kotlin packages keep the old working name `sankaku`; the app is Tessera.
+The Gradle root project is `sankaku-app`.
 
 ## Prerequisites
 
-- A JDK. Gradle downloads JDK 25 for its daemon if needed (`gradle/gradle-daemon-jvm.properties`).
-- The Android SDK, with its path in `local.properties` (`sdk.dir=…`). The Android targets compile in every build.
+- A JDK. The Gradle 9.9.4 wrapper downloads JDK 25 for the daemon if needed (`gradle/gradle-daemon-jvm.properties`).
+  The JVM target is 17.
+- Android SDK Platform 37, with the SDK path in `local.properties` (`sdk.dir=…`). The app compiles against and
+  targets API 37.
 
 ## Running
 
@@ -27,10 +29,9 @@ The repository, modules and Kotlin packages keep the old working name `sankaku`;
 
 ### Demo mode
 
-`./gradlew :desktopApp:runDemo`, or a debug APK launched with `--ez demo true`, starts on twelve generated demo
-posts and never connects to Sankaku. The `:demo` module answers every request inside the app. Signing in, favourites,
-votes and follows go to a fake that forgets them, and nothing is stored, so every launch starts the same way. Use it
-for test runs and screenshots that don't need the live server. Books and recommendations are empty, Save keeps
+`./gradlew :desktopApp:runDemo`, or a debug APK launched with `--ez demo true`, shows generated posts for test runs
+and screenshots. The `:demo` module answers Sankaku requests inside the app. By default, it keeps sign-in,
+favourites, votes and follows in memory only until you quit. Books and recommendations are empty, Save keeps
 nothing, and "Open on Sankaku" still opens the real site. `demo/generate-media.sh <font>` makes the media
 again, with an OFL font such as Noto Sans.
 
@@ -47,18 +48,17 @@ Discovery steps compare the response with `docs/api-recorded.json`; a missing en
 check, and `--args=--android` sends the Android app's User-Agent and client hints instead of the desktop's. The table
 and the JSON key shapes of each response go to `cli/out/`. Output never contains tokens or user fields.
 
-Steps 16 and 17 keep a ledger between runs outside the repository, in `~/.sankaku-cli/feed-ledger.json` (or
+Discovery steps `d16` and `d17` keep a ledger between runs outside the repository, in `~/.sankaku-cli/feed-ledger.json` (or
 `SANKAKU_FEED_LEDGER`): keyset cursors that later runs replay to see how long a cursor stays valid.
 
 ## Module boundaries
 
-- `:sharedLogic` has no Compose dependency, so `:cli` runs the exact code the app uses. It compiles with warnings as
-  errors.
+- `:sharedLogic` has no Compose dependency, so `:cli` runs the exact code the app uses.
 - `:sharedUI` holds all UI. Only `ui/theme` and `ui/components` may opt in to `ExperimentalMaterial3ExpressiveApi`;
   screens use the components from there, so a pre-release signature change breaks few files.
 - `:desktopApp` and `:androidApp` only start the app, Koin included: they call `startKoin` with `:sharedUI`'s
-  `appModules`. The Koin compiler checks an app's graph on every build (strict safety), so that compile is never
-  cached; `:sharedUI` keeps strict safety off and never starts Koin outside its tests, so its compiles stay cached.
+  `appModules`. Both apps enable the Koin compiler's `strictSafety` graph checks. `:sharedUI` leaves `strictSafety`
+  off and never starts Koin outside its tests.
 - `:demo` holds demo mode. Only the debug APK (`androidApp/src/debug`) and `:desktopApp:runDemo` (the `demoLauncher`
   source set) include it; `check` fails if the release APK's or the DMG's classpath contains it.
 
@@ -81,30 +81,43 @@ Steps 16 and 17 keep a ledger between runs outside the repository, in `~/.sankak
 
 ## Versions
 
-- Exact versions live only in `gradle/libs.versions.toml`.
-- Every library uses its newest stable release, except `org.jetbrains.compose.material3:material3`: the newest
-  pre-release with the same minor version as Compose Multiplatform.
-- Update with `./gradlew versionCatalogUpdate --interactive`, then `./gradlew versionCatalogApplyUpdates`.
+Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins from JitPack
+in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins and the shared
+workflow references in `ci.yml`, `canary.yml` and `nightly.yml` on the same release. The Renovate preset in
+`renovate.json` groups those updates and the Gradle wrapper bump in one PR. CI's `drift` job fails if the
+oldest pin falls more than one release behind.
+
+Keep Tessera-specific versions in `gradle/libs.versions.toml`. Run `./gradlew versionCatalogUpdate --interactive`,
+review the proposed changes, then run `./gradlew versionCatalogApplyUpdates`. Use stable releases except for
+`org.jetbrains.compose.material3:material3`, where we use the newest pre-release matching Compose Multiplatform's
+major and minor version.
 
 ## Checks
 
-Tests are split into a fast tier and a heavy tier, using JUnit 5 `@Tag`:
+`./gradlew check` runs the fast tests and detekt with type resolution. Its `NewApi` rule flags unguarded calls
+that require a higher Android API level than Tessera's minimum (31). Kotlin warnings count as errors except in
+`:sharedUI` tests. The fast tier excludes JUnit 5 tests tagged `e2e`, `ui` or `screenshot`.
 
-- **PR (`ci.yml`):** `./gradlew build -x :androidApp:assembleRelease` — compiles every module for every target, runs
-  lint, and runs the fast tier (`check` excludes tests tagged `e2e`, `ui` or `screenshot`, and runs no emulator,
-  browser, Docker or live network).
-- **Canary (`canary.yml`):** publishes on every merge to `main`, before the heavy tests.
-- **Nightly (`nightly.yml`):** the scheduled run publishes only after `./gradlew heavyTest` passes: every module's
-  heavy tests (JVM and Android host/unit tests tagged `e2e`, `ui` or `screenshot`) plus Android device tests on an
-  emulator. A failed run leaves the last green nightly in place.
+On a PR, `ci.yml` runs `./gradlew check assemble -x :androidApp:assembleRelease`. Neither `check` nor this PR
+build runs Android Lint. To run it locally, use `./gradlew lint`. It checks the debug and release app variants
+and the shared modules' Android targets. Look for existing findings in each Android module's `lint-baseline.xml`
+and in per-task detekt files such as `sharedLogic/detekt-baseline-mainAndroid.xml`.
 
-Canary and nightly pin both shared workflows to a release tag of
-[dev-marzahn/release-workflows](https://github.com/dev-marzahn/release-workflows). To upgrade, review the changes
-between tags and update all four `uses` references in `canary.yml` and `nightly.yml` in one pull request.
+Only `nightly.yml` and `release.yml` call `android-lint.yml`. Lint must pass before either workflow builds the
+APK or DMG.
+
+- **Canary (`canary.yml`):** publishes on pushes to `main` without waiting for heavy tests.
+- **Nightly:** runs `./gradlew heavyHostTest` for tagged JVM and Android host tests and `./gradlew heavyDeviceTest`
+  on an emulator. Both must pass to publish. A failed run leaves the last green nightly in place. Scheduled and
+  manual runs skip heavy tests, Lint and packaging if the current nightly already points to the same commit.
+
+A PR that changes a file listed under either workflow's `pull_request.paths` runs that workflow without publishing.
+For example, changing `package-prerelease.yml` triggers both. Canary tests concurrency and packages the apps;
+Nightly runs heavy tests and Lint before packaging.
 
 The shared `publish-prerelease.yml` workflow moves the channel's tag (`canary` or `nightly`) to the build commit and
 replaces that channel's GitHub prerelease. File names stay the same, for example `Tessera-canary.apk`. A title like
-`Tessera canary 100.4.0+10 (41cebfe)` means ten commits after `v100.4.0`. The app and Android's `versionName` show
+`Canary 100.4.0+10` means ten commits after `v100.4.0`. The app and Android's `versionName` show
 `100.4.0+10.41cebfe`, from `prerelease-version.yml`. The notes show what's new since the previous build of that
 channel and everything since the last stable tag, with compare links. Both lists use the same `cliff.toml` as stable
 releases, so write `feat` and `fix` PR titles for someone who uses the app.
@@ -124,7 +137,7 @@ and `bash .github/test-canary.sh`.
 
 Locally, run the narrowest tasks that cover your change: a fast test
 (`./gradlew :sharedUI:jvmTest --tests '*QueuePageTest'`), a heavy test
-(`./gradlew :sharedUI:heavyJvmTest --tests '*QueuePageBehaviourTest'`), or the touched module's compile
+(`./gradlew :sharedUI:heavyTest --tests '*QueuePageBehaviourTest'`), or the touched module's compile
 (`./gradlew :sharedLogic:compileKotlinJvm`).
 Set `BUILD_SLOT_CPUS` to size `:sharedUI`'s parallel test forks (up to 3); it defaults to 2 when unset.
 
@@ -143,9 +156,8 @@ PATCH, so MINOR and PATCH stay below 100.
 3. Set the `tessera` version.
 4. From a full checkout with tags and `npx` installed, regenerate `CHANGELOG.md` with [git-cliff](https://git-cliff.org):
    `.github/changelog.sh --tag v<version> > CHANGELOG.md` (replace `<version>` with the new number). Omit `--tag v<version>`
-   to preview Unreleased. Never edit the file by hand. The script keeps the original notes through `100.1.0` from
-   that tag because those releases predate the public commit history. Commit the result with the version bump as
-   `chore(release)`.
+   to preview Unreleased. Never edit the file by hand. The script reads the notes through `100.1.0` from the
+   `v100.1.0` tag. Commit the result with the version bump as `chore(release)`.
 5. Merge that to `main` and wait for a green `Nightly` run on that commit (or run the `Nightly` workflow by hand on
    `main` for a same-day release). The release tag must go on the latest green `nightly` prerelease's commit; find it
    on the `nightly` prerelease page or with `gh api repos/dev-marzahn/tessera/git/ref/tags/nightly --jq .object.sha`, then tag it:

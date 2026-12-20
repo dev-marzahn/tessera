@@ -300,6 +300,7 @@ fun SharedTransitionScope.PhoneViewer(
 ) {
   val scope = rememberCoroutineScope()
   val video = remember(playerPreferences) { VideoKeys(playerPreferences).apply { previewsDrag = true } }
+  @Suppress("DEPRECATION")
   rememberSaveable(video, key = VIEWER_VIDEO_KEY, saver = remember(video) { videoPlaceSaver(video) }) { video }
   BindVideoPlayerPool()
   val density = LocalDensity.current
@@ -576,7 +577,7 @@ fun SharedTransitionScope.PhoneViewer(
         }
         .passTouchesThrough(touchesPass)
         .then(
-          if (!cardShared || sharedId == null || !attachShared) {
+          if (!cardShared || !attachShared) {
             Modifier
           } else {
             Modifier.sharedBounds(
@@ -856,6 +857,7 @@ fun SharedTransitionScope.PhoneViewer(
       )
     }
 
+    @Suppress("DEPRECATION")
     val scroll = rememberSaveable(post.id, saver = ScrollState.Saver, key = viewerDetailsKey(post.id)) { ScrollState(0) }
     var detailsFor by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(post.id, settled) {

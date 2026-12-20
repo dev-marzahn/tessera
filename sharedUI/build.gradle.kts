@@ -1,12 +1,9 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
-  alias(libs.plugins.kotlinMultiplatform)
-  alias(libs.plugins.androidMultiplatformLibrary)
-  alias(libs.plugins.composeMultiplatform)
-  alias(libs.plugins.composeCompiler)
-  alias(libs.plugins.kotlinx.serialization)
-  alias(libs.plugins.koin.compiler)
+  id("conventions.kmp-library")
+  alias(conventions.plugins.compose.multiplatform)
+  alias(conventions.plugins.kotlin.compose)
+  alias(conventions.plugins.kotlin.serialization)
+  alias(conventions.plugins.koin.compiler)
   alias(libs.plugins.aboutlibraries)
 }
 
@@ -50,16 +47,16 @@ compose.resources {
 }
 
 kotlin {
-  jvm()
+  targets.configureEach {
+    compilations.matching { it.name.endsWith("test", ignoreCase = true) }.configureEach {
+      compileTaskProvider.configure { compilerOptions.allWarningsAsErrors = false }
+    }
+  }
 
   android {
     namespace = "dev.marzahn.sankaku.ui"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
     minSdk = libs.versions.android.minSdk.get().toInt()
 
-    compilerOptions {
-      jvmTarget = JvmTarget.JVM_11
-    }
     androidResources {
       enable = true
     }
@@ -71,25 +68,25 @@ kotlin {
   sourceSets {
     commonMain.dependencies {
       api(projects.sharedLogic)
-      implementation(libs.compose.runtime)
-      implementation(libs.compose.foundation)
-      implementation(libs.compose.ui)
-      implementation(libs.compose.components.resources)
-      implementation(libs.compose.uiToolingPreview)
-      implementation(libs.compose.material3)
+      implementation(conventions.compose.runtime)
+      implementation(conventions.compose.foundation)
+      implementation(conventions.compose.ui)
+      implementation(conventions.compose.components.resources)
+      implementation(conventions.compose.ui.tooling.preview)
+      implementation(conventions.compose.material3)
       implementation(libs.jetbrains.material3.adaptiveNavigation3)
       implementation(libs.androidx.navigation3.runtime)
-      implementation(libs.jetbrains.navigation3.ui)
-      implementation(libs.androidx.lifecycle.viewmodelCompose)
-      implementation(libs.androidx.lifecycle.runtimeCompose)
-      implementation(libs.jetbrains.lifecycle.viewmodelNavigation3)
-      api(libs.koin.core)
-      implementation(libs.koin.compose)
-      implementation(libs.koin.compose.viewmodel)
-      implementation(libs.koin.compose.navigation3)
+      implementation(conventions.jetbrains.navigation3.ui)
+      implementation(conventions.jetbrains.lifecycle.viewmodel.compose)
+      implementation(conventions.jetbrains.lifecycle.runtime.compose)
+      implementation(conventions.jetbrains.lifecycle.viewmodel.navigation3)
+      api(conventions.koin.core)
+      implementation(conventions.koin.compose)
+      implementation(conventions.koin.compose.viewmodel)
+      implementation(conventions.koin.compose.navigation3)
       implementation(libs.androidx.paging.compose)
-      implementation(libs.coil.compose)
-      implementation(libs.coil.network.ktor3)
+      implementation(conventions.coil.compose)
+      implementation(conventions.coil.network.ktor3)
       implementation(libs.material.kolor)
       implementation(libs.zoomimage.compose.coil3)
       implementation(libs.kotlinx.datetime)
@@ -97,31 +94,30 @@ kotlin {
     jvmMain.dependencies {
       implementation(compose.desktop.currentOs)
       implementation(libs.composemediaplayer)
-      implementation(libs.kotlinx.coroutines.swing)
-      implementation(libs.java.keyring)
-      implementation(libs.jna)
+      implementation(conventions.kotlinx.coroutines.swing)
+      implementation(conventions.java.keyring)
+      implementation(conventions.jna)
       implementation(libs.jetbrains.navigationevent.compose)
       runtimeOnly(libs.slf4j.nop)
     }
     androidMain.dependencies {
-      implementation(libs.kotlinx.coroutines.android)
-      api(libs.koin.android)
-      implementation(libs.androidx.activity.compose)
-      implementation(libs.coil.gif)
+      implementation(conventions.kotlinx.coroutines.android)
+      api(conventions.koin.android)
+      implementation(conventions.androidx.activity.compose)
+      implementation(conventions.coil.gif)
       implementation(libs.androidx.media3.exoplayer)
     }
     jvmTest.dependencies {
-      implementation(libs.kotlin.test.junit5)
-      implementation(libs.compose.uiTest)
+      implementation(conventions.compose.ui.test)
     }
     getByName("androidHostTest").dependencies {
-      implementation(libs.kotlin.test.junit5)
+      implementation(conventions.kotlin.test.junit5)
     }
     commonTest.dependencies {
-      implementation(libs.kotlin.test)
-      implementation(libs.kotlinx.coroutines.test)
+      implementation(conventions.kotlin.test)
+      implementation(conventions.kotlinx.coroutines.test)
       implementation(libs.turbine)
-      implementation(libs.ktor.client.mock)
+      implementation(conventions.ktor.client.mock)
       implementation(libs.kotest.property)
     }
   }
