@@ -31,7 +31,6 @@ import dev.marzahn.sankaku.tabs.LocalQueuePictureSwipe
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.TabState
 import dev.marzahn.sankaku.ui.components.spatialFadeSpec
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 @Stable
@@ -39,7 +38,13 @@ class PostHandoff {
   var current by mutableStateOf<PostOpening?>(null)
     private set
 
-  suspend fun open(from: TabId, postId: String, active: () -> TabId, strip: SheetStrip? = null, navigate: suspend () -> Unit) {
+  suspend fun open(
+    from: TabId,
+    postId: String,
+    active: () -> TabId,
+    strip: SheetStrip? = null,
+    navigate: suspend () -> Unit,
+  ) {
     if (current != null || animationsOff()) return navigate()
     val opening = PostOpening(from, postId, strip = strip)
     current = opening

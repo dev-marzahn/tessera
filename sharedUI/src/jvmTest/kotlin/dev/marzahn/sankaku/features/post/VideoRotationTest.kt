@@ -59,7 +59,7 @@ class VideoRotationTest {
       position = fraction
     }
 
-    override fun release() {}
+    override fun release() = Unit
   }
 
   private var registry by mutableStateOf(SaveableStateRegistry(null) { true })
@@ -79,9 +79,15 @@ class VideoRotationTest {
           val onScreen = remember { Any() }
           key(onScreen) {
             val video = remember { VideoKeys(PlayerPreferences(InMemoryTextFile())) }
-            rememberSaveable(video, key = VIEWER_VIDEO_KEY, saver = remember(video) { videoPlaceSaver(video) }) { video }
+            rememberSaveable(
+              video,
+              key = VIEWER_VIDEO_KEY,
+              saver = remember(video) { videoPlaceSaver(video) },
+            ) { video }
             CompositionLocalProvider(LocalVideoKeys provides video) {
-              key(remember { Any() }) { PostVideo(post, player = player, preferences = PlayerPreferences(InMemoryTextFile())) }
+              key(remember { Any() }) {
+                PostVideo(post, player = player, preferences = PlayerPreferences(InMemoryTextFile()))
+              }
             }
           }
         }

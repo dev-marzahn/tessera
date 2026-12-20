@@ -111,7 +111,9 @@ data class SearchDraft(
 ) {
   val tags: List<String>
     get() = SearchTags.filtersFirst(
-      listOfNotNull(me?.let { favourites?.tag(it) }, Rating.tag(ratings)) + Filter.entries.mapNotNull { filters[it]?.tag } + chips,
+      listOfNotNull(me?.let { favourites?.tag(it) }, Rating.tag(ratings)) +
+        Filter.entries.mapNotNull { filters[it]?.tag } +
+        chips,
     )
 
   fun add(text: String): SearchDraft = text.split(WHITESPACE).filter(String::isNotEmpty).fold(this) { draft, word ->

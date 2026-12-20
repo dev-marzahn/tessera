@@ -50,9 +50,16 @@ fun ConnectedLeadingPane(
   content: @Composable RowScope.() -> Unit,
 ) {
   val colors = connectedToggleColors()
-  val container by animateColorAsState(if (checked) colors.checkedContainerColor else colors.containerColor, effectsSpec())
+  val container by animateColorAsState(
+    if (checked) colors.checkedContainerColor else colors.containerColor,
+    effectsSpec(),
+  )
   val morph by animateFloatAsState(if (checked) 1f else 0f, fastSpatialSpec())
-  val outer = if (mirrored) ButtonGroupDefaults.connectedTrailingButtonShape else ButtonGroupDefaults.connectedLeadingButtonShape
+  val outer = if (mirrored) {
+    ButtonGroupDefaults.connectedTrailingButtonShape
+  } else {
+    ButtonGroupDefaults.connectedLeadingButtonShape
+  }
   val shape = morphedShape(outer, ButtonGroupDefaults.connectedButtonCheckedShape, morph)
   Surface(
     shape = shape,
@@ -75,14 +82,20 @@ fun ConnectedTrailingToggle(
   iconOnly: Boolean = false,
   content: @Composable RowScope.() -> Unit,
 ) {
-  val shapes = if (mirrored) ButtonGroupDefaults.connectedLeadingButtonShapes() else ButtonGroupDefaults.connectedTrailingButtonShapes()
+  val shapes = if (mirrored) {
+    ButtonGroupDefaults.connectedLeadingButtonShapes()
+  } else {
+    ButtonGroupDefaults.connectedTrailingButtonShapes()
+  }
   ToggleButton(
     checked = checked,
     onCheckedChange = onCheckedChange,
     shapes = shapes,
     colors = connectedToggleColors(),
     contentPadding = if (iconOnly) PaddingValues(horizontal = 14.dp) else PaddingValues(start = 12.dp, end = 16.dp),
-    modifier = modifier.rejected(rejected, if (checked) shapes.checkedShape else shapes.shape).heightIn(min = ConnectedHeight),
+    modifier = modifier
+      .rejected(rejected, if (checked) shapes.checkedShape else shapes.shape)
+      .heightIn(min = ConnectedHeight),
     content = content,
   )
 }
@@ -91,7 +104,8 @@ private fun morphedShape(from: Shape, to: CornerBasedShape, fraction: Float): Sh
   if (from !is CornerBasedShape) return from
   return object : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-      fun corner(a: CornerSize, b: CornerSize) = CornerSize(lerp(a.toPx(size, density), b.toPx(size, density), fraction))
+      fun corner(a: CornerSize, b: CornerSize) =
+        CornerSize(lerp(a.toPx(size, density), b.toPx(size, density), fraction))
       return RoundedCornerShape(
         topStart = corner(from.topStart, to.topStart),
         topEnd = corner(from.topEnd, to.topEnd),

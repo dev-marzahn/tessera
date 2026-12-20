@@ -4,7 +4,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -44,7 +43,9 @@ class FeedBlocksRenderTest {
   private fun fixture(first: Int, second: Int): Bitmap {
     val bitmap = Bitmap().apply { allocN32Pixels(256, 256) }
     Canvas(bitmap).apply {
-      for (i in 0 until 8) drawRect(Rect.makeXYWH(i * 32f, 0f, 32f, 256f), Paint().apply { color = if (i % 2 == 0) first else second })
+      for (i in 0 until 8) {
+        drawRect(Rect.makeXYWH(i * 32f, 0f, 32f, 256f), Paint().apply { color = if (i % 2 == 0) first else second })
+      }
     }
     return bitmap
   }
@@ -56,10 +57,16 @@ class FeedBlocksRenderTest {
     val loader = ImageLoader.Builder(PlatformContext.INSTANCE)
       .memoryCache { MemoryCache.Builder().maxSizeBytes(16L * 1024 * 1024).build() }
       .build()
-    val colours = listOf(0xFF2E7D32 to 0xFFFFC107, 0xFF1565C0 to 0xFFE53935, 0xFF6A1B9A to 0xFF4DD0E1, 0xFFEF6C00 to 0xFF8D6E63)
+    val colours = listOf(
+      0xFF2E7D32 to 0xFFFFC107,
+      0xFF1565C0 to 0xFFE53935,
+      0xFF6A1B9A to 0xFF4DD0E1,
+      0xFFEF6C00 to 0xFF8D6E63,
+    )
     listOf("s1", "f1", "f2", "y1").forEachIndexed { i, id ->
       val (a, b) = colours[i]
-      loader.memoryCache!![MemoryCache.Key("md5$id-Preview")] = MemoryCache.Value(fixture(a.toInt(), b.toInt()).asImage())
+      loader.memoryCache!![MemoryCache.Key("md5$id-Preview")] =
+        MemoryCache.Value(fixture(a.toInt(), b.toInt()).asImage())
     }
     SingletonImageLoader.setUnsafe(loader)
     val navigator = TabsNavigator(tabs)
@@ -103,8 +110,16 @@ class FeedBlocksRenderTest {
         "Second fixture kept from Following", "For you", "Fixture kept from For you"),
       tabs.tabs.value.map { it.title },
     )
-    assertEquals(2, onAllNodesWithContentDescription("kept from Following", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
-    assertEquals(1, onAllNodesWithContentDescription("kept from For you", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
+    assertEquals(
+      2,
+      onAllNodesWithContentDescription("kept from Following", substring = true, useUnmergedTree = true)
+        .fetchSemanticsNodes().size,
+    )
+    assertEquals(
+      1,
+      onAllNodesWithContentDescription("kept from For you", substring = true, useUnmergedTree = true)
+        .fetchSemanticsNodes().size,
+    )
     dir?.let { ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(it, "feed-kept-after.png")) }
   }
 }

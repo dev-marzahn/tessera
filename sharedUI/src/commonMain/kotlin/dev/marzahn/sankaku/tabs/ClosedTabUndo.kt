@@ -59,7 +59,10 @@ class ClosedTabUndo(
     val gestures = gestures ?: awaitCancellation()
     while (true) {
       snapshotFlow { hidden }.first { !it }
-      val tapped = merge(flow { gestures.awaitNext(); emit(true) }, snapshotFlow { hidden }.filter { it }.map { false }).first()
+      val tapped = merge(
+        flow { gestures.awaitNext(); emit(true) },
+        snapshotFlow { hidden }.filter { it }.map { false },
+      ).first()
       if (tapped) return
     }
   }
@@ -75,7 +78,11 @@ class ClosedTabUndo(
       upNext.closeGoneIn()
       return
     }
-    val pane = if (controller.activeTab.id == id) upNext.ahead().closePane(hasPrevious = controller.neighbour(forward = false) != null) else null
+    val pane = if (controller.activeTab.id == id) {
+      upNext.ahead().closePane(hasPrevious = controller.neighbour(forward = false) != null)
+    } else {
+      null
+    }
     opened(controller.close(id, toPrevious = pane is Ahead.End) ?: return)
     if (pane != null) upNext.showAhead(pane) else if (controller.keptRunOver()) upNext.showKeptEnd()
   }

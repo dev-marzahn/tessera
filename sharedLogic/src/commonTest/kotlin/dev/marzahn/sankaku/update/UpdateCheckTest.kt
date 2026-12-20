@@ -12,7 +12,6 @@ import dev.marzahn.sankaku.json
 import dev.marzahn.sankaku.storedTokens
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
-import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
@@ -71,7 +70,10 @@ class UpdateCheckTest {
     val f = Fixture { json(release("v100.1.0")) }
     f.check.checkIfDue()
     advanceUntilIdle()
-    assertEquals(AvailableUpdate(ReleaseVersion(100, 1, 0), "$PUBLIC_REPO_URL/releases/tag/v100.1.0"), f.check.available.value)
+    assertEquals(
+      AvailableUpdate(ReleaseVersion(100, 1, 0), "$PUBLIC_REPO_URL/releases/tag/v100.1.0"),
+      f.check.available.value,
+    )
     assertEquals(1, f.requests.size)
     assertEquals(LATEST_RELEASE_URL, f.requests.single().url.toString())
   }
@@ -179,7 +181,9 @@ class UpdateCheckTest {
     assertTrue(github.headers[HttpHeaders.UserAgent]!!.startsWith("Tessera/"))
     assertFalse(github.headers[HttpHeaders.UserAgent] == fingerprint.userAgent)
     assertTrue(
-      github.headers.entries().none { (_, values) -> values.any { it.contains("old-access") || it.contains("old-refresh") } },
+      github.headers.entries().none { (_, values) ->
+        values.any { it.contains("old-access") || it.contains("old-refresh") }
+      },
     )
     assertEquals("application/vnd.github+json", github.headers[HttpHeaders.Accept])
   }

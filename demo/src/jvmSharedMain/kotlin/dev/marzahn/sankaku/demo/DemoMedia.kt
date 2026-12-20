@@ -3,7 +3,8 @@ package dev.marzahn.sankaku.demo
 import okio.FileSystem
 import okio.Path
 
-internal class MissingDemoMedia(name: String) : IllegalStateException("The demo media file $name is missing; run demo/generate-media.sh")
+internal class MissingDemoMedia(name: String) :
+  IllegalStateException("The demo media file $name is missing; run demo/generate-media.sh")
 
 internal class DemoMedia(private val videos: Path) {
   fun find(name: String): ByteArray? = DemoMedia::class.java.getResourceAsStream("/demo/$name")?.use { it.readBytes() }

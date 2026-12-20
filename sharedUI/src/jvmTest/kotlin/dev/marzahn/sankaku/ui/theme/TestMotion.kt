@@ -24,7 +24,11 @@ internal fun WithMotionSpeed(speed: Float, content: @Composable () -> Unit) {
     } else {
       fun <T> faster(spec: FiniteAnimationSpec<T>): FiniteAnimationSpec<T> = when (spec) {
         is SpringSpec<T> -> spring(spec.dampingRatio, spec.stiffness * speed * speed, spec.visibilityThreshold)
-        is TweenSpec<T> -> tween((spec.durationMillis / speed).roundToInt().coerceAtLeast(1), (spec.delay / speed).roundToInt(), spec.easing)
+        is TweenSpec<T> -> tween(
+          (spec.durationMillis / speed).roundToInt().coerceAtLeast(1),
+          (spec.delay / speed).roundToInt(),
+          spec.easing,
+        )
         is SnapSpec<T> -> snap((spec.delay / speed).roundToInt())
         else -> error("Unsupported animation spec for WithMotionSpeed: ${spec::class.simpleName}")
       }

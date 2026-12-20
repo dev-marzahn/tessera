@@ -122,7 +122,11 @@ class SeenStoreTest {
   @Test
   fun atLimitRecording100PostsMatchesExpectedLookupsEvictionOrderAndRevision() = runTest {
     val base = clock.now - SeenStore.LIMIT.seconds
-    val text = (0 until SeenStore.LIMIT).joinToString(",", """{"version":1,"pruned":${clock.now.epochSeconds},"posts":[""", "]}") {
+    val text = (0 until SeenStore.LIMIT).joinToString(
+      ",",
+      """{"version":1,"pruned":${clock.now.epochSeconds},"posts":[""",
+      "]}",
+    ) {
       """{"i":"p$it","m":"${it.toString().padStart(32, '0')}","t":${base.epochSeconds + it}}"""
     }
     val seen = SeenStore(InMemoryTextFile(text), clock, backgroundScope)

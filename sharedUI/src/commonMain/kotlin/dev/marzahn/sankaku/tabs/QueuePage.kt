@@ -126,7 +126,6 @@ import dev.marzahn.sankaku.isLone
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.features.grid.Rating
 import dev.marzahn.sankaku.features.settings.ClearEverythingConfirm
-import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.ui.components.ConnectedButtonLine
 import dev.marzahn.sankaku.ui.components.FocusOnFirstShow
@@ -213,7 +212,22 @@ fun QueuePage(
   val seenToday = remember(seen, seenRevision, startOfToday) {
     if (seen != null && startOfToday != null) seen.countSeenSince(startOfToday) else 0
   }
-  val listing = remember(tabs, closed, revision, tagNamesRevision, inline, finding, gOnly, filter, folds, seen, seenRevision, known, startOfToday, hasTodayCounts) {
+  val listing = remember(
+    tabs,
+    closed,
+    revision,
+    tagNamesRevision,
+    inline,
+    finding,
+    gOnly,
+    filter,
+    folds,
+    seen,
+    seenRevision,
+    known,
+    startOfToday,
+    hasTodayCounts,
+  ) {
     Snapshot.withoutReadObservation {
       queueListing(
         tabs = tabs,
@@ -273,7 +287,8 @@ fun QueuePage(
     cueAbove = at > 0
   }
   LaunchedEffect(list) {
-    snapshotFlow { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }.collect { top -> if (top) cueAbove = false }
+    snapshotFlow { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }
+      .collect { top -> if (top) cueAbove = false }
   }
   LaunchedEffect(list) {
     snapshotFlow { list.isScrollInProgress }.first { it }
@@ -360,8 +375,10 @@ fun QueuePage(
         },
       )
       when {
-        filter == QueueFilter.Kept && keptPosts.isNotEmpty() -> GoThroughButton("Go through kept", keptPosts.size) { goThroughKept(null) }
-        filter == QueueFilter.Unseen && unseenKept.isNotEmpty() -> GoThroughButton("Go through unseen", unseenKept.size) { goThroughUnseen(null) }
+        filter == QueueFilter.Kept && keptPosts.isNotEmpty() ->
+          GoThroughButton("Go through kept", keptPosts.size) { goThroughKept(null) }
+        filter == QueueFilter.Unseen && unseenKept.isNotEmpty() ->
+          GoThroughButton("Go through unseen", unseenKept.size) { goThroughUnseen(null) }
       }
       followingTab?.let { feedTab ->
         FollowingLine(
@@ -397,12 +414,17 @@ fun QueuePage(
       )
     }
     val listPane: @Composable (Modifier) -> Unit = { modifier ->
-      Box(modifier.testTag(QUEUE_PAGE_LIST_TAG).onPlaced { onListTop(with(density) { it.positionInRoot().y.toDp() }) }) {
+      Box(
+        modifier
+          .testTag(QUEUE_PAGE_LIST_TAG)
+          .onPlaced { onListTop(with(density) { it.positionInRoot().y.toDp() }) },
+      ) {
         QueueItems(
           onOpenKept = when {
             filter == QueueFilter.Kept && keptPosts.isNotEmpty() -> ({ goThroughKept(it) })
             filter == QueueFilter.Unseen && unseenKept.isNotEmpty() -> ({ goThroughUnseen(it) })
-            filter == QueueFilter.Later && later.isNotEmpty() -> ({ tab -> if (tab.later) goThroughLater(tab) else goThroughLater(null) })
+            filter == QueueFilter.Later && later.isNotEmpty() ->
+              ({ tab -> if (tab.later) goThroughLater(tab) else goThroughLater(null) })
             else -> null
           },
           rows = rows,
@@ -532,7 +554,8 @@ private val TabIdSetSaver = Saver<Set<TabId>, ArrayList<String>>(
   restore = { values -> values.mapTo(mutableSetOf(), ::TabId) },
 )
 
-internal fun QueueRow.isTab(id: TabId) = (this is QueueRow.Item && tab.id == id) || (this is QueueRow.ClosedBlock && head == id)
+internal fun QueueRow.isTab(id: TabId) =
+  (this is QueueRow.Item && tab.id == id) || (this is QueueRow.ClosedBlock && head == id)
 
 internal fun TabsController.goThroughKept(posts: List<TabState>, at: TabState?, seen: (TabState) -> Boolean) {
   if (posts.isEmpty()) return
@@ -579,7 +602,9 @@ private fun Header(
 ) {
   var menu by remember { mutableStateOf(false) }
   HeaderLayout(
-    modifier = Modifier.fillMaxWidth().padding(start = if (onMenu != null) 8.dp else 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(start = if (onMenu != null) 8.dp else 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
     titleIndent = if (onMenu != null) 8.dp else 0.dp,
     lead = {
       if (onMenu != null) {
@@ -663,8 +688,14 @@ private fun HeaderLayout(
     val beside = constraints.maxWidth - leadWidth - actionsPlaced.width
     val titleMeasurable = titles.single()
     val oneLine = titleMeasurable.maxIntrinsicWidth(constraints.maxHeight) <= beside
-    val titlePlaced = titleMeasurable.measure(loose.copy(maxWidth = if (oneLine) beside.coerceAtLeast(0) else constraints.maxWidth))
-    val firstLine = maxOf(leadPlaced.maxOfOrNull { it.height } ?: 0, actionsPlaced.height, if (oneLine) titlePlaced.height else 0)
+    val titlePlaced = titleMeasurable.measure(
+      loose.copy(maxWidth = if (oneLine) beside.coerceAtLeast(0) else constraints.maxWidth),
+    )
+    val firstLine = maxOf(
+      leadPlaced.maxOfOrNull { it.height } ?: 0,
+      actionsPlaced.height,
+      if (oneLine) titlePlaced.height else 0,
+    )
     val height = if (oneLine) firstLine else firstLine + titlePlaced.height
     layout(constraints.maxWidth, constraints.constrainHeight(height)) {
       var x = 0
@@ -683,7 +714,13 @@ private fun HeaderLayout(
 }
 
 private fun sortButton(count: Int, onClick: () -> Unit) =
-  LineButton(id = "sort", label = "Sort ${grouped(count)} new", icon = view_agenda, style = LineButtonStyle.Tonal, onClick = onClick)
+  LineButton(
+    id = "sort",
+    label = "Sort ${grouped(count)} new",
+    icon = view_agenda,
+    style = LineButtonStyle.Tonal,
+    onClick = onClick,
+  )
 
 private fun clearViewedButton(status: ClearViewed.Status, onClick: () -> Unit) = LineButton(
   id = "clear viewed",
@@ -710,7 +747,13 @@ private fun undoClearButton(cleared: ClosedTab, focusOnFirstShow: FocusOnFirstSh
 }
 
 private fun goThroughLaterButton(count: Int, onClick: () -> Unit) =
-  LineButton(id = "go through later", label = goThroughLaterLabel(count), icon = replay, style = LineButtonStyle.Tonal, onClick = onClick)
+  LineButton(
+    id = "go through later",
+    label = goThroughLaterLabel(count),
+    icon = replay,
+    style = LineButtonStyle.Tonal,
+    onClick = onClick,
+  )
 
 private fun continueButton(title: String, onClick: () -> Unit) = LineButton(
   id = "continue",
@@ -749,7 +792,12 @@ private fun MoreAbove(count: Int, onClick: () -> Unit) {
 
 @Composable
 private fun GoThroughButton(label: String, count: Int, onClick: () -> Unit) {
-  PrimaryIconButton("$label · ${grouped(count)}", play_arrow, onClick, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+  PrimaryIconButton(
+    "$label · ${grouped(count)}",
+    play_arrow,
+    onClick,
+    Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+  )
 }
 
 @Composable
@@ -892,7 +940,9 @@ private fun QueueItems(
       }
     }
     if (listed.rows.isNotEmpty() || listed.hidden > 0) {
-      item(key = CLOSED_HEADER, contentType = RowType.SectionHeading) { SectionHeading("Recently closed", Modifier.animateItem()) }
+      item(key = CLOSED_HEADER, contentType = RowType.SectionHeading) {
+        SectionHeading("Recently closed", Modifier.animateItem())
+      }
       items(listed.rows, key = { "$CLOSED_PREFIX${it.closed.key}" }, contentType = { RowType.RecentlyClosed }) { row ->
         RecentlyClosedRow(
           row,
@@ -906,7 +956,9 @@ private fun QueueItems(
         )
       }
       if (listed.hidden > 0) {
-        item(key = CLOSED_HIDDEN, contentType = RowType.SectionHeading) { SectionHeading("Hidden by G only · ${listed.hidden}", Modifier.animateItem()) }
+        item(key = CLOSED_HIDDEN, contentType = RowType.SectionHeading) {
+          SectionHeading("Hidden by G only · ${listed.hidden}", Modifier.animateItem())
+        }
       }
     }
   }
@@ -960,7 +1012,10 @@ private fun ClosedBlockRow(
     Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       Text(row.title, style = MaterialTheme.typography.titleSmall)
       Text(
-        listOfNotNull(if (row.count == 1) "1 kept post stays" else "${row.count} kept posts stay", kept).joinToString(" · "),
+        listOfNotNull(
+          if (row.count == 1) "1 kept post stays" else "${row.count} kept posts stay",
+          kept,
+        ).joinToString(" · "),
         style = MaterialTheme.typography.bodySmall,
         color = colors.onSurfaceVariant,
       )
@@ -1007,7 +1062,11 @@ private fun QueueItemRow(
         .background(if (selected) colors.secondaryContainer else colors.surfaceContainerLow)
         .drawBehind { if (selected) drawRect(primary, size = Size(4.dp.toPx(), size.height)) }
         .drawBehind {
-          val headBottom = if (source != null || fold != null) size.height else size.height / 2 + (THUMBNAIL_SIZE / 2).toPx()
+          val headBottom = if (source != null || fold != null) {
+            size.height
+          } else {
+            size.height / 2 + (THUMBNAIL_SIZE / 2).toPx()
+          }
           blockLine(row.line, lineColor, headBottom = headBottom)
         }
         .combinedClickable(
@@ -1046,11 +1105,25 @@ private fun QueueItemRow(
             sharing = sharing,
           )
         }
-        SourceRowContent(tab, source, selected, rating, blurAdult, row.adult, fold, onToggleFold, Modifier.weight(1f), kept)
+        SourceRowContent(
+          tab,
+          source,
+          selected,
+          rating,
+          blurAdult,
+          row.adult,
+          fold,
+          onToggleFold,
+          Modifier.weight(1f),
+          kept,
+        )
       } else {
         Column(Modifier.weight(1f)) {
           Row(
-            Modifier.fillMaxWidth().padding(start = if (row.indented) INDENT else 0.dp).alpha(if (seen && !tab.later) SEEN_ALPHA else 1f),
+            Modifier
+              .fillMaxWidth()
+              .padding(start = if (row.indented) INDENT else 0.dp)
+              .alpha(if (seen && !tab.later) SEEN_ALPHA else 1f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
@@ -1083,7 +1156,9 @@ private fun QueueItemRow(
               }
             }
           }
-          if (fold != null) FoldLine(fold, blurAdult, onToggleFold, Modifier.padding(top = 4.dp, bottom = 4.dp).fillMaxWidth())
+          if (fold != null) {
+            FoldLine(fold, blurAdult, onToggleFold, Modifier.padding(top = 4.dp, bottom = 4.dp).fillMaxWidth())
+          }
         }
       }
       Spacer(Modifier.width(12.dp))
@@ -1147,10 +1222,8 @@ private fun QueueThumbnail(
   sharing: Boolean,
 ) {
   var anyBlurred = false
-  Box(
-    Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-    contentAlignment = Alignment.Center,
-  ) {
+  Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+    contentAlignment = Alignment.Center) {
     val rowVisibility = LocalQueuePageVisibility.current
     val target = rowVisibility?.transition?.targetState
     val arrivals = remember { intArrayOf(0) }
@@ -1166,10 +1239,12 @@ private fun QueueThumbnail(
         anyBlurred = blur
         val kept = (top as? Route.Post)?.takeIf { it.md5 != null }
         Box(
-          (if (kept == null) Modifier else Modifier.sharedPicture(kept.id, rowVisibility, enabled = sharing && !blur, slow = false, clip = RoundedCornerShape(12.dp)))
+          (if (kept == null) Modifier else Modifier.sharedPicture(
+            kept.id, rowVisibility, enabled = sharing && !blur, slow = false, clip = RoundedCornerShape(12.dp)))
             .then(if (blur) Modifier.blur(BLUR).testTag(BLURRED_TAG) else Modifier),
         ) {
-          if (kept != null) KeptPicture(kept, size) else TabIcon(top, size = if (lone) size else 24.dp, decorative = true)
+          if (kept != null) KeptPicture(kept, size)
+          else TabIcon(top, size = if (lone) size else 24.dp, decorative = true)
         }
       } else {
         val cell = (size - 2.dp) / 2
@@ -1183,10 +1258,9 @@ private fun QueueThumbnail(
                 val tag = if (blur) BLURRED_TAG else if (sharing) mosaicThumbTag(r * 2 + c) else null
                 PreviewImage(
                   thumb.image,
-                  Modifier
-                    .sharedMosaicThumb(thumb.md5, rowVisibility, enabled = sharing && !mosaicBlurred, clip = RoundedCornerShape(6.dp), cell = false)
-                    .size(cell)
-                    .then(if (blur) Modifier.blur(BLUR) else Modifier)
+                  Modifier.sharedMosaicThumb(thumb.md5, rowVisibility, enabled = sharing && !mosaicBlurred,
+                    clip = RoundedCornerShape(6.dp), cell = false)
+                    .size(cell).then(if (blur) Modifier.blur(BLUR) else Modifier)
                     .then(if (tag != null) Modifier.testTag(tag) else Modifier),
                 )
               }
@@ -1211,7 +1285,11 @@ private fun KeptPicture(post: Route.Post, size: Dp) {
   val context = LocalPlatformContext.current
   val md5 = post.md5
   val preview = remember(md5) {
-    md5?.let { SingletonImageLoader.get(context).memoryCache?.get(MemoryCache.Key(PostImage.cacheKey(it, Variant.Preview)))?.image }
+    md5?.let {
+      SingletonImageLoader.get(context).memoryCache
+        ?.get(MemoryCache.Key(PostImage.cacheKey(it, Variant.Preview)))
+        ?.image
+    }
   }
   if (preview == null) return TabIcon(post, size = size, decorative = true)
   Image(
@@ -1223,7 +1301,13 @@ private fun KeptPicture(post: Route.Post, size: Dp) {
 }
 
 @Composable
-private fun RecentlyClosedRow(row: ClosedRow, blurAdult: Boolean, sharing: Boolean, onReopen: () -> Unit, modifier: Modifier) {
+private fun RecentlyClosedRow(
+  row: ClosedRow,
+  blurAdult: Boolean,
+  sharing: Boolean,
+  onReopen: () -> Unit,
+  modifier: Modifier,
+) {
   val closedTab = row.closed
   Row(
     modifier

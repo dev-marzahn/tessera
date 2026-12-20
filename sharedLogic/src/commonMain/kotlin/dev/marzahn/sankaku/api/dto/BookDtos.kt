@@ -25,7 +25,8 @@ data class BookDto(
 ) {
   val title: String get() = nameEn?.takeIf { it.isNotBlank() } ?: name.orEmpty()
 
-  val shownDescription: String? get() = descriptionEn?.takeIf { it.isNotBlank() } ?: description?.takeIf { it.isNotBlank() }
+  val shownDescription: String?
+    get() = descriptionEn?.takeIf { it.isNotBlank() } ?: description?.takeIf { it.isNotBlank() }
 }
 
 @Serializable

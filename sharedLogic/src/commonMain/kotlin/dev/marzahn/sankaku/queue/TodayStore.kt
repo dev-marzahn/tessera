@@ -56,7 +56,9 @@ class TodayStore(
 
   fun added(key: SourceKey) {
     if (key.isOnlyFavourites) return
-    change { day -> if (key.value in day.done) day.copy(done = day.done - key.value) else day.copy(found = day.found + key.value) }
+    change { day ->
+      if (key.value in day.done) day.copy(done = day.done - key.value) else day.copy(found = day.found + key.value)
+    }
   }
 
   fun replaced(was: SourceKey?, key: SourceKey) {
@@ -74,7 +76,9 @@ class TodayStore(
 
   fun keptBack(postId: String) = change { if (postId in it.dropped) it.copy(dropped = it.dropped - postId) else it }
 
-  fun liked(postId: String, on: Boolean) = change { if (on) it.copy(liked = it.liked + postId) else it.copy(liked = it.liked - postId) }
+  fun liked(postId: String, on: Boolean) = change {
+    if (on) it.copy(liked = it.liked + postId) else it.copy(liked = it.liked - postId)
+  }
 
   fun isLiked(postId: String): Boolean = today()?.liked?.contains(postId) == true
 

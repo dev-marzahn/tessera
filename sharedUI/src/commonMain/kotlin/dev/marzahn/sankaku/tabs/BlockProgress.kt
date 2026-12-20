@@ -84,7 +84,8 @@ internal fun blockChipSpoken(progress: BlockProgress): String = when (val positi
 
 internal fun leftText(left: Int): String = if (left == 0) "all seen" else "$left left"
 
-internal fun keptLeft(tabs: List<TabState>, seen: (TabState) -> Boolean): Int = tabs.count { it.kind.isKept && !seen(it) }
+internal fun keptLeft(tabs: List<TabState>, seen: (TabState) -> Boolean): Int =
+  tabs.count { it.kind.isKept && !seen(it) }
 
 internal fun blockIds(tabs: List<TabState>, head: TabId): List<TabId> {
   val block = queueBlocks(tabs).firstOrNull { it.head == head } ?: return emptyList()
@@ -101,7 +102,12 @@ internal fun TabsController.closeBlock(id: TabId): Pair<ClosedTab, String>? {
   return closeAll(ids)?.let { it to title }
 }
 
-internal data class StripBlock(val block: Int, val underlined: Boolean, val startsBlock: Boolean, val joinsNext: Boolean)
+internal data class StripBlock(
+  val block: Int,
+  val underlined: Boolean,
+  val startsBlock: Boolean,
+  val joinsNext: Boolean,
+)
 
 internal fun stripBlocks(tabs: List<TabState>): List<StripBlock> {
   val out = arrayOfNulls<StripBlock>(tabs.size)

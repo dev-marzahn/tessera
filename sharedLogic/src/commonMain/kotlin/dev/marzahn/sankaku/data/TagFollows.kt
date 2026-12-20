@@ -46,7 +46,9 @@ class TagFollows(private val api: TagsApi, private val outbox: Outbox = Outbox(I
         outbox.settled(Outbox.Kind.Follow, id)
         null
       } catch (e: ApiError) {
-        e.takeUnless { it is ApiError.Network && outbox.add(PendingChange.Follow(id, tag.name, tag.tagName, following = !was)) }
+        e.takeUnless {
+          it is ApiError.Network && outbox.add(PendingChange.Follow(id, tag.name, tag.tagName, following = !was))
+        }
       }
     }
     if (error == null) return Result.success(Unit)
@@ -57,14 +59,22 @@ class TagFollows(private val api: TagsApi, private val outbox: Outbox = Outbox(I
   suspend fun send(change: PendingChange.Follow): ApiError? = lock.withLock {
     if (change !in outbox.changes.value) return@withLock null
     val error = try {
-      if (change.following) api.follow(change.tagId, change.tag.searchName) else api.unfollow(change.tagId, change.tag.searchName)
+      if (change.following) {
+        api.follow(change.tagId, change.tag.searchName)
+      } else {
+        api.unfollow(change.tagId, change.tag.searchName)
+      }
       null
     } catch (e: ApiError) {
       e
     }
     if (error?.waits() == true) return@withLock error
     outbox.remove(change)
-    if (error != null) _overrides.update { if (it[change.tagId] == change.following) it + (change.tagId to !change.following) else it }
+    if (error != null) {
+      _overrides.update {
+        if (it[change.tagId] == change.following) it + (change.tagId to !change.following) else it
+      }
+    }
     error
   }
 

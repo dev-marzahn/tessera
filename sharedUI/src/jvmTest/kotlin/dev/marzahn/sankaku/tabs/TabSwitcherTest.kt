@@ -40,7 +40,13 @@ class TabSwitcherTest {
   private fun ComposeUiTest.show() {
     setContent {
       SankakuTheme {
-        TabSwitcher(open, onClose = { open = false }, controller = tabs, tabPosts = TabPosts.None, privacy = PrivacySettings(InMemoryTextFile()))
+        TabSwitcher(
+          open,
+          onClose = { open = false },
+          controller = tabs,
+          tabPosts = TabPosts.None,
+          privacy = PrivacySettings(InMemoryTextFile()),
+        )
       }
     }
     waitForIdle()

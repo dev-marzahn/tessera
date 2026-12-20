@@ -76,7 +76,9 @@ class TipAnchorTest {
     awaitTip(Tip.GridGestures.text)
 
     val tip = onNodeWithText(Tip.GridGestures.text).getBoundsInRoot()
-    onNodeWithTag("window").performTouchInput { click(Offset(((tip.left + tip.right) / 2).toPx(), ((tip.top + tip.bottom) / 2).toPx())) }
+    onNodeWithTag("window").performTouchInput {
+      click(Offset(((tip.left + tip.right) / 2).toPx(), ((tip.top + tip.bottom) / 2).toPx()))
+    }
     waitForIdle()
 
     onAllNodesWithText(Tip.GridGestures.text).assertCountEquals(0)
@@ -108,7 +110,13 @@ class TipAnchorTest {
     var shown = 0
     window(tips) {
       Box(Modifier.offset(y = 600.dp).size(100.dp)) {
-        TipAnchor(Tip.OpenedInFront, tips, visible = true, Modifier.size(100.dp), action = TipAction("Show queue") { shown++ })
+        TipAnchor(
+          Tip.OpenedInFront,
+          tips,
+          visible = true,
+          Modifier.size(100.dp),
+          action = TipAction("Show queue") { shown++ },
+        )
       }
     }
     awaitTip(Tip.OpenedInFront.text)

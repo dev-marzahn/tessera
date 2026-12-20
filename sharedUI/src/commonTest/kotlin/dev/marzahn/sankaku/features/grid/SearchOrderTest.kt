@@ -12,13 +12,22 @@ class SearchOrderTest {
   @Test
   fun theSearchLineShowsFiltersFirst() {
     assertEquals(listOf("order:popularity", "blue_hair", "smile"), saved.searchTags)
-    assertEquals(listOf("order:popularity", "blue_hair"), Route.Post("1", null, listOf("blue_hair", "order:popularity")).searchTags)
+    assertEquals(
+      listOf("order:popularity", "blue_hair"),
+      Route.Post("1", null, listOf("blue_hair", "order:popularity")).searchTags,
+    )
   }
 
   @Test
   fun theRequestSendsFiltersFirstWithTheLockedRating() {
-    assertEquals(listOf("order:popularity", "rating:s", "blue_hair", "smile"), searchedTags(saved.tags, signedIn = false, safeOnly = false))
-    assertEquals(listOf("order:popularity", "blue_hair", "smile"), searchedTags(saved.tags, signedIn = true, safeOnly = false))
+    assertEquals(
+      listOf("order:popularity", "rating:s", "blue_hair", "smile"),
+      searchedTags(saved.tags, signedIn = false, safeOnly = false),
+    )
+    assertEquals(
+      listOf("order:popularity", "blue_hair", "smile"),
+      searchedTags(saved.tags, signedIn = true, safeOnly = false),
+    )
   }
 
   @Test

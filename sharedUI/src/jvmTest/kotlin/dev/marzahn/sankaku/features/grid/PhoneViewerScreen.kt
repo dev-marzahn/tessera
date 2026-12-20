@@ -37,7 +37,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -66,7 +65,15 @@ import kotlin.time.Duration
 import org.koin.core.context.GlobalContext
 
 internal object ViewerPosts {
-  val picture = PostDto(id = "p1", md5 = "aa11", rating = "s", status = "active", fileType = "image/png", fileWidth = 300, fileHeight = 400)
+  val picture = PostDto(
+    id = "p1",
+    md5 = "aa11",
+    rating = "s",
+    status = "active",
+    fileType = "image/png",
+    fileWidth = 300,
+    fileHeight = 400,
+  )
   val nextPicture = picture.copy(id = "p2", md5 = "cc33")
   val unzoomablePicture = picture.copy(id = "g1", md5 = "dd44", fileType = "image/gif")
   val landscapeVideo = PostDto(
@@ -98,14 +105,25 @@ internal fun <T> phoneViewerWindow(window: PhoneWindow = PhoneWindow.Portrait, b
   return results.single()
 }
 
-internal class ScreenFrame(val finger: Offset, val handleTop: Float, val pillY: Float, val lift: Float, val stop: SheetStop)
+internal class ScreenFrame(
+  val finger: Offset,
+  val handleTop: Float,
+  val pillY: Float,
+  val lift: Float,
+  val stop: SheetStop,
+)
 
 @OptIn(ExperimentalTestApi::class, InternalComposeUiApi::class)
-internal class PhoneViewerScreen(private val test: ComposeUiTest, private val window: PhoneWindow = PhoneWindow.Portrait) {
+internal class PhoneViewerScreen(
+  private val test: ComposeUiTest,
+  private val window: PhoneWindow = PhoneWindow.Portrait,
+) {
   private val skiko = test as SkikoComposeUiTest
   private val players = FakeVideoPlayers()
-  private val handleMatcher = hasContentDescription("Details") and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)
-  private val voteControl = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, voteState(userVote = null))
+  private val handleMatcher =
+    hasContentDescription("Details") and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)
+  private val voteControl =
+    SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, voteState(userVote = null))
   private var opening: Transition<EnterExitState>? = null
   private var mounted = false
   private var run by mutableIntStateOf(0)
@@ -146,7 +164,10 @@ internal class PhoneViewerScreen(private val test: ComposeUiTest, private val wi
         SankakuTheme {
           WithMotionSpeed(this@PhoneViewerScreen.motionSpeed) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { giveTheGestureToAParentWhenItTakesOver() }) {
-              CompositionLocalProvider(LocalVideoPlayback provides players.playback, LocalOpenTabList provides { queueOpened++ }) {
+              CompositionLocalProvider(
+                LocalVideoPlayback provides players.playback,
+                LocalOpenTabList provides { queueOpened++ },
+              ) {
                 key(run) {
                   InQueue(this@PhoneViewerScreen.queue) { from -> Viewer(this@PhoneViewerScreen.posts, from) }
                 }
@@ -179,9 +200,16 @@ internal class PhoneViewerScreen(private val test: ComposeUiTest, private val wi
     val activeId by queue.active.collectAsState()
     val tabList by queue.tabs.collectAsState()
     val active = tabList.first { it.id == activeId }
-    QueueSwipeHost(active, tabs = queue, upNext = noUpNext(queue), undo = ClosedTabUndo(queue), preload = { _, _ -> emptyMap() }, content = {
-      content(active.id)
-    })
+    QueueSwipeHost(
+      active,
+      tabs = queue,
+      upNext = noUpNext(queue),
+      undo = ClosedTabUndo(queue),
+      preload = { _, _ -> emptyMap() },
+      content = {
+        content(active.id)
+      },
+    )
   }
 
   @Composable
@@ -392,7 +420,8 @@ internal class PhoneViewerScreen(private val test: ComposeUiTest, private val wi
   fun pictureClearOfItsRetryButton(): Offset = Offset(centreX() / 2, handleTop() / 2)
 
   fun positionPillTop(): Float = skiko.runWithoutImplicitWait {
-    test.onNodeWithContentDescription(positionDescription(shownIndex, loadedCount, hasMore = false)).fetchSemanticsNode().boundsInRoot.top
+    test.onNodeWithContentDescription(positionDescription(shownIndex, loadedCount, hasMore = false))
+      .fetchSemanticsNode().boundsInRoot.top
   }
 
   fun touchSlop(): Float {
@@ -447,7 +476,14 @@ internal class PhoneViewerScreen(private val test: ComposeUiTest, private val wi
       skiko.runOnUiThread {
         skiko.scene.sendPointerEvent(
           eventType = type,
-          pointers = listOf(ComposeScenePointer(id = PointerId(pointer.toLong()), position = at, pressed = pressed, type = PointerType.Touch)),
+          pointers = listOf(
+            ComposeScenePointer(
+              id = PointerId(pointer.toLong()),
+              position = at,
+              pressed = pressed,
+              type = PointerType.Touch,
+            ),
+          ),
           timeMillis = test.mainClock.currentTime,
         )
       }

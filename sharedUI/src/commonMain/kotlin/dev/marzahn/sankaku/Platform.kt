@@ -121,6 +121,11 @@ expect fun PlatformSystemBars(hidden: Boolean, lightIcons: Boolean)
 expect fun PlatformHideInRecents(hide: Boolean)
 
 @Composable
-expect fun PlatformPredictiveBackHandler(enabled: Boolean, onProgress: (Float) -> Unit, onCancel: () -> Unit, onBack: () -> Unit)
+expect fun PlatformPredictiveBackHandler(
+  enabled: Boolean,
+  onProgress: (Float) -> Unit,
+  onCancel: () -> Unit,
+  onBack: () -> Unit,
+)
 
 expect fun platformEnvironment(): AppEnvironment

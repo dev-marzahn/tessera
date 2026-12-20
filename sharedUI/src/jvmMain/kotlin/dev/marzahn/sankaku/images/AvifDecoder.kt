@@ -19,6 +19,7 @@ class AvifDecoder(private val source: ImageSource, private val options: Options)
   }
 }
 
-internal actual fun platformImageDecoders(): List<Decoder.Factory> = listOf(AvifDecoder.Factory, FilteredSkiaDecoder.Factory)
+internal actual fun platformImageDecoders(): List<Decoder.Factory> =
+  listOf(AvifDecoder.Factory, FilteredSkiaDecoder.Factory)
 
 internal actual val platformMaxAvifBitDepth: Int = 12

@@ -12,7 +12,9 @@ import kotlinx.serialization.json.Json
 private data class SavedPlayer(val volume: Float = 1f, val muted: Boolean = false, val startMuted: Boolean = false)
 
 class PlayerPreferences(private val file: TextFile) {
-  private val saved = file.read()?.let { runCatching { json.decodeFromString(SavedPlayer.serializer(), it) }.getOrNull() }
+  private val saved = file.read()?.let {
+    runCatching { json.decodeFromString(SavedPlayer.serializer(), it) }.getOrNull()
+  }
     ?: SavedPlayer()
 
   var volume by mutableFloatStateOf(saved.volume.coerceIn(0f, 1f))
@@ -46,7 +48,9 @@ class PlayerPreferences(private val file: TextFile) {
     save()
   }
 
-  private fun save() = file.write(json.encodeToString(SavedPlayer.serializer(), SavedPlayer(volume, ownMute, startMuted)))
+  private fun save() = file.write(
+    json.encodeToString(SavedPlayer.serializer(), SavedPlayer(volume, ownMute, startMuted)),
+  )
 
   private companion object {
     val json = Json { ignoreUnknownKeys = true }

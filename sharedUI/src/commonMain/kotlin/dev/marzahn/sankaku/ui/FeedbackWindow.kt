@@ -18,7 +18,12 @@ fun rememberConfirmWindowMillis(): Long = rememberRecommendedMillis(SHORT_WINDOW
 @Composable
 private fun rememberRecommendedMillis(base: Long): Long {
   val manager = LocalAccessibilityManager.current
-  return manager?.calculateRecommendedTimeoutMillis(base, containsIcons = true, containsText = true, containsControls = true)
+  return manager?.calculateRecommendedTimeoutMillis(
+    base,
+    containsIcons = true,
+    containsText = true,
+    containsControls = true,
+  )
     ?: base
 }
 

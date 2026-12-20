@@ -10,11 +10,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class WikiTextTest {
-  private fun AnnotatedString.styledOver(part: String) = spanStyles.filter { text.substring(it.start, it.end) == part }.map { it.item }
+  private fun AnnotatedString.styledOver(part: String) =
+    spanStyles.filter { text.substring(it.start, it.end) == part }.map { it.item }
 
-  private fun AnnotatedString.tagLinks() = getLinkAnnotations(0, length).map { it.item }.filterIsInstance<LinkAnnotation.Clickable>().map { it.tag }
+  private fun AnnotatedString.tagLinks() =
+    getLinkAnnotations(0, length).map { it.item }.filterIsInstance<LinkAnnotation.Clickable>().map { it.tag }
 
-  private fun AnnotatedString.urls() = getLinkAnnotations(0, length).map { it.item }.filterIsInstance<LinkAnnotation.Url>().map { it.url }
+  private fun AnnotatedString.urls() =
+    getLinkAnnotations(0, length).map { it.item }.filterIsInstance<LinkAnnotation.Url>().map { it.url }
 
   @Test
   fun headingsReadAsHeadings() {
@@ -50,14 +53,34 @@ class WikiTextTest {
 
   @Test
   fun aQuoteIsIndentedAndItalicWithNoLinesOfItsOwnForItsTags() {
-    val text = wikiText("Before\n[quote]\nSaid so.\n* And this\n[/quote]\nAfter")
-    assertEquals("Before\n Said so.\n • And this\nAfter", text.text)
+    val text = wikiText(
+      """
+      |Before
+      |[quote]
+      |Said so.
+      |* And this
+      |[/quote]
+      |After
+      """.trimMargin(),
+    )
+    assertEquals(
+      """
+      Before
+       Said so.
+       • And this
+      After
+      """.trimIndent(),
+      text.text,
+    )
     assertTrue(text.styledOver(" Said so.\n • And this").any { it.fontStyle == FontStyle.Italic })
   }
 
   @Test
   fun otherTagsAreDroppedKeepingWhatTheyHold() {
-    assertEquals("secret and a note More", wikiText("[spoiler]secret[/spoiler] and [tn]a note[/tn] [expand=More]More[/expand]").text)
+    assertEquals(
+      "secret and a note More",
+      wikiText("[spoiler]secret[/spoiler] and [tn]a note[/tn] [expand=More]More[/expand]").text,
+    )
     assertEquals("Hidden", wikiText("[expand]\nHidden\n[/expand]").text)
   }
 
@@ -75,14 +98,17 @@ class WikiTextTest {
 
   @Test
   fun webLinksOpenInTheBrowserAndSiteLinksReadAsTheirText() {
-    val text = wikiText("\"Pixiv\":https://www.pixiv.net/users/1 or https://example.com/a. See \"posts\":/posts?tags=x and \"wiki\":[https://example.com/w]")
+    val text = wikiText(
+      """"Pixiv":https://www.pixiv.net/users/1 or https://example.com/a. """ +
+        """See "posts":/posts?tags=x and "wiki":[https://example.com/w]""",
+    )
     assertEquals("Pixiv or https://example.com/a. See posts and wiki", text.text)
     assertEquals(listOf("https://www.pixiv.net/users/1", "https://example.com/a", "https://example.com/w"), text.urls())
   }
 
   @Test
   fun blankLinesCollapseToOneAndTheEndsAreTrimmed() {
-    assertEquals("One\n\nTwo", wikiText("\n\nOne\r\n\r\n\r\nTwo\n\n").text)
+    assertEquals("One\n\nTwo", wikiText("""${"\n\n"}One${"\r\n".repeat(3)}Two${"\n\n"}""").text)
   }
 
   @Test

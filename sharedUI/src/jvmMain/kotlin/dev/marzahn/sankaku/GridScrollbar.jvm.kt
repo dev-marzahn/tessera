@@ -45,7 +45,9 @@ internal fun postRows(posts: List<VisiblePost>, viewStart: Int, viewEnd: Int, po
   val hiddenAbove = (last + 1 - cells.size).coerceAtLeast(0)
   val scrolledPast = cells.sumOf { ((viewStart - it.top).toDouble() / (it.bottom - it.top)).coerceIn(0.0, 1.0) }
   val offset = (hiddenAbove + scrolledPast) / lanes
-  val inView = cells.sumOf { (minOf(it.bottom, viewEnd) - maxOf(it.top, viewStart)).coerceAtLeast(0).toDouble() / (it.bottom - it.top) }
+  val inView = cells.sumOf {
+    (minOf(it.bottom, viewEnd) - maxOf(it.top, viewStart)).coerceAtLeast(0).toDouble() / (it.bottom - it.top)
+  }
   val viewport = inView / lanes
   return PostRows(offset, viewport, maxOf(postCount.toDouble() / lanes, offset + viewport), lanes)
 }
@@ -57,7 +59,9 @@ internal class PostIndexScrollbarAdapter(
   private val rows: PostRows
     get() {
       val info = state.layoutInfo
-      val posts = info.visibleItemsInfo.map { VisiblePost(it.index, it.lane, it.offset.y, it.offset.y + it.size.height) }
+      val posts = info.visibleItemsInfo.map {
+        VisiblePost(it.index, it.lane, it.offset.y, it.offset.y + it.size.height)
+      }
       return postRows(posts, 0, info.viewportSize.height - info.beforeContentPadding, postCount())
     }
 

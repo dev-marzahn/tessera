@@ -34,7 +34,13 @@ expect fun AnimatedImage(file: Path, modifier: Modifier, onShown: () -> Unit)
 fun isAnimated(post: PostDto): Boolean = platformAnimatesGifs && post.fileType == "image/gif"
 
 @Composable
-fun AnimatedSample(post: PostDto, modifier: Modifier, onShown: () -> Unit, attempt: Int = 0, onFailed: (ImageFailure) -> Unit = {}) {
+fun AnimatedSample(
+  post: PostDto,
+  modifier: Modifier,
+  onShown: () -> Unit,
+  attempt: Int = 0,
+  onFailed: (ImageFailure) -> Unit = {},
+) {
   val context = LocalPlatformContext.current
   val imageLoader = koinInject<ImageLoader>()
   var fetched by remember(post.id) { mutableStateOf(false) }
@@ -55,7 +61,9 @@ fun AnimatedSample(post: PostDto, modifier: Modifier, onShown: () -> Unit, attem
     val diskCache = imageLoader.diskCache
     var snapshot: DiskCache.Snapshot? = null
     try {
-      withContext(Dispatchers.Default) { snapshot = diskCache?.openSnapshot(PostImage.cacheKey(post.md5, Variant.Sample)) }
+      withContext(Dispatchers.Default) {
+        snapshot = diskCache?.openSnapshot(PostImage.cacheKey(post.md5, Variant.Sample))
+      }
       file = snapshot?.data
       if (file == null) {
         fetched = false

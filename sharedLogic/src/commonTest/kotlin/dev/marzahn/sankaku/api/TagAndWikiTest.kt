@@ -12,11 +12,14 @@ class TagAndWikiTest {
   private val harness = Harness(InMemoryTokenStore(null)) { request ->
     when (request.url.encodedPath) {
       "/tag-and-wiki/name/coconut_%28girls_und_panzer%29", "/tag-and-wiki/name/coconut_(girls_und_panzer)" -> json(
-        """{ "tag": { "id": "abc", "name": "Coconut (Girls und Panzer)", "tagName": "coconut_(girls_und_panzer)", "type": 4,
+        """{ "tag": { "id": "abc", "name": "Coconut (Girls und Panzer)",
+          "tagName": "coconut_(girls_und_panzer)", "type": 4,
           "post_count": 1234, "pool_count": 7, "is_following": false },
           "wiki": { "title": "coconut_(girls_und_panzer)", "body": "A [[girls_und_panzer|GuP]] character." } }""",
       )
-      "/tag-and-wiki/name/no_wiki" -> json("""{ "tag": { "name": "no_wiki", "tagName": "no_wiki", "post_count": 1 }, "wiki": null }""")
+      "/tag-and-wiki/name/no_wiki" -> json(
+        """{ "tag": { "name": "no_wiki", "tagName": "no_wiki", "post_count": 1 }, "wiki": null }""",
+      )
       else -> error("unexpected ${request.url.encodedPath}")
     }
   }

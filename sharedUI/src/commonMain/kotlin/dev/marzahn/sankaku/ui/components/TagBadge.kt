@@ -66,7 +66,9 @@ fun TagBadge(
   val badge = @Composable {
     val body = @Composable {
       Row(
-        Modifier.heightIn(min = TagBadgeHeight).padding(start = 8.dp, end = if (trailing == null) 12.dp else 4.dp, top = 2.dp, bottom = 2.dp),
+        Modifier
+          .heightIn(min = TagBadgeHeight)
+          .padding(start = 8.dp, end = if (trailing == null) 12.dp else 4.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
@@ -91,7 +93,11 @@ fun TagBadge(
       if ((onClick != null || interactionSource != null) && (hovered || pressed)) HoverShade else 0f,
       effectsSpec(),
     )
-    val clicks = if (onClick != null) Modifier.clickable(interactions, indication = null, onClick = onClick) else Modifier
+    val clicks = if (onClick != null) {
+      Modifier.clickable(interactions, indication = null, onClick = onClick)
+    } else {
+      Modifier
+    }
     Surface(
       shape = CircleShape,
       color = lerp(container, Color.Black, shade),

@@ -64,7 +64,14 @@ class DiagnosticsPaneTest {
     val log = RequestLog(clock)
     log.record("GET", "sankakuapi.com", "/users/me", 200, 12, null)
     log.record("POST", "sankakuapi.com", "/posts/abc123/favorite", 401, 40, null)
-    log.record("GET", "v.sankakucomplex.com", "/data/sample/01/23/sample-0123456789abcdef0123456789abcdef.jpg", null, 30_000, "SocketTimeoutException")
+    log.record(
+      "GET",
+      "v.sankakucomplex.com",
+      "/data/sample/01/23/sample-0123456789abcdef0123456789abcdef.jpg",
+      null,
+      30_000,
+      "SocketTimeoutException",
+    )
     val diagnostics = Diagnostics(log, environment)
     val messages = Messages()
     val shown = mutableListOf<String>()
@@ -120,7 +127,14 @@ class DiagnosticsPaneTest {
     val log = RequestLog(clock)
     setContent {
       SankakuTheme {
-        Column { DiagnosticsSection(Diagnostics(log, environment), Messages(), files = noFiles, open = { OpenUrlResult.Opened }) }
+        Column {
+          DiagnosticsSection(
+            Diagnostics(log, environment),
+            Messages(),
+            files = noFiles,
+            open = { OpenUrlResult.Opened },
+          )
+        }
       }
     }
     onNodeWithText("No requests yet").assertExists()
@@ -132,7 +146,13 @@ class DiagnosticsPaneTest {
     setContent {
       SankakuTheme {
         Column {
-          DiagnosticsSection(Diagnostics(RequestLog(clock), environment), Messages(), files = noFiles, open = { OpenUrlResult.Opened }, exportQueue = { exports++ })
+          DiagnosticsSection(
+            Diagnostics(RequestLog(clock), environment),
+            Messages(),
+            files = noFiles,
+            open = { OpenUrlResult.Opened },
+            exportQueue = { exports++ },
+          )
         }
       }
     }
@@ -146,7 +166,13 @@ class DiagnosticsPaneTest {
     setContent {
       SankakuTheme {
         Column {
-          DiagnosticsSection(Diagnostics(RequestLog(clock), environment), Messages(), files = noFiles, open = { OpenUrlResult.Opened }, exportQueue = null)
+          DiagnosticsSection(
+            Diagnostics(RequestLog(clock), environment),
+            Messages(),
+            files = noFiles,
+            open = { OpenUrlResult.Opened },
+            exportQueue = null,
+          )
         }
       }
     }
@@ -157,7 +183,12 @@ class DiagnosticsPaneTest {
   fun theExportHoldsBothFilesAsSavedAndSurvivesABrokenOne() = runTest {
     val files = mapOf("tabs.json" to """{"version":2,"tabs":[]}""", "seen.json" to """{"version":1,"posts":[""")
     var shared: Triple<String, String, String>? = null
-    shareQueue(Messages(), read = files::get, share = { name, type, text -> shared = Triple(name, type, text) }, now = clock::now)
+    shareQueue(
+      Messages(),
+      read = files::get,
+      share = { name, type, text -> shared = Triple(name, type, text) },
+      now = clock::now,
+    )
 
     val (name, type, text) = shared!!
     assertEquals(QueueExportName, name)

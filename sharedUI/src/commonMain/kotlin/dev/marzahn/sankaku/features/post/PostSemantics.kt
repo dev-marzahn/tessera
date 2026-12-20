@@ -96,4 +96,4 @@ internal fun SemanticsPropertyReceiver.voteSemantics(post: PostDto, onVote: (Int
 }
 
 internal fun favouriteDescription(count: String, key: String?): String =
-  "Favourite, $count" + (key?.let { " ($it)" } ?: "")
+  "Favourite, $count" + key?.let { " ($it)" }.orEmpty()

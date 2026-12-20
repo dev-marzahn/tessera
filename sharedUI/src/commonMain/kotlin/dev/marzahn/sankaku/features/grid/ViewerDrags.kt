@@ -78,7 +78,10 @@ internal class PictureDrag(
 
 internal fun Modifier.holdsTouches(): Modifier = pointerInput(Unit) {}
 
-internal suspend fun PointerInputScope.handOnBarDrags(dragAt: (Offset) -> ViewerDrag?, onDragging: (Boolean) -> Unit) = awaitEachGesture {
+internal suspend fun PointerInputScope.handOnBarDrags(
+  dragAt: (Offset) -> ViewerDrag?,
+  onDragging: (Boolean) -> Unit,
+) = awaitEachGesture {
   val down = awaitFirstDown(requireUnconsumed = false)
   val drag = dragAt(down.position) ?: return@awaitEachGesture
   val velocity = VelocityTracker().apply { addPointerInputChange(down) }

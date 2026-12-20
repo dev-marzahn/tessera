@@ -38,7 +38,11 @@ class ScrollUpAfterCloseTest {
       val watch = rememberScrollUpWatch(state)
       val scope = rememberCoroutineScope()
       grid = Grid(state, watch, scope)
-      LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(3), state = state, modifier = Modifier.fillMaxSize().testTag(GRID)) {
+      LazyVerticalStaggeredGrid(
+        StaggeredGridCells.Fixed(3),
+        state = state,
+        modifier = Modifier.fillMaxSize().testTag(GRID),
+      ) {
         items(400) { Box(Modifier.height(120.dp)) }
       }
     }

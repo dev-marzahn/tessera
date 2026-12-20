@@ -40,7 +40,12 @@ class GridReadingOrderTest {
     setContent {
       state = rememberLazyStaggeredGridState()
       laidOut = rememberLaidOutCells(state) { paused.value }
-      LazyVerticalStaggeredGrid(StaggeredGridCells.Fixed(3), Modifier.size(360.dp, 800.dp), state, verticalItemSpacing = 4.dp) {
+      LazyVerticalStaggeredGrid(
+        StaggeredGridCells.Fixed(3),
+        Modifier.size(360.dp, 800.dp),
+        state,
+        verticalItemSpacing = 4.dp,
+      ) {
         items(aspects.size, key = { ids[it] }) { Box(Modifier.fillMaxWidth().aspectRatio(aspects[it])) }
       }
     }
@@ -64,7 +69,9 @@ class GridReadingOrderTest {
     val seen = laidOut()
     val order = readingOrderOf(seen)
     assertNotEquals(ids.indices.toList(), order)
-    val onScreen = state.layoutInfo.visibleItemsInfo.sortedWith(compareBy({ it.offset.y }, { it.lane })).map { it.index }
+    val onScreen = state.layoutInfo.visibleItemsInfo
+      .sortedWith(compareBy({ it.offset.y }, { it.lane }))
+      .map { it.index }
     val drawnOrder = order.filter { "p$it" in seen.cells }
     val window = drawnOrder.filter { it in onScreen }
     assertEquals(onScreen, window)

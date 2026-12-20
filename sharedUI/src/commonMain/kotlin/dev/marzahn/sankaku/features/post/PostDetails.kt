@@ -160,7 +160,9 @@ fun PostDetails(
   val followRejections = remember { mutableStateMapOf<String, Int>() }
   if (platformIsTouch) {
     LaunchedEffect(actions) {
-      actions.rejections.collect { if (it is Rejection.Follow) followRejections[it.tagName] = (followRejections[it.tagName] ?: 0) + 1 }
+      actions.rejections.collect {
+        if (it is Rejection.Follow) followRejections[it.tagName] = (followRejections[it.tagName] ?: 0) + 1
+      }
     }
   }
   val openedLater = remember(post.id) { mutableStateSetOf<String>() }
@@ -214,7 +216,9 @@ fun PostDetails(
 
     var factsOnScreen by remember { mutableStateOf(false) }
     Column(
-      section(1).onGloballyPositioned { factsOnScreen = it.boundsInWindow().let { b -> b.width > 0f && b.height > 0f } },
+      section(1).onGloballyPositioned {
+        factsOnScreen = it.boundsInWindow().let { b -> b.width > 0f && b.height > 0f }
+      },
       verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
       if (showUploader) {
@@ -236,7 +240,13 @@ fun PostDetails(
       }
     }
 
-    FromTheBook(post, section(1), onScreen = { factsOnScreen }, onOpen = { actions.actedOn(post) }, navigator = navigator)
+    FromTheBook(
+      post,
+      section(1),
+      onScreen = { factsOnScreen },
+      onOpen = { actions.actedOn(post) },
+      navigator = navigator,
+    )
 
     post.parentId?.let { parent ->
       PostStrip(SheetStrip.Parent, post.id, section(2), navigator = navigator, repository = repository, tabs = tabs) {
@@ -267,7 +277,11 @@ fun PostDetails(
     Row(section(5), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       if (!platformIsTouch) {
         val saving by saver.saving.collectAsState()
-        DetailsButton(if (post.id in saving) "Saving…" else "Save", download, enabled = post.id !in saving) { saver.save(post) }
+        DetailsButton(
+          if (post.id in saving) "Saving…" else "Save",
+          download,
+          enabled = post.id !in saving,
+        ) { saver.save(post) }
       }
       DetailsButton("Open in browser", open_in_new) { messages.openUrl(postPageUrl(post)) }
     }
@@ -289,7 +303,12 @@ private fun Fact(label: String, value: String) = Fact(label) { Text(value, style
 @Composable
 private fun Fact(label: String, value: @Composable () -> Unit) {
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(80.dp))
+    Text(
+      label,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.width(80.dp),
+    )
     value()
   }
 }
@@ -344,7 +363,11 @@ internal val TagListOrder: List<TagType> =
 
 @Composable
 private fun TagList(tags: List<TagDto>, actions: TagActions, focus: FocusRequester, typed: Boolean = true) {
-  val groups = if (typed) tags.groupBy { it.category }.entries.sortedBy { TagListOrder.indexOf(it.key) }.map { it.key to it.value } else listOf(null to tags)
+  val groups = if (typed) {
+    tags.groupBy { it.category }.entries.sortedBy { TagListOrder.indexOf(it.key) }.map { it.key to it.value }
+  } else {
+    listOf(null to tags)
+  }
   val ordered = groups.flatMap { it.second }
   val keyFocus = LocalKeyFocus.current
   var focused by remember { mutableStateOf(false) }
@@ -393,7 +416,11 @@ private fun TagList(tags: List<TagDto>, actions: TagActions, focus: FocusRequest
         if (type != null) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.size(8.dp).background(type.color, CircleShape))
-            Text(type.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+              type.name,
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
           }
         }
         FlowRow(
@@ -422,7 +449,9 @@ internal fun chipAboveOrBelow(chips: List<Rect?>, from: Int, down: Boolean): Int
   val side = chips.withIndex().mapNotNull { (i, r) -> r?.takeIf { i != from }?.let { i to it } }
     .filter { (_, r) -> if (down) r.top >= at.center.y else r.bottom <= at.center.y }
   val nearest = side.minByOrNull { (_, r) -> if (down) r.top else -r.bottom } ?: return null
-  return side.filter { it == nearest || (it.second.top < nearest.second.bottom && it.second.bottom > nearest.second.top) }
+  return side.filter {
+    it == nearest || (it.second.top < nearest.second.bottom && it.second.bottom > nearest.second.top)
+  }
     .minBy { (_, r) -> abs(r.center.x - at.center.x) }.first
 }
 
@@ -474,7 +503,12 @@ private fun TagChipItem(
   val inView = remember { BringIntoViewRequester() }
   LaunchedEffect(selected) { if (selected) inView.bringIntoView() }
   val ringed = selected || (actions.touch && menu)
-  Box(Modifier.zIndex(if (ringed) 1f else 0f).bringIntoViewRequester(inView).onGloballyPositioned { onPlaced(Rect(it.positionInWindow(), it.size.toSize())) }) {
+  Box(
+    Modifier
+      .zIndex(if (ringed) 1f else 0f)
+      .bringIntoViewRequester(inView)
+      .onGloballyPositioned { onPlaced(Rect(it.positionInWindow(), it.size.toSize())) },
+  ) {
     TagChip(
       name = tag.displayName,
       type = type,
@@ -543,7 +577,12 @@ private fun TagKeysCard(tag: TagDto, type: TagType?, state: InSearch) {
 }
 
 private class BelowAnchor(private val gap: Int) : PopupPositionProvider {
-  override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
+  override fun calculatePosition(
+    anchorBounds: IntRect,
+    windowSize: IntSize,
+    layoutDirection: LayoutDirection,
+    popupContentSize: IntSize,
+  ) =
     IntOffset(
       anchorBounds.left.coerceAtMost(windowSize.width - popupContentSize.width).coerceAtLeast(0),
       anchorBounds.bottom + gap,
@@ -559,9 +598,9 @@ private fun FollowBell(following: Boolean, onClick: (() -> Unit)?, gap: Dp) {
       swing.animateTo(0f, keyframes {
         durationMillis = 700
         18f at 90
-        -16f at 220
+        (-16f) at 220
         10f at 350
-        -6f at 480
+        (-6f) at 480
       })
     }
     rang = following

@@ -42,7 +42,12 @@ class PillSourceTest {
   private fun ComposeUiTest.showPill(text: CountPillText, width: Dp, buttons: Boolean = false, fontScale: Float = 1f) =
     showPill(text, mutableStateOf(width), buttons, fontScale)
 
-  private fun ComposeUiTest.showPill(text: CountPillText, width: State<Dp>, buttons: Boolean = false, fontScale: Float = 1f) {
+  private fun ComposeUiTest.showPill(
+    text: CountPillText,
+    width: State<Dp>,
+    buttons: Boolean = false,
+    fontScale: Float = 1f,
+  ) {
     setContent {
       CompositionLocalProvider(LocalDensity provides Density(scale, fontScale)) {
         SankakuTheme {
@@ -72,7 +77,9 @@ class PillSourceTest {
   }
 
   private fun ComposeUiTest.shown(text: String): List<SemanticsNode> =
-    onAllNodes(hasText(text, substring = false), useUnmergedTree = true).fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }
+    onAllNodes(hasText(text, substring = false), useUnmergedTree = true)
+      .fetchSemanticsNodes()
+      .filter { it.layoutInfo.isPlaced }
 
   private fun SemanticsNode.layout(): TextLayoutResult {
     val results = mutableListOf<TextLayoutResult>()
@@ -97,10 +104,13 @@ class PillSourceTest {
   private fun ComposeUiTest.assertNotShown(text: String) = assertTrue(shown(text).isEmpty(), "\"$text\" is shown")
 
   private fun ComposeUiTest.shownTexts() =
-    onAllNodes(hasText("", substring = true), useUnmergedTree = true).fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }
+    onAllNodes(hasText("", substring = true), useUnmergedTree = true)
+      .fetchSemanticsNodes()
+      .filter { it.layoutInfo.isPlaced }
       .map {
         it.layout().let { layout ->
-          "${layout.layoutInput.text.text} (${layout.size.width} of ${layout.layoutInput.constraints.maxWidth} px${if (layout.cut) ", cut" else ""})"
+          "${layout.layoutInput.text.text} (${layout.size.width} of ${layout.layoutInput.constraints.maxWidth} px" +
+            "${if (layout.cut) ", cut" else ""})"
         }
       }
 
@@ -108,7 +118,10 @@ class PillSourceTest {
     CountPillText(source, figures, "Queue", short = ShortSource.of(tags))
 
   @Test
-  fun aLongNameTakesTheRoomThePillHasBeforeItIsShortened() = runDesktopComposeUiTest(width = px(412.dp), height = px(height)) {
+  fun aLongNameTakesTheRoomThePillHasBeforeItIsShortened() = runDesktopComposeUiTest(
+    width = px(412.dp),
+    height = px(height),
+  ) {
     showPill(place("Lighthouse Night", listOf("Lighthouse", "Night")), width = 412.dp)
     val name = shown("Lighthouse Night").single().layout()
 
@@ -119,7 +132,10 @@ class PillSourceTest {
   }
 
   @Test
-  fun aMultiTagNameThatStillDoesNotFitShowsItsFirstTagAndHowManyMore() = runDesktopComposeUiTest(width = px(393.dp), height = px(height)) {
+  fun aMultiTagNameThatStillDoesNotFitShowsItsFirstTagAndHowManyMore() = runDesktopComposeUiTest(
+    width = px(393.dp),
+    height = px(height),
+  ) {
     showPill(place("Lighthouse Starry Sky Night", listOf("Lighthouse", "Starry Sky", "Night")), width = 393.dp)
 
     assertNotShown("Lighthouse Starry Sky Night")
@@ -129,8 +145,15 @@ class PillSourceTest {
   }
 
   @Test
-  fun inTheLeastRoomTheFirstTagIsCutAndTheCountKept() = runDesktopComposeUiTest(width = px(360.dp), height = px(height)) {
-    showPill(place("Lighthouse Starry Sky Night", listOf("Lighthouse", "Starry Sky", "Night")), width = 360.dp, buttons = true)
+  fun inTheLeastRoomTheFirstTagIsCutAndTheCountKept() = runDesktopComposeUiTest(
+    width = px(360.dp),
+    height = px(height),
+  ) {
+    showPill(
+      place("Lighthouse Starry Sky Night", listOf("Lighthouse", "Starry Sky", "Night")),
+      width = 360.dp,
+      buttons = true,
+    )
 
     assertNotShown("Lighthouse Starry Sky Night")
     assertCut("Lighthouse")
@@ -146,7 +169,10 @@ class PillSourceTest {
   }
 
   @Test
-  fun aNameOfOneTagEndsInAnEllipsisAndTheFiguresStayWhole() = runDesktopComposeUiTest(width = px(360.dp), height = px(height)) {
+  fun aNameOfOneTagEndsInAnEllipsisAndTheFiguresStayWhole() = runDesktopComposeUiTest(
+    width = px(360.dp),
+    height = px(height),
+  ) {
     val name = "Kuraue Hinata (Yama no Susume)"
     showPill(place(name, listOf(name)), width = 360.dp)
 
@@ -160,7 +186,10 @@ class PillSourceTest {
     showPill(place(name, listOf(name)), width = 360.dp)
 
     val pill = onNodeWithTag(PILL).getUnclippedBoundsInRoot()
-    assertTrue(pill.right <= 360.dp - BottomRowLayout.CornerCentre - BottomRowLayout.PieceTarget / 2, "pill $pill over ↑ Top")
+    assertTrue(
+      pill.right <= 360.dp - BottomRowLayout.CornerCentre - BottomRowLayout.PieceTarget / 2,
+      "pill $pill over ↑ Top",
+    )
     assertTrue(pill.left >= 8.dp + BottomRowLayout.PieceTarget + PillGap, "pill $pill leaves Undo no room")
   }
 

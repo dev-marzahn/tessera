@@ -48,19 +48,36 @@ class BookStripTest {
   @Test
   fun aPageWhoseSampleIsTheFileShowsItsPreviewUnderIt() {
     val file = "https://s.sankakucomplex.com/o/ab/cd/x.png?e=1"
-    val still = page("a").copy(fileType = "image/png", previewUrl = "https://v.sankakucomplex.com/data/preview/x.avif?e=1", sampleUrl = file, fileUrl = file)
+    val still = page("a").copy(
+      fileType = "image/png",
+      previewUrl = "https://v.sankakucomplex.com/data/preview/x.avif?e=1",
+      sampleUrl = file,
+      fileUrl = file,
+    )
     val preview = assertNotNull(pagePreviewRequest(PlatformContext.INSTANCE, still, 1000)).data as PostImage
     assertEquals(Variant.Preview, preview.variant)
     assertEquals("https://v.sankakucomplex.com/data/preview/x.avif?e=1", preview.url)
     assertNotNull(pagePreviewRequest(PlatformContext.INSTANCE, still.copy(sampleUrl = null), 1000))
-    assertNull(pagePreviewRequest(PlatformContext.INSTANCE, still.copy(sampleUrl = "https://v.sankakucomplex.com/data/sample/x.jpg?e=1"), 1000))
+    assertNull(
+      pagePreviewRequest(
+        PlatformContext.INSTANCE,
+        still.copy(sampleUrl = "https://v.sankakucomplex.com/data/sample/x.jpg?e=1"),
+        1000,
+      ),
+    )
     assertNull(pagePreviewRequest(PlatformContext.INSTANCE, still.copy(fileType = "video/mp4"), 1000))
     assertNull(pagePreviewRequest(PlatformContext.INSTANCE, still.copy(fileType = "image/gif"), 1000))
   }
 
   @Test
   fun theFullFileLoadsOnlyPastTheSamplesResolution() {
-    val image = page("a").copy(fileType = "image/jpeg", fileWidth = 3000, fileHeight = 4000, sampleWidth = 1500, sampleUrl = "https://s/x")
+    val image = page("a").copy(
+      fileType = "image/jpeg",
+      fileWidth = 3000,
+      fileHeight = 4000,
+      sampleWidth = 1500,
+      sampleUrl = "https://s/x",
+    )
     assertFalse(needsFullFile(image, 1500f))
     assertTrue(needsFullFile(image, 1501f))
     assertFalse(needsFullFile(image.copy(fileWidth = 1500), 4000f))
@@ -70,14 +87,30 @@ class BookStripTest {
 
   @Test
   fun aPageRequestRespectsSignupGOnlySizeAndVariant() {
-    val still = page("a", rating = "q").copy(fileType = "image/jpeg", fileWidth = 300, fileHeight = 600, sampleUrl = "https://v/s.jpg")
-    val video = page("v").copy(fileType = "video/mp4", fileWidth = 300, fileHeight = 600, previewUrl = "https://v/p.jpg")
+    val still = page("a", rating = "q").copy(
+      fileType = "image/jpeg",
+      fileWidth = 300,
+      fileHeight = 600,
+      sampleUrl = "https://v/s.jpg",
+    )
+    val video = page("v").copy(
+      fileType = "video/mp4",
+      fileWidth = 300,
+      fileHeight = 600,
+      previewUrl = "https://v/p.jpg",
+    )
     assertNull(pageSize(still, 0))
     assertEquals(Size(500, 1000), pageSize(still, 500))
     assertNull(pageRequest(PlatformContext.INSTANCE, still.copy(redirectToSignup = true), 500, gOnly = false))
     assertNull(pageRequest(PlatformContext.INSTANCE, still, 500, gOnly = true))
-    assertEquals(Variant.Sample, (assertNotNull(pageRequest(PlatformContext.INSTANCE, still, 500, gOnly = false)).data as PostImage).variant)
-    assertEquals(Variant.Preview, (assertNotNull(pageRequest(PlatformContext.INSTANCE, video, 500, gOnly = false)).data as PostImage).variant)
+    assertEquals(
+      Variant.Sample,
+      (assertNotNull(pageRequest(PlatformContext.INSTANCE, still, 500, gOnly = false)).data as PostImage).variant,
+    )
+    assertEquals(
+      Variant.Preview,
+      (assertNotNull(pageRequest(PlatformContext.INSTANCE, video, 500, gOnly = false)).data as PostImage).variant,
+    )
   }
 
   @Test

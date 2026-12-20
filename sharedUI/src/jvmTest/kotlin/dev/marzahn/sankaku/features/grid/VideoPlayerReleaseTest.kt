@@ -29,7 +29,10 @@ import dev.marzahn.sankaku.testing.awaitUntil
 class VideoPlayerReleaseTest {
   private val players = FakeVideoPlayers()
 
-  private val fixture = GridScreenFixture(types = mapOf(2 to "video/mp4", 3 to "video/mp4", 4 to "video/mp4"), playback = players.playback)
+  private val fixture = GridScreenFixture(
+    types = mapOf(2 to "video/mp4", 3 to "video/mp4", 4 to "video/mp4"),
+    playback = players.playback,
+  )
 
   @BeforeTest
   fun start() = fixture.start()
@@ -38,7 +41,10 @@ class VideoPlayerReleaseTest {
   fun stop() = fixture.stop()
 
   @Test
-  fun steppingThroughVideosKeepsOnePlayerAndClosingTheViewerReleasesIt() = runDesktopComposeUiTest(width = 1280, height = 832) {
+  fun steppingThroughVideosKeepsOnePlayerAndClosingTheViewerReleasesIt() = runDesktopComposeUiTest(
+    width = 1280,
+    height = 832,
+  ) {
     with(fixture) {
       showGrid()
       cursorTo(2)
@@ -77,7 +83,14 @@ class VideoPlayerReleaseTest {
   @Test
   fun swipingThePhoneViewerKeepsOnlyTheSettledPagesPlayer() = runDesktopComposeUiTest(width = 400, height = 800) {
     val videos = (1..3).map { n ->
-      PostDto(id = "v$n", md5 = "md5-$n", rating = "s", status = "active", fileType = "video/mp4", sampleUrl = "https://v.sankakucomplex.com/data/v$n.mp4")
+      PostDto(
+        id = "v$n",
+        md5 = "md5-$n",
+        rating = "s",
+        status = "active",
+        fileType = "video/mp4",
+        sampleUrl = "https://v.sankakucomplex.com/data/v$n.mp4",
+      )
     }
     var shown by mutableStateOf(true)
     setContent {

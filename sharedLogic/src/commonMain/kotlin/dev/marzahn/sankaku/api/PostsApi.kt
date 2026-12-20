@@ -32,7 +32,11 @@ class PostsApi(private val client: HttpClient) {
 
   suspend fun full(id: String): PostDto = client.apiRequest(HttpMethod.Get, API_BASE, "/posts/$id", HeaderSet.POSTS)
 
-  suspend fun recommended(postId: String, tags: List<String> = emptyList(), limit: Int = RECOMMENDED_LIMIT): List<PostDto> {
+  suspend fun recommended(
+    postId: String,
+    tags: List<String> = emptyList(),
+    limit: Int = RECOMMENDED_LIMIT,
+  ): List<PostDto> {
     val query = mapOf(
       "tags" to (listOf("recommended_for_post:$postId") + tags).joinToString(" "),
       "limit" to limit.toString(),

@@ -21,7 +21,10 @@ class TagSearchStateTest {
 
   @Test
   fun filterTokensStayFirstWhateverTheSearchWas() {
-    assertEquals(listOf("order:popularity", "blue_hair", "smile"), withTag(listOf("blue_hair", "order:popularity"), "smile", InSearch.Included))
+    assertEquals(
+      listOf("order:popularity", "blue_hair", "smile"),
+      withTag(listOf("blue_hair", "order:popularity"), "smile", InSearch.Included),
+    )
     assertEquals(listOf("order:popularity"), withTag(listOf("blue_hair", "order:popularity"), "blue_hair", InSearch.No))
   }
 

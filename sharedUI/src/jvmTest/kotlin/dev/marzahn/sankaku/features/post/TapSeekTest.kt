@@ -24,7 +24,13 @@ import kotlin.test.assertNull
 
 @OptIn(ExperimentalTestApi::class)
 class TapSeekTest {
-  private fun playingVideo() = FakeVideoPlayback(playing = true, position = 0.5f, hasMedia = true, firstFrameShown = true, duration = 100.0)
+  private fun playingVideo() = FakeVideoPlayback(
+    playing = true,
+    position = 0.5f,
+    hasMedia = true,
+    firstFrameShown = true,
+    duration = 100.0,
+  )
 
   private val player = playingVideo()
   private val keys = VideoKeys(PlayerPreferences(InMemoryTextFile())).also { it.register(player) }
@@ -36,7 +42,12 @@ class TapSeekTest {
 
   private fun ComposeUiTest.start() {
     setContent {
-      Box(Modifier.size(400.dp, 300.dp).testTag("picture").videoTaps({ shownKeys }, key = Unit, onTap = { taps++ }, onLongPress = null))
+      Box(
+        Modifier
+          .size(400.dp, 300.dp)
+          .testTag("picture")
+          .videoTaps({ shownKeys }, key = Unit, onTap = { taps++ }, onLongPress = null),
+      )
     }
   }
 

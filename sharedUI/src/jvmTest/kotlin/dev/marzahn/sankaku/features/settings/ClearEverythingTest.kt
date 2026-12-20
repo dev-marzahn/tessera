@@ -61,7 +61,10 @@ class ClearEverythingTest {
     val log = RequestLog(Clock.System)
     val limiter = RateLimiter(limits = emptyMap())
     val connectivity = ConnectivityState()
-    val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity), Clock.System), InMemoryTokenStore())
+    val session = AuthSession(
+      AuthApi(createAuthClient(engine, log, limiter, connectivity), Clock.System),
+      InMemoryTokenStore(),
+    )
     val client = createMainClient(engine, log, limiter, connectivity, session)
     val tabsFile = InMemoryTextFile()
     val backup = InMemoryTextFile("a v1 file")
@@ -120,7 +123,10 @@ class ClearEverythingTest {
     val log = RequestLog(Clock.System)
     val limiter = RateLimiter(limits = emptyMap())
     val connectivity = ConnectivityState()
-    val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity), Clock.System), InMemoryTokenStore())
+    val session = AuthSession(
+      AuthApi(createAuthClient(engine, log, limiter, connectivity), Clock.System),
+      InMemoryTokenStore(),
+    )
     val client = createMainClient(engine, log, limiter, connectivity, session)
     val tabStore = FileTabStateStore(InMemoryTextFile())
     val tabs = TabsController(tabStore)

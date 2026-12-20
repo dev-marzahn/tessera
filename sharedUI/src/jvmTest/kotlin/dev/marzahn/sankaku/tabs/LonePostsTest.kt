@@ -138,7 +138,10 @@ class LonePostsTest {
   @Test
   fun theActiveTabStaysActiveWhenAGridIsSplitOutBeforeIt() {
     val store = RecordingTabStateStore(
-      SavedTabs(activeIndex = 1, tabs = listOf(saved("a", artist, post("p1")), saved("b", Route.Grid(listOf("other"))))),
+      SavedTabs(
+        activeIndex = 1,
+        tabs = listOf(saved("a", artist, post("p1")), saved("b", Route.Grid(listOf("other")))),
+      ),
     )
 
     val controller = TabsController(store)

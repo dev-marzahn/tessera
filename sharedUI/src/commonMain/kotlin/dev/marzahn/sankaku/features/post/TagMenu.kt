@@ -56,7 +56,6 @@ import dev.marzahn.sankaku.ui.components.GroupedMenu
 import dev.marzahn.sankaku.ui.components.LaterButton
 import dev.marzahn.sankaku.ui.components.MenuAction
 import dev.marzahn.sankaku.ui.components.MenuGroup
-import dev.marzahn.sankaku.ui.openOnClick
 import dev.marzahn.sankaku.ui.theme.color
 import kotlinx.coroutines.launch
 
@@ -102,7 +101,9 @@ internal fun tagMenuEntries(
   val state = inSearch(tag, search)
   return buildList {
     if (state != InSearch.Included) add(TagMenuEntry.Search(SearchKind.Add, withTag(search, tag, InSearch.Included)))
-    if (state != InSearch.Excluded) add(TagMenuEntry.Search(SearchKind.Exclude, withTag(search, tag, InSearch.Excluded)))
+    if (state != InSearch.Excluded) {
+      add(TagMenuEntry.Search(SearchKind.Exclude, withTag(search, tag, InSearch.Excluded)))
+    }
     if (state != InSearch.No) add(TagMenuEntry.Search(SearchKind.Remove, withTag(search, tag, InSearch.No)))
     add(TagMenuEntry.Search(SearchKind.Only, SearchTags.searchForOpenedTag(tag)))
     if (canAbout) add(TagMenuEntry.About)
@@ -133,12 +134,18 @@ internal fun TagMenu(
   val blacklist = actions.onBlacklist
   var confirming by remember { mutableStateOf(false) }
   val entries = tagMenuEntries(
-    tag.searchName, actions.search, canFollow = toggleFollow != null && tag.id != null, following, canBlacklist = blacklist != null,
+    tag.searchName,
+    actions.search,
+    canFollow = toggleFollow != null && tag.id != null,
+    following,
+    canBlacklist = blacklist != null,
     canAbout = actions.onAbout != null,
   )
   fun choose(entry: TagMenuEntry, newTab: Boolean) {
     when (entry) {
-      is TagMenuEntry.Search -> Route.Grid(entry.search).let { if (newTab) actions.onOpenInNewTab(it) else actions.onOpen(it) }
+      is TagMenuEntry.Search -> Route.Grid(entry.search).let {
+        if (newTab) actions.onOpenInNewTab(it) else actions.onOpen(it)
+      }
       TagMenuEntry.About -> actions.onAbout?.invoke(tag)
       TagMenuEntry.CopyName -> scope.launch { clipboard.setClipEntry(plainTextClip(tag.searchName)) }
       is TagMenuEntry.Follow -> toggleFollow?.invoke(tag)
@@ -146,7 +153,12 @@ internal fun TagMenu(
     }
   }
   if (confirming && blacklist != null) {
-    BlacklistConfirmation(tag, actions.usedBlacklistRules, onDismiss = { confirming = false }, onConfirm = { blacklist(tag) })
+    BlacklistConfirmation(
+      tag,
+      actions.usedBlacklistRules,
+      onDismiss = { confirming = false },
+      onConfirm = { blacklist(tag) },
+    )
   }
   if (actions.touch) {
     if (expanded) TagSheet(tag, type, following, entries, onDismiss, ::choose)
@@ -163,7 +175,13 @@ internal fun TagMenu(
             onOpen = { onDismiss(); choose(entry, newTab = false) },
             onOpenInNewTab = { onDismiss(); choose(entry, newTab = true) },
           )
-          TagMenuEntry.About, TagMenuEntry.CopyName -> MenuAction(text = { Text(entry.label) }, onClick = { onDismiss(); choose(entry, newTab = false) })
+          TagMenuEntry.About, TagMenuEntry.CopyName -> MenuAction(
+            text = { Text(entry.label) },
+            onClick = {
+              onDismiss()
+              choose(entry, newTab = false)
+            },
+          )
           is TagMenuEntry.Follow, TagMenuEntry.Blacklist -> Unit
         }
       }
@@ -241,9 +259,16 @@ private fun TagSheet(
     ) {
       Box(Modifier.size(10.dp).background(type?.color ?: colors.outline, CircleShape))
       Column(Modifier.weight(1f)) {
-        Text(tag.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+          tag.displayName,
+          style = MaterialTheme.typography.titleMedium,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
         val byline = tagSheetByline(type, tag.postCount, following)
-        if (byline.isNotEmpty()) Text(byline, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        if (byline.isNotEmpty()) {
+          Text(byline, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
       }
     }
     HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.outlineVariant)

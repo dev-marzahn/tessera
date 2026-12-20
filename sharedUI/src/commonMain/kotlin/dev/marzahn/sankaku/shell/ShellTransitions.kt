@@ -47,7 +47,13 @@ fun Modifier.sharedPicture(
 ): Modifier = sharedImage(imageKey(id), visibility, enabled, slow, clip, remeasure = false)
 
 @Composable
-fun Modifier.sharedMosaicThumb(md5: String, visibility: AnimatedVisibilityScope?, enabled: Boolean, clip: Shape, cell: Boolean): Modifier =
+fun Modifier.sharedMosaicThumb(
+  md5: String,
+  visibility: AnimatedVisibilityScope?,
+  enabled: Boolean,
+  clip: Shape,
+  cell: Boolean,
+): Modifier =
   sharedImage(mosaicKey(md5), visibility, enabled, slow = false, clip, remeasure = cell)
 
 fun mosaicKey(md5: String) = "mosaic-$md5"

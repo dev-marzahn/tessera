@@ -11,7 +11,10 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
-internal class TabStates(private val holder: SaveableStateHolder, private val given: MutableSet<String>) : SaveableStateHolder {
+internal class TabStates(
+  private val holder: SaveableStateHolder,
+  private val given: MutableSet<String>,
+) : SaveableStateHolder {
   @Composable
   override fun SaveableStateProvider(key: Any, content: @Composable () -> Unit) {
     holder.SaveableStateProvider(key, content)

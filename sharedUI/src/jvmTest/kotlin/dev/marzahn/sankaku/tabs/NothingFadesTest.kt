@@ -56,7 +56,13 @@ class NothingFadesTest {
     assertEquals(listOf("Browse", "A", "Post p1", "B"), second.tabs.value.map { it.title })
   }
 
-  private fun saved(id: String, vararg routes: Route, block: String? = null, keptAt: Long? = null, place: GridPlace? = null) =
+  private fun saved(
+    id: String,
+    vararg routes: Route,
+    block: String? = null,
+    keptAt: Long? = null,
+    place: GridPlace? = null,
+  ) =
     SavedTab(id, routes.toList(), block = block, place = place, keptAt = keptAt)
 
   @Test
@@ -65,7 +71,10 @@ class NothingFadesTest {
     val open = saved("open", grid("open"))
     val late = SavedFaded(
       at = (start - 1.days).epochSeconds,
-      tabs = listOf(saved("late", grid("late")), saved("late-kept", post("p2"), block = "late", keptAt = start.epochSeconds)),
+      tabs = listOf(
+        saved("late", grid("late")),
+        saved("late-kept", post("p2"), block = "late", keptAt = start.epochSeconds),
+      ),
     )
     val early = SavedFaded(
       at = (start - 10.days).epochSeconds,
@@ -98,7 +107,10 @@ class NothingFadesTest {
     val other = saved("other", grid("z"))
     val faded = SavedFaded(
       at = start.epochSeconds,
-      tabs = listOf(saved("old-a", grid("a")), saved("old-kept", post("p5"), block = "old-a", keptAt = start.epochSeconds)),
+      tabs = listOf(
+        saved("old-a", grid("a")),
+        saved("old-kept", post("p5"), block = "old-a", keptAt = start.epochSeconds),
+      ),
     )
     FileTabStateStore(file).save(SavedTabs(activeIndex = 0, tabs = listOf(browse, open, other), faded = listOf(faded)))
 

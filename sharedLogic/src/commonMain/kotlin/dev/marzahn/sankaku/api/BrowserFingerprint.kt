@@ -40,7 +40,9 @@ internal fun aboutNumericId(url: Url, aboutId: String?): Boolean =
 internal expect val currentBrowserPlatform: BrowserPlatform
 
 class BrowserFingerprint(val platform: BrowserPlatform, val majorVersion: Int = CHROME_MAJOR_VERSION) {
-  internal val forNumericIds: BrowserFingerprint? by lazy { platform.forNumericIds?.let { BrowserFingerprint(it, majorVersion) } }
+  internal val forNumericIds: BrowserFingerprint? by lazy {
+    platform.forNumericIds?.let { BrowserFingerprint(it, majorVersion) }
+  }
 
   val userAgent: String =
     "Mozilla/5.0 (${platform.userAgentPlatform}) AppleWebKit/537.36 (KHTML, like Gecko) " +
@@ -70,7 +72,7 @@ class BrowserFingerprint(val platform: BrowserPlatform, val majorVersion: Int = 
       val order = orders[seed % orders.size]
       val shuffled = arrayOfNulls<Pair<String, String>>(brands.size)
       brands.forEachIndexed { i, brand -> shuffled[order[i]] = brand }
-      return shuffled.filterNotNull().joinToString(", ") { (name, version) -> "\"$name\";v=\"$version\"" }
+      return shuffled.filterNotNull().joinToString(", ") { (name, version) -> """"$name";v="$version"""" }
     }
 
     val Current: BrowserFingerprint = BrowserFingerprint(currentBrowserPlatform)

@@ -100,7 +100,8 @@ class QueuePreloadTest {
       }
       val posts = (1..30).joinToString(",") { n ->
         val id = "$search-$n"
-        """{"id":"$id","md5":"m$id","rating":"s","status":"active","file_type":"image/png","width":300,"height":400,""" +
+        """{"id":"$id","md5":"m$id","rating":"s","status":"active","file_type":"image/png",""" +
+          """"width":300,"height":400,""" +
           """"preview_width":300,"preview_height":400,"preview_url":"${url("preview/m$id.avif")}"}"""
       }
       return@MockEngine respond(
@@ -112,8 +113,10 @@ class QueuePreloadTest {
     if (request.url.host == "sankakuapi.com") {
       val id = path.substringAfterLast('/')
       return@MockEngine respond(
-        """{"id":"$id","md5":"m$id","rating":"s","status":"active","file_type":"image/png","width":400,"height":600,""" +
-          """"preview_url":"${url("preview/m$id.avif")}","sample_url":"${url("sample/m$id.png")}","file_url":"${url("m$id.png")}"}""",
+        """{"id":"$id","md5":"m$id","rating":"s","status":"active","file_type":"image/png",""" +
+          """"width":400,"height":600,""" +
+          """"preview_url":"${url("preview/m$id.avif")}","sample_url":"${url("sample/m$id.png")}",""" +
+          """"file_url":"${url("m$id.png")}"}""",
         HttpStatusCode.OK,
         headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
       )
@@ -131,12 +134,23 @@ class QueuePreloadTest {
   private val log = RequestLog(clock)
   private val limiter = RateLimiter(limits = emptyMap())
   private val connectivity = ConnectivityState()
-  private val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity), clock), InMemoryTokenStore(), clock)
+  private val session = AuthSession(
+    AuthApi(createAuthClient(engine, log, limiter, connectivity), clock),
+    InMemoryTokenStore(),
+    clock,
+  )
   private val client = createMainClient(engine, log, limiter, connectivity, session)
   private val store = PostStateStore()
   private val repository = PostsRepository(PostsApi(client), store, session, scope)
   private val loader =
-    createImageLoader(PlatformContext.INSTANCE, client, repository, store, clock, Files.createTempDirectory("images").toOkioPath())
+    createImageLoader(
+      PlatformContext.INSTANCE,
+      client,
+      repository,
+      store,
+      clock,
+      Files.createTempDirectory("images").toOkioPath(),
+    )
   private val privacy = PrivacySettings(InMemoryTextFile())
   private val grid = GridSettings(InMemoryTextFile())
 
@@ -224,10 +238,20 @@ class QueuePreloadTest {
     var ready: Map<String, LoadedNeighbour> = emptyMap()
     setContent {
       CompositionLocalProvider(LocalWindowInfo provides window) {
-        ready = PreloadNeighbours(items[shown], listOfNotNull(items.getOrNull(shown - 1), items.getOrNull(shown + 1)), repository, loader, session, privacy, grid)
+        ready = PreloadNeighbours(
+          items[shown],
+          listOfNotNull(items.getOrNull(shown - 1), items.getOrNull(shown + 1)),
+          repository,
+          loader,
+          session,
+          privacy,
+          grid,
+        )
       }
     }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { "/data/sample/m1.png" in imageRequests && "/data/sample/m3.png" in imageRequests }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      "/data/sample/m1.png" in imageRequests && "/data/sample/m3.png" in imageRequests
+    }
     try {
       awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { ready.keys.toSet() == setOf("1", "3") }
     } catch (e: Throwable) {
@@ -235,7 +259,9 @@ class QueuePreloadTest {
     }
 
     shown = 2
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { "/data/sample/m4.png" in imageRequests && "/data/sample/m1.png" in cancelled }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      "/data/sample/m4.png" in imageRequests && "/data/sample/m1.png" in cancelled
+    }
     waitForIdle()
     assertEquals(listOf("/data/sample/m1.png"), cancelled.toList())
     imageRequests.toList().let { assertEquals(it.distinct(), it) }
@@ -282,15 +308,26 @@ class QueuePreloadTest {
     var shown by mutableStateOf(1)
     setContent {
       CompositionLocalProvider(LocalWindowInfo provides window) {
-        PreloadNeighbours(items[shown], listOfNotNull(items.getOrNull(shown - 1), items.getOrNull(shown + 1)), repository, loader, session, privacy, grid)
+        PreloadNeighbours(
+          items[shown],
+          listOfNotNull(items.getOrNull(shown - 1), items.getOrNull(shown + 1)),
+          repository,
+          loader,
+          session,
+          privacy,
+          grid,
+        )
       }
     }
-    fun loading() = (pageRequests - cancelledPages.toSet()).toSet() + (imageRequests.filter { it in hanging } - cancelled.toSet()).toSet()
+    fun loading() = (pageRequests - cancelledPages.toSet()).toSet() +
+      (imageRequests.filter { it in hanging } - cancelled.toSet()).toSet()
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { pageRequests.toSet() == setOf("a", "b") }
     assertEquals(setOf("a", "b"), loading())
 
     shown = 2
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { "a" in cancelledPages && "/data/sample/m1.png" in imageRequests && "/data/sample/m3.png" in imageRequests }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      "a" in cancelledPages && "/data/sample/m1.png" in imageRequests && "/data/sample/m3.png" in imageRequests
+    }
     waitForIdle()
     assertEquals(setOf("b", "/data/sample/m1.png", "/data/sample/m3.png"), loading())
 

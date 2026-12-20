@@ -16,7 +16,10 @@ class VideoSourceTest {
 
   @Test
   fun anotherFileIsAnotherSource() {
-    assertNotEquals(videoSource(signed), videoSource("https://v.example.test/data/sample/cc/dd/sample-ccdd.mp4?token=t1"))
+    assertNotEquals(
+      videoSource(signed),
+      videoSource("https://v.example.test/data/sample/cc/dd/sample-ccdd.mp4?token=t1"),
+    )
     assertNotEquals(videoSource(signed), videoSource("https://v.example.test/data/aa/bb/aabb.mp4?token=t1"))
   }
 

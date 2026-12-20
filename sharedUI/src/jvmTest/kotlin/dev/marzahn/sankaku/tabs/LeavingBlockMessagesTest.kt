@@ -63,7 +63,14 @@ class LeavingBlockMessagesTest {
   private fun ComposeUiTest.showWithMessages() {
     val auth = MutableStateFlow<AuthState>(AuthState.SignedIn(UserSummary("1", "me")))
     setContent {
-      MessagesEffect(messagesHost, UserGestures(), rememberSessionExpiry(auth), messages, SignInController(), afterAction = {})
+      MessagesEffect(
+        messagesHost,
+        UserGestures(),
+        rememberSessionExpiry(auth),
+        messages,
+        SignInController(),
+        afterAction = {},
+      )
       LeavingBlockMessages(offer, offerHost, afterAction = { keysBackToContent++ }, tabs, seen, clearViewed(), messages)
     }
   }
@@ -87,7 +94,17 @@ class LeavingBlockMessagesTest {
 
   @Test
   fun clearViewedTakingTheShownPostOutOfItsBlockOffersNothing() = runComposeUiTest {
-    setContent { LeavingBlockMessages(offer, offerHost, afterAction = {}, tabs, seen, ClearViewed(tabs, seen, ClearedUndoOnTopLine(ClosedTabUndo(tabs), messages)), messages) }
+    setContent {
+      LeavingBlockMessages(
+        offer,
+        offerHost,
+        afterAction = {},
+        tabs,
+        seen,
+        ClearViewed(tabs, seen, ClearedUndoOnTopLine(ClosedTabUndo(tabs), messages)),
+        messages,
+      )
+    }
     tabs.activate(id("l2"))
     waitForIdle()
 
@@ -133,7 +150,10 @@ class LeavingBlockMessagesTest {
     tabs.activate(id("Dog"))
     waitForIdle()
 
-    assertEquals(listOf("Queue done · nothing kept is left" to "Clear viewed · 3"), shown.map { it.text to it.actionLabel })
+    assertEquals(
+      listOf("Queue done · nothing kept is left" to "Clear viewed · 3"),
+      shown.map { it.text to it.actionLabel },
+    )
   }
 
   @Test

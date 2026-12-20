@@ -39,7 +39,9 @@ class TinkTokenStoreTest {
       if (failing) throw GeneralSecurityException("Keystore key unusable")
       AeadConfig.register()
       val keyset = handle ?: KeysetHandle.newBuilder()
-        .addEntry(KeysetHandle.generateEntryFromParameters(PredefinedAeadParameters.AES256_GCM).withRandomId().makePrimary())
+        .addEntry(
+          KeysetHandle.generateEntryFromParameters(PredefinedAeadParameters.AES256_GCM).withRandomId().makePrimary(),
+        )
         .build().also { handle = it }
       return keyset.getPrimitive(RegistryConfiguration.get(), Aead::class.java)
     }
@@ -154,7 +156,7 @@ class TinkTokenStoreTest {
     assertNull(TinkTokenStore(dataStore(), key).load())
   }
 
-  private class UnwritableDataStore(private val store: DataStore<Preferences>) : DataStore<Preferences> {
+  private class UnwritableDataStore(store: DataStore<Preferences>) : DataStore<Preferences> {
     override val data = store.data
 
     override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =

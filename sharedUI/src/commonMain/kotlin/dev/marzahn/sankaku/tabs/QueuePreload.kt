@@ -72,7 +72,14 @@ internal fun PreloadNeighbours(
     for (preload in near) {
       if (preload in loads) continue
       loads[preload] = when (preload) {
-        is Preload.Post -> scope.preloadPost(preload.id, repository, imageLoader, context, window.width, window.height) {
+        is Preload.Post -> scope.preloadPost(
+          preload.id,
+          repository,
+          imageLoader,
+          context,
+          window.width,
+          window.height,
+        ) {
           ready[preload.id] = it
         }
         is Preload.Grid -> scope.launch {

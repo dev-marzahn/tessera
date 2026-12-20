@@ -33,7 +33,8 @@ class ReuploadMarkTest {
   fun stop() = fixture.stop()
 
   private fun ComposeUiTest.description(index: Int): String =
-    onNodeWithTag(gridCellTag(index)).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)!!.first()
+    onNodeWithTag(gridCellTag(index)).fetchSemanticsNode().config
+      .getOrNull(SemanticsProperties.ContentDescription)!!.first()
 
   private fun ComposeUiTest.keepFromMenu(index: Int) {
     onNodeWithTag(gridCellTag(index)).performMouseInput { rightClick() }

@@ -49,7 +49,12 @@ import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-internal data class FollowingNews(val new: Int?, val more: Boolean = false, val left: Int? = null, val hasGap: Boolean = left != null) {
+internal data class FollowingNews(
+  val new: Int?,
+  val more: Boolean = false,
+  val left: Int? = null,
+  val hasGap: Boolean = left != null,
+) {
   val catchUpAt: FeedCatchUp.At?
     get() = when {
       new == null -> null
@@ -58,12 +63,18 @@ internal data class FollowingNews(val new: Int?, val more: Boolean = false, val 
     }
 
   companion object {
-    fun of(marks: FeedMarks?): FollowingNews = FollowingNews(new = null, left = marks?.gap?.left, hasGap = marks?.gap != null)
+    fun of(marks: FeedMarks?): FollowingNews =
+      FollowingNews(new = null, left = marks?.gap?.left, hasGap = marks?.gap != null)
 
     fun of(marks: FeedMarks?, posts: List<FeedPost>, moreAfter: Boolean, now: Instant): FollowingNews {
       if (marks == null) return of(null)
-      return when (val top = FeedReading.headings(Feed.Following, posts, atTop = true, marks, now).firstOrNull { it.before == 0 }?.heading) {
-        is FeedHeading.New -> FollowingNews(top.count, more = top.more && moreAfter, left = top.gapLeft, hasGap = top.hasGap)
+      return when (
+        val top = FeedReading.headings(Feed.Following, posts, atTop = true, marks, now)
+          .firstOrNull { it.before == 0 }
+          ?.heading
+      ) {
+        is FeedHeading.New ->
+          FollowingNews(top.count, more = top.more && moreAfter, left = top.gapLeft, hasGap = top.hasGap)
         is FeedHeading.UpToDate -> FollowingNews(0, left = top.gapLeft, hasGap = top.hasGap)
         else -> FollowingNews(0, left = marks.gap?.left, hasGap = marks.gap != null)
       }
@@ -155,7 +166,11 @@ internal fun FollowingLine(news: FollowingNews, kept: Int, onCatchUp: () -> Unit
         buildAnnotatedString {
           words.forEachIndexed { at, part ->
             if (at > 0) append(" · ")
-            if (part == newWords) withStyle(SpanStyle(color = colors.primary, fontWeight = FontWeight.Medium)) { append(part) } else append(part)
+            if (part == newWords) {
+              withStyle(SpanStyle(color = colors.primary, fontWeight = FontWeight.Medium)) { append(part) }
+            } else {
+              append(part)
+            }
           }
         },
         style = MaterialTheme.typography.bodySmall,

@@ -34,7 +34,9 @@ actual fun AnimatedImage(file: Path, modifier: Modifier, onShown: () -> Unit) {
 
   LaunchedEffect(file) {
     val codec = withContext(Dispatchers.Default) {
-      runCatching { Codec.makeFromData(Data.makeFromBytes(FileSystem.SYSTEM.read(file) { readByteArray() })) }.getOrNull()
+      runCatching {
+        Codec.makeFromData(Data.makeFromBytes(FileSystem.SYSTEM.read(file) { readByteArray() }))
+      }.getOrNull()
     } ?: return@LaunchedEffect
     val working = Bitmap()
     var stale: Image? = null

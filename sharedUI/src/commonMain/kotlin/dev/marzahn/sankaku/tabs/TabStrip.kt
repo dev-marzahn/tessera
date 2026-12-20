@@ -186,9 +186,21 @@ fun TabStrip(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       if (overflows) {
-        HiddenCountSlot(before, widest = tabs.size, Alignment.CenterStart, onShowAll, before = true, Modifier.testTag(HIDDEN_BEFORE_TAG))
+        HiddenCountSlot(
+          before,
+          widest = tabs.size,
+          Alignment.CenterStart,
+          onShowAll,
+          before = true,
+          Modifier.testTag(HIDDEN_BEFORE_TAG),
+        )
       }
-      Box(Modifier.weight(1f, fill = false).testTag(TABS_VIEWPORT_TAG).onSizeChanged { size: IntSize -> viewport = size.width }) {
+      Box(
+        Modifier
+          .weight(1f, fill = false)
+          .testTag(TABS_VIEWPORT_TAG)
+          .onSizeChanged { size: IntSize -> viewport = size.width },
+      ) {
         Row(
           Modifier
             .horizontalScroll(scroll)
@@ -241,7 +253,14 @@ fun TabStrip(
         }
       }
       if (overflows) {
-        HiddenCountSlot(after, widest = tabs.size, Alignment.CenterEnd, onShowAll, before = false, Modifier.testTag(HIDDEN_AFTER_TAG))
+        HiddenCountSlot(
+          after,
+          widest = tabs.size,
+          Alignment.CenterEnd,
+          onShowAll,
+          before = false,
+          Modifier.testTag(HIDDEN_AFTER_TAG),
+        )
       }
     }
     ReopenTabBadge(canReopen = closed.isNotEmpty(), onReopen = { controller.reopenClosedSaying(messages) }) {
@@ -260,14 +279,19 @@ private fun StripMenu(viewed: () -> Int, onClearViewed: () -> Unit, onShortcuts:
   var open by remember { mutableStateOf(false) }
   val groups = if (onShortcuts != null) 2 else 1
   Box {
-    ButtonHint(MORE_LABEL) { IconButton(onClick = { open = true }) { Icon(more_vert, contentDescription = MORE_LABEL) } }
+    ButtonHint(MORE_LABEL) {
+      IconButton(onClick = { open = true }) { Icon(more_vert, contentDescription = MORE_LABEL) }
+    }
     GroupedMenu(expanded = open, onDismissRequest = { open = false }) {
       MenuGroup(0, groups) {
         val count = viewed()
         MenuAction(
           text = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-              Text("Clear viewed · $count", modifier = Modifier.semantics { contentDescription = clearViewedLabel(count) })
+              Text(
+                "Clear viewed · $count",
+                modifier = Modifier.semantics { contentDescription = clearViewedLabel(count) },
+              )
               KbdBadge(Shortcuts.ClearViewed.label)
             }
           },
@@ -343,7 +367,9 @@ internal fun TwinTitle(title: String, twin: String, untitled: Boolean, maxLines:
       overflow = TextOverflow.Ellipsis,
       modifier = Modifier.weight(1f, fill = false).testTag(TAB_TITLE_TAG),
     )
-    if (twin.isNotEmpty()) Text(twin, color = color, style = style, maxLines = 1, modifier = Modifier.testTag(TAB_TWIN_TAG))
+    if (twin.isNotEmpty()) {
+      Text(twin, color = color, style = style, maxLines = 1, modifier = Modifier.testTag(TAB_TWIN_TAG))
+    }
   }
 }
 
@@ -409,7 +435,12 @@ private val StripStartGap = 8.dp
 
 @Composable
 private fun HiddenCount(count: Int, modifier: Modifier = Modifier) {
-  Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 2.dp, modifier = modifier) {
+  Surface(
+    shape = CircleShape,
+    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    shadowElevation = 2.dp,
+    modifier = modifier,
+  ) {
     Text(
       "+$count",
       style = MaterialTheme.typography.labelMedium,
@@ -531,7 +562,12 @@ private fun Tab(
 
 @Composable
 internal fun FavouritedMark(modifier: Modifier, spoken: Boolean = true) {
-  Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, modifier = modifier) {
+  Surface(
+    shape = CircleShape,
+    color = MaterialTheme.colorScheme.primary,
+    contentColor = MaterialTheme.colorScheme.onPrimary,
+    modifier = modifier,
+  ) {
     Icon(
       favorite_filled,
       contentDescription = FAVOURITED_TAB.takeIf { spoken },
@@ -565,7 +601,8 @@ internal fun TabIcon(route: Route?, size: Dp = 18.dp, decorative: Boolean = fals
       modifier = iconModifier.clip(RoundedCornerShape(4.dp)),
     )
     route is Route.Post -> Icon(image, contentDescription = "Post".takeUnless { decorative }, modifier = iconModifier)
-    route?.isBooks == true || route is Route.Book -> Icon(menu_book, contentDescription = BOOKS_TITLE.takeUnless { decorative }, modifier = iconModifier)
+    route?.isBooks == true || route is Route.Book ->
+      Icon(menu_book, contentDescription = BOOKS_TITLE.takeUnless { decorative }, modifier = iconModifier)
     else -> Icon(grid_view, contentDescription = "Grid".takeUnless { decorative }, modifier = iconModifier)
   }
 }

@@ -22,8 +22,8 @@ private class BackgroundAccessibleFocusManager : DefaultKeyboardFocusManager() {
     }
   }
 
-  override fun getFocusOwner(): Component? =
-    super.getFocusOwner() ?: lastWindow.get()?.takeIf { it.isShowing && calledByMacAccessibility() }?.mostRecentFocusOwner
+  override fun getFocusOwner(): Component? = super.getFocusOwner()
+    ?: lastWindow.get()?.takeIf { it.isShowing && calledByMacAccessibility() }?.mostRecentFocusOwner
 
   private fun calledByMacAccessibility(): Boolean =
     stack.walk { frames -> frames.anyMatch { it.className.startsWith("sun.lwawt.macosx.CAccessibility") } }

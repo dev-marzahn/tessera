@@ -54,7 +54,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
@@ -69,7 +68,7 @@ class FeedMarksGridTest {
 
   private val cursors = CopyOnWriteArrayList<String?>()
 
-  private val FOLLOWED = listOf("t1", "t2")
+  private val followed = listOf("t1", "t2")
 
   private val followingsReads = AtomicInteger()
   @Volatile private var holdFollowings: CompletableDeferred<Unit>? = null
@@ -93,8 +92,14 @@ class FeedMarksGridTest {
       } else if (request.url.encodedPath == "/users/followings") {
         followingsReads.incrementAndGet()
         holdFollowings?.await()
-        val list = FOLLOWED.joinToString(",") { """{"id":"$it","name":"tag_$it","tagName":"tag_$it","type":0,"is_following":true}""" }
-        respond("""{"list":[$list]}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+        val list = followed.joinToString(",") {
+          """{"id":"$it","name":"tag_$it","tagName":"tag_$it","type":0,"is_following":true}"""
+        }
+        respond(
+          """{"list":[$list]}""",
+          HttpStatusCode.OK,
+          headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+        )
       } else {
         respondError(HttpStatusCode.NotFound)
       }
@@ -144,7 +149,10 @@ class FeedMarksGridTest {
     }).fetchSemanticsNodes()
 
   @Test
-  fun newPostsHaveNNewAtTheTopAndCaughtUpWhereTheReadPostsStart() = following(FeedMarks(mark("p0"), at = now - 86_400), height = 2000) {
+  fun newPostsHaveNNewAtTheTopAndCaughtUpWhereTheReadPostsStart() = following(
+    FeedMarks(mark("p0"), at = now - 86_400),
+    height = 2000,
+  ) {
     val new = onNodeWithTag("feed-heading-new").assertIsDisplayed()
     onNodeWithText("12 new").assertIsDisplayed()
     val caughtUp = onNodeWithTag("feed-heading-caught-up").getBoundsInRoot()
@@ -153,7 +161,10 @@ class FeedMarksGridTest {
     val firstRead = onNodeWithTag(gridCellTag(12)).getBoundsInRoot()
 
     assertTrue(new.getBoundsInRoot().bottom <= firstNew.top, "N new is above the first new post")
-    assertTrue(caughtUp.top >= lastNew.top && caughtUp.bottom <= firstRead.top, "caught up sits between the new and the read posts")
+    assertTrue(
+      caughtUp.top >= lastNew.top && caughtUp.bottom <= firstRead.top,
+      "caught up sits between the new and the read posts",
+    )
     assertTrue(caughtUp.right - caughtUp.left > (firstNew.right - firstNew.left) * 3, "full-span")
   }
 
@@ -182,27 +193,41 @@ class FeedMarksGridTest {
     reached = FeedReached(
       posts = ids.take(33).filter { it != "p3" }.associateWith(::time),
       spans = listOf(true, false).map { gOnly ->
-        TimeSpan(time("p20"), time("n0"), read = now - 60, context = FeedReading.context(searchedTags(listOf(Feed.Following.tag), true, gOnly), FOLLOWED))
+        TimeSpan(
+          time("p20"),
+          time("n0"),
+          read = now - 60,
+          context = FeedReading.context(searchedTags(listOf(Feed.Following.tag), true, gOnly), followed),
+        )
       },
     ),
   )
 
   @Test
   fun withOtherFollowsALatePostIsntNew() = following(
-    readWithoutP3().let { m -> m.copy(reached = m.reached.copy(spans = m.reached.spans.map { it.copy(context = "other|0") })) },
+    readWithoutP3().let { m ->
+      m.copy(reached = m.reached.copy(spans = m.reached.spans.map { it.copy(context = "other|0") }))
+    },
   ) {
     onNodeWithTag("feed-heading-up-to-date").assertIsDisplayed()
     assertEquals(0, onAllNodes(hasTestTag(NEW_BADGE_TAG), useUnmergedTree = true).fetchSemanticsNodes().size)
   }
 
   @Test
-  fun aPostThatTurnedUpLateIsMarkedNewAndCounted() = following(readWithoutP3(), height = 2000, place = GridPlace("p30", time = time("p30"))) {
+  fun aPostThatTurnedUpLateIsMarkedNewAndCounted() = following(
+    readWithoutP3(),
+    height = 2000,
+    place = GridPlace("p30", time = time("p30")),
+  ) {
     onNodeWithText("1 new").assertIsDisplayed()
     onNodeWithText("Further down").assertIsDisplayed()
     assertTrue(onAllNodesWithTagPrefix("feed-heading-caught-up").isEmpty())
     val late = onNodeWithTag(gridCellTag(15))
     late.assertIsDisplayed()
-    onNode(hasTestTag(NEW_BADGE_TAG) and hasAnyAncestor(hasTestTag(gridCellTag(15))), useUnmergedTree = true).assertExists()
+    onNode(
+      hasTestTag(NEW_BADGE_TAG) and hasAnyAncestor(hasTestTag(gridCellTag(15))),
+      useUnmergedTree = true,
+    ).assertExists()
     assertTrue(late.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single().contains("New"))
     assertEquals(1, onAllNodes(hasTestTag(NEW_BADGE_TAG), useUnmergedTree = true).fetchSemanticsNodes().size)
   }
@@ -249,7 +274,10 @@ class FeedMarksGridTest {
   }
 
   @Test
-  fun seeingTheNewPostsMovesTheTopButNotPastWhatWasReached() = following(FeedMarks(mark("p0"), at = now - 86_400), height = 400) { store ->
+  fun seeingTheNewPostsMovesTheTopButNotPastWhatWasReached() = following(
+    FeedMarks(mark("p0"), at = now - 86_400),
+    height = 400,
+  ) { store ->
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { store.get(Feed.Following)?.top?.post == "n0" }
     val gap = store.get(Feed.Following)?.gap
     assertEquals("p0", gap?.until?.post)
@@ -258,7 +286,11 @@ class FeedMarksGridTest {
 
   @Test
   fun continueOnTheTopHeadingLandsAtTheStopMark() = following(
-    FeedMarks(mark("n5"), FeedGap(stop = mark("p50", "c1", 2), until = mark("p60", "c1", 2), left = 9, since = now - 86_400), at = now - 86_400),
+    FeedMarks(
+      mark("n5"),
+      FeedGap(stop = mark("p50", "c1", 2), until = mark("p60", "c1", 2), left = 9, since = now - 86_400),
+      at = now - 86_400,
+    ),
   ) {
     onNodeWithText("5 new").assertIsDisplayed()
     onNode(hasText("Continue · 9 left") and hasClickAction()).performClick()
@@ -271,7 +303,11 @@ class FeedMarksGridTest {
 
   @Test
   fun theSevenDayOfferLetsTheGapGo() = following(
-    FeedMarks(mark("n5"), FeedGap(stop = mark("p2"), until = mark("p60", "c1", 2), left = 57, since = now - 8 * 86_400), at = now - 8 * 86_400),
+    FeedMarks(
+      mark("n5"),
+      FeedGap(stop = mark("p2"), until = mark("p60", "c1", 2), left = 57, since = now - 8 * 86_400),
+      at = now - 8 * 86_400,
+    ),
     height = 1200,
   ) { store ->
     onNodeWithText("Let go").assertIsDisplayed()

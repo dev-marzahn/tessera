@@ -96,7 +96,11 @@ fun QueueBar(
   val takeDoneWith = { blockOffer?.take(undo) == true }
   val actions = if (openOnly) emptyList() else listOfNotNull(
     doneWithName?.let { CustomAccessibilityAction(it) { takeDoneWith() } },
-    if (cardUp) CustomAccessibilityAction(PREVIOUS_ITEM) { upNext.dismiss(); true } else previous?.let { CustomAccessibilityAction(PREVIOUS_ITEM) { controller.previous() } },
+    if (cardUp) {
+      CustomAccessibilityAction(PREVIOUS_ITEM) { upNext.dismiss(); true }
+    } else {
+      previous?.let { CustomAccessibilityAction(PREVIOUS_ITEM) { controller.previous() } }
+    },
     aheadAction(ahead, upNext),
     CustomAccessibilityAction(closeName) { close(); true }.takeIf { closable },
     undoWords?.let { CustomAccessibilityAction(it.undo) { undo.undo(); true } },
@@ -141,7 +145,13 @@ fun QueueBar(
     bottom = bottom,
     start = {
       if (buttons && closable) {
-        CloseCorner(canReopen = closed.isNotEmpty(), onClose = close, onReopen = undo::reopenLatest, modifier = slide, closeLabel = closeName)
+        CloseCorner(
+          canReopen = closed.isNotEmpty(),
+          onClose = close,
+          onReopen = undo::reopenLatest,
+          modifier = slide,
+          closeLabel = closeName,
+        )
       }
     },
     undo = undo@{
@@ -153,13 +163,15 @@ fun QueueBar(
         interactionSource = undoPresses,
         modifier = slide,
       )
-      LiveAnnouncement(undoWords?.let { "${it.spoken}. Undo available" } ?: "")
-      LiveAnnouncement(doneWith?.let { "Done with $it? Close available" } ?: "")
+      LiveAnnouncement(undoWords?.let { "${it.spoken}. Undo available" }.orEmpty())
+      LiveAnnouncement(doneWith?.let { "Done with $it? Close available" }.orEmpty())
     },
     pill = {
       val line: (@Composable () -> Unit)? = when {
         pillTip != null -> null
-        doneWith != null -> { { DoneWithChip(doneWith, onClose = { takeDoneWith() }, label = doneWithName ?: doneWithLabel(doneWith)) } }
+        doneWith != null -> {
+          { DoneWithChip(doneWith, onClose = { takeDoneWith() }, label = doneWithName ?: doneWithLabel(doneWith)) }
+        }
         endLine != null -> { { BlockEndLine(endLine) } }
         else -> null
       }
@@ -173,12 +185,20 @@ fun QueueBar(
           arrows = buttons,
           onPrevious = { goPrevious() },
           onNext = { goNext() },
-          previousLabel = if (cardUp) backToLabel(current?.title ?: PREVIOUS_ITEM) else previous?.let { "$PREVIOUS_ITEM: ${it.title}" } ?: PREVIOUS_ITEM,
+          previousLabel = if (cardUp) {
+            backToLabel(current?.title ?: PREVIOUS_ITEM)
+          } else {
+            previous?.let { "$PREVIOUS_ITEM: ${it.title}" } ?: PREVIOUS_ITEM
+          },
           nextLabel = aheadLabel(ahead),
           previousEnabled = cardUp || previous != null,
           nextEnabled = ahead != Ahead.Nothing,
           modifier = Modifier.testTag(COUNT_PILL),
-          tip = { pillTip?.let { TipAnchor(it.tip, tips, it.shown, Modifier.matchParentSize(), text = it.text, action = it.action) } },
+          tip = {
+            pillTip?.let {
+              TipAnchor(it.tip, tips, it.shown, Modifier.matchParentSize(), text = it.text, action = it.action)
+            }
+          },
         )
       }
     },
@@ -202,7 +222,16 @@ internal fun queueBarPillText(
     controller.runProgress()?.let { return runPillText(runKind, it, tapHint) }
   }
   val feed = tabs.getOrNull(index)?.takeIf { it.kind == QueueKind.Feed }?.title
-  return pillText(place, countedPosition(tabs, index), countedItems(tabs), feed, card, aheadName, run = runKind, tapHint = tapHint)
+  return pillText(
+    place,
+    countedPosition(tabs, index),
+    countedItems(tabs),
+    feed,
+    card,
+    aheadName,
+    run = runKind,
+    tapHint = tapHint,
+  )
 }
 
 internal fun queueCloseLabel(tab: TabState, keptStay: Int): String = closeLabel(tab, keptStay)
@@ -237,7 +266,17 @@ private fun rememberPillTip(
   val listDue = twoTabs && tips.secondTabAppeared
   val openedDue = openedInFront != null
   val keptDue = keptAfter != null
-  LaunchedEffect(openedDue, keptDue, swipeDue, listDue, twoTabs, reopenable, currentTip, tips.resting, tips.visitSpent) {
+  LaunchedEffect(
+    openedDue,
+    keptDue,
+    swipeDue,
+    listDue,
+    twoTabs,
+    reopenable,
+    currentTip,
+    tips.resting,
+    tips.visitSpent,
+  ) {
     if (currentTip == Tip.OpenedInFront && !openedDue) tips.dismissed(Tip.OpenedInFront)
     if (currentTip == Tip.KeptWaits && !keptDue) tips.dismissed(Tip.KeptWaits)
     if (currentTip == Tip.QueueSwipe && !swipeDue) tips.dismissed(Tip.QueueSwipe)

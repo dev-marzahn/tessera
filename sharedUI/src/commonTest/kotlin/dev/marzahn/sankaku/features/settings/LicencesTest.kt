@@ -33,7 +33,10 @@ class LicencesTest {
   @Test
   fun aLibraryCarriesItsCoordinatesVersionAndLicenceTexts() {
     val alpha = openSourceLibraries(export, "android").first()
-    assertEquals(OpenSourceLibrary("Alpha", "a:phone", "1.0", listOf(Licence("Apache License 2.0", "Apache text"))), alpha)
+    assertEquals(
+      OpenSourceLibrary("Alpha", "a:phone", "1.0", listOf(Licence("Apache License 2.0", "Apache text"))),
+      alpha,
+    )
   }
 
   @Test

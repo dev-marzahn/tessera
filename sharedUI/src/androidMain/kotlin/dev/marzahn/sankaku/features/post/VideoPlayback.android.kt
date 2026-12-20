@@ -71,7 +71,10 @@ private const val VIDEO_TARGET_BUFFER_BYTES = 4 * 1024 * 1024
 private const val POOL_MAX_IDLE = 3
 private const val POOL_DRAIN_DELAY_MS = 500L
 
-private val MovieAudio = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+private val MovieAudio = AudioAttributes.Builder()
+  .setUsage(C.USAGE_MEDIA)
+  .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+  .build()
 
 internal interface PooledExoPlayer {
   var playWhenReady: Boolean
@@ -129,7 +132,8 @@ private class ExoPlayerAdapter(private val exo: ExoPlayer) : PooledExoPlayer {
   override fun addListener(listener: Player.Listener) = exo.addListener(listener)
   override fun removeListener(listener: Player.Listener) = exo.removeListener(listener)
   override fun setAudioFocus(handleFocus: Boolean) = exo.setAudioAttributes(MovieAudio, handleFocus)
-  override fun setExactSeek(exact: Boolean) = exo.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
+  override fun setExactSeek(exact: Boolean) =
+    exo.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
   override fun setVideoTextureView(view: TextureView) = exo.setVideoTextureView(view)
   override fun clearVideoTextureView(view: TextureView) = exo.clearVideoTextureView(view)
   override fun clearVideoSurface() = exo.clearVideoSurface()

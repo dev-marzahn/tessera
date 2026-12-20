@@ -87,7 +87,13 @@ import org.koin.dsl.navigation3.navigation
 @OptIn(KoinExperimentalAPI::class)
 val shellModule = module {
   single(createdAtStart = true) {
-    TabsController(get(), TabsBackground(get(), get(SNAPSHOT_THREAD)), clock = get(), knownTags = getOrNull<TagsRepository>()?.known, today = getOrNull())
+    TabsController(
+      get(),
+      TabsBackground(get(), get(SNAPSHOT_THREAD)),
+      clock = get(),
+      knownTags = getOrNull<TagsRepository>()?.known,
+      today = getOrNull(),
+    )
       .also { it.pinFeeds(pinnedFeeds(getOrNull(), getOrNull())) }
   }
   single<Navigator> { TabsNavigator(get(), get()) }
@@ -105,7 +111,12 @@ val shellModule = module {
   single {
     val privacy = get<PrivacySettings>()
     val scope = this
-    BlockFinds(get(), get(), gOnly = { privacy.gOnly.value }, quiet = { !platformIsTouch || scope.get<QueueStart>().pageOpen })
+    BlockFinds(
+      get(),
+      get(),
+      gOnly = { privacy.gOnly.value },
+      quiet = { !platformIsTouch || scope.get<QueueStart>().pageOpen },
+    )
   }
   single {
     val actions = get<PostActions>()
@@ -156,7 +167,20 @@ val gridModule = module {
   single { PreviewHashes(get(), get(), get()) }
   viewModel { p ->
     val followed = get<FollowedTagList>()
-    GridViewModel(p[0], p.values.getOrNull(1) as? GridPlace, get(), get(), get(), get(), get(), get(), get(), get(), get(), followedTagIds = followed::idsOrNull)
+    GridViewModel(
+      p[0],
+      p.values.getOrNull(1) as? GridPlace,
+      get(),
+      get(),
+      get(),
+      get(),
+      get(),
+      get(),
+      get(),
+      get(),
+      get(),
+      followedTagIds = followed::idsOrNull,
+    )
   }
   navigation<Route.Grid> { route -> GridScreen(route) }
 }
@@ -168,12 +192,25 @@ val postModule = module {
   single { PlayerPreferences(get(PLAYER_FILE)) }
   single {
     val tabs = get<TabsController>()
-    PostActions(get(), get(), get(), get(), get(), get(), actedOn(get(), tabs), get<OutboxSender>().refusals, get(), tabs::awaitNextAction)
+    PostActions(
+      get(),
+      get(),
+      get(),
+      get(),
+      get(),
+      get(),
+      actedOn(get(), tabs),
+      get<OutboxSender>().refusals,
+      get(),
+      tabs::awaitNextAction,
+    )
   }
   single { OriginalFiles(get(MAIN_CLIENT), get(), get(), get()) }
   single { PostSaver(get(), get(), get(), get()) }
   viewModel { p -> PostViewModel(p.get(), get(), get(), get()) }
-  navigation<Route.Post>(metadata = NavDisplay.popTransitionSpec { EnterTransition.None togetherWith ExitTransition.None }) { route ->
+  navigation<Route.Post>(
+    metadata = NavDisplay.popTransitionSpec { EnterTransition.None togetherWith ExitTransition.None },
+  ) { route ->
     PostScreen(route)
   }
 }

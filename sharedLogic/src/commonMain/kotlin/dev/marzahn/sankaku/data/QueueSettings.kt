@@ -10,7 +10,9 @@ import kotlinx.serialization.json.Json
 private data class SavedQueue(val forYouInQueue: Boolean = false, val switcherList: Boolean = false)
 
 class QueueSettings(private val file: TextFile) {
-  private val saved = file.read()?.let { runCatching { json.decodeFromString(SavedQueue.serializer(), it) }.getOrNull() }
+  private val saved = file.read()?.let {
+    runCatching { json.decodeFromString(SavedQueue.serializer(), it) }.getOrNull()
+  }
     ?: SavedQueue()
 
   private val _forYouInQueue = MutableStateFlow(saved.forYouInQueue)

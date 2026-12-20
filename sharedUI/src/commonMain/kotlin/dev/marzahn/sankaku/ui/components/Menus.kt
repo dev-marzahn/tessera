@@ -91,7 +91,9 @@ fun GroupedMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Compo
     expanded = expanded,
     onDismissRequest = onDismissRequest,
     modifier = Modifier.onPreviewKeyEvent { event ->
-      if (event.type == KeyEventType.KeyDown && event.key == Key.Tab && event.isShiftPressed) return@onPreviewKeyEvent true
+      if (event.type == KeyEventType.KeyDown && event.key == Key.Tab && event.isShiftPressed) {
+        return@onPreviewKeyEvent true
+      }
       val step = menuStep(event) ?: return@onPreviewKeyEvent false
       inputMode?.requestInputMode(InputMode.Keyboard)
       popupFocus?.moveFocus(step)

@@ -76,7 +76,11 @@ class QueuePageTopLineTest {
     waitForIdle()
     onNodeWithText("Unfavourited").assertExists()
     System.getenv("EVIDENCE_DIR")?.let { dir ->
-      ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "queue-top-line-${if (open.value) "page" else "closed"}.png"))
+      ImageIO.write(
+        onRoot().captureToImage().toAwtImage(),
+        "png",
+        File(dir, "queue-top-line-${if (open.value) "page" else "closed"}.png"),
+      )
     }
   }
 
@@ -89,7 +93,10 @@ class QueuePageTopLineTest {
     for (control in header) {
       val bounds = onNodeWithContentDescription(control).getBoundsInRoot()
       println("$control: bottom ${bounds.bottom}, message top ${message.top}")
-      assertTrue(bounds.bottom <= message.top, "$control ends at ${bounds.bottom}, under the message from ${message.top}")
+      assertTrue(
+        bounds.bottom <= message.top,
+        "$control ends at ${bounds.bottom}, under the message from ${message.top}",
+      )
     }
   }
 

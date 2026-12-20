@@ -92,12 +92,14 @@ class QueueMosaicTransitionTest {
     fixture.stop()
   }
 
-  private fun url(path: String) = "https://v.sankakucomplex.com/data/$path?e=${(Clock.System.now() + 1.hours).epochSeconds}"
+  private fun url(path: String) =
+    "https://v.sankakucomplex.com/data/$path?e=${(Clock.System.now() + 1.hours).epochSeconds}"
 
   private fun page(rating: String): String {
     val posts = (1..30).joinToString(",") { n ->
       """{"id":"fixture-$n","md5":"fixture-md5-$n","rating":"$rating","status":"active","file_type":"image/png",""" +
-        """"width":300,"height":400,"preview_width":300,"preview_height":400,"preview_url":"${url("preview/fixture-$n.png")}"}"""
+        """"width":300,"height":400,"preview_width":300,"preview_height":400,""" +
+          """"preview_url":"${url("preview/fixture-$n.png")}"}"""
     }
     return """{"meta":{"next":null,"prev":null},"data":[$posts]}"""
   }
@@ -108,9 +110,14 @@ class QueueMosaicTransitionTest {
       request.url.host == "sankakuapi.com" && path == "/v2/posts/keyset" -> {
         pageGate?.await()
         val rating = if (request.url.parameters.getAll("tags").orEmpty().any { "fixture_r15" in it }) "q" else "s"
-        respond(page(rating), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+        respond(
+          page(rating),
+          HttpStatusCode.OK,
+          headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+        )
       }
-      path.startsWith("/data/preview/") -> respond(png, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
+      path.startsWith("/data/preview/") ->
+        respond(png, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
       else -> respondError(HttpStatusCode.NotFound)
     }
   }
@@ -181,7 +188,9 @@ class QueueMosaicTransitionTest {
   private fun ComposeUiTest.thumbs() = List(4) { boundsOf(mosaicThumbTag(it)) }
 
   private fun ComposeUiTest.gridLoaded(tabs: TabsController) {
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { tabs.activeTab.mosaic?.thumbs?.size == 4 && boundsOf(mosaicCellTag(0)) != null }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      tabs.activeTab.mosaic?.thumbs?.size == 4 && boundsOf(mosaicCellTag(0)) != null
+    }
     mainClock.autoAdvance = false
     settle()
   }
@@ -199,7 +208,10 @@ class QueueMosaicTransitionTest {
     val cellsAtRest = cells()
     val onScreen = cellsAtRest.indices.filter { cellsAtRest[it] != null }
     val offScreen = cellsAtRest.indices - onScreen.toSet()
-    assertTrue(onScreen.isNotEmpty() && offScreen.isNotEmpty(), "some of the mosaic's posts have a cell on screen, some not: $cellsAtRest")
+    assertTrue(
+      onScreen.isNotEmpty() && offScreen.isNotEmpty(),
+      "some of the mosaic's posts have a cell on screen, some not: $cellsAtRest",
+    )
 
     pageOpen = true
     settle()
@@ -218,7 +230,9 @@ class QueueMosaicTransitionTest {
       for (i in onScreen) assertTrue(cells[i] != null, "frame $frame: cell $i is there")
       for (i in offScreen) {
         assertEquals(null, cells[i], "frame $frame: no cell $i comes into view")
-        thumbs[i]?.let { assertTrue(it.near(thumbsAtRest[i]!!), "frame $frame: thumbnail $i has no cell and stays put: $it") }
+        thumbs[i]?.let {
+          assertTrue(it.near(thumbsAtRest[i]!!), "frame $frame: thumbnail $i has no cell and stays put: $it")
+        }
       }
     }
     for (i in onScreen) {
@@ -226,7 +240,10 @@ class QueueMosaicTransitionTest {
       val from = thumbsAtRest[i]!!
       val to = cellsAtRest[i]!!
       assertTrue(path.first().near(from, slack = 8f), "cell $i leaves from its thumbnail: ${path.first()}, $from")
-      assertTrue(path.any { it.width > from.width * 2 && it.width < to.width * 0.8f }, "cell $i moves in between: $path")
+      assertTrue(
+        path.any { it.width > from.width * 2 && it.width < to.width * 0.8f },
+        "cell $i moves in between: $path",
+      )
       assertTrue(path.last().near(to), "cell $i lands where it was: ${path.last()}, $to")
     }
   }
@@ -244,7 +261,10 @@ class QueueMosaicTransitionTest {
       mainClock.advanceTimeByFrame()
       cells()[0]
     }.filterNotNull()
-    assertTrue(path.first().near(cellsAtRest[0]!!), "the first cell leaves from its place: ${path.first()}, ${cellsAtRest[0]}")
+    assertTrue(
+      path.first().near(cellsAtRest[0]!!),
+      "the first cell leaves from its place: ${path.first()}, ${cellsAtRest[0]}",
+    )
     assertTrue(path.any { it.width < cellsAtRest[0]!!.width * 0.5f }, "and shrinks towards its thumbnail: $path")
     settle()
     val thumb = boundsOf(mosaicThumbTag(0))!!
@@ -305,21 +325,31 @@ class QueueMosaicTransitionTest {
     pageOpen = true
     repeat(40) { frame ->
       mainClock.advanceTimeByFrame()
-      cells()[0]?.let { assertTrue(it.near(cellsAtRest[0]!!), "frame $frame: the cell stays put as the page opens: $it") }
+      cells()[0]?.let {
+        assertTrue(it.near(cellsAtRest[0]!!), "frame $frame: the cell stays put as the page opens: $it")
+      }
     }
     settle()
-    assertTrue(onAllNodesWithTag(BLURRED_TAG, useUnmergedTree = true).fetchSemanticsNodes().size >= 4, "the mosaic is blurred")
+    assertTrue(
+      onAllNodesWithTag(BLURRED_TAG, useUnmergedTree = true).fetchSemanticsNodes().size >= 4,
+      "the mosaic is blurred",
+    )
     assertEquals(0, thumbs().count { it != null }, "no thumbnail is shared")
 
     pageOpen = false
     repeat(40) { frame ->
       mainClock.advanceTimeByFrame()
-      cells()[0]?.let { assertTrue(it.near(cellsAtRest[0]!!), "frame $frame: the cell stays put as the page closes: $it") }
+      cells()[0]?.let {
+        assertTrue(it.near(cellsAtRest[0]!!), "frame $frame: the cell stays put as the page closes: $it")
+      }
     }
   }
 
   private fun Rect.near(other: Rect, slack: Float = 2f) =
-    abs(left - other.left) <= slack && abs(top - other.top) <= slack && abs(right - other.right) <= slack && abs(bottom - other.bottom) <= slack
+    abs(left - other.left) <= slack &&
+      abs(top - other.top) <= slack &&
+      abs(right - other.right) <= slack &&
+      abs(bottom - other.bottom) <= slack
 
   private companion object {
     val GRID = Route.Grid(listOf("fixture_tag"))

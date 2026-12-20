@@ -79,7 +79,11 @@ class BookActionsTest {
   """.trimIndent()
   private val book = BookDto(id = "b1", favCount = 10)
 
-  private inner class Rig(signedIn: Boolean, status: HttpStatusCode = HttpStatusCode.OK, serverFavourited: Boolean = false) {
+  private inner class Rig(
+    signedIn: Boolean,
+    status: HttpStatusCode = HttpStatusCode.OK,
+    serverFavourited: Boolean = false,
+  ) {
     private val favouriteChannel = Channel<HttpMethod>(Channel.UNLIMITED)
     val bookAsked = CompletableDeferred<Unit>()
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
@@ -102,11 +106,21 @@ class BookActionsTest {
     private val limiter = RateLimiter(limits = emptyMap())
     private val connectivity = ConnectivityState()
     private val tokens = if (signedIn) {
-      StoredTokens("access", "refresh", now + 7.days, now + 90.days, UserSummary(id = "42", name = "tester", avatarUrl = null))
+      StoredTokens(
+        "access",
+        "refresh",
+        now + 7.days,
+        now + 90.days,
+        UserSummary(id = "42", name = "tester", avatarUrl = null),
+      )
     } else {
       null
     }
-    val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity), clock), InMemoryTokenStore(tokens), clock)
+    val session = AuthSession(
+      AuthApi(createAuthClient(engine, log, limiter, connectivity), clock),
+      InMemoryTokenStore(tokens),
+      clock,
+    )
     val api = BooksApi(createMainClient(engine, log, limiter, connectivity, session))
 
     init {
@@ -253,7 +267,10 @@ class BookActionsTest {
     }
     onNodeWithText("10 favourites").assertExists()
     onNodeWithTag(BOOK_ROW_TAG).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
-    assertEquals("Fixture book", onNodeWithTag(BOOK_ROW_TAG).fetchSemanticsNode().config[SemanticsProperties.Text].first().text)
+    assertEquals(
+      "Fixture book",
+      onNodeWithTag(BOOK_ROW_TAG).fetchSemanticsNode().config[SemanticsProperties.Text].first().text,
+    )
 
     onNodeWithContentDescription("Favourite").performClick()
 

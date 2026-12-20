@@ -79,7 +79,10 @@ class LargeFontLayoutTest {
       val results = mutableListOf<TextLayoutResult>()
       node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
       results.forEach {
-        assertFalse(it.multiParagraph.height > it.size.height + 0.5f, "cut off: \"${it.layoutInput.text}\" in ${it.size}")
+        assertFalse(
+          it.multiParagraph.height > it.size.height + 0.5f,
+          "cut off: \"${it.layoutInput.text}\" in ${it.size}",
+        )
       }
     }
   }
@@ -118,7 +121,9 @@ class LargeFontLayoutTest {
       show(scale) {
         TagChip(
           "blue_hair", TagType.General, count = "12k", state = TagChipState.Plain, selected = false,
-          interactionSource = remember { MutableInteractionSource() }, modifier = Modifier.testTag("chip"), touch = true,
+          interactionSource = remember { MutableInteractionSource() },
+          modifier = Modifier.testTag("chip"),
+          touch = true,
         )
       }
       assertNoTextCut()
@@ -130,7 +135,13 @@ class LargeFontLayoutTest {
   @Test
   fun theSearchLineGrowsWithItsTags() = runComposeUiTest {
     show(2f) {
-      SearchSummary(listOf("blue_hair"), setOf(Rating.G), known = emptyMap(), onOpen = {}, modifier = Modifier.testTag("line"))
+      SearchSummary(
+        listOf("blue_hair"),
+        setOf(Rating.G),
+        known = emptyMap(),
+        onOpen = {},
+        modifier = Modifier.testTag("line"),
+      )
     }
     assertNoTextCut()
     assertTrue(height("line") >= 56.dp)
@@ -188,7 +199,14 @@ class LargeFontLayoutTest {
   fun aBookRowDropsPagesThenStacksBeforeTheTitleIsSqueezed() {
     val inside = 312.dp
     fun layout(heart: Boolean, scale: Float) =
-      bookRowLayout(inside, cover = 72.dp, thumb = 48.dp, maxThumbs = 2, trailing = if (heart) 40.dp else 0.dp, fontScale = scale)
+      bookRowLayout(
+        inside,
+        cover = 72.dp,
+        thumb = 48.dp,
+        maxThumbs = 2,
+        trailing = if (heart) 40.dp else 0.dp,
+        fontScale = scale,
+      )
     for (heart in listOf(false, true)) {
       assertEquals(2, layout(heart, scale = 1f).thumbs)
       assertFalse(layout(heart, scale = 1f).stacked)

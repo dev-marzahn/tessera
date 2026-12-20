@@ -83,7 +83,11 @@ class FeedMarksStore(
 
   private fun write(feeds: Map<String, FeedMarks>) {
     runCatching {
-      if (feeds.isEmpty()) file.delete() else file.write(json.encodeToString(MarksFile.serializer(), MarksFile(VERSION, feeds)))
+      if (feeds.isEmpty()) {
+        file.delete()
+      } else {
+        file.write(json.encodeToString(MarksFile.serializer(), MarksFile(VERSION, feeds)))
+      }
     }
   }
 

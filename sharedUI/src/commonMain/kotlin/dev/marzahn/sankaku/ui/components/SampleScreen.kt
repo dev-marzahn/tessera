@@ -45,7 +45,14 @@ fun SampleScreen() {
       AppTopBar(
         title = "Expressive sample",
         actions = {
-          for ((icon, label) in listOf(search to "Search", menu_book to "Books", tab to "Tab", settings to "Settings")) {
+          for (
+            (icon, label) in listOf(
+              search to "Search",
+              menu_book to "Books",
+              tab to "Tab",
+              settings to "Settings",
+            )
+          ) {
             IconButton(onClick = { tapped = label }) { Icon(icon, contentDescription = label) }
           }
         },

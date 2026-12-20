@@ -48,9 +48,11 @@ internal class BookSteps(private val smoke: SmokeSteps) {
       if (pages.isEmpty()) fail("a G book has no pages signed out")
       val first = books.firstPages(open.id)
       val series = list.series.data.firstOrNull()?.let { books.series(it.id) }
-      val marker = "ratings=$ratings, pages=${yesNo(pages.isNotEmpty())}, page ratings=${pages.map { it.rating }.toSortedSet()}, " +
+      val marker = "ratings=$ratings, pages=${yesNo(pages.isNotEmpty())}, " +
+        "page ratings=${pages.map { it.rating }.toSortedSet()}, " +
         "first pages=${first.size}, series in the list=${yesNo(list.series.data.isNotEmpty())}, " +
-        "their firstPool=${yesNo(list.series.data.any { it.firstPool != null })}, a series' books=${series?.books?.size}"
+        "their firstPool=${yesNo(list.series.data.any { it.firstPool != null })}, " +
+        "a series' books=${series?.books?.size}"
       val detail = "books=${pools.size}, hidden (redirect_to_signup)=${pools.count { it.redirectToSignup }}, " +
         "pages of the first open book=${pages.size} of ${open.postCount}"
       marker to detail
@@ -67,25 +69,34 @@ internal class BookSteps(private val smoke: SmokeSteps) {
       listed = first.pools.data.firstOrNull { it.status == "active" && it.postCount > 1 }
       seriesId = first.series.data.firstOrNull()?.id
       val repeated = second.pools.data.count { b -> first.pools.data.any { it.id == b.id } }
-      val marker = "page 1: books=${yesNo(first.pools.data.isNotEmpty())}, series=${yesNo(first.series.data.isNotEmpty())}, " +
+      val marker = "page 1: books=${yesNo(first.pools.data.isNotEmpty())}, " +
+        "series=${yesNo(first.series.data.isNotEmpty())}, " +
         "next=${yesNo(first.pools.meta.next != null)}; page 2: books=${yesNo(second.pools.data.isNotEmpty())}, " +
-        "series=${yesNo(second.series.data.isNotEmpty())}; covers with sample_url=${yesNo(first.pools.data.all { it.coverPost?.sampleUrl != null })}"
-      marker to "page 1 books=${first.pools.data.size}, series=${first.series.data.size}; page 2 books=${second.pools.data.size}, " +
-        "also on page 1=$repeated"
+        "series=${yesNo(second.series.data.isNotEmpty())}; " +
+        "covers with sample_url=${yesNo(first.pools.data.all { it.coverPost?.sampleUrl != null })}"
+      marker to "page 1 books=${first.pools.data.size}, series=${first.series.data.size}; " +
+        "page 2 books=${second.pools.data.size}, also on page 1=$repeated"
     }
     booksStep("b3 book pages (BooksApi.pages)", "b3-book-pages", requires = listed, "needs a book from b2") { b ->
       val full = books.pages(b.id)
       val pages = full.posts
       if (pages.isEmpty()) fail("no pages")
-      val marker = "pages=${yesNo(pages.isNotEmpty())}, all with sample_url=${yesNo(pages.all { it.sampleUrl != null })}, " +
+      val marker = "pages=${yesNo(pages.isNotEmpty())}, " +
+        "all with sample_url=${yesNo(pages.all { it.sampleUrl != null })}, " +
         "all with file_url=${yesNo(pages.all { it.fileUrl != null })}, fav_count>0: ${yesNo(full.favCount > 0)}"
       book = full
       marker to "pages=${pages.size} of post_count ${full.postCount}, reading saved=${yesNo(full.reading != null)}"
     }
-    booksStep("b4 first pages in order (BooksApi.firstPages)", "b4-first-pages", requires = Unit.takeIf { signedIn }, noSession) {
+    booksStep(
+      "b4 first pages in order (BooksApi.firstPages)", "b4-first-pages", requires = Unit.takeIf { signedIn }, noSession,
+    ) {
       val check = firstPagesInOrder()
-      if (check.inOrder != check.books) fail("first pages out of order for ${check.books - check.inOrder} of ${check.books} books")
-      if (check.bySequence != check.books) fail("pages not in sequence order for ${check.books - check.bySequence} of ${check.books} books")
+      if (check.inOrder != check.books) {
+        fail("first pages out of order for ${check.books - check.inOrder} of ${check.books} books")
+      }
+      if (check.bySequence != check.books) {
+        fail("pages not in sequence order for ${check.books - check.bySequence} of ${check.books} books")
+      }
       "every book's first ${BooksApi.FIRST_PAGES} pages in order=yes, pages in sequence order from 0=yes, " +
         "a book with fewer pages than post_count among them=${yesNo(check.short > 0)}" to
         "books=${check.books}, of them with fewer pages than post_count=${check.short}"
@@ -95,12 +106,17 @@ internal class BookSteps(private val smoke: SmokeSteps) {
       val order = series.books.map { it.sequence }
       if (series.books.isEmpty()) fail("no books")
       if (order != order.sortedBy { it }) fail("books out of series order")
-      val marker = "books=${yesNo(series.books.isNotEmpty())}, all of pool_count=${yesNo(series.books.size == series.poolCount)}, " +
-        "in sequence order from 1=${yesNo(order.firstOrNull() == 1)}, covers with sample_url=${yesNo(series.books.all { it.coverPost?.sampleUrl != null })}"
+      val marker = "books=${yesNo(series.books.isNotEmpty())}, " +
+        "all of pool_count=${yesNo(series.books.size == series.poolCount)}, " +
+        "in sequence order from 1=${yesNo(order.firstOrNull() == 1)}, " +
+        "covers with sample_url=${yesNo(series.books.all { it.coverPost?.sampleUrl != null })}"
       marker to "books=${series.books.size}, ratings=${series.books.mapNotNull { it.rating }.toSortedSet()}"
     }
     val readable = book?.takeIf { it.reading == null && it.posts.isNotEmpty() && signedIn }
-    booksStep("b6 save reading, then clear it", "b6-reading", requires = readable, "needs a book from b3 the account hasn't opened") { b ->
+    booksStep(
+      "b6 save reading, then clear it", "b6-reading", requires = readable,
+      "needs a book from b3 the account hasn't opened",
+    ) { b ->
       val target = minOf(2, b.posts.size - 1)
       val saved = undoing({ books.clearReading(b.id) }) {
         books.saveReading(b.id, target)
@@ -111,11 +127,17 @@ internal class BookSteps(private val smoke: SmokeSteps) {
       if (saved?.sequence != target) fail("saved sequence ${saved?.sequence}, not $target")
       "saved: sequence=yes, current_page=sequence+1: ${yesNo(saved.currentPage == target + 1)}; cleared=yes" to ""
     }
-    booksStep("b9 reading progress as the app saves it (ReadingProgress)", "b9-reading-progress", requires = readable, "needs a book from b3 the account hasn't opened") { b ->
+    booksStep(
+      "b9 reading progress as the app saves it (ReadingProgress)", "b9-reading-progress", requires = readable,
+      "needs a book from b3 the account hasn't opened",
+    ) { b ->
       appProgress(b)
     }
     val favouritable = book?.takeIf { !it.isFavorited && signedIn && smoke.env["SANKAKU_TRY_FAVOURITE"] != "false" }
-    booksStep("b7 favourite a book, then unfavourite it", "b7-favourite", requires = favouritable, "needs a book from b3 that isn't a favourite") { b ->
+    booksStep(
+      "b7 favourite a book, then unfavourite it", "b7-favourite", requires = favouritable,
+      "needs a book from b3 that isn't a favourite",
+    ) { b ->
       var favourited: BookFavouriteResult? = null
       val during = undoing({ books.favourite(b.id, on = false) }) {
         favourited = books.favourite(b.id, on = true)
@@ -128,7 +150,9 @@ internal class BookSteps(private val smoke: SmokeSteps) {
         "one more=${yesNo(favourited?.favCount == b.favCount + 1)}" to ""
     }
     val page = book?.posts?.getOrNull(1)
-    booksStep("b8 a page's book (BooksApi.booksOf)", "b8-books-of", requires = page, "needs a book's page from b3") { p ->
+    booksStep(
+      "b8 a page's book (BooksApi.booksOf)", "b8-books-of", requires = page, "needs a book's page from b3",
+    ) { p ->
       val found = books.booksOf(p.id)
       if (book?.id !in found.map { it.id }) fail("the page's book isn't among its books")
       "in_visible_pool on the page=${yesNo(p.inVisiblePool)}, the book among its books=yes, " +
@@ -139,7 +163,9 @@ internal class BookSteps(private val smoke: SmokeSteps) {
 
   private suspend fun appProgress(b: BookDto): Pair<String, String> = coroutineScope {
     val job = SupervisorJob(coroutineContext[Job])
-    val progress = ReadingProgress(books, smoke.session, ConnectivityState(), InMemoryTextFile(), CoroutineScope(coroutineContext + job))
+    val progress = ReadingProgress(
+      books, smoke.session, ConnectivityState(), InMemoryTextFile(), CoroutineScope(coroutineContext + job),
+    )
     fun puts() = smoke.log.entries.value.filter { it.method == "PUT" && it.pathTemplate == "/pools/{id}/reading" }
     val earlier = puts().toSet()
     fun answered() = puts().filterNot { it in earlier }
@@ -158,10 +184,13 @@ internal class BookSteps(private val smoke: SmokeSteps) {
           progress.save(b.id, BookPlace(sequence, index + 1, pages.size))
           saves++
           awaitAnswers()
-          val put = answered().getOrNull(saves - 1) ?: fail("the PUT got no answer in ${PUT_WAITS * PUT_WAIT_MS / 1000} s")
+          val put = answered().getOrNull(saves - 1)
+            ?: fail("the PUT got no answer in ${PUT_WAITS * PUT_WAIT_MS / 1000} s")
           if (put.status != 200) fail("the PUT answered ${put.outcome}")
           val read = books.pages(b.id)
-          if (read.reading?.sequence != sequence) fail("the book shows sequence ${read.reading?.sequence}, not the one saved")
+          if (read.reading?.sequence != sequence) {
+            fail("the book shows sequence ${read.reading?.sequence}, not the one saved")
+          }
           return read
         }
         val middle = pages.size / 2
@@ -169,10 +198,13 @@ internal class BookSteps(private val smoke: SmokeSteps) {
         val shownMiddle = progress.savedOf(atMiddle)
         val atLast = saveAt(pages.size - 1)
         val lastPercent = atLast.reading?.percent
-        val marker = "middle page: website's current_page=page: ${yesNo(atMiddle.reading?.currentPage == (pages[middle].sequence ?: middle) + 1)}, " +
-          "the app reads the same page: ${yesNo(shownMiddle?.page == middle + 1)}; last page: percent=100: ${yesNo(lastPercent == 100.0)}, " +
+        val marker = "middle page: website's current_page=page: " +
+          "${yesNo(atMiddle.reading?.currentPage == (pages[middle].sequence ?: middle) + 1)}, " +
+          "the app reads the same page: ${yesNo(shownMiddle?.page == middle + 1)}; " +
+          "last page: percent=100: ${yesNo(lastPercent == 100.0)}, " +
           "the app marks it Read: ${yesNo(progress.savedOf(atLast)?.finished == true)}"
-        marker to "pages=${pages.size} of post_count ${b.postCount}, middle percent=${atMiddle.reading?.percent}, last percent=$lastPercent"
+        marker to "pages=${pages.size} of post_count ${b.postCount}, " +
+          "middle percent=${atMiddle.reading?.percent}, last percent=$lastPercent"
       }.also {
         if (books.pages(b.id).reading != null) fail("still saved: clear it by hand")
       }
@@ -186,7 +218,9 @@ internal class BookSteps(private val smoke: SmokeSteps) {
   private suspend fun firstPagesInOrder(): FirstPagesCheck {
     val bearer = smoke.session.currentBearerTokens()?.accessToken
     val list = books.list(listOf("order:date", "rating:s"), limit = 40).pools.data.filter { it.status == "active" }
-    val candidates = (list.filter { it.postCount >= 30 }.take(3) + list.filter { it.postCount in 2..29 }.take(3)).distinctBy { it.id }
+    val candidates = (
+      list.filter { it.postCount >= 30 }.take(3) + list.filter { it.postCount in 2..29 }.take(3)
+      ).distinctBy { it.id }
     var inOrder = 0
     var bySequence = 0
     var short = 0
@@ -207,7 +241,9 @@ internal class BookSteps(private val smoke: SmokeSteps) {
     val bearer = smoke.session.currentBearerTokens()?.accessToken
     val reason = "not signed in"
 
-    smoke.discover("d19 books paging (page or next)", "d19-books-paging", requires = bearer, reason, showHint = false) { token ->
+    smoke.discover(
+      "d19 books paging (page or next)", "d19-books-paging", requires = bearer, reason, showHint = false,
+    ) { token ->
       suspend fun page(extra: Map<String, String>) = smoke.authClient.probe(
         HttpMethod.Get, API_BASE, "/poolseriesv2", HeaderSet.POSTS, bearer = token,
         query = mapOf(
@@ -225,34 +261,48 @@ internal class BookSteps(private val smoke: SmokeSteps) {
     }
 
     val bookId = book?.id
-    smoke.discover("d19 first pages with V2", "d19-first-pages-v2", requires = bookId, "needs a book from b3", showHint = false) { id ->
+    smoke.discover(
+      "d19 first pages with V2", "d19-first-pages-v2", requires = bookId, "needs a book from b3", showHint = false,
+    ) { id ->
       val raw = smoke.authClient.probe(
         HttpMethod.Get, API_BASE, "/v2/posts/keyset", HeaderSet.V2, bearer = bearer,
         query = mapOf("lang" to "en", "limit" to "3", "tags" to "pool:$id"),
       )
       val data = (raw.json as? JsonObject)?.get("data") as? JsonArray
-      raw to "posts>0: ${yesNo(!data.isNullOrEmpty())}, sample_url=${yesNo(data.orEmpty().all { it.str("sample_url") != null })}, " +
+      raw to "posts>0: ${yesNo(!data.isNullOrEmpty())}, " +
+        "sample_url=${yesNo(data.orEmpty().all { it.str("sample_url") != null })}, " +
         "file_url=${yesNo(data.orEmpty().all { it.str("file_url") != null })}"
     }
-    smoke.discover("d19 series with V2", "d19-series-v2", requires = seriesId, "needs a series from b2", showHint = false) { id ->
+    smoke.discover(
+      "d19 series with V2", "d19-series-v2", requires = seriesId, "needs a series from b2", showHint = false,
+    ) { id ->
       val raw = smoke.authClient.probe(
         HttpMethod.Post, API_BASE, "/graphql", HeaderSet.V2, bearer = bearer, query = mapOf("lang" to "en"),
         body = buildJsonObject {
-          put("query", "query S(\$id: StringOrInt!) { seriesV2(id: \$id) { pools { coverPost { previewUrl sampleUrl } } } }")
+          put(
+            "query",
+            "query S(\$id: StringOrInt!) { seriesV2(id: \$id) { pools { coverPost { previewUrl sampleUrl } } } }",
+          )
           putJsonObject("variables") { put("id", id) }
         },
       )
-      val pools = (((raw.json as? JsonObject)?.get("data") as? JsonObject)?.get("seriesV2") as? JsonObject)?.get("pools") as? JsonArray
+      val pools = (((raw.json as? JsonObject)?.get("data") as? JsonObject)
+        ?.get("seriesV2") as? JsonObject)?.get("pools") as? JsonArray
       val covers = pools.orEmpty().map { (it as? JsonObject)?.get("coverPost") }
-      raw to "books>0: ${yesNo(!pools.isNullOrEmpty())}, preview_url=${yesNo(covers.all { it.str("previewUrl") != null })}, " +
+      raw to "books>0: ${yesNo(!pools.isNullOrEmpty())}, " +
+        "preview_url=${yesNo(covers.all { it.str("previewUrl") != null })}, " +
         "sample_url=${yesNo(covers.all { it.str("sampleUrl") != null })}"
     }
 
-    smoke.discover("d23 a book's pages as Android Chrome", "d23-android-pages", requires = bearer, reason, showHint = false) { token ->
+    smoke.discover(
+      "d23 a book's pages as Android Chrome", "d23-android-pages", requires = bearer, reason, showHint = false,
+    ) { token ->
       suspend fun books(client: io.ktor.client.HttpClient): List<JsonObject> {
         val raw = client.probe(
           HttpMethod.Get, API_BASE, "/poolseriesv2", HeaderSet.POSTS, bearer = token,
-          query = mapOf("lang" to "en", "limit" to "40", "page" to "1", "tags" to "order:popularity", "includes[]" to "pools"),
+          query = mapOf(
+            "lang" to "en", "limit" to "40", "page" to "1", "tags" to "order:popularity", "includes[]" to "pools",
+          ),
         )
         return (raw.pools()?.get("data") as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
       }
@@ -280,10 +330,14 @@ internal class BookSteps(private val smoke: SmokeSteps) {
         if (androidCount < count) shorter++
       }
       (last ?: fail("no book in both lists")) to "a book shorter as Android: ${yesNo(shorter > 0)}; " +
-        "books compared=$compared, shorter as Android=$shorter, of the list's ${here.size} not in Android's=${here.count { it.cover() !in asAndroid }}"
+        "books compared=$compared, shorter as Android=$shorter, " +
+        "of the list's ${here.size} not in Android's=${here.count { it.cover() !in asAndroid }}"
     }
 
-    smoke.discover("d20 a book's series in /pools/{id}", "d20-book-series", requires = seriesId, "needs a series from b2", showHint = false) { id ->
+    smoke.discover(
+      "d20 a book's series in /pools/{id}", "d20-book-series", requires = seriesId, "needs a series from b2",
+      showHint = false,
+    ) { id ->
       val member = books.series(id).books.firstOrNull() ?: fail("the series has no books")
       val raw = smoke.authClient.probe(
         HttpMethod.Get, API_BASE, "/pools/${member.id}", HeaderSet.POSTS, bearer = bearer,
@@ -331,7 +385,12 @@ internal class BookSteps(private val smoke: SmokeSteps) {
       val flagged = plain.filter { it.str("in_visible_pool") == "true" }
       suspend fun booksOf(post: JsonObject?) = post?.str("id")?.takeIf { android }?.let { books.booksOf(it).size }
       plainInBooks = "in_visible_pool on the newest rating:s posts: ${flagged.size} of ${plain.size}" +
-        (if (android) ", books of a flagged one=${booksOf(flagged.firstOrNull())}, of an unflagged one=${booksOf(plain.firstOrNull { it !in flagged })}" else "")
+        if (android) {
+          ", books of a flagged one=${booksOf(flagged.firstOrNull())}, " +
+            "of an unflagged one=${booksOf(plain.firstOrNull { it !in flagged })}"
+        } else {
+          ""
+        }
       val raw = smoke.authClient.probe(
         HttpMethod.Get, API_BASE, "/pools/keyset", HeaderSet.POSTS, bearer = bearer,
         query = mapOf("lang" to "en", "post_id" to p.id),
@@ -342,7 +401,10 @@ internal class BookSteps(private val smoke: SmokeSteps) {
     }
 
     val tryBlur = bearer?.takeIf { smoke.env["SANKAKU_TRY_BLACKLIST"] != "false" }
-    smoke.discover("d19 blur rule: any flag on the post?", "d19-blur-flag", requires = tryBlur, "not signed in or SANKAKU_TRY_BLACKLIST=false") { token ->
+    smoke.discover(
+      "d19 blur rule: any flag on the post?", "d19-blur-flag", requires = tryBlur,
+      "not signed in or SANKAKU_TRY_BLACKLIST=false",
+    ) { token ->
       suspend fun posts() = smoke.authClient.probe(
         HttpMethod.Get, API_BASE, "/v2/posts/keyset", HeaderSet.POSTS, bearer = token,
         query = mapOf("lang" to "en", "limit" to "20", "tags" to "$BLUR_TAG rating:s"),
@@ -351,9 +413,11 @@ internal class BookSteps(private val smoke: SmokeSteps) {
       val blurred = withRule(token, "blur") { posts() }
       val hidden = withRule(token, "hide") { posts() }
       val diff = comparePosts(before, blurred)
-      blurred to "posts the same: ${yesNo(diff.samePosts)}, fields changed besides signed URLs: ${diff.changed.ifEmpty { listOf("none") }.joinToString(",")}, " +
+      blurred to "posts the same: ${yesNo(diff.samePosts)}, " +
+        "fields changed besides signed URLs: ${diff.changed.ifEmpty { listOf("none") }.joinToString(",")}, " +
         "new keys: ${diff.newKeys.ifEmpty { listOf("none") }.joinToString(",")}; " +
-        "control, a hide rule: posts before>0: ${yesNo(before.posts().isNotEmpty())}, with it none: ${yesNo(hidden.posts().isEmpty())}"
+        "control, a hide rule: posts before>0: ${yesNo(before.posts().isNotEmpty())}, " +
+        "with it none: ${yesNo(hidden.posts().isEmpty())}"
     }
   }
 
@@ -373,33 +437,48 @@ internal class BookSteps(private val smoke: SmokeSteps) {
       val raw = rawBook(member.id)
       val fields = (raw.json as? JsonObject).orEmpty()
       val holding = fields.keys.filter { fields[it].holds(id) }.sorted()
-      val relatives = listOf("parent_id", "parent_pool", "has_children", "child_pools")
-        .joinToString(", ") { "$it=${fields[it]?.let { v -> if (v is JsonNull) "null" else v::class.simpleName?.removePrefix("Json") } ?: "absent"}" }
+      val relatives = listOf("parent_id", "parent_pool", "has_children", "child_pools").joinToString(", ") {
+        val kind = fields[it]?.let { v ->
+          if (v is JsonNull) "null" else v::class.simpleName?.removePrefix("Json")
+        } ?: "absent"
+        "$it=$kind"
+      }
 
-      fun seriesIdNote(value: String?, seriesId: String) = if (value == null) "null" else "the series' id: ${yesNo(value == seriesId)}"
+      fun seriesIdNote(value: String?, seriesId: String) =
+        if (value == null) "null" else "the series' id: ${yesNo(value == seriesId)}"
 
       val listed = books.list(listOf("order:popularity", "rating:s")).series.data.map { it.id }.plus(id).distinct()
       val opened = listed.flatMap { s -> books.series(s).books.filter { it.reading != null }.map { s to it.id } }
-      val openedSeriesIds = opened.map { (s, b) -> seriesIdNote((rawBook(b).json as? JsonObject)?.get("reading").str("series_id"), s) }
-      val openedNote = "opened books in the list's ${listed.size} series=${opened.size}, their reading.series_id=${openedSeriesIds.distinct()}"
+      val openedSeriesIds = opened.map { (s, b) ->
+        seriesIdNote((rawBook(b).json as? JsonObject)?.get("reading").str("series_id"), s)
+      }
+      val openedNote = "opened books in the list's ${listed.size} series=${opened.size}, " +
+        "their reading.series_id=${openedSeriesIds.distinct()}"
 
       val target = series.books.firstOrNull { it.reading == null }?.id
-      val saves = if (target == null) "saves: skipped (every book of the series has a place)" else undoing({ books.clearReading(target) }) {
-        books.saveReading(target, 1)
-        val plain = (rawBook(target).json as? JsonObject)?.get("reading")
-        if (plain == null || plain is JsonNull) fail("the app's save left no place")
-        val answer = smoke.authClient.probe(
-          HttpMethod.Put, API_BASE, "/pools/$target/reading", HeaderSet.NONE, bearer = bearer, query = mapOf("lang" to "en"),
-          body = buildJsonObject {
-            put("sequence", 0)
-            put("series_id", id)
-          },
-        )
-        val after = (rawBook(target).json as? JsonObject)?.get("reading")
-        "the app's save: reading.series_id=${seriesIdNote(plain.str("series_id"), id)}; a save with series_id: ${answer.status}, " +
-          "its sequence saved=${yesNo(after.str("sequence") == "0")}, the earlier save's kept=${yesNo(after.str("sequence") == "1")}, " +
-          "then reading.series_id=${seriesIdNote(after.str("series_id"), id)}"
-      }.also { if (books.pages(target).reading != null) fail("a place is still saved: clear it by hand") }
+      val saves = if (target == null) {
+        "saves: skipped (every book of the series has a place)"
+      } else {
+        undoing({ books.clearReading(target) }) {
+          books.saveReading(target, 1)
+          val plain = (rawBook(target).json as? JsonObject)?.get("reading")
+          if (plain == null || plain is JsonNull) fail("the app's save left no place")
+          val answer = smoke.authClient.probe(
+            HttpMethod.Put, API_BASE, "/pools/$target/reading", HeaderSet.NONE, bearer = bearer,
+            query = mapOf("lang" to "en"),
+            body = buildJsonObject {
+              put("sequence", 0)
+              put("series_id", id)
+            },
+          )
+          val after = (rawBook(target).json as? JsonObject)?.get("reading")
+          "the app's save: reading.series_id=${seriesIdNote(plain.str("series_id"), id)}; " +
+            "a save with series_id: ${answer.status}, " +
+            "its sequence saved=${yesNo(after.str("sequence") == "0")}, " +
+            "the earlier save's kept=${yesNo(after.str("sequence") == "1")}, " +
+            "then reading.series_id=${seriesIdNote(after.str("series_id"), id)}"
+        }.also { if (books.pages(target).reading != null) fail("a place is still saved: clear it by hand") }
+      }
 
       suspend fun graphql(query: String, variables: JsonObject) = smoke.authClient.probe(
         HttpMethod.Post, API_BASE, "/graphql", HeaderSet.POSTS, bearer = bearer, query = mapOf("lang" to "en"),
@@ -408,7 +487,8 @@ internal class BookSteps(private val smoke: SmokeSteps) {
           put("variables", variables)
         },
       )
-      fun RawResponse.errors() = ((json as? JsonObject)?.get("errors") as? JsonArray).orEmpty().mapNotNull { it.str("message") }
+      fun RawResponse.errors() =
+        ((json as? JsonObject)?.get("errors") as? JsonArray).orEmpty().mapNotNull { it.str("message") }
       fun RawResponse.hints() = errors().flatMap { m ->
         Regex("\"([A-Za-z0-9_]+)\"").findAll(m.substringAfter("Did you mean", "")).map { it.groupValues[1] }.toList()
       }
@@ -420,12 +500,16 @@ internal class BookSteps(private val smoke: SmokeSteps) {
         r.status == 200 && r.errors().isEmpty()
       }
       val parents = series.books.take(3).map { b ->
-        val r = graphql("query S(\$id: StringOrInt!) { poolV2(id: \$id) { parent { __typename id } } }", buildJsonObject { put("id", b.id) })
+        val r = graphql(
+          "query S(\$id: StringOrInt!) { poolV2(id: \$id) { parent { __typename id } } }",
+          buildJsonObject { put("id", b.id) },
+        )
         val p = r.json.obj("data").obj("poolV2")?.get("parent")
         when {
           r.errors().isNotEmpty() -> "error"
           p == null || p is JsonNull -> "null"
-          else -> "${p.str("__typename")}, the series' id=${yesNo(p.str("id") == id)}, the book's own=${yesNo(p.str("id") == b.id)}"
+          else -> "${p.str("__typename")}, the series' id=${yesNo(p.str("id") == id)}, " +
+            "the book's own=${yesNo(p.str("id") == b.id)}"
         }
       }
       val rootHints = sortedSetOf<String>()
@@ -435,22 +519,28 @@ internal class BookSteps(private val smoke: SmokeSteps) {
       val rootExisting = rootAnswers.filterValues { r -> r.errors().none { "Cannot query field" in it } }
       val rootFields = rootAnswers.filterValues { r -> r.status == 200 && r.errors().isEmpty() }.keys.toList()
       val rootArgs = rootExisting.mapValues { (_, r) ->
-        r.errors().mapNotNull { Regex("argument \"([A-Za-z_]+)\" of type \"([A-Za-z!\\[\\]]+)\" is required").find(it) }
+        r.errors()
+          .mapNotNull { Regex("""argument "([A-Za-z_]+)" of type "([A-Za-z!\[\]]+)" is required""").find(it) }
           .map { "${it.groupValues[1]}: ${it.groupValues[2]}" }
       }
 
       val listParams = LIST_POOL_PARAMS.filter { p ->
         val r = smoke.authClient.probe(
           HttpMethod.Get, API_BASE, "/poolseriesv2", HeaderSet.POSTS, bearer = bearer,
-          query = mapOf("lang" to "en", "page" to "1", "limit" to "5", "filledPools" to "true", "includes[]" to "pools", p to member.id),
+          query = mapOf(
+            "lang" to "en", "page" to "1", "limit" to "5", "filledPools" to "true", "includes[]" to "pools",
+            p to member.id,
+          ),
         )
         val ids = (r.json.obj("series")?.get("data") as? JsonArray).orEmpty().map { it.str("id") }
         ids == listOf(id)
       }
       exploratory = "$openedNote; GraphQL hints on poolV2=$poolHints, on the root=$rootHints"
       raw to "a series' book: fields holding the series' id=$holding, $relatives; $saves; " +
-        "poolV2 fields that validate=$poolFields, poolV2.parent of the series' first ${parents.size} books=${parents.distinct()}; " +
-        "root fields that exist=$rootArgs, taking poolId=$rootFields; list params naming only the series=$listParams"
+        "poolV2 fields that validate=$poolFields, " +
+        "poolV2.parent of the series' first ${parents.size} books=${parents.distinct()}; " +
+        "root fields that exist=$rootArgs, taking poolId=$rootFields; " +
+        "list params naming only the series=$listParams"
     }
   }
 
@@ -469,9 +559,12 @@ internal class BookSteps(private val smoke: SmokeSteps) {
       ?: fail("$visibility rule not added (${added.status})")
     return undoing({
       val removed = smoke.authClient.probe(
-        HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2, bearer = token, query = mapOf("lang" to "en"),
+        HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2, bearer = token,
+        query = mapOf("lang" to "en"),
       )
-      if (removed.status != 200) fail("the $visibility rule on $BLUR_TAG wasn't removed (${removed.status}): remove it by hand")
+      if (removed.status != 200) {
+        fail("the $visibility rule on $BLUR_TAG wasn't removed (${removed.status}): remove it by hand")
+      }
     }, block)
   }
 
@@ -526,14 +619,16 @@ internal class BookSteps(private val smoke: SmokeSteps) {
         val listed = raw.listedBooks()
         val reading = listed.count { it["reading"].let { r -> r is JsonObject } }
         counts += "$label: ${listed.size} listed, $reading with reading; "
-        "$label=${raw.status} books=${yesNo(listed.isNotEmpty())} all reading=${yesNo(listed.isNotEmpty() && reading == listed.size)}"
+        "$label=${raw.status} books=${yesNo(listed.isNotEmpty())} " +
+          "all reading=${yesNo(listed.isNotEmpty() && reading == listed.size)}"
       }
       (last ?: fail("no candidates")) to answers.joinToString("; ")
     }
 
     var shape = ""
     smoke.discover(
-      "d26 order:reading", "d26-order-reading", requires = bearer, "not signed in", showHint = false, detail = { shape },
+      "d26 order:reading", "d26-order-reading", requires = bearer, "not signed in", showHint = false,
+      detail = { shape },
     ) { token ->
       suspend fun list(tags: String, page: Int = 1) = smoke.authClient.probe(
         HttpMethod.Get, API_BASE, "/poolseriesv2", HeaderSet.POSTS, bearer = token,
@@ -552,10 +647,13 @@ internal class BookSteps(private val smoke: SmokeSteps) {
       val sequence = (second["reading"] as? JsonObject).str("sequence")?.toIntOrNull() ?: fail("no sequence")
       books.saveReading(secondId, sequence)
       val after = list("order:reading").listedBooks().map { it.str("id") }
-      shape = "listed ${reading.size}, finished $finished, rating:s ${locked.size}, english ${english.size}, page 2 ${page2.size}"
+      shape = "listed ${reading.size}, finished $finished, rating:s ${locked.size}, " +
+        "english ${english.size}, page 2 ${page2.size}"
       all to "finished listed=${yesNo(finished > 0)}, series=${yesNo(all.seriesCount() > 0)}, " +
         "rating:s narrows=${yesNo(locked.isNotEmpty() && locked.all { it.str("rating") == "s" })}, " +
-        "with another tag=${yesNo(english.isNotEmpty())}, page 2 repeats page 1=${yesNo(page2.isNotEmpty() && page2.map { it.str("id") } == reading.map { it.str("id") })}, " +
+        "with another tag=${yesNo(english.isNotEmpty())}, " +
+        "page 2 repeats page 1=" +
+          "${yesNo(page2.isNotEmpty() && page2.map { it.str("id") } == reading.map { it.str("id") })}, " +
         "saved again comes first=${yesNo(after.firstOrNull() == secondId)}"
     }
   }
@@ -587,7 +685,9 @@ internal class BookSteps(private val smoke: SmokeSteps) {
       "reading { seriesId }", "reading { series_id }", "reading { series { id } }",
     )
 
-    val ROOT_SERIES_FIELDS = listOf("series", "seriesV2", "seriesByPool", "seriesOfPool", "poolSeries", "seriesList", "seriesListV2", "seriesV2List")
+    val ROOT_SERIES_FIELDS = listOf(
+      "series", "seriesV2", "seriesByPool", "seriesOfPool", "poolSeries", "seriesList", "seriesListV2", "seriesV2List",
+    )
 
     val LIST_POOL_PARAMS = listOf("pool_id", "poolId", "pool_ids[]", "pools[]", "pool")
 
@@ -599,7 +699,8 @@ internal class BookSteps(private val smoke: SmokeSteps) {
       "users/me/readings" to ("/users/me/readings" to mapOf("page" to "1", "limit" to "20")),
       "pools/keyset reading" to ("/pools/keyset" to mapOf("limit" to "20", "reading" to "true")),
       "poolseriesv2 reading=true" to ("/poolseriesv2" to LIST_QUERY + mapOf("tags" to "rating:s", "reading" to "true")),
-      "poolseriesv2 is_reading" to ("/poolseriesv2" to LIST_QUERY + mapOf("tags" to "rating:s", "is_reading" to "true")),
+      "poolseriesv2 is_reading" to
+        ("/poolseriesv2" to LIST_QUERY + mapOf("tags" to "rating:s", "is_reading" to "true")),
       "poolseriesv2 order:reading" to ("/poolseriesv2" to LIST_QUERY + mapOf("tags" to "order:reading")),
       "poolseriesv2 reading:true" to ("/poolseriesv2" to LIST_QUERY + mapOf("tags" to "reading:true")),
     )

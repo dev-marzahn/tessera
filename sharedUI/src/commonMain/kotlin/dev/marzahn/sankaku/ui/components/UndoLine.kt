@@ -34,9 +34,21 @@ fun UndoLine(icon: ImageVector, text: String, onUndo: () -> Unit, modifier: Modi
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.inversePrimary)
-      Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
-      TextButton(onClick = onUndo, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.inversePrimary)) {
+      Icon(
+        icon,
+        contentDescription = null,
+        modifier = Modifier.size(20.dp),
+        tint = MaterialTheme.colorScheme.inversePrimary,
+      )
+      Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+      )
+      TextButton(
+        onClick = onUndo,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.inversePrimary),
+      ) {
         Text(UNDO)
       }
     }

@@ -71,7 +71,12 @@ class PlaceLookupFailureTest {
       """"width":300,"height":300,"preview_width":300,"preview_height":300}"""
 
   private fun page(next: String?, posts: List<Int>) =
-    posts.joinToString(",", """{"meta":{"next":${next?.let { "\"$it\"" }},"prev":null},"data":[""", "]}", transform = ::post)
+    posts.joinToString(
+      ",",
+      """{"meta":{"next":${next?.let { "\"$it\"" }},"prev":null},"data":[""",
+      "]}",
+      transform = ::post,
+    )
 
   private val fixture = TestKoin {
     MockEngine { request ->
@@ -200,7 +205,10 @@ class PlaceLookupFailureTest {
     cells().map { it.config[SemanticsProperties.TestTag].removePrefix("grid-cell-").toInt() }.toSet()
 
   @Test
-  fun aPlaceThatIsGoneSaysSoAndTryAgainLooksAgain() = restored(online = true, savedPostListed = false) { tab, messages ->
+  fun aPlaceThatIsGoneSaysSoAndTryAgainLooksAgain() = restored(
+    online = true,
+    savedPostListed = false,
+  ) { tab, messages ->
     runUntil { messages.isNotEmpty() && cells().isNotEmpty() }
     waitForIdle()
     assertTrue(0 in shownIndices(), "given up, the grid starts at the top")

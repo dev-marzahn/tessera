@@ -67,7 +67,9 @@ class BottomRowSizesTest {
                 visible = true,
                 onClick = {},
                 compact = true,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(BottomRowLayout.topButtonPadding(room = BottomRowLayout.roomAbove(navigationBar = 0.dp))),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(
+                  BottomRowLayout.topButtonPadding(room = BottomRowLayout.roomAbove(navigationBar = 0.dp)),
+                ),
               )
             }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(navigationBar).background(Color.Black))
@@ -91,7 +93,9 @@ class BottomRowSizesTest {
 
   private fun ComposeUiTest.assertRow(name: String, items: Int, fontScale: Float, arrows: Boolean = false) {
     showRow(queue(items), fontScale, arrows)
-    System.getenv("EVIDENCE_DIR")?.let { dir -> ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "$name.png")) }
+    System.getenv("EVIDENCE_DIR")?.let { dir ->
+      ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "$name.png"))
+    }
 
     val pill = onNodeWithTag(COUNT_PILL).getUnclippedBoundsInRoot()
     val undo = onNodeWithContentDescription(UNDO_CLOSE_LABEL).getUnclippedBoundsInRoot()
@@ -129,7 +133,10 @@ class BottomRowSizesTest {
   }
 
   @Test
-  fun topClearsThePillWithQueueButtonsAtTwiceTheFontScale() = runDesktopComposeUiTest(width = px(width), height = px(height)) {
+  fun topClearsThePillWithQueueButtonsAtTwiceTheFontScale() = runDesktopComposeUiTest(
+    width = px(width),
+    height = px(height),
+  ) {
     assertRow("bottom-row-2x-queue-buttons", items = 9, fontScale = 2f, arrows = true)
   }
 

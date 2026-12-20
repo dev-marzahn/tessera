@@ -16,7 +16,10 @@ class TagNamesTest {
   @Test
   fun aRealNameIsShownAsTheSiteGivesIt() {
     assertEquals("K-Suwabe", TagSuggestion(tagName = "k-suwabe", name = "K-Suwabe").displayName)
-    assertEquals("Blue Hair", TagSuggestion(tagName = "blue_hair", name = "blue_hair", nameEn = "Blue Hair").displayName)
+    assertEquals(
+      "Blue Hair",
+      TagSuggestion(tagName = "blue_hair", name = "blue_hair", nameEn = "Blue Hair").displayName,
+    )
     assertEquals("^_^", TagNames.shown("^_^", "^_^_(emoticon)"))
     assertEquals("text", TagSuggestion(tagName = "-text", name = "-text").displayName)
   }

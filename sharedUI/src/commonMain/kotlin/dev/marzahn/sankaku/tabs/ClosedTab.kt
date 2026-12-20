@@ -66,7 +66,16 @@ class ClosedTab internal constructor(
   val untitled: Boolean get() = size == 1 && !cleared && tabIsUntitled(top, members.first().title)
 
   internal fun moved(place: (Int) -> Int) =
-    ClosedTab(members.map { it.copy(index = place(it.index)) }, activeMember, key, cleared, keptStay, tagNames, closedAt, handedOver)
+    ClosedTab(
+      members.map { it.copy(index = place(it.index)) },
+      activeMember,
+      key,
+      cleared,
+      keptStay,
+      tagNames,
+      closedAt,
+      handedOver,
+    )
 
   internal fun renamed(ids: Map<TabId, TabId>) = ClosedTab(
     members.map { member ->
@@ -80,7 +89,9 @@ class ClosedTab internal constructor(
   )
 
   internal fun adopt(from: TabId, to: TabId) {
-    members = members.map { if (it.block == from && it.closedSource != null) it.copy(block = to, closedSource = null) else it }
+    members = members.map {
+      if (it.block == from && it.closedSource != null) it.copy(block = to, closedSource = null) else it
+    }
   }
 
   val closedLabel: String get() = if (size == 1) "Closed “$title”" else "Closed $size"
@@ -106,7 +117,8 @@ enum class Closing(internal val reopensInPlace: Boolean) {
   internal fun words(closed: ClosedTab): Words = when (this) {
     Closed, OnQueuePage -> Words(
       shown = closed.closedLabel,
-      spoken = (if (closed.size > 1) "Closed ${closed.size} items" else closed.closedLabel) + keptStaySuffix(closed.keptStay),
+      spoken = (if (closed.size > 1) "Closed ${closed.size} items" else closed.closedLabel) +
+        keptStaySuffix(closed.keptStay),
       undo = UNDO_CLOSE_LABEL,
     )
     Unkept -> Words(shown = UNKEPT, spoken = UNKEPT, undo = "Undo remove")

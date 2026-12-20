@@ -124,7 +124,13 @@ internal fun QueueChips(
 }
 
 @Composable
-private fun CountChip(word: String, count: Int, filter: QueueFilter, chosen: QueueFilter, onFilter: (QueueFilter) -> Unit) {
+private fun CountChip(
+  word: String,
+  count: Int,
+  filter: QueueFilter,
+  chosen: QueueFilter,
+  onFilter: (QueueFilter) -> Unit,
+) {
   QueueChip("$word · ${grouped(count)}", chosen == filter) { onFilter(filter) }
 }
 
@@ -136,14 +142,22 @@ private fun QueueChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Modifier
       .heightIn(min = 32.dp)
       .clip(shape)
-      .then(if (selected) Modifier.background(colors.secondaryContainer) else Modifier.border(1.dp, colors.outlineVariant, shape))
+      .then(
+        if (selected) {
+          Modifier.background(colors.secondaryContainer)
+        } else {
+          Modifier.border(1.dp, colors.outlineVariant, shape)
+        },
+      )
       .clickable(role = Role.Tab, onClick = onClick)
       .semantics { this.selected = selected }
       .padding(horizontal = 12.dp, vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
-    if (selected) Icon(check, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.onSecondaryContainer)
+    if (selected) {
+      Icon(check, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.onSecondaryContainer)
+    }
     Text(
       label,
       style = MaterialTheme.typography.labelLarge,
@@ -196,7 +210,9 @@ internal fun PreviewStrip(
             model = if (image.url != null) postImageRequest(context, image) else cachedPostImageRequest(context, image),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(STRIP_TILE).then(if (blur) Modifier.blur(10.dp).testTag(BLURRED_TAG) else Modifier),
+            modifier = Modifier
+              .size(STRIP_TILE)
+              .then(if (blur) Modifier.blur(10.dp).testTag(BLURRED_TAG) else Modifier),
           )
           if (blur) BlurredMark()
         }
@@ -266,7 +282,9 @@ internal fun FoldLine(fold: Fold, blurAdult: Boolean, onToggle: () -> Unit, modi
       buildAnnotatedString {
         fold.parts.forEachIndexed { at, part ->
           if (at > 0) append(" · ")
-          if (at == 0 && fold.later > 0) withStyle(SpanStyle(color = primary, fontWeight = FontWeight.SemiBold)) { append(part) } else append(part)
+          if (at == 0 && fold.later > 0) {
+            withStyle(SpanStyle(color = primary, fontWeight = FontWeight.SemiBold)) { append(part) }
+          } else append(part)
         }
       },
       style = MaterialTheme.typography.labelLarge,
@@ -275,7 +293,8 @@ internal fun FoldLine(fold: Fold, blurAdult: Boolean, onToggle: () -> Unit, modi
       overflow = TextOverflow.Ellipsis,
       modifier = Modifier.weight(1f),
     )
-    Icon(expand_more, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp).rotate(if (fold.open) 180f else 0f))
+    Icon(expand_more, contentDescription = null, tint = colors.onSurfaceVariant,
+      modifier = Modifier.size(20.dp).rotate(if (fold.open) 180f else 0f))
   }
 }
 

@@ -18,7 +18,8 @@ class QueuePageTruthsTest {
   private val tabs = TabsController()
   private val navigator = TabsNavigator(tabs)
 
-  private fun post(id: String, label: String = id) = Route.Post(id, md5 = "m$id", originTags = emptyList(), label = label, rating = "s")
+  private fun post(id: String, label: String = id) =
+    Route.Post(id, md5 = "m$id", originTags = emptyList(), label = label, rating = "s")
 
   private fun keep(id: String, from: String, label: String = id) =
     tabs.openInBlock(listOf(Route.Grid(listOf(from), at = id), post(id, label)))
@@ -28,7 +29,9 @@ class QueuePageTruthsTest {
 
   private fun List<QueueRow>.described() = map { row ->
     when (row) {
-      is QueueRow.Item -> (if (row.indented) "  " else "") + (row.shownNumber?.let { "$it " } ?: "") + row.tab.title
+      is QueueRow.Item -> (if (row.indented) "  " else "") +
+        row.shownNumber?.let { "$it " }.orEmpty() +
+        row.tab.title
       is QueueRow.ClosedBlock -> "${row.number} [${row.title}]"
       is QueueRow.HiddenByGOnly -> "Hidden ${row.count}"
       is QueueRow.Inline -> "Closed"
@@ -71,7 +74,12 @@ class QueuePageTruthsTest {
     tabs.open(Route.Grid(listOf("b")), background = false)
     keep("p4", "b")
 
-    assertEquals(listOf("p4", "p1", "p2", "p3"), queueListing(tabs.tabs.value, emptyList(), inline = null, query = null, gOnly = false).keptPosts.map { it.title })
+    assertEquals(
+      listOf("p4", "p1", "p2", "p3"),
+      queueListing(tabs.tabs.value, emptyList(), inline = null, query = null, gOnly = false)
+        .keptPosts
+        .map { it.title },
+    )
   }
 
   @Test
@@ -83,7 +91,10 @@ class QueuePageTruthsTest {
 
     assertEquals(listOf("3 Clothing", "Cloth one", "Cloth two"), rows(query = "cloth", open = null).described())
     val first = rows(query = "cloth", open = null)[1] as QueueRow.Item
-    assertEquals("from A", queueRowSubtitle(first.tab, current = false, seen = false, rating = null, from = first.from).text)
+    assertEquals(
+      "from A",
+      queueRowSubtitle(first.tab, current = false, seen = false, rating = null, from = first.from).text,
+    )
   }
 
   @Test
@@ -195,7 +206,10 @@ class QueuePageTruthsTest {
     assertEquals(listOf("Caught up", "30 left from last time"), followingWords(caughtUp, kept = 0))
     assertEquals(FeedCatchUp.At.Gap, caughtUp.catchUpAt)
 
-    assertEquals(listOf("2+ new"), followingWords(FollowingNews.of(FeedMarks(FeedMark("old", 10), at = 0), posts.take(2), true, now), 0))
+    assertEquals(
+      listOf("2+ new"),
+      followingWords(FollowingNews.of(FeedMarks(FeedMark("old", 10), at = 0), posts.take(2), true, now), 0),
+    )
     assertEquals(listOf("30 left from last time"), followingWords(FollowingNews.of(marks), kept = 0))
     assertEquals(listOf("Feed"), followingWords(FollowingNews.of(null), kept = 0))
     assertNull(FollowingNews.of(marks).catchUpAt)

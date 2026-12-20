@@ -129,7 +129,19 @@ class SettingsScreenTest {
     show { OpenSheet() }
 
     assertHeadings(
-      present = listOf("Settings", "Account", "Privacy", "Queue", "Grid", "Videos", "Keyboard", "Storage", "Updates", "Diagnostics", "About"),
+      present = listOf(
+        "Settings",
+        "Account",
+        "Privacy",
+        "Queue",
+        "Grid",
+        "Videos",
+        "Keyboard",
+        "Storage",
+        "Updates",
+        "Diagnostics",
+        "About",
+      ),
       absent = listOf("Accessibility"),
     )
     onNodeWithText(KeyboardShortcutsHelp).assertExists()
@@ -159,7 +171,8 @@ class SettingsScreenTest {
     val player = KoinPlatform.getKoin().get<PlayerPreferences>()
     show { Column { SettingsSections(touch = true) } }
 
-    val row = onNode(hasText("Start videos muted") and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
+    val row =
+      onNode(hasText("Start videos muted") and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
     row.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
     assertFalse(player.startMuted)
     row.performSemanticsAction(SemanticsActions.OnClick)
@@ -172,7 +185,18 @@ class SettingsScreenTest {
     show { Column { SettingsSections(touch = true) } }
 
     assertHeadings(
-      present = listOf("Account", "Privacy", "Queue", "Grid", "Videos", "Accessibility", "Storage", "Updates", "Diagnostics", "About"),
+      present = listOf(
+        "Account",
+        "Privacy",
+        "Queue",
+        "Grid",
+        "Videos",
+        "Accessibility",
+        "Storage",
+        "Updates",
+        "Diagnostics",
+        "About",
+      ),
       absent = listOf("Keyboard"),
     )
     onNodeWithText("Hide in Recents").assertExists()
@@ -192,7 +216,12 @@ class SettingsScreenTest {
     show { Column { SettingsSections(touch = true) } }
 
     val slider = onNodeWithTag(PostSizeSliderTag)
-    slider.assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(110f, 80f..200f, 11)))
+    slider.assert(
+      SemanticsMatcher.expectValue(
+        SemanticsProperties.ProgressBarRangeInfo,
+        ProgressBarRangeInfo(110f, 80f..200f, 11),
+      ),
+    )
     slider.performSemanticsAction(SemanticsActions.SetProgress) { it(80f) }
     waitForIdle()
     assertEquals(80, grid.cellWidth.value)
@@ -208,12 +237,22 @@ class SettingsScreenTest {
 
     val slider = onNodeWithTag(PostSizeSliderTag)
     slider.performScrollTo()
-    slider.assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(220f, 160f..560f, 19)))
+    slider.assert(
+      SemanticsMatcher.expectValue(
+        SemanticsProperties.ProgressBarRangeInfo,
+        ProgressBarRangeInfo(220f, 160f..560f, 19),
+      ),
+    )
     slider.performSemanticsAction(SemanticsActions.SetProgress) { it(409f) }
     waitForIdle()
 
     assertEquals(400, grid.cellWidth.value)
-    slider.assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(400f, 160f..560f, 19)))
+    slider.assert(
+      SemanticsMatcher.expectValue(
+        SemanticsProperties.ProgressBarRangeInfo,
+        ProgressBarRangeInfo(400f, 160f..560f, 19),
+      ),
+    )
   }
 
   @Test
@@ -283,8 +322,10 @@ class SettingsScreenTest {
     show { OpenSheet() }
 
     onNode(heading("Updates")).assertExists()
-    onNode(hasText(CHECK_FOR_UPDATES) and SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
-      .assertExists()
+    onNode(
+      hasText(CHECK_FOR_UPDATES) and
+        SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On),
+    ).assertExists()
     onNodeWithText(CheckForUpdatesHelp).assertExists()
     onNodeWithText(UPDATE_AVAILABLE_DOT, substring = true).assertDoesNotExist()
   }
@@ -324,13 +365,16 @@ class SettingsScreenTest {
     }
 
     onNodeWithContentDescription("Menu, update available").assertExists()
-    onNode(hasText(SETTINGS_TITLE) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, UPDATE_AVAILABLE_DOT))
-      .assertExists()
+    onNode(
+      hasText(SETTINGS_TITLE) and
+        SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, UPDATE_AVAILABLE_DOT),
+    ).assertExists()
 
     updates.setEnabled(false)
     waitForIdle()
     onNodeWithContentDescription("Menu").assertExists()
-    onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, UPDATE_AVAILABLE_DOT)).assertDoesNotExist()
+    onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, UPDATE_AVAILABLE_DOT))
+      .assertDoesNotExist()
   }
 
   private class TestWindow : NavigationEventInput() {
@@ -448,7 +492,8 @@ class SettingsScreenTest {
   }
 
   private fun ComposeUiTest.scrolled(): Pair<Float, Float> {
-    val range = onNodeWithTag(SettingsScrollTag).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+    val range =
+      onNodeWithTag(SettingsScrollTag).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
     return range.value() to range.maxValue()
   }
 
@@ -527,7 +572,10 @@ class SettingsScreenTest {
     onNodeWithText("Always start in G only").assertIsFocused()
 
     var presses = 0
-    while (presses < 40 && !onNodeWithText("Sign in").fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }) {
+    while (
+      presses < 40 &&
+      !onNodeWithText("Sign in").fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
+    ) {
       keys.performKeyInput { pressKey(Key.Tab) }
       waitForIdle()
       presses++

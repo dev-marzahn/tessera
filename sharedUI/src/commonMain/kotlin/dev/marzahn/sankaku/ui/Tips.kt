@@ -21,7 +21,10 @@ enum class Tip(val text: String, val touch: Boolean = true) {
 
   LongPressFavourite("Long-press the picture to favourite."),
 
-  OpenedInFront("Searches you open from a post open in front of where you were. Back takes you there, and so does finishing them."),
+  OpenedInFront(
+    "Searches you open from a post open in front of where you were. " +
+      "Back takes you there, and so does finishing them.",
+  ),
 
   KeptWaits("Kept posts wait right after their search. Swipe sideways to go through them."),
 
@@ -50,7 +53,9 @@ private data class SavedTips(val done: Set<String> = emptySet())
 
 class Tips(private val file: TextFile, private val touch: Boolean) {
   private var done: Set<String> by mutableStateOf(
-    file.read()?.let { runCatching { json.decodeFromString(SavedTips.serializer(), it).done }.getOrNull() } ?: emptySet(),
+    file.read()
+      ?.let { runCatching { json.decodeFromString(SavedTips.serializer(), it).done }.getOrNull() }
+      .orEmpty(),
   )
 
   var current by mutableStateOf<Tip?>(null)

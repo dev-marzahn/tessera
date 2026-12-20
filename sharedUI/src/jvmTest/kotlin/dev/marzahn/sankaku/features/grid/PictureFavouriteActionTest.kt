@@ -27,7 +27,9 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class PictureFavouriteActionTest {
-  private var post by mutableStateOf(PostDto(id = "p1", md5 = "0123456789abcdef0123456789abcdef", rating = "s", status = "active"))
+  private var post by mutableStateOf(
+    PostDto(id = "p1", md5 = "0123456789abcdef0123456789abcdef", rating = "s", status = "active"),
+  )
   private var favourited = 0
 
   private fun ComposeUiTest.start() {
@@ -45,7 +47,8 @@ class PictureFavouriteActionTest {
   }
 
   private fun ComposeUiTest.labels(): List<String> =
-    onNodeWithTag("picture").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
+    onNodeWithTag("picture").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+      .map { it.label }
 
   @Test
   fun favouriteSitsNextToExpandAndFavourites() = runComposeUiTest {

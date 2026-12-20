@@ -22,7 +22,10 @@ class TagMenuEntriesTest {
   @Test
   fun anIncludedTagCanBeExcludedOrRemoved() {
     val entries = tagMenuEntries("blue_hair", search, canFollow = false, following = false)
-    assertEquals(listOf("Exclude from search", "Remove from search", "Search only this tag", "Copy name"), labels(entries))
+    assertEquals(
+      listOf("Exclude from search", "Remove from search", "Search only this tag", "Copy name"),
+      labels(entries),
+    )
     assertEquals(listOf("-blue_hair", "-text"), (entries[0] as TagMenuEntry.Search).search)
     assertEquals(listOf("-text"), (entries[1] as TagMenuEntry.Search).search)
   }
@@ -45,8 +48,14 @@ class TagMenuEntriesTest {
     val entries = tagMenuEntries("smile", search, canFollow = true, following = false, canBlacklist = true)
     assertEquals(listOf("Follow", "Blacklist tag…"), labels(entries).takeLast(2))
     assertEquals(TagMenuEntry.Blacklist, entries.last())
-    assertEquals("Blacklist tag…", tagMenuEntries("smile", search, canFollow = false, following = false, canBlacklist = true).last().label)
-    assertEquals("Follow", tagMenuEntries("smile", search, canFollow = true, following = false, canBlacklist = false).last().label)
+    assertEquals(
+      "Blacklist tag…",
+      tagMenuEntries("smile", search, canFollow = false, following = false, canBlacklist = true).last().label,
+    )
+    assertEquals(
+      "Follow",
+      tagMenuEntries("smile", search, canFollow = true, following = false, canBlacklist = false).last().label,
+    )
   }
 
   @Test

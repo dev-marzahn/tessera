@@ -42,7 +42,11 @@ class TagsApi(private val client: HttpClient) {
     val response = try {
       client.apiRequest<SuccessResponse>(method, API_BASE, "/users/followings", HeaderSet.V2, body = body)
     } catch (e: ApiError.Http) {
-      val already = if (method == HttpMethod.Post) e.status == 400 && ALREADY_FOLLOWED in e.hint else e.status == 404 && NOT_FOLLOWED in e.hint
+      val already = if (method == HttpMethod.Post) {
+        e.status == 400 && ALREADY_FOLLOWED in e.hint
+      } else {
+        e.status == 404 && NOT_FOLLOWED in e.hint
+      }
       if (already) return
       throw e
     }

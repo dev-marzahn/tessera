@@ -16,7 +16,13 @@ class BlockFinds(
   private val gOnly: () -> Boolean = { false },
   private val quiet: () -> Boolean = { false },
 ) {
-  class Offer(val search: List<String>, val name: String, val finds: List<TabId>, val next: TabId, val short: ShortSource? = null)
+  class Offer(
+    val search: List<String>,
+    val name: String,
+    val finds: List<TabId>,
+    val next: TabId,
+    val short: ShortSource? = null,
+  )
 
   var offer: Offer? by mutableStateOf(null)
     private set

@@ -149,7 +149,10 @@ class TabsControllerTest {
       owner,
       object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: KClass<T>, extras: androidx.lifecycle.viewmodel.CreationExtras): T =
+        override fun <T : ViewModel> create(
+          modelClass: KClass<T>,
+          extras: androidx.lifecycle.viewmodel.CreationExtras,
+        ): T =
           Probe() as T
       },
     )[Probe::class]

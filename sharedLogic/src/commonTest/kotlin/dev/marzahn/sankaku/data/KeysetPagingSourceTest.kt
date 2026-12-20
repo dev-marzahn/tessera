@@ -27,7 +27,10 @@ class KeysetPagingSourceTest {
   @Test
   fun skippingEmptyPagesStopsAfterAFew() = runTest {
     var loads = 0
-    val source = KeysetPagingSource<String>({ it }) { cursor -> loads++; Page(emptyList(), Meta(next = "more${cursor.number}")) }
+    val source = KeysetPagingSource<String>({ it }) { cursor ->
+      loads++
+      Page(emptyList(), Meta(next = "more${cursor.number}"))
+    }
 
     val first = assertIs<LoadResult.Page<PageCursor, String>>(TestPager(config, source).refresh())
 

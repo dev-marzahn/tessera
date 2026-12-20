@@ -73,7 +73,13 @@ class PostStateStore(private val maxCached: Int = MAX_CACHED) {
     generation
   }
 
-  fun setFavourite(id: String, value: Boolean, favCount: Int, inFlight: Boolean, generation: Long): Boolean = synchronized(lock) {
+  fun setFavourite(
+    id: String,
+    value: Boolean,
+    favCount: Int,
+    inFlight: Boolean,
+    generation: Long,
+  ): Boolean = synchronized(lock) {
     val current = entries[id] ?: return false
     if (current.generation != generation) return false
     val updated = current.copy(isFavourited = value, favCount = favCount, inFlight = inFlight)
@@ -178,18 +184,27 @@ class PostStateStore(private val maxCached: Int = MAX_CACHED) {
         val before = whenAsked[post.id] ?: PostOverride()
         val favouriteSettled = current.isFavourited != null && !before.inFlight && !current.inFlight &&
           before.generation == current.generation
-        val voteSettled = !before.voteInFlight && !current.voteInFlight && before.voteGeneration == current.voteGeneration &&
+        val voteSettled = !before.voteInFlight && !current.voteInFlight &&
+          before.voteGeneration == current.voteGeneration &&
           before.vote == current.vote
         val listed = post.urls()
         val updated = current.copy(
           isFavourited = if (favouriteSettled) post.isFavorited else current.isFavourited,
           favCount = if (favouriteSettled) post.favCount else current.favCount,
           urls = if (current.urls != null && before.urls == current.urls) {
-            PostUrls(listed.preview ?: current.urls.preview, listed.sample ?: current.urls.sample, listed.file ?: current.urls.file)
+            PostUrls(
+              listed.preview ?: current.urls.preview,
+              listed.sample ?: current.urls.sample,
+              listed.file ?: current.urls.file,
+            )
           } else {
             current.urls
           },
-          vote = if (voteSettled) current.vote?.copy(voteCount = post.voteCount, totalScore = post.totalScore) else current.vote,
+          vote = if (voteSettled) {
+            current.vote?.copy(voteCount = post.voteCount, totalScore = post.totalScore)
+          } else {
+            current.vote
+          },
         )
         if (updated != current) {
           entries[post.id] = updated

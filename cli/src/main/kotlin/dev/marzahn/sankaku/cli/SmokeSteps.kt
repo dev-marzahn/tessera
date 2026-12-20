@@ -39,6 +39,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -62,7 +63,9 @@ class SmokeSteps(
   internal val session = AuthSession(AuthApi(authClient), store)
   internal val mainClient = createMainClient(engine, log, limiter, connectivity, session, fingerprint)
 
-  internal val androidClient by lazy { createAuthClient(engine, log, limiter, connectivity, BrowserFingerprint(BrowserPlatform.Android)) }
+  internal val androidClient by lazy {
+    createAuthClient(engine, log, limiter, connectivity, BrowserFingerprint(BrowserPlatform.Android))
+  }
   internal val posts = PostsApi(mainClient)
   private val users = UsersApi(mainClient)
   private val tags = TagsApi(mainClient)
@@ -103,7 +106,8 @@ class SmokeSteps(
         SignInResult.Ok -> {
           val tokens = store.load() ?: fail("nothing stored")
           val now = Clock.System.now()
-          "access ttl ${(tokens.accessExpiresAt - now + 1.minutes).inWholeDays} d, refresh ttl ${(tokens.refreshExpiresAt - now + 1.minutes).inWholeDays} d"
+          "access ttl ${(tokens.accessExpiresAt - now + 1.minutes).inWholeDays} d, " +
+            "refresh ttl ${(tokens.refreshExpiresAt - now + 1.minutes).inWholeDays} d"
         }
         is SignInResult.Failed -> throw result.error
         else -> fail("$result")
@@ -162,8 +166,12 @@ class SmokeSteps(
       if (ratings.any { it !in setOf("s", "q", "e") }) fail("unexpected rating codes $ratings")
       "suggestions=${found.size}, ratings=$ratings"
     }
-    val followPost = anonPosts.firstOrNull()?.takeIf { session.isSignedIn.value && env["SANKAKU_TRY_FOLLOW"] != "false" }
-    step("11 follow, then unfollow a tag", requires = followPost, skipNote = "not signed in or SANKAKU_TRY_FOLLOW=false") { p ->
+    val followPost = anonPosts.firstOrNull()
+      ?.takeIf { session.isSignedIn.value && env["SANKAKU_TRY_FOLLOW"] != "false" }
+    step(
+      "11 follow, then unfollow a tag", requires = followPost,
+      skipNote = "not signed in or SANKAKU_TRY_FOLLOW=false",
+    ) { p ->
       val tag = posts.full(p.id).tags.filter { !it.isFollowing && it.id != null }.maxByOrNull { it.postCount ?: 0 }
         ?: fail("no tag to follow")
       undoing({ tags.unfollow(tag.id!!, tag.searchName) }) {
@@ -181,7 +189,8 @@ class SmokeSteps(
       val safe = posts.recommended(p.id, tags = listOf("rating:s"))
       val ratings = safe.map { it.rating }.toSortedSet()
       if (safe.isNotEmpty() && ratings != sortedSetOf("s")) fail("rating:s let through $ratings")
-      "posts=${plain.size}, preview_url=$withPreview, file_url=${yesNo(plain.any { it.fileUrl != null })}; with rating:s posts=${safe.size}, ratings=$ratings"
+      "posts=${plain.size}, preview_url=$withPreview, file_url=${yesNo(plain.any { it.fileUrl != null })}; " +
+        "with rating:s posts=${safe.size}, ratings=$ratings"
     }
     step("13 parent and children (parent:<id>)") {
       val list = mutableListOf<PostDto>()
@@ -198,7 +207,9 @@ class SmokeSteps(
       val (child, parent) = found ?: fail("no child with a parent still there among ${list.size}")
       val parentId = child.parentId!!
       val parentWithLock = posts.byIdOrNull(parentId, listOf("rating:s"))
-      if ((parentWithLock != null) != (parent.rating == "s")) fail("id: with rating:s doesn't follow the parent's rating")
+      if ((parentWithLock != null) != (parent.rating == "s")) {
+        fail("id: with rating:s doesn't follow the parent's rating")
+      }
       val family = posts.children(parentId)
       val children = family.filter { it.id != parentId }
       if (children.none { it.id == child.id }) fail("parent: left out the child")
@@ -206,15 +217,21 @@ class SmokeSteps(
       val safe = posts.children(parentId, listOf("rating:s"))
       val ratings = safe.map { it.rating }.toSortedSet()
       if (safe.isNotEmpty() && ratings != sortedSetOf("s")) fail("rating:s let through $ratings")
-      "with a parent: ${list.count { it.parentId != null }} of ${list.size}, has_children in the list: ${list.count { it.hasChildren }}; " +
+      "with a parent: ${list.count { it.parentId != null }} of ${list.size}, " +
+        "has_children in the list: ${list.count { it.hasChildren }}; " +
         "the parent's has_children=${yesNo(parent.hasChildren)}; parent: posts=${family.size}, " +
         "the parent itself among them=${yesNo(family.any { it.id == parentId })}, " +
-        "file_url=${yesNo(children.all { it.fileUrl != null })}, preview_url=${yesNo(children.all { it.previewUrl != null })}; " +
+        "file_url=${yesNo(children.all { it.fileUrl != null })}, " +
+        "preview_url=${yesNo(children.all { it.previewUrl != null })}; " +
         "with rating:s posts=${safe.size}"
     }
     val recommendedFavourite = anonPosts.firstOrNull()?.takeIf { hasSession && env["SANKAKU_TRY_FAVOURITE"] != "false" }
-    step("14 is_favorited on recommendations", requires = recommendedFavourite, skipNote = "not signed in or SANKAKU_TRY_FAVOURITE=false") { p ->
-      val target = posts.recommended(p.id).firstOrNull { !it.isFavorited && !it.redirectToSignup } ?: fail("no unfavourited recommendation")
+    step(
+      "14 is_favorited on recommendations", requires = recommendedFavourite,
+      skipNote = "not signed in or SANKAKU_TRY_FAVOURITE=false",
+    ) { p ->
+      val target = posts.recommended(p.id).firstOrNull { !it.isFavorited && !it.redirectToSignup }
+        ?: fail("no unfavourited recommendation")
       val after = undoing({ posts.unfavourite(target.id) }) {
         posts.favourite(target.id)
         posts.recommended(p.id).firstOrNull { it.id == target.id }
@@ -225,19 +242,27 @@ class SmokeSteps(
     }
 
     val blacklistTry = Unit.takeIf { hasSession && env["SANKAKU_TRY_BLACKLIST"] != "false" }
-    step("15 blacklist a tag, then remove the rule", requires = blacklistTry, skipNote = "not signed in or SANKAKU_TRY_BLACKLIST=false") {
+    step(
+      "15 blacklist a tag, then remove the rule", requires = blacklistTry,
+      skipNote = "not signed in or SANKAKU_TRY_BLACKLIST=false",
+    ) {
       val before = blacklist.usedRules() ?: fail("no count.used_rules")
       val search = listOf(BLACKLIST_TAG, "rating:s")
       val shownBefore = posts.keyset(search, limit = 5).data.size
       var removedTo: Int? = null
       val rule = blacklist.hideTag(BLACKLIST_TAG)
-      val shownWith = undoing({ removedTo = blacklist.remove(rule.ruleId) }) { posts.keyset(search, limit = 5).data.size }
+      val shownWith = undoing({ removedTo = blacklist.remove(rule.ruleId) }) {
+        posts.keyset(search, limit = 5).data.size
+      }
       val after = blacklist.usedRules()
       if (rule.usedRules != before + 1) fail("used_rules ${rule.usedRules} after the POST, $before before")
       if (shownBefore == 0) fail("no $BLACKLIST_TAG posts to begin with")
       if (shownWith != 0) fail("$shownWith $BLACKLIST_TAG posts with the rule")
-      if (removedTo != before || after != before) fail("used_rules $removedTo after the DELETE, $after listed, $before before")
-      "used_rules before=$before, with the rule=${rule.usedRules}, after=$after; posts with the rule=$shownWith of $shownBefore"
+      if (removedTo != before || after != before) {
+        fail("used_rules $removedTo after the DELETE, $after listed, $before before")
+      }
+      "used_rules before=$before, with the rule=${rule.usedRules}, after=$after; " +
+        "posts with the rule=$shownWith of $shownBefore"
     }
     step("16 tag and wiki") {
       val page = tags.tagAndWiki("scenery")
@@ -246,7 +271,8 @@ class SmokeSteps(
       val books = page.tag.poolCount ?: fail("no pool_count")
       val wiki = page.wiki?.body?.isNotBlank() == true
       val parenthesised = tags.tagAndWiki("tagme_(character)").tag.searchName == "tagme_(character)"
-      "post_count=$postCount, pool_count=$books, id=${yesNo(page.tag.id != null)}, wiki body=${yesNo(wiki)}, parentheses=${yesNo(parenthesised)}"
+      "post_count=$postCount, pool_count=$books, id=${yesNo(page.tag.id != null)}, " +
+        "wiki body=${yesNo(wiki)}, parentheses=${yesNo(parenthesised)}"
     }
 
     bookSteps.run()
@@ -312,7 +338,10 @@ class SmokeSteps(
 
   private suspend fun discoveryStep16() {
     var detail = ""
-    discover("d16 Following's order", "d16-following-order", requires = session.currentBearerTokens()?.accessToken, "not signed in", detail = { detail }) { token ->
+    discover(
+      "d16 Following's order", "d16-following-order",
+      requires = session.currentBearerTokens()?.accessToken, "not signed in", detail = { detail },
+    ) { token ->
       val posts = mutableListOf<JsonObject>()
       val cursors = mutableListOf<String>()
       var next: String? = null
@@ -346,7 +375,8 @@ class SmokeSteps(
       val now = nowSeconds
       fun nearlyNewestFirst(list: List<Long>) = list.isNotEmpty() && list.descendingBreaks() * 50 <= list.size
       detail = listOf(
-        "${posts.size} posts over ${cursors.size + if (cursorOnEveryPage) 0 else 1} pages, a next cursor on every page: ${yesNo(cursorOnEveryPage)}",
+        "${posts.size} posts over ${cursors.size + if (cursorOnEveryPage) 0 else 1} pages, " +
+          "a next cursor on every page: ${yesNo(cursorOnEveryPage)}",
         "created_at out of order: Following ${created.descendingBreaks()} adjacent, ${created.inversions()} pairs; " +
           "plain list ${plainCreated.descendingBreaks()} adjacent of ${plainCreated.size}",
         "change out of order: ${change.inversions()} pairs",
@@ -396,14 +426,19 @@ class SmokeSteps(
       f.lastRaw to cursorShape(f.cursors.last(), f.lastPage.ids)
     }
     var tampered = ""
-    discover("d17 changed and made-up cursors", "d17-cursor-tamper", requires = feed, reason, detail = { tampered }) { f ->
+    discover(
+      "d17 changed and made-up cursors", "d17-cursor-tamper", requires = feed, reason, detail = { tampered },
+    ) { f ->
       val cursor = f.cursors.last()
       val page = f.cursors.size + 1
-      suspend fun ask(next: String?) = keysetProbe("rating:s", bearer, flag = "is_following", next = next, page = page, limit = 40)
+      suspend fun ask(next: String?) =
+        keysetProbe("rating:s", bearer, flag = "is_following", next = next, page = page, limit = 40)
       val real = ask(cursor).page()
       val again = ask(cursor).page()
       val positions = listOf(0, 12, 20, 31).filter { it < cursor.length }
-      val rejected = positions.count { i -> ask(cursor.replaceRange(i, i + 1, if (cursor[i] == 'A') "B" else "A")).status == 400 }
+      val rejected = positions.count { i ->
+        ask(cursor.replaceRange(i, i + 1, if (cursor[i] == 'A') "B" else "A")).status == 400
+      }
       tampered = "a changed character was rejected $rejected of ${positions.size} times"
       val madeUp = ask("not-a-cursor")
       val empty = ask("").page()
@@ -416,11 +451,16 @@ class SmokeSteps(
       ).joinToString(", ")
     }
     var offset = ""
-    discover("d17 a Following cursor on the plain list", "d17-cursor-other-query", requires = feed, reason, detail = { offset }) { f ->
+    discover(
+      "d17 a Following cursor on the plain list", "d17-cursor-other-query", requires = feed, reason,
+      detail = { offset },
+    ) { f ->
       val position = f.lastPage.created.min()
       val raw = keysetProbe("rating:s", bearer, next = f.cursors.last(), page = f.cursors.size + 1, limit = 40)
       val created = raw.page().created
-      if (created.isNotEmpty()) offset = "the plain list's first post is ${position - created.first()} s older than Following's last"
+      if (created.isNotEmpty()) {
+        offset = "the plain list's first post is ${position - created.first()} s older than Following's last"
+      }
       val continues = created.isNotEmpty() && created.all { it <= position } && created.first() >= position - 6 * 3600
       raw to "plain list continues from the cursor's time: ${yesNo(continues)}"
     }
@@ -438,17 +478,24 @@ class SmokeSteps(
         val page = raw.page()
         val first = firstPages.getOrPut(e.kind) { keysetProbe(e.tags, bearer, e.flag, limit = e.limit).page().ids }
         val code = if (raw.status == 200) "" else " ${raw.json.str("code")}"
-        "status ${raw.status}$code, ${page.posts.size} posts, same page as when saved: ${yesNo(digestOf(page.ids) == e.digest)}, " +
+        "status ${raw.status}$code, ${page.posts.size} posts, " +
+          "same page as when saved: ${yesNo(digestOf(page.ids) == e.digest)}, " +
           "the first page again: ${yesNo(page.ids.isNotEmpty() && page.ids == first)}"
       }
     }
     if (older.isEmpty()) {
-      report.add("d17 cursor replay", StepResult(true, "", "", "no cursor saved by an earlier run yet; one is saved now", skipped = true))
+      report.add(
+        "d17 cursor replay",
+        StepResult(true, "", "", "no cursor saved by an earlier run yet; one is saved now", skipped = true),
+      )
     }
     step("d17 save cursors for a later replay") {
       val saved = listOfNotNull(
         followFeed?.takeIf { it.cursors.isNotEmpty() }?.let {
-          capture("following", "rating:s", "is_following", 40, bearer, cursor = it.cursors.last(), page = it.cursors.size + 1)
+          capture(
+            "following", "rating:s", "is_following", 40, bearer,
+            cursor = it.cursors.last(), page = it.cursors.size + 1,
+          )
         },
         capture("plain", "rating:s", null, 40, bearer, walk = 3),
         artistTarget(bearer)?.let { capture("tag", "rating:s ${it.tag}", null, 2, bearer, walk = 1) },
@@ -524,8 +571,18 @@ class SmokeSteps(
     val t = anchor?.createdAt()
     val h0 = t?.let(::hourStart)
     val ninetyDays = 90 * 86400L
-    suspend fun range(tags: String, flag: String?, from: Long, to: Long, limit: Int = 40, page: Int? = null, next: String? = null) =
-      keysetProbe("$tags date:${dateBound(from)}..${dateBound(to)}".trim(), bearer, flag, next = next, page = page, limit = limit)
+    suspend fun range(
+      tags: String,
+      flag: String?,
+      from: Long,
+      to: Long,
+      limit: Int = 40,
+      page: Int? = null,
+      next: String? = null,
+    ) = keysetProbe(
+      "$tags date:${dateBound(from)}..${dateBound(to)}".trim(), bearer, flag,
+      next = next, page = page, limit = limit,
+    )
 
     val target = artistTarget(bearer)
     val bounds = listOf(
@@ -535,18 +592,26 @@ class SmokeSteps(
     )
     for ((label, id, query) in bounds) {
       discover("d18 $label with Following", id, requires = anchorId, reason, showHint = false) { postId ->
-        val raw = keysetProbe("rating:s ${query.format(postId)}", bearer, flag = "is_following", limit = 10)
+        val raw = keysetProbe(
+          "rating:s ${query.format(Locale.ROOT, postId)}", bearer, flag = "is_following", limit = 10,
+        )
         raw to "status ${raw.status}, code=${raw.json.str("code")}"
       }
     }
     for ((label, id, query) in bounds.filterNot { it.second == "d18-id-less-or-equal" }) {
-      discover("d18 $label with an artist tag", "$id-artist", requires = target, "needs a Following post with an artist tag", showHint = false) { t ->
-        val raw = keysetProbe("rating:s ${t.tag} ${query.format(t.postId)}", bearer, limit = 10)
+      discover(
+        "d18 $label with an artist tag", "$id-artist", requires = target,
+        "needs a Following post with an artist tag", showHint = false,
+      ) { t ->
+        val raw = keysetProbe("rating:s ${t.tag} ${query.format(Locale.ROOT, t.postId)}", bearer, limit = 10)
         raw to "status ${raw.status}, code=${raw.json.str("code")}"
       }
     }
     var rounding = ""
-    discover("d18 date range with Following", "d18-date-range-following", requires = anchor?.takeIf { h0 != null }, reason, detail = { rounding }) {
+    discover(
+      "d18 date range with Following", "d18-date-range-following", requires = anchor?.takeIf { h0 != null },
+      reason, detail = { rounding },
+    ) {
       val inHour = range("rating:s", "is_following", h0!!, h0 + 3600).page()
       val before = range("rating:s", "is_following", h0 - 3600, h0)
       val atT = range("rating:s", "is_following", h0 - ninetyDays, t).page().ids
@@ -554,24 +619,33 @@ class SmokeSteps(
       rounding = "a bound inside an hour acts as the hour's start: ${yesNo(atT.isNotEmpty() && atT == atHour)}"
       before to listOf(
         "anchor found in its hour's range: ${yesNo(anchorId in inHour.ids)}",
-        "nothing outside [start, end): ${yesNo(inHour.created.all { it >= h0 && it < h0 + 3600 } && before.page().created.all { it < h0 })}",
+        "nothing outside [start, end): " +
+          yesNo(inHour.created.all { it >= h0 && it < h0 + 3600 } && before.page().created.all { it < h0 }),
       ).joinToString(", ")
     }
-    discover("d18 date range with an artist tag", "d18-date-range-artist", requires = artistTarget(bearer), "needs a Following post with an artist tag") { target ->
+    discover(
+      "d18 date range with an artist tag", "d18-date-range-artist", requires = artistTarget(bearer),
+      "needs a Following post with an artist tag",
+    ) { target ->
       val start = hourStart(target.created)
       val raw = range("rating:s ${target.tag}", null, start, start + 3600)
       val page = raw.page()
-      raw to "post found: ${yesNo(target.postId in page.ids)}, inside the range: ${yesNo(page.created.all { it >= start && it < start + 3600 })}"
+      raw to "post found: ${yesNo(target.postId in page.ids)}, " +
+        "inside the range: ${yesNo(page.created.all { it >= start && it < start + 3600 })}"
     }
-    discover("d18 paging inside a date range", "d18-date-range-paging", requires = anchor?.takeIf { h0 != null }, reason) {
+    discover(
+      "d18 paging inside a date range", "d18-date-range-paging", requires = anchor?.takeIf { h0 != null }, reason,
+    ) {
       val from = h0!! - 60 * 86400L
       val first = range("rating:s", "is_following", from, h0 + 3600, limit = 10, page = 1)
       val firstPage = first.page()
       val cursor = firstPage.next ?: return@discover first to "no next cursor"
       val second = range("rating:s", "is_following", from, h0 + 3600, limit = 10, page = 2, next = cursor)
       val page = second.page()
-      second to "page 2 is older than page 1 and inside the range: " +
-        yesNo(page.created.all { it >= from && it <= (firstPage.created.minOrNull() ?: Long.MAX_VALUE) } && page.ids.none { it in firstPage.ids })
+      second to "page 2 is older than page 1 and inside the range: " + yesNo(
+        page.created.all { it >= from && it <= (firstPage.created.minOrNull() ?: Long.MAX_VALUE) } &&
+          page.ids.none { it in firstPage.ids },
+      )
     }
     var ageCounts = ""
     discover("d18 age filters", "d18-age", requires = Unit, "", detail = { ageCounts }) {
@@ -602,17 +676,22 @@ class SmokeSteps(
       }
     }
     var videoHost = ""
-    discover("d14 video file to a media player", "d14-video-player-fetch", requires = video?.str("file_url"), "needs a video post", detail = { "host=$videoHost" }) { url ->
+    discover(
+      "d14 video file to a media player", "d14-video-player-fetch", requires = video?.str("file_url"),
+      "needs a video post", detail = { "host=$videoHost" },
+    ) { url ->
       val request = java.net.http.HttpRequest.newBuilder(java.net.URI(url))
         .header("User-Agent", "AppleCoreMedia/1.0.0 (Macintosh; U; Intel Mac OS X 15_0)")
         .header("Range", "bytes=0-1")
         .timeout(java.time.Duration.ofSeconds(20))
         .build()
-      val response = java.net.http.HttpClient.newBuilder().followRedirects(java.net.http.HttpClient.Redirect.NORMAL).build()
+      val response = java.net.http.HttpClient.newBuilder()
+        .followRedirects(java.net.http.HttpClient.Redirect.NORMAL).build()
         .send(request, java.net.http.HttpResponse.BodyHandlers.discarding())
       videoHost = java.net.URI(url).host
       val type = response.headers().firstValue("content-type").orElse("-")
-      RawResponse(response.statusCode(), null, "", "", emptySet()) to "status=${response.statusCode()} content-type=$type"
+      RawResponse(response.statusCode(), null, "", "", emptySet()) to
+        "status=${response.statusCode()} content-type=$type"
     }
   }
 
@@ -633,7 +712,11 @@ class SmokeSteps(
         val plain = values("duration")
         val present = video.filterNotNull().filter { it > 0 }
         val whole = present.count { it % 1.0 == 0.0 }
-        range = if (present.isEmpty()) "" else "video_duration ${present.min()}..${present.max()}, whole seconds: $whole of ${present.size}"
+        range = if (present.isEmpty()) {
+          ""
+        } else {
+          "video_duration ${present.min()}..${present.max()}, whole seconds: $whole of ${present.size}"
+        }
         raw to listOf(
           "video_duration>0: ${share(present.size, posts.size)}",
           "null or 0: ${share(video.count { it == null || it == 0.0 }, posts.size)}",
@@ -655,14 +738,18 @@ class SmokeSteps(
     val feeds = listOf("for-you" to "is_recommendation", "following" to "is_following")
     for ((feed, flag) in feeds) {
       var ids = emptyList<String>()
-      discover("d13 $feed (POSTS)", "d13-$feed", requires = bearer, "not signed in", { sameAsPlain(ids, plain[true]) }) {
+      discover(
+        "d13 $feed (POSTS)", "d13-$feed", requires = bearer, "not signed in", { sameAsPlain(ids, plain[true]) },
+      ) {
         feedProbe(flag, it).also { raw -> ids = raw.postIds() }.let(::feedMarker)
       }
       discover("d13 $feed signed out", "d13-$feed-anonymous", requires = Unit, "", { sameAsPlain(ids, plain[false]) }) {
         feedProbe(flag, null).also { raw -> ids = raw.postIds() }.let(::feedMarker)
       }
     }
-    discover("d13 for-you with the capabilities header", "d13-for-you-capabilities", requires = bearer, "not signed in") {
+    discover(
+      "d13 for-you with the capabilities header", "d13-for-you-capabilities", requires = bearer, "not signed in",
+    ) {
       feedMarker(feedProbe("is_recommendation", it, mapOf("x-sankaku-capabilities" to "recommendation-context-v2")))
     }
     discover("d13 for-you second page", "d13-for-you-paging", requires = Unit, "") {
@@ -672,7 +759,8 @@ class SmokeSteps(
       val byPage = feedProbe("is_recommendation", bearer, next = next, page = 2)
       val repeats = byPage.postIds().count { it in first.postIds() }
       byPage to "by next alone: page 1 again=${yesNo(byCursor.postIds() == first.postIds())}, " +
-        "same next=${yesNo(byCursor.nextCursor() == next)}; with page=2: new posts=${yesNo(repeats < byPage.postIds().size)}"
+        "same next=${yesNo(byCursor.nextCursor() == next)}; " +
+        "with page=2: new posts=${yesNo(repeats < byPage.postIds().size)}"
     }
   }
 
@@ -703,15 +791,21 @@ class SmokeSteps(
   private fun feedMarker(raw: RawResponse): Pair<RawResponse, String> {
     val first = raw.firstPost()
     val next = raw.nextCursor()
-    return raw to "posts>0: ${yesNo(first != null)}, file_url=${yesNo(first.str("file_url") != null)}, next=${yesNo(next != null)}"
+    return raw to "posts>0: ${yesNo(first != null)}, " +
+      "file_url=${yesNo(first.str("file_url") != null)}, next=${yesNo(next != null)}"
   }
 
   private suspend fun discoveryStep11() {
     val bearer = session.currentBearerTokens()?.accessToken
     val reason = "needs a signed-in session and a post from step 1"
     var tag: JsonObject? = null
-    discover("d11 is_following on a full post's tags", "d11-tags-is-following", requires = bearer?.let { anonPosts.firstOrNull() }, reason) { p ->
-      val raw = authClient.probe(HttpMethod.Get, API_BASE, "/posts/${p.id}", HeaderSet.POSTS, bearer = bearer, query = lang)
+    discover(
+      "d11 is_following on a full post's tags", "d11-tags-is-following",
+      requires = bearer?.let { anonPosts.firstOrNull() }, reason,
+    ) { p ->
+      val raw = authClient.probe(
+        HttpMethod.Get, API_BASE, "/posts/${p.id}", HeaderSet.POSTS, bearer = bearer, query = lang,
+      )
       val tags = ((raw.json as? JsonObject)?.get("tags") as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
       tag = tags.filter { it.str("is_following") == "false" }.maxByOrNull { it.str("post_count")?.toIntOrNull() ?: 0 }
       raw to "is_following on every tag=${yesNo(tags.isNotEmpty() && tags.all { it["is_following"] != null })}"
@@ -728,34 +822,53 @@ class SmokeSteps(
         put("content_type", "tag")
       }
     }
-    discover("d11 follow, then unfollow a tag", "d11-follow-unfollow", requires = body, "needs a tag that isn't followed") {
-      val follow = authClient.probe(HttpMethod.Post, API_BASE, "/users/followings", HeaderSet.V2, bearer = bearer, query = lang, body = it)
-      val unfollow = authClient.probe(HttpMethod.Delete, API_BASE, "/users/followings", HeaderSet.V2, bearer = bearer, query = lang, body = it)
+    discover(
+      "d11 follow, then unfollow a tag", "d11-follow-unfollow", requires = body, "needs a tag that isn't followed",
+    ) {
+      val follow = authClient.probe(
+        HttpMethod.Post, API_BASE, "/users/followings", HeaderSet.V2, bearer = bearer, query = lang, body = it,
+      )
+      val unfollow = authClient.probe(
+        HttpMethod.Delete, API_BASE, "/users/followings", HeaderSet.V2, bearer = bearer, query = lang, body = it,
+      )
       if (unfollow.status !in 200..299) fail("unfollow answered ${unfollow.status}: unfollow the tag by hand")
-      unfollow to "follow=${follow.status} success=${follow.json.str("success")}, unfollow success=${unfollow.json.str("success")}"
+      unfollow to "follow=${follow.status} success=${follow.json.str("success")}, " +
+        "unfollow success=${unfollow.json.str("success")}"
     }
   }
 
   private suspend fun discoveryStep12() {
     val bearer = session.currentBearerTokens()?.accessToken
     var target: PostDto? = null
-    discover("d12 user_vote on a full post", "d12-user-vote", requires = bearer?.let { anonPosts.firstOrNull() }, "needs a signed-in session and a post from step 1") { p ->
-      val raw = authClient.probe(HttpMethod.Get, API_BASE, "/posts/${p.id}", HeaderSet.POSTS, bearer = bearer, query = lang)
+    discover(
+      "d12 user_vote on a full post", "d12-user-vote",
+      requires = bearer?.let { anonPosts.firstOrNull() }, "needs a signed-in session and a post from step 1",
+    ) { p ->
+      val raw = authClient.probe(
+        HttpMethod.Get, API_BASE, "/posts/${p.id}", HeaderSet.POSTS, bearer = bearer, query = lang,
+      )
       val vote = (raw.json as? JsonObject)?.get("user_vote")
       val unvoted = vote == null || vote.toString() == "null" || vote.toString() == "0"
       if (unvoted && env["SANKAKU_TRY_VOTE"] != "false") target = p
       raw to "user_vote present=${yesNo(vote != null)}"
     }
-    discover("d12 vote, then take it back", "d12-vote-unvote", requires = target, "needs a post the account hasn't voted on") { p ->
+    discover(
+      "d12 vote, then take it back", "d12-vote-unvote", requires = target, "needs a post the account hasn't voted on",
+    ) { p ->
       val vote = authClient.probe(
         HttpMethod.Put, API_BASE, "/posts/${p.id}/vote", HeaderSet.V2, bearer = bearer, query = lang,
         body = buildJsonObject { put("score", 4) },
       )
-      val after = authClient.probe(HttpMethod.Get, API_BASE, "/posts/${p.id}", HeaderSet.POSTS, bearer = bearer, query = lang)
-      val unvote = authClient.probe(HttpMethod.Delete, API_BASE, "/posts/${p.id}/vote", HeaderSet.V2, bearer = bearer, query = lang)
+      val after = authClient.probe(
+        HttpMethod.Get, API_BASE, "/posts/${p.id}", HeaderSet.POSTS, bearer = bearer, query = lang,
+      )
+      val unvote = authClient.probe(
+        HttpMethod.Delete, API_BASE, "/posts/${p.id}/vote", HeaderSet.V2, bearer = bearer, query = lang,
+      )
       if (unvote.status !in 200..299) fail("taking the vote back answered ${unvote.status}: remove it by hand")
       val userVote = (after.json as? JsonObject)?.str("user_vote")
-      unvote to "vote=${vote.status} success=${vote.json.str("success")}, user_vote after=$userVote, unvote success=${unvote.json.str("success")}"
+      unvote to "vote=${vote.status} success=${vote.json.str("success")}, " +
+        "user_vote after=$userVote, unvote success=${unvote.json.str("success")}"
     }
   }
 
@@ -838,7 +951,9 @@ class SmokeSteps(
       val first = (raw.json as? JsonArray)?.firstOrNull() as? JsonObject
       raw to "results>0: ${yesNo(first != null)}, tagName=${yesNo(first.str("tagName") != null)}"
     }
-    discover("d1 over the tag limit (3 tags)", "d1-tag-limit", requires = session.currentBearerTokens(), "not signed in") {
+    discover(
+      "d1 over the tag limit (3 tags)", "d1-tag-limit", requires = session.currentBearerTokens(), "not signed in",
+    ) {
       val raw = authClient.probe(
         HttpMethod.Get, API_BASE, "/v2/posts/keyset", HeaderSet.POSTS, bearer = it.accessToken,
         query = lang + mapOf("limit" to "1", "tags" to "blue_hair smile standing rating:s"),
@@ -846,9 +961,13 @@ class SmokeSteps(
       raw to "posts=${raw.dataSize()}"
     }
     val token = session.currentBearerTokens()?.accessToken
-    discover("d27 tag limit, signed in", "d27-tag-limit-signed-in", requires = token, "not signed in") { tagLimitProbe(it) }
+    discover(
+      "d27 tag limit, signed in", "d27-tag-limit-signed-in", requires = token, "not signed in",
+    ) { tagLimitProbe(it) }
     discover("d27 tag limit, signed out", "d27-tag-limit-signed-out", requires = Unit, "") { tagLimitProbe(null) }
-    discover("d1 two ratings (-rating:q)", "d1-rating-exclude", requires = session.currentBearerTokens(), "not signed in") {
+    discover(
+      "d1 two ratings (-rating:q)", "d1-rating-exclude", requires = session.currentBearerTokens(), "not signed in",
+    ) {
       val raw = authClient.probe(
         HttpMethod.Get, API_BASE, "/v2/posts/keyset", HeaderSet.POSTS, bearer = it.accessToken,
         query = lang + mapOf("limit" to "40", "tags" to "blue_hair smile -rating:q"),
@@ -879,8 +998,10 @@ class SmokeSteps(
         query = lang + mapOf("limit" to "1", "tags" to (LIMIT_TAGS.take(n) + "rating:s").joinToString(" ")),
       )
       if (raw.status != 200) {
-        return raw to "passed=${n - 1}, refused: ${raw.status} code=${raw.json.str("code")} param=${raw.json.str("param")}, " +
-          "Retry-After=${yesNo("retry-after" in raw.headerNames)}, x-ratelimit=${yesNo(raw.headerNames.any { it.startsWith("x-ratelimit") })}"
+        return raw to "passed=${n - 1}, refused: ${raw.status} " +
+          "code=${raw.json.str("code")} param=${raw.json.str("param")}, " +
+          "Retry-After=${yesNo("retry-after" in raw.headerNames)}, " +
+          "x-ratelimit=${yesNo(raw.headerNames.any { it.startsWith("x-ratelimit") })}"
       }
       last = raw
     }
@@ -890,7 +1011,9 @@ class SmokeSteps(
   private suspend fun discoveryStep2() {
     val bearer = session.currentBearerTokens()?.accessToken
     discover("d2 /posts/{id} without V2", "d2-posts-id", requires = post, "needs a post from step 6") { p ->
-      val raw = authClient.probe(HttpMethod.Get, API_BASE, "/posts/${p.id}", HeaderSet.POSTS, bearer = bearer, query = lang)
+      val raw = authClient.probe(
+        HttpMethod.Get, API_BASE, "/posts/${p.id}", HeaderSet.POSTS, bearer = bearer, query = lang,
+      )
       raw to "file_url=${yesNo(raw.json.str("file_url") != null)}"
     }
   }
@@ -904,7 +1027,8 @@ class SmokeSteps(
       val reason = "SANKAKU_EXPIRED_ACCESS_TOKEN not set"
       discover("d3 $kind token: users/me", "d3-$kind-users-me", requires = token, reason) {
         val raw = authClient.probe(HttpMethod.Get, API_BASE, "/users/me", bearer = it, query = lang)
-        raw to "WWW-Authenticate=${raw.headers["www-authenticate"]?.replace(Regex("\"[^\"]*\""), "\"…\"") ?: "none"}"
+        val wwwAuth = raw.headers["www-authenticate"]?.replace(Regex(""""[^"]*""""), "\"…\"") ?: "none"
+        raw to "WWW-Authenticate=$wwwAuth"
       }
       discover("d3 $kind token: keyset", "d3-$kind-keyset", requires = token, reason) {
         val raw = authClient.probe(
@@ -950,7 +1074,7 @@ class SmokeSteps(
       discover(label, id, requires = userName, "needs users/me from step 4") { name ->
         val raw = authClient.probe(
           HttpMethod.Get, API_BASE, "/v2/posts/keyset", HeaderSet.POSTS, bearer = bearer,
-          query = lang + mapOf("limit" to "40", "tags" to tags.format(name)),
+          query = lang + mapOf("limit" to "40", "tags" to tags.format(Locale.ROOT, name)),
         )
         val favourited = ((raw.json as? JsonObject)?.get("data") as? JsonArray).orEmpty()
           .map { post -> (post as? JsonObject).str("is_favorited") == "true" }
@@ -979,41 +1103,63 @@ class SmokeSteps(
 
   private suspend fun discoveryStep24() {
     val bearer = session.currentBearerTokens()?.accessToken
-    fun statuses(vararg raws: RawResponse) = raws.joinToString(" ") { raw ->
+    fun statuses(raws: List<RawResponse>) = raws.joinToString(" ") { raw ->
       "${raw.status}/${raw.json.str("success")}" + if (raw.status in 200..299) "" else " ${raw.json.str("code")}"
     }
     val signedIn = anonPosts.firstOrNull()?.takeIf { bearer != null }
     val full = signedIn?.let { runCatching { posts.full(it.id) }.getOrNull() }
     val favouritable = post?.takeIf { bearer != null && env["SANKAKU_TRY_FAVOURITE"] != "false" && !it.isFavorited }
-    discover("d24 favourite twice, unfavourite twice", "d24-favourite-twice", requires = favouritable, "needs a non-favourite post and SANKAKU_TRY_FAVOURITE") { p ->
+    discover(
+      "d24 favourite twice, unfavourite twice", "d24-favourite-twice", requires = favouritable,
+      "needs a non-favourite post and SANKAKU_TRY_FAVOURITE",
+    ) { p ->
       val path = "/posts/${p.id}/favorite"
       val on = List(2) { authClient.probe(HttpMethod.Post, API_BASE, path, bearer = bearer, query = lang) }
       val off = List(2) { authClient.probe(HttpMethod.Delete, API_BASE, path, bearer = bearer, query = lang) }
       if (off.none { it.status in 200..299 }) runCatching { posts.unfavourite(p.id) }
-      off.last() to "favourite: ${statuses(*on.toTypedArray())}; unfavourite: ${statuses(*off.toTypedArray())}"
+      off.last() to "favourite: ${statuses(on)}; unfavourite: ${statuses(off)}"
     }
     val votable = full?.takeIf { env["SANKAKU_TRY_VOTE"] != "false" && it.userVote == null }
-    discover("d24 vote twice, take it back twice", "d24-vote-twice", requires = votable, "needs a post the account hasn't voted on and SANKAKU_TRY_VOTE") { p ->
+    discover(
+      "d24 vote twice, take it back twice", "d24-vote-twice", requires = votable,
+      "needs a post the account hasn't voted on and SANKAKU_TRY_VOTE",
+    ) { p ->
       val path = "/posts/${p.id}/vote"
       val body = buildJsonObject { put("score", 4) }
-      val on = List(2) { authClient.probe(HttpMethod.Put, API_BASE, path, HeaderSet.V2, bearer = bearer, query = lang, body = body) }
-      val off = List(2) { authClient.probe(HttpMethod.Delete, API_BASE, path, HeaderSet.V2, bearer = bearer, query = lang) }
+      val on = List(2) {
+        authClient.probe(HttpMethod.Put, API_BASE, path, HeaderSet.V2, bearer = bearer, query = lang, body = body)
+      }
+      val off = List(2) {
+        authClient.probe(HttpMethod.Delete, API_BASE, path, HeaderSet.V2, bearer = bearer, query = lang)
+      }
       if (posts.full(p.id).userVote != null) fail("still voted: take the vote back by hand")
-      off.last() to "vote: ${statuses(*on.toTypedArray())}; take back: ${statuses(*off.toTypedArray())}"
+      off.last() to "vote: ${statuses(on)}; take back: ${statuses(off)}"
     }
-    val followable = full?.takeIf { env["SANKAKU_TRY_FOLLOW"] != "false" }
-      ?.let { p -> p.tags.filter { !it.isFollowing && it.id != null }.maxByOrNull { it.postCount ?: 0 }?.let { p to it } }
-    discover("d24 follow twice, unfollow twice", "d24-follow-twice", requires = followable, "needs a tag that isn't followed and SANKAKU_TRY_FOLLOW") { (p, tag) ->
+    val followable = full?.takeIf { env["SANKAKU_TRY_FOLLOW"] != "false" }?.let { p ->
+      p.tags.filter { !it.isFollowing && it.id != null }.maxByOrNull { it.postCount ?: 0 }?.let { p to it }
+    }
+    discover(
+      "d24 follow twice, unfollow twice", "d24-follow-twice", requires = followable,
+      "needs a tag that isn't followed and SANKAKU_TRY_FOLLOW",
+    ) { (p, tag) ->
       val body = buildJsonObject {
         put("following_id", tag.id)
         put("following_name", tag.searchName)
         put("type", "tag")
         put("content_type", "tag")
       }
-      val on = List(2) { authClient.probe(HttpMethod.Post, API_BASE, "/users/followings", HeaderSet.V2, bearer = bearer, query = lang, body = body) }
-      val off = List(2) { authClient.probe(HttpMethod.Delete, API_BASE, "/users/followings", HeaderSet.V2, bearer = bearer, query = lang, body = body) }
+      val on = List(2) {
+        authClient.probe(
+          HttpMethod.Post, API_BASE, "/users/followings", HeaderSet.V2, bearer = bearer, query = lang, body = body,
+        )
+      }
+      val off = List(2) {
+        authClient.probe(
+          HttpMethod.Delete, API_BASE, "/users/followings", HeaderSet.V2, bearer = bearer, query = lang, body = body,
+        )
+      }
       if (posts.full(p.id).tags.any { it.id == tag.id && it.isFollowing }) fail("still followed: unfollow it by hand")
-      off.last() to "follow: ${statuses(*on.toTypedArray())}; unfollow: ${statuses(*off.toTypedArray())}"
+      off.last() to "follow: ${statuses(on)}; unfollow: ${statuses(off)}"
     }
   }
 
@@ -1031,7 +1177,9 @@ class SmokeSteps(
   }
 
   private suspend fun discoveryStep8() {
-    discover("d8 wrong password", "d8-wrong-password", requires = login.takeIf { it.isNotBlank() }, "SANKAKU_LOGIN not set") {
+    discover(
+      "d8 wrong password", "d8-wrong-password", requires = login.takeIf { it.isNotBlank() }, "SANKAKU_LOGIN not set",
+    ) {
       val raw = authClient.probe(
         HttpMethod.Post, LOGIN_BASE, "/auth/token",
         body = buildJsonObject {
@@ -1079,8 +1227,12 @@ class SmokeSteps(
         val tagNames = (obj?.get("tag_names") as? JsonArray)?.size
         counts = "tags[]=${tags.size}, total_tags=${total ?: "-"}, tag_names=${tagNames ?: "-"}"
         val typed = tags.isNotEmpty() && tags.all { it["type"] != null && it["post_count"] != null }
-        val marker = if (obj == null) "post=no" else
-          "full=${yesNo(total != null && tags.size >= total)}, type+post_count=${yesNo(typed)}, file_url=${yesNo(obj.str("file_url") != null)}"
+        val marker = if (obj == null) {
+          "post=no"
+        } else {
+          "full=${yesNo(total != null && tags.size >= total)}, type+post_count=${yesNo(typed)}, " +
+            "file_url=${yesNo(obj.str("file_url") != null)}"
+        }
         raw to marker
       }
     }

@@ -91,7 +91,7 @@ class ReadingProgress(
       }
     }
     scope.launch {
-      for (write in writes) fileLock.withLock { write() }
+      while (writes.receiveCatching().isSuccess) fileLock.withLock { write() }
     }
     scope.launch {
       var last: String? = null
@@ -135,7 +135,14 @@ class ReadingProgress(
 
   fun savedOf(book: BookDto, signedIn: Boolean = session.isSignedIn.value): SavedReading? {
     val place = if (signedIn) sent.value[book.id] else device.value[book.id]
-    if (place != null) return SavedReading(place.sequence, place.page.coerceIn(1, place.pages.coerceAtLeast(1)), place.pages.coerceAtLeast(1), place.finished)
+    if (place != null) {
+      return SavedReading(
+        place.sequence,
+        place.page.coerceIn(1, place.pages.coerceAtLeast(1)),
+        place.pages.coerceAtLeast(1),
+        place.finished,
+      )
+    }
     if (!signedIn) return null
     val reading = book.reading ?: return null
     val current = reading.currentPage ?: reading.sequence?.plus(1) ?: return null
@@ -175,12 +182,15 @@ class ReadingProgress(
   private fun changed() = _revision.update { it + 1 }
 
   private fun load(): ReadingsFile =
-    file.read()?.let { text -> runCatching { json.decodeFromString(ReadingsFile.serializer(), text) }.getOrNull() } ?: ReadingsFile(VERSION)
+    file.read()?.let { text -> runCatching { json.decodeFromString(ReadingsFile.serializer(), text) }.getOrNull() }
+      ?: ReadingsFile(VERSION)
 
   private fun write() {
     val books = device.value.map { (id, p) -> ReadingEntry.of(id, p) }
     val read = finished.value.map { (id, sequence) -> ReadEntry(id, sequence) }
-    val unsent = unsent.value.map { (id, u) -> UnsentEntry(id, u.place.sequence, u.place.page, u.place.pages, u.account) }
+    val unsent = unsent.value.map { (id, u) ->
+      UnsentEntry(id, u.place.sequence, u.place.page, u.place.pages, u.account)
+    }
     runCatching {
       if (books.isEmpty() && read.isEmpty() && unsent.isEmpty()) {
         file.delete()

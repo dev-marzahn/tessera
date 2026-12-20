@@ -61,7 +61,9 @@ data class SourcePreview(
 
     internal fun aboutOf(posts: List<PostDto>, searched: List<String>): Int? {
       val tag = oneTag(searched) ?: return null
-      return posts.firstNotNullOfOrNull { post -> post.tags.firstOrNull { it.searchName.equals(tag, ignoreCase = true) }?.postCount }
+      return posts.firstNotNullOfOrNull { post ->
+        post.tags.firstOrNull { it.searchName.equals(tag, ignoreCase = true) }?.postCount
+      }
     }
   }
 }
@@ -89,7 +91,8 @@ sealed interface SourceSize {
 data class SourceProgress(val position: Int?, val size: SourceSize?)
 
 internal fun oneTag(searched: List<String>): String? {
-  val words = searched.map { it.trim() }.filter { it.isNotEmpty() && !it.removePrefix("-").startsWith("order:", ignoreCase = true) }
+  val words = searched.map { it.trim() }
+    .filter { it.isNotEmpty() && !it.removePrefix("-").startsWith("order:", ignoreCase = true) }
   val tag = words.singleOrNull() ?: return null
   return tag.takeUnless { it.startsWith("-") || SearchTags.isFilter(it) }
 }
@@ -134,7 +137,9 @@ class SourcePreviews(
       return null
     }
     val more = page.meta.next != null
-    if (tab.preview?.isFor(searched) != true) SourcePreview.of(page.data, searched, more)?.let { tab.reportPreview(route, it) }
+    if (tab.preview?.isFor(searched) != true) {
+      SourcePreview.of(page.data, searched, more)?.let { tab.reportPreview(route, it) }
+    }
     return page.data.filterNot { it.redirectToSignup }
   }
 
@@ -164,7 +169,9 @@ class SourcePreviews(
       var tried = false
       try {
         val page = repository.firstPage(searched)
-        page.data.filterNot { it.redirectToSignup }.take(SourcePreview.SIZE).forEach { pictures[it.md5] = PostImage.of(it, Variant.Preview) }
+        page.data.filterNot { it.redirectToSignup }.take(SourcePreview.SIZE).forEach {
+          pictures[it.md5] = PostImage.of(it, Variant.Preview)
+        }
         SourcePreview.of(page.data, searched, more = page.meta.next != null)?.let { tab.reportPreview(route, it) }
         tried = true
       } catch (_: ApiError) {

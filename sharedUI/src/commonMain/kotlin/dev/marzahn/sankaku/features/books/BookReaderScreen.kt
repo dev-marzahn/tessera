@@ -223,7 +223,9 @@ internal fun BookReaderScreen(
   PlatformBackHandler(enabled = active && tab == null, onBack = onClose)
   RecordBookSeen(open.id, shown = active && loaded?.pages?.isNotEmpty() == true)
   if (active) PlatformSystemBars(hidden = !chromeShown, lightIcons = true)
-  LaunchedEffect(listState) { snapshotFlow { listState.isScrollInProgress }.filter { it }.collect { chromeShown = false } }
+  LaunchedEffect(listState) {
+    snapshotFlow { listState.isScrollInProgress }.filter { it }.collect { chromeShown = false }
+  }
   val focus = remember { FocusRequester() }
   var menuOpen by remember { mutableStateOf(false) }
   val ownsFocus = active && !menuOpen && !sheetOpen && !rememberTagPageShown(tagPages)
@@ -306,7 +308,12 @@ internal fun BookReaderScreen(
       val hearts = remember(actions, open.id) { actions.hearts.filter { it.bookId == open.id }.map { it.favourited } }
       FavouriteBursts(hearts, Modifier.align(Alignment.Center), size = PictureBurstSize)
       CompositionLocalProvider(LocalContentColor provides Color.White) {
-        AnimatedVisibility(chromeShown, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
+        AnimatedVisibility(
+          chromeShown,
+          enter = fadeIn(),
+          exit = fadeOut(),
+          modifier = Modifier.align(Alignment.TopCenter),
+        ) {
           TopRow(
             title = title,
             pageLabel = pages.takeIf { it.isNotEmpty() }?.let { pageLabel(current, it.size) },
@@ -404,7 +411,9 @@ private fun Strip(
   val zoomed by remember(zoom) { derivedStateOf { zoomedIn(zoom) } }
   val dragEnabled = platformIsTouch && pointers < 2 && !zoomed
   SideEffect { dragClose.enabled = dragEnabled }
-  val visible by remember(listState) { derivedStateOf { listState.layoutInfo.visibleItemsInfo.mapTo(HashSet()) { it.index } } }
+  val visible by remember(listState) {
+    derivedStateOf { listState.layoutInfo.visibleItemsInfo.mapTo(HashSet()) { it.index } }
+  }
   val loadedPages = remember { mutableStateSetOf<Int>() }
   BoxWithConstraints(
     Modifier
@@ -536,7 +545,14 @@ private fun StripPage(
     }
     when {
       isFlash(page) || (isVideo(page) && !platformPlaysVideo(page)) -> Unplayable(Modifier.align(Alignment.Center))
-      isVideo(page) -> PostVideo(page, Modifier.fillMaxSize(), play = playing, shown = true, bookPage = true, player = rememberVideoPlayback(videoPlayback))
+      isVideo(page) -> PostVideo(
+        page,
+        Modifier.fillMaxSize(),
+        play = playing,
+        shown = true,
+        bookPage = true,
+        player = rememberVideoPlayback(videoPlayback),
+      )
       isAnimated(page) -> if (playing) AnimatedSample(page, Modifier.fillMaxSize(), onShown = {})
       else -> FullFile(page, width, scale)
     }
@@ -595,7 +611,11 @@ private fun Band(text: String, modifier: Modifier) {
 
 @Composable
 private fun Unplayable(modifier: Modifier) {
-  Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f), modifier = modifier) {
+  Surface(
+    shape = MaterialTheme.shapes.large,
+    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
+    modifier = modifier,
+  ) {
     Text("This page can't play here", Modifier.padding(16.dp), style = MaterialTheme.typography.titleSmall)
   }
 }
@@ -622,11 +642,18 @@ private fun TopRow(
       .padding(horizontal = 4.dp, vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    ButtonHint("Close (${Shortcuts.Back.label})") { IconButton(onClick = onClose) { Icon(close, contentDescription = "Close") } }
+    ButtonHint("Close (${Shortcuts.Back.label})") {
+      IconButton(onClick = onClose) { Icon(close, contentDescription = "Close") }
+    }
     Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
       Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
       if (pageLabel != null) {
-        Text(pageLabel, style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.75f), maxLines = 1)
+        Text(
+          pageLabel,
+          style = MaterialTheme.typography.bodySmall,
+          color = LocalContentColor.current.copy(alpha = 0.75f),
+          maxLines = 1,
+        )
       }
     }
     HeartToggle(
@@ -636,7 +663,9 @@ private fun TopRow(
       enabled = favourite != null,
     )
     ButtonHint(BOOK_SHEET) {
-      IconButton(onClick = { onDetails?.invoke() }, enabled = onDetails != null) { Icon(info, contentDescription = BOOK_SHEET) }
+      IconButton(onClick = { onDetails?.invoke() }, enabled = onDetails != null) {
+        Icon(info, contentDescription = BOOK_SHEET)
+      }
     }
     Box {
       ButtonHint("More (${Shortcuts.Menu.label})") {
@@ -684,7 +713,11 @@ private fun currentPage(state: LazyListState): Int {
   val info = state.layoutInfo
   val pages = info.visibleItemsInfo.filter { it.key != END_KEY }
   if (pages.isEmpty() && info.visibleItemsInfo.isNotEmpty()) return (info.totalItemsCount - 2).coerceAtLeast(0)
-  return mostShownPage(pages.map { PageSpan(it.index, it.offset, it.size) }, info.viewportStartOffset, info.viewportEndOffset)
+  return mostShownPage(
+    pages.map { PageSpan(it.index, it.offset, it.size) },
+    info.viewportStartOffset,
+    info.viewportEndOffset,
+  )
 }
 
 private fun stripKeyStep(event: KeyEvent, state: LazyListState, zoom: ZoomableState, line: Float): Float? {

@@ -155,7 +155,9 @@ private val ApiUnauthorizedHeader: ClientPlugin<Unit> = createClientPlugin("ApiU
     val body = call.response.readRawBytes()
     call.replaceResponse(
       headers = Headers.build {
-        headers.forEach { name, values -> if (!name.equals(HttpHeaders.WWWAuthenticate, ignoreCase = true)) appendAll(name, values) }
+        headers.forEach { name, values ->
+          if (!name.equals(HttpHeaders.WWWAuthenticate, ignoreCase = true)) appendAll(name, values)
+        }
       },
       content = { ByteReadChannel(body) },
     )
@@ -185,7 +187,8 @@ fun createMainClient(
     install(HttpRequestRetry) {
       noRetry()
       retryOnExceptionIf(maxRetries = IMAGE_CONNECT_RETRIES) { request, cause ->
-        request.url.host in IMAGE_HOSTS && cause is IOException && (cause is ConnectTimeoutException || retryCount <= IMAGE_RETRIES)
+        request.url.host in IMAGE_HOSTS && cause is IOException &&
+          (cause is ConnectTimeoutException || retryCount <= IMAGE_RETRIES)
       }
       exponentialDelay(baseDelayMs = 250, maxDelayMs = 2_000, randomizationMs = 250)
     }

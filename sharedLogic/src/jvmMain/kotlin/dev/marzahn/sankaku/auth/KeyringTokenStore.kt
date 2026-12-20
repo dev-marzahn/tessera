@@ -16,7 +16,8 @@ class KeyringTokenStore(private val keyring: Keyring) : TokenStore {
   override suspend fun load(): StoredTokens? = withContext(Dispatchers.IO) {
     val refresh = read(REFRESH) ?: return@withContext null
     val access = read(ACCESS) ?: return@withContext null
-    val meta = read(META)?.let { runCatching { Json.decodeFromString<Meta>(it) }.getOrNull() } ?: return@withContext null
+    val meta = read(META)?.let { runCatching { Json.decodeFromString<Meta>(it) }.getOrNull() }
+      ?: return@withContext null
     StoredTokens(
       accessToken = access,
       refreshToken = refresh,
@@ -27,7 +28,9 @@ class KeyringTokenStore(private val keyring: Keyring) : TokenStore {
   }
 
   override suspend fun save(tokens: StoredTokens) = withContext(Dispatchers.IO) {
-    val meta = Meta(tokens.accessExpiresAt.toEpochMilliseconds(), tokens.refreshExpiresAt.toEpochMilliseconds(), tokens.user)
+    val meta = Meta(
+      tokens.accessExpiresAt.toEpochMilliseconds(), tokens.refreshExpiresAt.toEpochMilliseconds(), tokens.user,
+    )
     keyring.setPassword(SERVICE, REFRESH, tokens.refreshToken)
     keyring.setPassword(SERVICE, ACCESS, tokens.accessToken)
     keyring.setPassword(SERVICE, META, Json.encodeToString(meta))

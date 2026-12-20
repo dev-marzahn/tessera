@@ -15,10 +15,16 @@ class Diagnostics(private val log: RequestLog, val environment: AppEnvironment) 
     val entries = log.entries.value
     if (entries.isEmpty()) return "$header\n\nRequests: none yet"
     val lines = entries.asReversed().map { entry ->
-      listOf(utcSeconds(entry.time), entry.method, entry.host, entry.pathTemplate, entry.outcome, "${entry.durationMs} ms")
-        .joinToString("  ")
+      listOf(
+        utcSeconds(entry.time), entry.method, entry.host, entry.pathTemplate, entry.outcome, "${entry.durationMs} ms",
+      ).joinToString("  ")
     }
-    return "$header\n\nRequests, newest first (${entries.size}):\n" + lines.joinToString("\n")
+    return """
+      |$header
+      |
+      |Requests, newest first (${entries.size}):
+      |${lines.joinToString("\n")}
+    """.trimMargin()
   }
 
   fun crashText(crash: String): String = "$header\n\n$crash"

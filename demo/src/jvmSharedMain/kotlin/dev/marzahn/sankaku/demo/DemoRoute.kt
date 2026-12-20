@@ -61,7 +61,12 @@ internal sealed interface DemoRoute {
     fun of(request: HttpRequestData): DemoRoute {
       val url = request.url
       return when (url.host) {
-        API_HOST -> api(request.method, url.encodedPath.trim('/').split('/').map { it.decodeURLPart() }, url.parameters, request.jsonBody())
+        API_HOST -> api(
+          request.method,
+          url.encodedPath.trim('/').split('/').map { it.decodeURLPart() },
+          url.parameters,
+          request.jsonBody(),
+        )
         LOGIN_HOST -> Tokens
         in IMAGE_HOSTS -> Media(url.encodedPath.substringAfterLast('/'))
         else -> throw DemoNoNetworkException(url.host)
@@ -84,7 +89,9 @@ internal sealed interface DemoRoute {
         path == listOf("users", "followings") && get -> FollowedTags
         path == listOf("users", "followings") -> Follow(body.string("following_name").orEmpty(), on = !removes)
         path == listOf("users", "blacklist") && get -> HiddenTags
-        path == listOf("users", "blacklist") -> Hide(body?.get("tags")?.jsonArray?.firstOrNull()?.jsonPrimitive?.contentOrNull.orEmpty())
+        path == listOf("users", "blacklist") -> Hide(
+          body?.get("tags")?.jsonArray?.firstOrNull()?.jsonPrimitive?.contentOrNull.orEmpty(),
+        )
         path.size == 3 && path[0] == "users" && path[1] == "blacklist" && removes -> Unhide(path[2])
         get && path == listOf("poolseriesv2") -> Books
         get && path.size == 3 && path[0] == "post" && path[2] == "pools" -> BooksOfPost

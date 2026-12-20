@@ -22,7 +22,9 @@ private data class SavedPrivacy(
 )
 
 class PrivacySettings(private val file: TextFile, val gOnlyForced: Boolean = false) {
-  private val saved = file.read()?.let { runCatching { json.decodeFromString(SavedPrivacy.serializer(), it) }.getOrNull() }
+  private val saved = file.read()?.let {
+    runCatching { json.decodeFromString(SavedPrivacy.serializer(), it) }.getOrNull()
+  }
     ?: SavedPrivacy()
 
   private val _hideInRecents = MutableStateFlow(saved.hideInRecents)

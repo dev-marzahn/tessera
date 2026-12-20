@@ -69,7 +69,8 @@ class FollowedTagsPageTest {
     val log = RequestLog(Clock.System)
     val limiter = RateLimiter(limits = emptyMap())
     val connectivity = ConnectivityState()
-    val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity), Clock.System), InMemoryTokenStore())
+    val session =
+      AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity), Clock.System), InMemoryTokenStore())
     return TagsApi(createMainClient(engine, log, limiter, connectivity, session))
   }
 
@@ -83,10 +84,20 @@ class FollowedTagsPageTest {
     }
     setContent {
       SankakuTheme {
-        FollowedTagsPage(onDismiss = {}, onOpenTag = {}, touch = true, list = FollowedTagList(tags), follows = follows, toggle = {}, tagPages = TagPages())
+        FollowedTagsPage(
+          onDismiss = {},
+          onOpenTag = {},
+          touch = true,
+          list = FollowedTagList(tags),
+          follows = follows,
+          toggle = {},
+          tagPages = TagPages(),
+        )
       }
     }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodes(hasTestTag("followed-tag-rock")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodes(hasTestTag("followed-tag-rock")).fetchSemanticsNodes().isNotEmpty()
+    }
 
     onNode(hasText("Unfollow") and hasAnyAncestor(hasTestTag("followed-tag-rock"))).assertIsDisplayed()
     onNode(hasText("Follow") and hasAnyAncestor(hasTestTag("followed-tag-landscape"))).assertIsDisplayed()
@@ -118,9 +129,13 @@ class FollowedTagsPageTest {
 
     val artistRow = hasAnyAncestor(hasTestTag("followed-tag-artist_x"))
     onNode(hasText("Unfollow") and artistRow).performClick()
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodes(hasText("Follow") and artistRow).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodes(hasText("Follow") and artistRow).fetchSemanticsNodes().isNotEmpty()
+    }
     onNode(hasText("Follow") and artistRow).performClick()
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodes(hasText("Unfollow") and artistRow).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodes(hasText("Unfollow") and artistRow).fetchSemanticsNodes().isNotEmpty()
+    }
 
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { calls.size == 2 }
     assertEquals(listOf("DELETE", "POST"), calls.toList())

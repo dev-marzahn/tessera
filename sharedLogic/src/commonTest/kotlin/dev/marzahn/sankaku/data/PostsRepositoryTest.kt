@@ -36,21 +36,35 @@ class PostsRepositoryTest {
   @Test
   fun aFavouriteCountsAsLikedTodayUnlessItFails() = runTest {
     val today = TodayStore(InMemoryTextFile())
-    val ok = Harness(InMemoryTokenStore(storedTokens())) { json("""{"success":true,"fav_count":1,"is_favorited":true}""") }
-    assertTrue(PostsRepository(ok.posts, PostStateStore(), ok.session, backgroundScope, today = today).toggleFavourite(post).isSuccess)
+    val ok = Harness(InMemoryTokenStore(storedTokens())) {
+      json("""{"success":true,"fav_count":1,"is_favorited":true}""")
+    }
+    assertTrue(
+      PostsRepository(ok.posts, PostStateStore(), ok.session, backgroundScope, today = today)
+        .toggleFavourite(post).isSuccess,
+    )
     assertEquals(1, today.counts().liked)
 
     val failing = TodayStore(InMemoryTextFile())
     val h = Harness(InMemoryTokenStore(storedTokens())) { json("{}", HttpStatusCode.InternalServerError) }
-    assertTrue(PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope, today = failing).toggleFavourite(post).isFailure)
+    assertTrue(
+      PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope, today = failing)
+        .toggleFavourite(post).isFailure,
+    )
     assertEquals(0, failing.counts().liked)
 
     val favourited: PostDto = SankakuJson.decodeFromString(Fixtures.post(favourited = true))
-    assertTrue(PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope, today = failing).toggleFavourite(favourited).isFailure)
+    assertTrue(
+      PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope, today = failing)
+        .toggleFavourite(favourited).isFailure,
+    )
     assertEquals(0, failing.counts().liked)
 
     failing.liked(favourited.id, on = true)
-    assertTrue(PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope, today = failing).toggleFavourite(favourited).isFailure)
+    assertTrue(
+      PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope, today = failing)
+        .toggleFavourite(favourited).isFailure,
+    )
     assertEquals(1, failing.counts().liked)
   }
 
@@ -125,7 +139,9 @@ class PostsRepositoryTest {
     store.setServerVote(fresh)
     store.setUrls(fresh)
 
-    val listed = { id: String -> post.copy(id = id, isFavorited = false, favCount = 3, voteCount = 9, totalScore = 40) }
+    val listed = { id: String ->
+      post.copy(id = id, isFavorited = false, favCount = 3, voteCount = 9, totalScore = 40)
+    }
     store.takeListed(listOf("p1", "p2", "p3", "p4", "p5", "p6").map(listed), whenAsked)
 
     val all = store.overrides.value
@@ -172,9 +188,12 @@ class PostsRepositoryTest {
 
   @Test
   fun recommendedDropsThePostItselfAndHiddenPostsAndIsFetchedOncePerSearch() = runTest {
-    val hidden = Fixtures.post("p3").replace("\"status\": \"active\",", "\"status\": \"active\", \"redirect_to_signup\": true,")
-      .replace(Regex("\"preview_url\": \"[^\"]*\","), "")
-    val h = Harness(InMemoryTokenStore(storedTokens())) { json("[${Fixtures.post("p1")}, ${Fixtures.post("p2")}, $hidden]") }
+    val hidden = Fixtures.post("p3")
+      .replace(""""status": "active",""", """"status": "active", "redirect_to_signup": true,""")
+      .replace(Regex(""""preview_url": "[^"]*","""), "")
+    val h = Harness(InMemoryTokenStore(storedTokens())) {
+      json("[${Fixtures.post("p1")}, ${Fixtures.post("p2")}, $hidden]")
+    }
     val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
 
     val first = repo.recommended("p1")
@@ -188,10 +207,14 @@ class PostsRepositoryTest {
 
   @Test
   fun childrenAreOneParentSearchPerPostAndSearch() = runTest {
-    val hidden = Fixtures.post("c3").replace("\"status\": \"active\",", "\"status\": \"active\", \"redirect_to_signup\": true,")
-      .replace(Regex("\"preview_url\": \"[^\"]*\","), "")
+    val hidden = Fixtures.post("c3")
+      .replace(""""status": "active",""", """"status": "active", "redirect_to_signup": true,""")
+      .replace(Regex(""""preview_url": "[^"]*","""), "")
     val h = Harness(InMemoryTokenStore(storedTokens())) {
-      json("""{ "meta": { "next": null, "prev": null }, "data": [${Fixtures.post("c1")}, ${Fixtures.post("c2")}, $hidden] }""")
+      json(
+        """{ "meta": { "next": null, "prev": null }, """ +
+          """"data": [${Fixtures.post("c1")}, ${Fixtures.post("c2")}, $hidden] }""",
+      )
     }
     val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
 
@@ -210,9 +233,12 @@ class PostsRepositoryTest {
 
   @Test
   fun aFullPageOfChildrenMayHaveMoreEvenWithSomeHidden() = runTest {
-    val hidden = Fixtures.post("c0").replace("\"status\": \"active\",", "\"status\": \"active\", \"redirect_to_signup\": true,")
+    val hidden = Fixtures.post("c0")
+      .replace(""""status": "active",""", """"status": "active", "redirect_to_signup": true,""")
     val shown = (1..19).joinToString(",") { Fixtures.post("c$it") }
-    val h = Harness(InMemoryTokenStore(storedTokens())) { json("""{ "meta": { "next": null, "prev": null }, "data": [$shown, $hidden] }""") }
+    val h = Harness(InMemoryTokenStore(storedTokens())) {
+      json("""{ "meta": { "next": null, "prev": null }, "data": [$shown, $hidden] }""")
+    }
     val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
 
     val children = repo.children("p1")
@@ -252,7 +278,9 @@ class PostsRepositoryTest {
 
   @Test
   fun aHeldParentTheLockHidesIsAskedForWithTheLock() = runTest {
-    val h = Harness(InMemoryTokenStore(storedTokens())) { json("""{ "meta": { "next": null, "prev": null }, "data": [] }""") }
+    val h = Harness(InMemoryTokenStore(storedTokens())) {
+      json("""{ "meta": { "next": null, "prev": null }, "data": [] }""")
+    }
     val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
     val parent: PostDto = SankakuJson.decodeFromString(Fixtures.post("p0"))
     repo.hold(parent.copy(rating = "q"))
@@ -321,7 +349,11 @@ class PostsRepositoryTest {
   }
 
   private fun twoPages() = Harness(InMemoryTokenStore(storedTokens())) { request ->
-    if (request.url.parameters["next"] == "c2") json(Fixtures.page(null, "p3", "p4")) else json(Fixtures.page("c2", "p1", "p2"))
+    if (request.url.parameters["next"] == "c2") {
+      json(Fixtures.page(null, "p3", "p4"))
+    } else {
+      json(Fixtures.page("c2", "p1", "p2"))
+    }
   }
 
   private class MovableClock(var now: Instant = NOW) : Clock {
@@ -367,7 +399,11 @@ class PostsRepositoryTest {
   @Test
   fun aPostFromAPageIsCachedByIdAndTheFullPostWins() = runTest {
     val h = Harness(InMemoryTokenStore(storedTokens())) { request ->
-      if (request.url.encodedPath == "/posts/p1") json(Fixtures.fullPost("p1", tagCount = 9)) else json(Fixtures.page(null, "p1"))
+      if (request.url.encodedPath == "/posts/p1") {
+        json(Fixtures.fullPost("p1", tagCount = 9))
+      } else {
+        json(Fixtures.page(null, "p1"))
+      }
     }
     val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
 
@@ -427,7 +463,9 @@ class PostsRepositoryTest {
     val fullAfter = async { repo.fullPost("p1") }
     assertEquals(listOf("/posts/p1", "/v2/posts"), arrivals(2))
 
-    store.setFavourite("p1", true, 8, inFlight = false, generation = store.beginToggle("p1", value = true, favCount = 8))
+    store.setFavourite(
+      "p1", true, 8, inFlight = false, generation = store.beginToggle("p1", value = true, favCount = 8),
+    )
     gate.complete(Unit)
     recommended.awaitAll()
     full.await()

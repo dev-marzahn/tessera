@@ -62,4 +62,5 @@ class FollowInstead(
 }
 
 @Composable
-internal fun followInsteadOrNull(): FollowInstead? = remember { KoinPlatform.getKoinOrNull()?.getOrNull<FollowInstead>() }
+internal fun followInsteadOrNull(): FollowInstead? =
+  remember { KoinPlatform.getKoinOrNull()?.getOrNull<FollowInstead>() }

@@ -11,7 +11,8 @@ import org.koin.compose.koinInject
 
 internal const val CHECK_FOR_UPDATES = "Check for updates"
 
-internal const val CheckForUpdatesHelp = "Once a day, asks GitHub whether a newer version exists. Nothing is downloaded."
+internal const val CheckForUpdatesHelp =
+  "Once a day, asks GitHub whether a newer version exists. Nothing is downloaded."
 
 internal fun updateAvailableLabel(update: AvailableUpdate): String = "$UPDATE_AVAILABLE_DOT · ${update.version}"
 

@@ -74,7 +74,9 @@ class AuthApi(private val client: HttpClient, private val clock: Clock = Clock.S
       put("client_id", CLIENT_ID)
       put("url", CLIENT_URL)
     }
-    val response = client.apiRequest<TokenResponse>(HttpMethod.Post, API_BASE, "/sso/token-exchange", HeaderSet.NONE, body = body)
+    val response = client.apiRequest<TokenResponse>(
+      HttpMethod.Post, API_BASE, "/sso/token-exchange", HeaderSet.NONE, body = body,
+    )
     return response.toPair() ?: throw ApiError.Decoding(IllegalStateException("exchange returned no token pair"))
   }
 

@@ -97,12 +97,14 @@ internal fun videoSource(url: String): String = url.substringBefore('?')
 
 internal fun videoUrl(post: PostDto): String? = post.sampleUrl ?: post.fileUrl
 
-internal fun platformPlaysVideo(post: PostDto): Boolean = videoUrl(post)?.let { playsVideoFile(videoSource(it)) } ?: true
+internal fun platformPlaysVideo(post: PostDto): Boolean =
+  videoUrl(post)?.let { playsVideoFile(videoSource(it)) } ?: true
 
 internal fun videoCacheKey(post: PostDto, source: String): String =
   if (post.md5.isNotEmpty()) "${post.md5}/${source.substringAfterLast('/')}" else source
 
-fun isFlash(post: PostDto): Boolean = post.fileExt.equals("swf", ignoreCase = true) || post.fileType?.contains("flash") == true
+fun isFlash(post: PostDto): Boolean =
+  post.fileExt.equals("swf", ignoreCase = true) || post.fileType?.contains("flash") == true
 
 @Stable
 class VideoKeys(private val preferences: PlayerPreferences) {
@@ -354,7 +356,8 @@ fun PostVideo(
       }
     }
     AnimatedVisibility(
-      visible = play && !bookPage && !platformIsTouch && !failed && (hovered || scrubbing || (player.hasMedia && !player.playWhenReady)),
+      visible = play && !bookPage && !platformIsTouch && !failed &&
+        (hovered || scrubbing || (player.hasMedia && !player.playWhenReady)),
       enter = fadeIn(effectsSpec()),
       exit = fadeOut(effectsSpec()),
       modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp),
@@ -379,7 +382,12 @@ internal fun videoPlaceSaver(keys: VideoKeys): Saver<VideoKeys, Any> = listSaver
 internal const val VIEWER_VIDEO_KEY = "viewer-video"
 
 @Composable
-private fun VideoTrack(player: VideoPlayback, keys: VideoKeys?, modifier: Modifier, colors: SliderColors = SliderDefaults.colors()) {
+private fun VideoTrack(
+  player: VideoPlayback,
+  keys: VideoKeys?,
+  modifier: Modifier,
+  colors: SliderColors = SliderDefaults.colors(),
+) {
   MediaSlider(
     value = keys?.draggedTo ?: player.position,
     onValueChange = { if (keys != null) keys.drag(it) else player.seekTo(it) },
@@ -404,7 +412,10 @@ private fun VideoControls(player: VideoPlayback, keys: VideoKeys?, preferences: 
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       PlayPauseButton(player, Shortcuts.PlayPause.label)
-      Text("${videoTime(player.shownTime(keys))} / ${videoTime(player.duration)}", style = MaterialTheme.typography.labelMedium)
+      Text(
+        "${videoTime(player.shownTime(keys))} / ${videoTime(player.duration)}",
+        style = MaterialTheme.typography.labelMedium,
+      )
       VideoTrack(player, keys, Modifier.weight(1f))
       if (scrubbing) {
         KeyHint("A D", "seek")
@@ -452,14 +463,20 @@ fun VideoSeekRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         PlayPauseButton(player, keyLabel = null)
-        Text(videoTime(player.shownTime(keys)), style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace))
+        Text(
+          videoTime(player.shownTime(keys)),
+          style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+        )
         VideoTrack(
           player,
           keys,
           colors = SliderDefaults.colors(inactiveTrackColor = Color.White.copy(alpha = UNPLAYED_ALPHA)),
           modifier = Modifier.weight(1f).onGloballyPositioned(onTrackPlaced),
         )
-        Text(videoTime(player.duration), style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace))
+        Text(
+          videoTime(player.duration),
+          style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+        )
         IconButton(onClick = preferences::toggleMute) {
           Icon(
             if (preferences.playedVolume == 0f) volume_off else volume_up,
@@ -517,7 +534,12 @@ fun VideoScrubPreview(keys: VideoKeys, post: PostDto, shown: Boolean, modifier: 
         .border(2.dp, Color.White, RoundedCornerShape(8.dp)),
     ) {
       if (placeholder != null && !player.firstFrameShown) {
-        Image(placeholder.asPainter(context), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Image(
+          placeholder.asPainter(context),
+          contentDescription = null,
+          contentScale = ContentScale.Crop,
+          modifier = Modifier.fillMaxSize(),
+        )
       }
       if (player.hasMedia) VideoPlaybackSurface(player, Modifier.fillMaxSize().padding(2.dp))
     }
@@ -552,8 +574,18 @@ fun VideoProgressLine(keys: VideoKeys, modifier: Modifier = Modifier) {
 }
 
 internal enum class SeekDirection(val glyph: String, val sign: String, val alignment: Alignment, val shape: Shape) {
-  Back("«", "−", Alignment.CenterStart, GenericShape { size, _ -> addOval(Rect(-size.width, 0f, size.width, size.height)) }),
-  Forward("»", "+", Alignment.CenterEnd, GenericShape { size, _ -> addOval(Rect(0f, 0f, size.width * 2, size.height)) }),
+  Back(
+    "«",
+    "−",
+    Alignment.CenterStart,
+    GenericShape { size, _ -> addOval(Rect(-size.width, 0f, size.width, size.height)) },
+  ),
+  Forward(
+    "»",
+    "+",
+    Alignment.CenterEnd,
+    GenericShape { size, _ -> addOval(Rect(0f, 0f, size.width * 2, size.height)) },
+  ),
   ;
 
   val label: String get() = "$sign${SEEK_SECONDS.toInt()} s"

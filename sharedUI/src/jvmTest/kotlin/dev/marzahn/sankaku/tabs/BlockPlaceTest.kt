@@ -31,7 +31,10 @@ class BlockPlaceTest {
     tabs.close(all().single { it.title == "Landscape" }.id)
 
     assertEquals(BlockPlace.Kept("Landscape", 2, 3, QueueKind.KeptPost, KeptProgress(0, 3), closed = true), place("p2"))
-    assertEquals("Landscape, closed, 2 of 3. Open the queue", pillText(place("p2"), 3, 5, feed = null, card = null).spoken)
+    assertEquals(
+      "Landscape, closed, 2 of 3. Open the queue",
+      pillText(place("p2"), 3, 5, feed = null, card = null).spoken,
+    )
   }
 
   @Test
@@ -46,9 +49,18 @@ class BlockPlaceTest {
     assertEquals(BlockPlace.Head("Following", 1), blockPlace(list, feedIndex))
     assertEquals(
       "Queue, feed Following, after 1 item, 1 kept item follows",
-      queueItemDescription(countedPosition(list, feedIndex), countedItems(list), list[feedIndex], null, blockPlace(list, feedIndex)),
+      queueItemDescription(
+        countedPosition(list, feedIndex),
+        countedItems(list),
+        list[feedIndex],
+        null,
+        blockPlace(list, feedIndex),
+      ),
     )
-    assertEquals(BlockPlace.Kept("Following", 1, 1, QueueKind.KeptPost, KeptProgress(0, 1)), blockPlace(list, list.indexOfFirst { it.title == "f1" }))
+    assertEquals(
+      BlockPlace.Kept("Following", 1, 1, QueueKind.KeptPost, KeptProgress(0, 1)),
+      blockPlace(list, list.indexOfFirst { it.title == "f1" }),
+    )
   }
 
   @Test
@@ -62,7 +74,10 @@ class BlockPlaceTest {
       pillText(place("Landscape"), position = 2, count = 6, feed = null, card = null),
     )
     assertEquals(CountPillText(null, "6 / 6", "Queue, item 6 of 6"), pillText(null, 6, 6, feed = null, card = null))
-    assertEquals(CountPillText(null, "Following", "Queue, Following, after 6 items"), pillText(null, 6, 6, feed = "Following", card = null))
+    assertEquals(
+      CountPillText(null, "Following", "Queue, Following, after 6 items"),
+      pillText(null, 6, 6, feed = "Following", card = null),
+    )
   }
 
   @Test
@@ -78,7 +93,10 @@ class BlockPlaceTest {
     assertEquals(short, pillText(place("l1"), 1, 8, feed = null, card = null).short)
     assertEquals(null, pillText(place("p1"), 1, 8, feed = null, card = null).short)
     assertEquals(ShortSource("Books · Lighthouse", 1), shortTitle(Route.Books(listOf("lighthouse", "night"))))
-    assertEquals(ShortSource("Found on Lighthouse", 1), shortTitle(Route.Grid(listOf("lighthouse", "night")), prefix = "Found on "))
+    assertEquals(
+      ShortSource("Found on Lighthouse", 1),
+      shortTitle(Route.Grid(listOf("lighthouse", "night")), prefix = "Found on "),
+    )
   }
 
   @Test
@@ -98,8 +116,14 @@ class BlockPlaceTest {
 
   @Test
   fun onACardThePillNamesItWithTheCountNotTheItemBehindIt() {
-    assertEquals(CountPillText("End", "6", "Queue, end, after 6 items"), pillText(null, 6, 6, feed = "Following", card = UpNextCard.End))
-    assertEquals(CountPillText("End", "6", "Queue, end, after 6 items"), pillText(place("p3"), 5, 6, feed = null, card = UpNextCard.End))
+    assertEquals(
+      CountPillText("End", "6", "Queue, end, after 6 items"),
+      pillText(null, 6, 6, feed = "Following", card = UpNextCard.End),
+    )
+    assertEquals(
+      CountPillText("End", "6", "Queue, end, after 6 items"),
+      pillText(place("p3"), 5, 6, feed = null, card = UpNextCard.End),
+    )
   }
 
   @Test
@@ -114,7 +138,14 @@ class BlockPlaceTest {
     fun describe(title: String, next: String? = null): String {
       val index = list.indexOfFirst { it.title == title }
       val tab = list[index]
-      return queueItemDescription(countedPosition(list, index), countedItems(list), tab, tabs.sourceOf(tab), blockPlace(list, index), next)
+      return queueItemDescription(
+        countedPosition(list, index),
+        countedItems(list),
+        tab,
+        tabs.sourceOf(tab),
+        blockPlace(list, index),
+        next,
+      )
     }
 
     assertEquals("Queue item 4 of 6, kept post 2 of 3 from Landscape", describe("p2", next = "p3"))

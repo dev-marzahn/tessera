@@ -199,7 +199,10 @@ class ClearViewedTest {
     assertEquals(active, tabs.active.value)
     assertTrue(tabs.closed.value.isEmpty())
     val head = tabs.tabs.value.single { it.title == "A" }
-    assertEquals(listOf("Post p1", "Post p2", "Post p3"), tabs.tabs.value.filter { it.block == head.id }.map { it.title })
+    assertEquals(
+      listOf("Post p1", "Post p2", "Post p3"),
+      tabs.tabs.value.filter { it.block == head.id }.map { it.title },
+    )
     assertEquals(2, tabs.viewedKeptPosts(seen).size)
   }
 
@@ -263,7 +266,10 @@ class ClearViewedTest {
 
   @Test
   fun aFileWithoutASessionStartsOne() {
-    val controller = TabsController(RecordingTabStateStore(SavedTabs(0, listOf(SavedTab("old", listOf(grid("old")))))), clock = clock)
+    val controller = TabsController(
+      RecordingTabStateStore(SavedTabs(0, listOf(SavedTab("old", listOf(grid("old")))))),
+      clock = clock,
+    )
 
     assertEquals(controller.sessions.current.value, controller.saved().session)
     assertNotEquals("", controller.sessions.current.value)

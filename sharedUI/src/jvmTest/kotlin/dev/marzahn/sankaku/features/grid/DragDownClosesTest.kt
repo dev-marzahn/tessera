@@ -37,7 +37,10 @@ class DragDownClosesTest {
     assertFalse(loneCloses(offset = 0.19f * 2400f, velocity = 0f), "19% and slow springs back")
     assertFalse(loneCloses(offset = 0.1f * 2400f, velocity = 100f), "a 10% slow drag springs back")
     assertTrue(loneCloses(offset = 0.05f * 2400f, velocity = 2000f), "a short fast flick closes")
-    assertTrue(loneCloses(offset = 0.25f * 2400f, velocity = -2000f), "past 20%, moving back up at release still closes")
+    assertTrue(
+      loneCloses(offset = 0.25f * 2400f, velocity = -2000f),
+      "past 20%, moving back up at release still closes",
+    )
   }
 
   @Test
@@ -50,7 +53,10 @@ class DragDownClosesTest {
   fun aFlingNeedsThePictureBelowWhereItStarted() {
     assertFalse(loneCloses(offset = 0f, velocity = 2000f))
     assertFalse(loneCloses(offset = -10f, velocity = 2000f), "dragged back up above the start")
-    assertFalse(loneCloses(offset = 0.1f * 2400f, velocity = minFling), "at the minimum exactly, it isn't faster than it")
+    assertFalse(
+      loneCloses(offset = 0.1f * 2400f, velocity = minFling),
+      "at the minimum exactly, it isn't faster than it",
+    )
   }
 
   @Test

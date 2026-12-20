@@ -37,7 +37,9 @@ internal class ScrollUpWatch {
   suspend fun watch(state: LazyStaggeredGridState) {
     var lastIndex = 0
     var lastOffset = 0
-    snapshotFlow { Triple(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, quiet > 0) }.collect { (index, offset, ours) ->
+    snapshotFlow {
+      Triple(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, quiet > 0)
+    }.collect { (index, offset, ours) ->
       val up = index < lastIndex || (index == lastIndex && offset < lastOffset)
       val down = index > lastIndex || (index == lastIndex && offset > lastOffset)
       when {

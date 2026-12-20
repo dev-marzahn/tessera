@@ -10,7 +10,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 class TouchedGridTest {
@@ -78,8 +77,10 @@ class TouchedGridTest {
   @Test
   fun aFileWithoutTheFlagLoadsAndSavesBackUnchanged() {
     val saved = """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" +
-      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],"kind":"source","touched":1000,"addedIn":"s1"},""" +
-      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_b"]}],"place":{"post":"p9"},"kind":"source","touched":1000,"addedIn":"s1"}""" +
+      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],"kind":"source",""" +
+      """"touched":1000,"addedIn":"s1"},""" +
+      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_b"]}],""" +
+      """"place":{"post":"p9"},"kind":"source","touched":1000,"addedIn":"s1"}""" +
       """]}"""
     val existing = InMemoryTextFile(saved)
     val existingStore = FileTabStateStore(existing)
@@ -98,7 +99,8 @@ class TouchedGridTest {
 
   @Test
   fun aV1FileMigratesUntouched() {
-    val v1 = """{"activeIndex":0,"tabs":[{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}]}]}"""
+    val v1 = """{"activeIndex":0,"tabs":[{"id":"a","routes":[""" +
+      """{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}]}]}"""
 
     val migrated = TabsController(FileTabStateStore(InMemoryTextFile(v1))).saved()
 

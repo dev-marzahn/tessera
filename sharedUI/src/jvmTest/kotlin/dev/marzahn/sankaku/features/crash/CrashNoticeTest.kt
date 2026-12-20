@@ -89,7 +89,9 @@ class CrashNoticeTest {
   @Test
   fun dismissDeletesTheFile() = runComposeUiTest {
     val (file, reports) = crashed()
-    setContent { SankakuTheme { CrashNotice(reports.pending.value!!, reports, diagnostics, open = { error("opened") }) } }
+    setContent {
+      SankakuTheme { CrashNotice(reports.pending.value!!, reports, diagnostics, open = { error("opened") }) }
+    }
 
     onNodeWithTag(CrashDismissTag).performClick()
     waitForIdle()

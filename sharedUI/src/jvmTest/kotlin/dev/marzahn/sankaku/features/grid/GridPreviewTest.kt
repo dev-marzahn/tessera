@@ -48,7 +48,9 @@ class GridPreviewTest {
   }
 
   @Test
-  fun eachPageTheGridLoadsCountsTowardsItsSize() = run(GridScreenFixture(secondPageAtStart = GridScreenFixture.SecondPage.Hold)) { fixture ->
+  fun eachPageTheGridLoadsCountsTowardsItsSize() = run(
+    GridScreenFixture(secondPageAtStart = GridScreenFixture.SecondPage.Hold),
+  ) { fixture ->
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { fixture.preview() != null }
     assertEquals(SourceSize.Counted(6, more = true), fixture.preview()!!.size)
 
@@ -72,6 +74,12 @@ class GridPreviewTest {
 
   private fun signedIn(): StoredTokens {
     val at = Clock.System.now()
-    return StoredTokens("access", "refresh", at + 7.days, at + 90.days, UserSummary(id = "42", name = "tester", avatarUrl = null))
+    return StoredTokens(
+      "access",
+      "refresh",
+      at + 7.days,
+      at + 90.days,
+      UserSummary(id = "42", name = "tester", avatarUrl = null),
+    )
   }
 }

@@ -132,7 +132,11 @@ private fun RefreshButton(refresh: GridRefresh = koinInject()) {
   }
   ButtonHint(REFRESH_LABEL) {
     IconButton(onClick = refresh::request) {
-      Icon(refresh_icon, contentDescription = REFRESH_LABEL, modifier = Modifier.graphicsLayer { rotationZ = turn.value })
+      Icon(
+        refresh_icon,
+        contentDescription = REFRESH_LABEL,
+        modifier = Modifier.graphicsLayer { rotationZ = turn.value },
+      )
     }
   }
 }

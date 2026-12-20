@@ -25,7 +25,9 @@ class FollowedTagListTest {
   @Test
   fun theIdsAreNullWhenTheListCantBeRead() = runTest {
     val ok = FollowedTagList(TagsApi(harness(total = 3).mainClient), pageSize = 2)
-    val failing = FollowedTagList(TagsApi(Harness(InMemoryTokenStore(null)) { json("{}", HttpStatusCode.InternalServerError) }.mainClient))
+    val failing = FollowedTagList(
+      TagsApi(Harness(InMemoryTokenStore(null)) { json("{}", HttpStatusCode.InternalServerError) }.mainClient),
+    )
 
     assertEquals(listOf("t0", "t1", "t2"), ok.idsOrNull())
     assertNull(failing.idsOrNull())

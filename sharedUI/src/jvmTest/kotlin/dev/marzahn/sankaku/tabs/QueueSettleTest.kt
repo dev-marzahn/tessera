@@ -114,12 +114,18 @@ class QueueSettleTest {
     )) {
       val after = letGo(drag, velocity)
       val frames = after.frames
-      println("#280 $name: " + frames.take(40).joinToString(" ") { it.toInt().toString() } + " | moved at frame ${after.movedAt}")
+      println(
+        "#280 $name: " + frames.take(40).joinToString(" ") { it.toInt().toString() } +
+          " | moved at frame ${after.movedAt}",
+      )
       assertTrue(frames.all { abs(it) <= width }, "$name passes the width: $frames")
       assertNotEquals(drag, frames[0], "$name stands still on the first frame")
       if (abs(velocity) >= minFling) {
         val step = frames[0] - drag
-        assertTrue(step * velocity > 0f && abs(step) >= 0.7f * abs(velocity) * 0.016f, "$name drops the fling: first step $step")
+        assertTrue(
+          step * velocity > 0f && abs(step) >= 0.7f * abs(velocity) * 0.016f,
+          "$name drops the fling: first step $step",
+        )
       }
       val inPlace = frames.indexOfFirst { abs(it - target) < 1f }
       assertTrue(inPlace >= 0, "$name never settles: $frames")

@@ -15,7 +15,10 @@ class OfferedSuggestionsTest {
 
   @Test
   fun gOnlyLeavesOutR15AndR18Tags() {
-    assertEquals(listOf("scenery", "unrated_scenery", "-scenery"), offeredSuggestions(found, gOnly = true).map { it.tagName })
+    assertEquals(
+      listOf("scenery", "unrated_scenery", "-scenery"),
+      offeredSuggestions(found, gOnly = true).map { it.tagName },
+    )
   }
 
   @Test

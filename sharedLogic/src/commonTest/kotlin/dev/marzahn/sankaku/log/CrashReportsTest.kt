@@ -34,7 +34,11 @@ class CrashReportsTest {
 
     val text = recorded(error)
 
-    for (leak in listOf("https://", "sankakuapi", "PostIdQx7Lm", "searchedtagzz", "AccessTokenYy9", "Failed:", "Couldn't")) {
+    for (
+      leak in listOf(
+        "https://", "sankakuapi", "PostIdQx7Lm", "searchedtagzz", "AccessTokenYy9", "Failed:", "Couldn't",
+      )
+    ) {
       assertFalse(leak in text, "the crash file holds '$leak'")
     }
   }
@@ -62,7 +66,7 @@ class CrashReportsTest {
 
   @Test
   fun aDeepStackIsCut() {
-    fun recurse(depth: Int): Nothing = if (depth == 0) throw IllegalStateException("deep") else recurse(depth - 1)
+    fun recurse(depth: Int): Nothing = if (depth == 0) error("deep") else recurse(depth - 1)
     val error = runCatching { recurse(600) }.exceptionOrNull()!!
 
     val text = recorded(error)
@@ -98,8 +102,8 @@ class CrashReportsTest {
   fun aFileThatCantBeWrittenDoesntThrowOutOfTheHandler() {
     val broken = object : TextFile {
       override fun read(): String? = null
-      override fun write(text: String) = throw IllegalStateException("disk full")
-      override fun delete() = throw IllegalStateException("disk full")
+      override fun write(text: String) = error("disk full")
+      override fun delete() = error("disk full")
     }
     val reports = CrashReports(broken, FixedClock, version = "1.2.3")
 

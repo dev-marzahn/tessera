@@ -75,7 +75,12 @@ class QueuePageTransitionTest {
   fun tearDown() = SingletonImageLoader.reset()
 
   private fun keep(id: String, rating: String) {
-    tabs.openInBlock(listOf(Route.Grid(listOf("scenery"), at = id), Route.Post(id, "md5$id", listOf("scenery"), "Fixture $id", rating)))
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("scenery"), at = id),
+        Route.Post(id, "md5$id", listOf("scenery"), "Fixture $id", rating),
+      ),
+    )
     tabs.activate(tabs.tabs.value.single { it.title == "Fixture $id" }.id)
   }
 
@@ -83,7 +88,8 @@ class QueuePageTransitionTest {
     val loader = ImageLoader.Builder(PlatformContext.INSTANCE)
       .memoryCache { MemoryCache.Builder().maxSizeBytes(4L * 1024 * 1024).build() }
       .build()
-    loader.memoryCache!![MemoryCache.Key("md5$id-Preview")] = MemoryCache.Value(Bitmap().apply { allocN32Pixels(32, 32) }.asImage())
+    loader.memoryCache!![MemoryCache.Key("md5$id-Preview")] =
+      MemoryCache.Value(Bitmap().apply { allocN32Pixels(32, 32) }.asImage())
     SingletonImageLoader.setUnsafe(loader)
     mainClock.autoAdvance = false
     setContent {
@@ -115,9 +121,12 @@ class QueuePageTransitionTest {
   @Composable
   private fun LonePicture(id: String) {
     val under = LocalUnderQueuePage.current!!
-    val settled = under.transition.currentState == EnterExitState.Visible && under.transition.targetState == EnterExitState.Visible
+    val settled =
+      under.transition.currentState == EnterExitState.Visible && under.transition.targetState == EnterExitState.Visible
     val attached = !settled || LocalQueuePageOpening.current
-    under.transition.animateFloat({ spring(stiffness = Spring.StiffnessMediumLow) }) { if (it == EnterExitState.Visible) 1f else 0f }
+    under.transition.animateFloat({ spring(stiffness = Spring.StiffnessMediumLow) }) {
+      if (it == EnterExitState.Visible) 1f else 0f
+    }
     with(LocalShellTransitions.current!!) {
       val state = rememberSharedContentState(imageKey(id))
       DisposableEffect(Unit) {
@@ -125,7 +134,17 @@ class QueuePageTransitionTest {
         picture = state
         onDispose { pictureComposed = false }
       }
-      Box(Modifier.size(PICTURE).then(if (attached) Modifier.sharedElement(state, under, clipInOverlayDuringTransition = OverlayClip(RectangleShape)) else Modifier).testTag(PICTURE_TAG))
+      Box(
+        Modifier.size(PICTURE)
+          .then(
+            if (attached) {
+              Modifier.sharedElement(state, under, clipInOverlayDuringTransition = OverlayClip(RectangleShape))
+            } else {
+              Modifier
+            },
+          )
+          .testTag(PICTURE_TAG),
+      )
     }
   }
 
@@ -162,7 +181,8 @@ class QueuePageTransitionTest {
     if (matched) everMatched = true
   }
 
-  private fun ComposeUiTest.blurred() = onAllNodesWithTag(BLURRED_TAG, useUnmergedTree = true).fetchSemanticsNodes().size
+  private fun ComposeUiTest.blurred() =
+    onAllNodesWithTag(BLURRED_TAG, useUnmergedTree = true).fetchSemanticsNodes().size
 
   @Test
   fun aKeptRowsThumbnailAndItsLonePostsPictureAreOneElementBothWays() = runComposeUiTest {
@@ -219,7 +239,11 @@ class QueuePageTransitionTest {
     mainClock.advanceTimeByFrame()
     assertTrue(pictureComposed, "the reopened post is composed as the page starts to close")
     assertEquals("Fixture g", tabs.activeTab.title)
-    assertEquals(1, onAllNodesWithText("Fixture g").fetchSemanticsNodes().size, "only its Recently closed row, kept in place")
+    assertEquals(
+      1,
+      onAllNodesWithText("Fixture g").fetchSemanticsNodes().size,
+      "only its Recently closed row, kept in place",
+    )
     pictureGrowsFrom(row)
     settle()
     assertFalse(matched, "settled, nothing is in flight")
@@ -302,7 +326,9 @@ class QueuePageTransitionTest {
     mainClock.autoAdvance = false
     setContent {
       UnderQueuePage(rememberQueuePageTransitions(pageOpen)) {
-        LocalUnderQueuePage.current!!.transition.animateFloat({ tween(300) }) { if (it == EnterExitState.Visible) 1f else 0f }
+        LocalUnderQueuePage.current!!.transition.animateFloat({ tween(300) }) {
+          if (it == EnterExitState.Visible) 1f else 0f
+        }
         DisposableEffect(Unit) {
           composed = true
           onDispose { composed = false }

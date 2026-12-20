@@ -51,14 +51,16 @@ import dev.marzahn.sankaku.testing.awaitUntil
 class VideoKeyModesTest {
   private val types = mapOf(4 to "video/mp4")
 
-  private fun url(path: String) = "https://v.sankakucomplex.com/data/$path?e=${(Clock.System.now() + 1.hours).epochSeconds}"
+  private fun url(path: String) =
+    "https://v.sankakucomplex.com/data/$path?e=${(Clock.System.now() + 1.hours).epochSeconds}"
 
   private fun page(): String {
     val posts = (1..6).joinToString(",") { n ->
       val type = types[n] ?: "image/png"
       val ext = type.substringAfter('/')
       """{"id":"fixture-$n","md5":"fixture-md5-$n","rating":"s","status":"active","file_type":"$type",""" +
-        """"width":300,"height":400,"preview_width":300,"preview_height":400,"preview_url":"${url("preview/fixture-$n.png")}",""" +
+        """"width":300,"height":400,"preview_width":300,"preview_height":400,""" +
+        """"preview_url":"${url("preview/fixture-$n.png")}",""" +
         """"sample_url":"${url("sample/fixture-$n.$ext")}",""" +
         """"tags":[{"name":"Fixture $n","tagName":"fixture_$n","type":0}],"tag_names":["fixture_$n"]}"""
     }
@@ -106,7 +108,9 @@ class VideoKeyModesTest {
         }
       }
     }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Fixture 1", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription("Fixture 1", substring = true).fetchSemanticsNodes().isNotEmpty()
+    }
     waitForIdle()
     repeat(12) {
       if (cursorPost() == 4) return@repeat

@@ -8,7 +8,6 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -19,7 +18,8 @@ import kotlinx.serialization.json.put
 
 internal const val QueueExportName = "tessera-queue.json"
 
-internal const val ExportQueueHelp = "Your queue and the posts you've seen, as one file to send. It holds your searches and post ids."
+internal const val ExportQueueHelp =
+  "Your queue and the posts you've seen, as one file to send. It holds your searches and post ids."
 
 internal fun queueExport(tabs: String?, seen: String?, exportedAt: Instant): String =
   buildJsonObject {

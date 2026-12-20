@@ -48,13 +48,18 @@ class BooksApi(private val client: HttpClient) {
       put("query", SERIES_QUERY)
       putJsonObject("variables") { put("id", seriesId) }
     }
-    val response = client.apiRequest<SeriesResponse>(HttpMethod.Post, API_BASE, "/graphql", HeaderSet.POSTS, body = body, aboutId = seriesId)
-    return response.data?.series ?: throw ApiError.Http(200, if (response.errors.isEmpty()) "no series" else "graphql error")
+    val response = client.apiRequest<SeriesResponse>(
+      HttpMethod.Post, API_BASE, "/graphql", HeaderSet.POSTS, body = body, aboutId = seriesId,
+    )
+    return response.data?.series
+      ?: throw ApiError.Http(200, if (response.errors.isEmpty()) "no series" else "graphql error")
   }
 
   suspend fun saveReading(bookId: String, page: Int) {
     val body = buildJsonObject { put("sequence", page) }
-    val response = client.apiRequest<SuccessResponse>(HttpMethod.Put, API_BASE, "/pools/$bookId/reading", HeaderSet.NONE, body = body)
+    val response = client.apiRequest<SuccessResponse>(
+      HttpMethod.Put, API_BASE, "/pools/$bookId/reading", HeaderSet.NONE, body = body,
+    )
     if (!response.success) throw ApiError.Http(200, "success=false")
   }
 
@@ -63,7 +68,9 @@ class BooksApi(private val client: HttpClient) {
       putJsonArray("pool_ids") { add(bookId) }
       putJsonArray("series_ids") {}
     }
-    val response = client.apiRequest<SuccessResponse>(HttpMethod.Patch, API_BASE, "/pools/readings/destroy", HeaderSet.NONE, body = body, aboutId = bookId)
+    val response = client.apiRequest<SuccessResponse>(
+      HttpMethod.Patch, API_BASE, "/pools/readings/destroy", HeaderSet.NONE, body = body, aboutId = bookId,
+    )
     if (!response.success) throw ApiError.Http(200, "success=false")
   }
 

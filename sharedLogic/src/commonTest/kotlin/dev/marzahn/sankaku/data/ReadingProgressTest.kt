@@ -48,7 +48,8 @@ class ReadingProgressTest {
 
   private fun HttpRequestData.bookId() = url.encodedPath.removePrefix("/pools/").removeSuffix("/reading")
 
-  private fun progress(h: Harness, file: TextFile, scope: CoroutineScope) = ReadingProgress(BooksApi(h.mainClient), h.session, h.connectivity, file, scope)
+  private fun progress(h: Harness, file: TextFile, scope: CoroutineScope) =
+    ReadingProgress(BooksApi(h.mainClient), h.session, h.connectivity, file, scope)
 
   private fun Harness.puts() = requests.filter { it.method == HttpMethod.Put }.map { it.bookId() to it.sequence() }
 
@@ -103,7 +104,9 @@ class ReadingProgressTest {
 
   @Test
   fun anotherAccountsUnsentPlaceIsNeitherShownNorSentAtLaunch() = runTest {
-    val file = InMemoryTextFile("""{ "version": 1, "unsent": [{ "i": "b1", "s": 4, "p": 5, "n": 10, "a": "someone-else" }] }""")
+    val file = InMemoryTextFile(
+      """{ "version": 1, "unsent": [{ "i": "b1", "s": 4, "p": 5, "n": 10, "a": "someone-else" }] }""",
+    )
     val h = harness(signedIn = true)
     h.session.restore()
     val progress = progress(h, file, backgroundScope)
@@ -243,12 +246,23 @@ class ReadingProgressTest {
     h.session.restore()
     val progress = progress(h, InMemoryTextFile(), backgroundScope)
     assertNull(progress.savedOf(BookDto(id = "b1", postCount = 34)))
-    val started = progress.savedOf(BookDto(id = "b1", postCount = 34, reading = ReadingDto(currentPage = 12, sequence = 11)))
+    val started = progress.savedOf(
+      BookDto(id = "b1", postCount = 34, reading = ReadingDto(currentPage = 12, sequence = 11)),
+    )
     assertEquals(SavedReading(11, 12, 34, finished = false), started)
     assertEquals(12f / 34, started!!.fraction)
-    assertTrue(progress.savedOf(BookDto(id = "b1", postCount = 34, reading = ReadingDto(currentPage = 34, sequence = 33)))!!.finished)
-    assertTrue(progress.savedOf(BookDto(id = "b1", postCount = 34, reading = ReadingDto(currentPage = 34, sequence = 33, percent = 100.0)))!!.finished)
-    assertNull(progress.savedOf(BookDto(id = "b1", postCount = 34, reading = ReadingDto(currentPage = 12)), signedIn = false))
+    assertTrue(
+      progress.savedOf(BookDto(id = "b1", postCount = 34, reading = ReadingDto(currentPage = 34, sequence = 33)))!!
+        .finished,
+    )
+    assertTrue(
+      progress.savedOf(
+        BookDto(id = "b1", postCount = 34, reading = ReadingDto(currentPage = 34, sequence = 33, percent = 100.0)),
+      )!!.finished,
+    )
+    assertNull(
+      progress.savedOf(BookDto(id = "b1", postCount = 34, reading = ReadingDto(currentPage = 12)), signedIn = false),
+    )
   }
 
   @Test
@@ -261,7 +275,9 @@ class ReadingProgressTest {
     assertTrue(file.read()?.let { "\"unsent\"" !in it } == true)
 
     val later = progress(h, file, backgroundScope)
-    val atThatPage = BookDto(id = "b1", postCount = 34, reading = ReadingDto(currentPage = 20, sequence = 19, percent = 59.0))
+    val atThatPage = BookDto(
+      id = "b1", postCount = 34, reading = ReadingDto(currentPage = 20, sequence = 19, percent = 59.0),
+    )
     assertTrue(later.savedOf(atThatPage)!!.finished)
     assertFalse(later.savedOf(atThatPage.copy(reading = ReadingDto(currentPage = 3, sequence = 2)))!!.finished)
   }

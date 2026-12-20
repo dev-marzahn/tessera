@@ -34,7 +34,6 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -111,7 +110,13 @@ internal fun SwitcherQueueList(
     modifier = Modifier.testTag(QUEUE_LIST_TAG),
   ) {
     if (rows.isEmpty() && finding) {
-      item { Text("Nothing in the queue matches", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp)) }
+      item {
+        Text(
+          "Nothing in the queue matches",
+          style = MaterialTheme.typography.bodyMedium,
+          modifier = Modifier.padding(12.dp),
+        )
+      }
     }
     items(rows, key = ::rowKey) { row ->
       when (row) {
@@ -272,7 +277,10 @@ private fun RowFrame(
   ) {
     Box {
       if (indented) BlockLine(Modifier.padding(start = NumberWidth + Indent / 2).fillMaxHeight())
-      Row(Modifier.heightIn(min = RowHeight).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+      Row(
+        Modifier.heightIn(min = RowHeight).padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
         content()
         Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
           if (closable && (hovered || selected)) {
@@ -376,8 +384,18 @@ private fun RecentlyClosed(row: ClosedRow, onReopen: () -> Unit) {
         TabIcon(row.shown.top, size = 18.dp, decorative = true, picture = false)
       }
       Spacer(Modifier.width(10.dp))
-      Text(row.closed.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-      Text("${Shortcuts.ReopenTab.label} reopens", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(
+        row.closed.title,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f),
+      )
+      Text(
+        "${Shortcuts.ReopenTab.label} reopens",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
     }
   }
 }
@@ -422,7 +440,9 @@ internal fun QueueListHeader(
     modeToggle()
     Box {
       ButtonHint("More (${Shortcuts.Menu.label})") {
-        IconButton(onClick = { onMenu(true) }) { Icon(more_vert, contentDescription = "More (${Shortcuts.Menu.label})") }
+        IconButton(onClick = { onMenu(true) }) {
+          Icon(more_vert, contentDescription = "More (${Shortcuts.Menu.label})")
+        }
       }
       GroupedMenu(expanded = menuOpen, onDismissRequest = { onMenu(false) }) {
         MenuGroup(0, 1) {

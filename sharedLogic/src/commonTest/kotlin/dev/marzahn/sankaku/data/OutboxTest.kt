@@ -10,7 +10,8 @@ class OutboxTest {
   private val file = InMemoryTextFile()
   private val outbox = Outbox(file) { "42" }
 
-  private fun favourite(id: String, on: Boolean, was: Boolean = !on) = Favourite(id, on, if (on) 8 else 7, was, if (was) 8 else 7)
+  private fun favourite(id: String, on: Boolean, was: Boolean = !on) =
+    Favourite(id, on, if (on) 8 else 7, was, if (was) 8 else 7)
 
   @Test
   fun aFavouriteThenAnUnfavouriteCancelOut() = runTest {

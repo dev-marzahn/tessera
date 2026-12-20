@@ -16,7 +16,10 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class FavouriteBurstsTest {
-  private val hearts = MutableSharedFlow<Boolean>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val hearts = MutableSharedFlow<Boolean>(
+    extraBufferCapacity = 4,
+    onBufferOverflow = BufferOverflow.DROP_OLDEST,
+  )
 
   private fun ComposeUiTest.show() {
     setContent { SankakuTheme { FavouriteBursts(hearts) } }

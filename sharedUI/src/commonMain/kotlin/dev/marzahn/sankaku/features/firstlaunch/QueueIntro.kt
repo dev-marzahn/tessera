@@ -81,7 +81,11 @@ internal fun QueueIntroScreen(onStart: () -> Unit) {
           verticalArrangement = Arrangement.spacedBy(16.dp),
           modifier = Modifier.padding(24.dp).widthIn(max = 480.dp).fillMaxWidth(),
         ) {
-          Text(QueueIntroTitle, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+          Text(
+            QueueIntroTitle,
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.semantics { heading() },
+          )
           Point(view_agenda, QueueIntroPoints[0])
           QueueSketch(Modifier.padding(start = 52.dp))
           Point(bookmark, QueueIntroPoints[1])
@@ -105,7 +109,12 @@ private fun Point(icon: ImageVector, text: String) {
       Modifier.size(36.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)),
       contentAlignment = Alignment.Center,
     ) {
-      Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
+      Icon(
+        icon,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.size(20.dp),
+      )
     }
     Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
   }

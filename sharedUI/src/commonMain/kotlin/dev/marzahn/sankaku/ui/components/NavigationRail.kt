@@ -59,7 +59,8 @@ fun ModalNavigationRail(
   onCloseKeyUp: () -> Unit = {},
   content: @Composable ColumnScope.() -> Unit,
 ) {
-  val state = rememberWideNavigationRailState(if (open) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed)
+  val state = rememberWideNavigationRailState(
+    if (open) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed)
   val close by rememberUpdatedState(onClose)
   val closeByKey by rememberUpdatedState(onClosedByKey)
   val closeKeyUp by rememberUpdatedState(onCloseKeyUp)
@@ -99,11 +100,8 @@ fun ModalNavigationRail(
         .onPreviewKeyEvent { event ->
           if (event.key == closeKey && event.type == KeyEventType.KeyUp) closeKeyUp()
           railKey(
-            event,
-            closeKey.takeIf { !closeKeyHeld },
-            columnFocused,
-            onMove = { focusManager.moveFocus(it) },
-            onClose = closeByKey,
+            event, closeKey.takeIf { !closeKeyHeld }, columnFocused,
+            onMove = { focusManager.moveFocus(it) }, onClose = closeByKey,
           )
         }
         .onFocusChanged {

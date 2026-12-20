@@ -115,13 +115,17 @@ object Fixtures {
     }
   """.trimIndent()
 
-  fun fullPost(id: String = "p1", tagCount: Int = 59, fileUrl: String = "https://s.sankakucomplex.com/data/01/23/x.png?e=2&m=b"): String {
+  fun fullPost(
+    id: String = "p1",
+    tagCount: Int = 59,
+    fileUrl: String = "https://s.sankakucomplex.com/data/01/23/x.png?e=2&m=b",
+  ): String {
     val tags = (1..tagCount).joinToString(",") {
       """{ "id": "t$it", "name": "Tag $it", "tagName": "tag_$it", "type": ${it % 5}, "post_count": ${it * 10} }"""
     }
     val names = (1..tagCount).joinToString(",") { "\"tag_$it\"" }
     return post(id)
-      .replace(Regex("\"tags\": \\[.*]"), "\"tags\": [$tags], \"tag_names\": [$names], \"total_tags\": $tagCount")
+      .replace(Regex(""""tags": \[.*]"""), """"tags": [$tags], "tag_names": [$names], "total_tags": $tagCount""")
       .replace("https://s.sankakucomplex.com/data/01/23/x.png?e=1&m=a", fileUrl)
   }
 
@@ -141,7 +145,8 @@ object Fixtures {
       "current_user": { "id": 42, "name": "tester" } }
   """
 
-  const val USER_ME = """{ "success": true, "user": { "id": "42", "name": "tester", "avatar_url": "https://a/b.png" } }"""
+  const val USER_ME =
+    """{ "success": true, "user": { "id": "42", "name": "tester", "avatar_url": "https://a/b.png" } }"""
 
   fun autocomplete(excluded: Boolean = false): String {
     val dash = if (excluded) "-" else ""

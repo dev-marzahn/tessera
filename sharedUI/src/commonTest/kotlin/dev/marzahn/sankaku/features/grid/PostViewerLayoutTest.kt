@@ -92,8 +92,14 @@ class PostViewerLayoutTest {
 
   @Test
   fun collapsedTheImageGetsTheWholeCard() {
-    assertEquals(1000.dp, cardLayout(1000.dp, split = 0f, parting = true, collapsed = true, corner = 28.dp).contentWidth)
-    assertEquals(1000.dp, cardLayout(1000.dp, split = 0f, parting = false, collapsed = true, corner = 28.dp).contentWidth)
+    assertEquals(
+      1000.dp,
+      cardLayout(1000.dp, split = 0f, parting = true, collapsed = true, corner = 28.dp).contentWidth,
+    )
+    assertEquals(
+      1000.dp,
+      cardLayout(1000.dp, split = 0f, parting = false, collapsed = true, corner = 28.dp).contentWidth,
+    )
   }
 
   @Test
@@ -110,6 +116,11 @@ class PostViewerLayoutTest {
 
   private fun sample(spec: SpringSpec<Float>, millis: Long): Float {
     val vectorized = spec.vectorize(Float.VectorConverter)
-    return vectorized.getValueFromNanos(millis * 1_000_000, AnimationVector1D(1f), AnimationVector1D(0f), AnimationVector1D(0f)).value
+    return vectorized.getValueFromNanos(
+      millis * 1_000_000,
+      AnimationVector1D(1f),
+      AnimationVector1D(0f),
+      AnimationVector1D(0f),
+    ).value
   }
 }

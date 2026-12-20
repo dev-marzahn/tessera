@@ -32,7 +32,12 @@ data class FeedGap(
 }
 
 @Serializable
-data class FeedMarks(val top: FeedMark, val gap: FeedGap? = null, val at: Long, val reached: FeedReached = FeedReached())
+data class FeedMarks(
+  val top: FeedMark,
+  val gap: FeedGap? = null,
+  val at: Long,
+  val reached: FeedReached = FeedReached(),
+)
 
 @Serializable
 data class TimeSpan(val from: Long, val to: Long, val read: Long, val context: String)
@@ -70,7 +75,9 @@ data class FeedReached(val posts: Map<String, Long> = emptyMap(), val spans: Lis
     private fun merge(spans: List<TimeSpan>): List<TimeSpan> {
       val out = mutableListOf<TimeSpan>()
       for (span in spans.sortedBy { it.from }) {
-        val at = out.indexOfLast { it.context == span.context && span.from <= it.to && abs(it.read - span.read) <= MERGE_WITHIN.inWholeSeconds }
+        val at = out.indexOfLast {
+          it.context == span.context && span.from <= it.to && abs(it.read - span.read) <= MERGE_WITHIN.inWholeSeconds
+        }
         if (at >= 0) {
           val into = out[at]
           out[at] = into.copy(to = maxOf(into.to, span.to), read = maxOf(into.read, span.read))
@@ -160,7 +167,9 @@ object FeedReading {
   }
 
   private fun newHeading(count: Int, more: Boolean, gap: FeedGap?, left: Int?, late: List<Int> = emptyList()) =
-    FeedHeading.New(count + late.size, more, left, hasGap = gap != null, late = late.size, firstLate = late.firstOrNull())
+    FeedHeading.New(
+      count + late.size, more, left, hasGap = gap != null, late = late.size, firstLate = late.firstOrNull(),
+    )
 
   fun late(feed: Feed, posts: List<FeedPost>, atTop: Boolean, marks: FeedMarks?, context: String?): Set<String> {
     if (feed != Feed.Following || marks == null) return emptySet()

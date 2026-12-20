@@ -24,7 +24,8 @@ class KeepPostTest {
 
   private fun keep(post: PostDto) = keepPost(post, grid.tags, navigator, tabs, seen)
 
-  private fun tops() = tabs.tabs.value.map { (it.top as? Route.Post)?.id ?: (it.top as Route.Grid).tags.joinToString(" ") }
+  private fun tops() =
+    tabs.tabs.value.map { (it.top as? Route.Post)?.id ?: (it.top as Route.Grid).tags.joinToString(" ") }
 
   @Test
   fun aPostKeptFromTheViewerGoesAtTheEndOfItsGridsBlock() {
@@ -68,9 +69,14 @@ class KeepPostTest {
     keep(post("b"))
     clock.advanceBy(1.minutes)
     seen.record("a", "md5-a")
-    val copyOfA = { p: PostDto -> tabs.tabs.value.takeIf { p.id == "a-again" }?.first { (it.top as? Route.Post)?.id == "a" } }
+    val copyOfA = { p: PostDto ->
+      tabs.tabs.value.takeIf { p.id == "a-again" }?.first { (it.top as? Route.Post)?.id == "a" }
+    }
 
-    assertEquals(Kept(2, already = true, again = true), keepPost(post("a-again"), grid.tags, navigator, tabs, seen, copyOfA))
+    assertEquals(
+      Kept(2, already = true, again = true),
+      keepPost(post("a-again"), grid.tags, navigator, tabs, seen, copyOfA),
+    )
     assertEquals(listOf("fixture_tag", "a", "b"), tops())
     assertEquals(false, tabs.keptPostSeen("a", seen))
   }

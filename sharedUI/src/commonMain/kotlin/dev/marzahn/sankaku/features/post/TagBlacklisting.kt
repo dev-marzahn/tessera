@@ -27,7 +27,11 @@ import dev.marzahn.sankaku.ui.Messages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-class TagBlacklisting(private val api: BlacklistApi, private val messages: Messages, private val scope: CoroutineScope) {
+class TagBlacklisting(
+  private val api: BlacklistApi,
+  private val messages: Messages,
+  private val scope: CoroutineScope,
+) {
   suspend fun usedRules(): Int? = try {
     api.usedRules()
   } catch (_: ApiError) {
@@ -65,7 +69,12 @@ internal fun blacklistRulesLine(used: Int?, loaded: Boolean): String = when {
 }
 
 @Composable
-internal fun BlacklistConfirmation(tag: TagDto, usedRules: suspend () -> Int?, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun BlacklistConfirmation(
+  tag: TagDto,
+  usedRules: suspend () -> Int?,
+  onDismiss: () -> Unit,
+  onConfirm: () -> Unit,
+) {
   val used by produceState<Pair<Boolean, Int?>>(false to null, tag.searchName) { value = true to usedRules() }
   val cancel = remember { FocusRequester() }
   LaunchedEffect(Unit) { cancel.requestFocus() }
@@ -75,7 +84,10 @@ internal fun BlacklistConfirmation(tag: TagDto, usedRules: suspend () -> Int?, o
     title = { Text("Blacklist ${tag.displayName}?") },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Posts tagged ${tag.searchName} will be hidden everywhere on your account: in this app and on the Sankaku site.")
+        Text(
+          "Posts tagged ${tag.searchName} will be hidden everywhere on your account: " +
+            "in this app and on the Sankaku site.",
+        )
         Text(
           blacklistRulesLine(used.second, used.first),
           color = MaterialTheme.colorScheme.onSurfaceVariant,

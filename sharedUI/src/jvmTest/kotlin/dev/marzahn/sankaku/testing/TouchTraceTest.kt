@@ -102,7 +102,9 @@ class TouchTraceTest {
       Box(Modifier.fillMaxSize().consumingIn(PointerEventPass.Final))
     }
     onRoot().performTouchInput { down(center) }
-    trace.assertRecords("the down was consumed after the Main pass") { it.single().consumption == Consumption.AfterMainPass }
+    trace.assertRecords("the down was consumed after the Main pass") {
+      it.single().consumption == Consumption.AfterMainPass
+    }
   }
 
   @Test
@@ -111,14 +113,18 @@ class TouchTraceTest {
       Box(Modifier.size(50.dp).testTag("small").watching())
     }
     onRoot().performTouchInput { down(Offset(SIZE - 10f, SIZE - 10f)) }
-    trace.assertRecords("the down beside the content was recorded, with nothing named on its path") { it.single().onPath.isEmpty() }
+    trace.assertRecords("the down beside the content was recorded, with nothing named on its path") {
+      it.single().onPath.isEmpty()
+    }
   }
 
   @Test
   fun aSecondFingerIsRefused() = runDesktopComposeUiTest(SIZE, SIZE) {
     setTracedContent { Box(Modifier.fillMaxSize().watching()) }
     onRoot().performTouchInput { down(0, center) }
-    val refusal = assertFailsWith<IllegalStateException> { onRoot().performTouchInput { down(1, center + Offset(20f, 0f)) } }
+    val refusal = assertFailsWith<IllegalStateException> {
+      onRoot().performTouchInput { down(1, center + Offset(20f, 0f)) }
+    }
     assertEquals("the touch trace follows one finger, and this event has 2", refusal.message)
   }
 
@@ -150,7 +156,10 @@ class TouchTraceTest {
     onRoot().performTouchInput { down(center) }
     val watcher = onNodeWithTag("watcher").fetchSemanticsNode().layoutInfo.ownCoordinates().toSet()
     val hit = ComposeHitPath(rootForTest()).nodes().filter { it.isAttached }.map { it.requireLayoutCoordinates() }
-    assertTrue(hit.any(watcher::contains), "Compose's hit path for a held touch doesn't hold the watcher's pointer node")
+    assertTrue(
+      hit.any(watcher::contains),
+      "Compose's hit path for a held touch doesn't hold the watcher's pointer node",
+    )
   }
 
   @Test

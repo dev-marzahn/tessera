@@ -39,7 +39,8 @@ internal fun foundWayText(found: FoundOn): String = when (found.way) {
   FindWay.Grid -> "from the grid"
 }
 
-internal fun foundName(found: FoundOn, names: TagNameLookup = NoTagNames): String = tabTitle(searchSource(found.search), names = names)
+internal fun foundName(found: FoundOn, names: TagNameLookup = NoTagNames): String =
+  tabTitle(searchSource(found.search), names = names)
 
 internal fun foundDay(at: Instant, now: Instant, zone: TimeZone): String {
   val day = at.toLocalDateTime(zone).date

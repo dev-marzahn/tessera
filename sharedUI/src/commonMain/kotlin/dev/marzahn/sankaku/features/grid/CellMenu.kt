@@ -38,7 +38,11 @@ internal fun CellMenu(
         text = {
           Column {
             Text(openInBackgroundLabel(touch = false))
-            Text(MIDDLE_CLICK, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+              MIDDLE_CLICK,
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
           }
         },
         leadingIcon = { Icon(tab, contentDescription = null) },

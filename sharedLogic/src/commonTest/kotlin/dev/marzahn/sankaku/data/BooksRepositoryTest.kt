@@ -5,7 +5,6 @@ import androidx.paging.PagingSource.LoadResult
 import androidx.paging.testing.TestPager
 import dev.marzahn.sankaku.Fixtures
 import dev.marzahn.sankaku.Harness
-import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.api.BooksApi
 import dev.marzahn.sankaku.api.dto.BookDto
 import dev.marzahn.sankaku.api.dto.BookListResponse
@@ -55,7 +54,10 @@ class BookSearchTest {
     val current = listOf("order:date", "english_language")
     assertEquals(
       listOf("rating:q", "order:date", "maid", "english_language"),
-      BookSearch.submitted(listOf("feed:following", "threshold:3", "order:quality", "rating:q", "maid", "english_language"), current),
+      BookSearch.submitted(
+        listOf("feed:following", "threshold:3", "order:quality", "rating:q", "maid", "english_language"),
+        current,
+      ),
     )
     assertEquals(listOf("maid"), BookSearch.submitted(listOf("order:popularity", "maid"), listOf("order:date")))
     assertEquals(listOf("maid"), BookSearch.submitted(listOf("maid"), current))

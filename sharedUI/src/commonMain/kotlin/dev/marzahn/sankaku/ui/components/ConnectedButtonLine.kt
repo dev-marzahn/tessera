@@ -197,7 +197,10 @@ private fun StyledButton(button: LineButton, spec: ButtonSpec, shapes: ButtonSha
       Spacer(Modifier.size(spec.iconGap))
       label()
     } else {
-      Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(spec.iconGap)) {
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(spec.iconGap),
+      ) {
         icon()
         label()
       }
@@ -221,9 +224,15 @@ private fun LineButtonStyle.colors(): ButtonColors {
   val scheme = MaterialTheme.colorScheme
   return when (this) {
     LineButtonStyle.Tonal -> ButtonDefaults.filledTonalButtonColors()
-    LineButtonStyle.Emphasized -> ButtonDefaults.buttonColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer)
+    LineButtonStyle.Emphasized -> ButtonDefaults.buttonColors(
+      containerColor = scheme.primaryContainer,
+      contentColor = scheme.onPrimaryContainer,
+    )
     LineButtonStyle.Filled -> ButtonDefaults.buttonColors()
-    LineButtonStyle.Inverse -> ButtonDefaults.buttonColors(containerColor = scheme.inverseSurface, contentColor = scheme.inverseOnSurface)
+    LineButtonStyle.Inverse -> ButtonDefaults.buttonColors(
+      containerColor = scheme.inverseSurface,
+      contentColor = scheme.inverseOnSurface,
+    )
   }
 }
 

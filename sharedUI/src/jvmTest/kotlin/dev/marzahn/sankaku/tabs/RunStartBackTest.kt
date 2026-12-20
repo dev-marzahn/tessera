@@ -54,17 +54,24 @@ class RunStartBackTest {
 
   private fun goThroughKeptFromTheQueuePage() {
     start.openPage()
-    tabs.goThroughKept(queueListing(tabs.tabs.value, emptyList(), inline = null, query = null, gOnly = false).keptPosts, at = null) { false }
+    tabs.goThroughKept(
+      queueListing(tabs.tabs.value, emptyList(), inline = null, query = null, gOnly = false).keptPosts,
+      at = null,
+    ) { false }
     start.closePage()
     upNext.itemShown(tabs.activeTab.id, tabs.activeTab.top)
   }
 
   private fun pressBack() {
-    assertEquals(QueueBack.RunStart, queueBack(cardUp = upNext.card != null, lonePost = true, previous = true, keptRun = tabs.keptPlace() != null))
+    assertEquals(
+      QueueBack.RunStart,
+      queueBack(cardUp = upNext.card != null, lonePost = true, previous = true, keptRun = tabs.keptPlace() != null),
+    )
     upNext.backToRunOrigin().land(start::openPage)
   }
 
-  private fun pressSortBack() = sortDeckBack(deck, upNext::endSort, onGoIn = start::closePage, onToQueue = start::openPage)
+  private fun pressSortBack() =
+    sortDeckBack(deck, upNext::endSort, onGoIn = start::closePage, onToQueue = start::openPage)
 
   private fun newSourcesForSort(): TabState {
     tabs.open(Route.Grid(listOf("artist_a")), background = true)

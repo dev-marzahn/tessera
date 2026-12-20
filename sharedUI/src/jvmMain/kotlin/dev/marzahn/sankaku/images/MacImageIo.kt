@@ -30,7 +30,13 @@ internal object MacImageIo {
     fun CGColorSpaceCreateDeviceRGB(): Pointer
     fun CGColorSpaceRelease(space: Pointer)
     fun CGBitmapContextCreate(
-      data: Pointer, width: Long, height: Long, bitsPerComponent: Long, bytesPerRow: Long, space: Pointer, bitmapInfo: Int,
+      data: Pointer,
+      width: Long,
+      height: Long,
+      bitsPerComponent: Long,
+      bytesPerRow: Long,
+      space: Pointer,
+      bitmapInfo: Int,
     ): Pointer?
     fun CGContextDrawImage(context: Pointer, rect: CGRect.ByValue, image: Pointer)
     fun CGContextRelease(context: Pointer)

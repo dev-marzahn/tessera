@@ -44,7 +44,9 @@ class Outbox(private val file: TextFile, private val currentUser: () -> String?)
     private set
 
   init {
-    val saved = file.read()?.let { text -> runCatching { json.decodeFromString(OutboxFile.serializer(), text) }.getOrNull() }
+    val saved = file.read()?.let { text ->
+      runCatching { json.decodeFromString(OutboxFile.serializer(), text) }.getOrNull()
+    }
       ?.takeIf { it.version == VERSION && it.owner != null }
     owner = saved?.owner
     _changes = MutableStateFlow(saved?.changes.orEmpty())
@@ -120,7 +122,8 @@ private fun PendingChange.after(earlier: PendingChange): PendingChange? = when (
   is PendingChange.Favourite -> (earlier as PendingChange.Favourite)
     .let { copy(wasFavourited = it.wasFavourited, wasFavCount = it.wasFavCount) }
     .takeUnless { it.favourited == it.wasFavourited }
-  is PendingChange.Vote -> copy(was = (earlier as PendingChange.Vote).was).takeUnless { it.vote.userVote == it.was.userVote }
+  is PendingChange.Vote -> copy(was = (earlier as PendingChange.Vote).was)
+    .takeUnless { it.vote.userVote == it.was.userVote }
   is PendingChange.Follow -> takeIf { following == (earlier as PendingChange.Follow).following }
 }
 

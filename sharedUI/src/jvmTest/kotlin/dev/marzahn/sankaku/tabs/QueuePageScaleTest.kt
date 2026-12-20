@@ -38,7 +38,15 @@ class QueuePageScaleTest {
     val privacy = PrivacySettings(InMemoryTextFile())
     setContent {
       SankakuTheme {
-        PhoneQueuePage(onDismiss = {}, controller = tabs, posts = posts, privacy = privacy, seen = null, interacted = { false }, onInteract = {})
+        PhoneQueuePage(
+          onDismiss = {},
+          controller = tabs,
+          posts = posts,
+          privacy = privacy,
+          seen = null,
+          interacted = { false },
+          onInteract = {},
+        )
       }
     }
     waitForIdle()

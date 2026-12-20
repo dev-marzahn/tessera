@@ -41,7 +41,8 @@ internal data class TouchRecord(
   val consumption: Consumption,
 ) {
   override fun toString() =
-    "frame $frame: $kind at (${at.x.roundToInt()}, ${at.y.roundToInt()}), on the path ${onPath.sorted()}, ${consumption.words}"
+    "frame $frame: $kind at (${at.x.roundToInt()}, ${at.y.roundToInt()}), " +
+      "on the path ${onPath.sorted()}, ${consumption.words}"
 }
 
 @OptIn(ExperimentalTestApi::class)
@@ -49,7 +50,10 @@ internal fun ComposeUiTest.rootForTest(): RootForTest =
   checkNotNull(onRoot().fetchSemanticsNode().root) { "the test's root semantics node has no RootForTest" }
 
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.setTracedContent(vararg named: Pair<String, SemanticsMatcher>, content: @Composable () -> Unit): TouchTrace {
+internal fun ComposeUiTest.setTracedContent(
+  vararg named: Pair<String, SemanticsMatcher>,
+  content: @Composable () -> Unit,
+): TouchTrace {
   lateinit var trace: TouchTrace
   setContent { TouchProbeRoot({ event, pass -> trace.observe(event, pass) }, content) }
   mainClock.autoAdvance = false
@@ -91,8 +95,11 @@ internal class TouchTrace(
   fun observe(event: PointerEvent, pass: PointerEventPass) {
     when (pass) {
       PointerEventPass.Initial -> {
-        check(!clock.autoAdvance) { "the touch trace counts frames on a stopped clock: leave mainClock.autoAdvance false" }
-        val change = event.changes.singleOrNull() ?: error("the touch trace follows one finger, and this event has ${event.changes.size}")
+        check(!clock.autoAdvance) {
+          "the touch trace counts frames on a stopped clock: leave mainClock.autoAdvance false"
+        }
+        val change = event.changes.singleOrNull()
+          ?: error("the touch trace follows one finger, and this event has ${event.changes.size}")
         touched = Touched(clock.currentTime, kindOf(event.type), change.position, namedOnPath(hitPath.nodes()), change)
       }
       PointerEventPass.Main -> {
@@ -141,11 +148,15 @@ private class SeenTouch(val touched: Touched, val consumedByEndOfMain: Boolean) 
   )
 }
 
-private fun SemanticsNode.selfAndDescendants(): List<SemanticsNode> = listOf(this) + children.flatMap { it.selfAndDescendants() }
+private fun SemanticsNode.selfAndDescendants(): List<SemanticsNode> =
+  listOf(this) + children.flatMap { it.selfAndDescendants() }
 
-internal fun LayoutInfo.ownCoordinates(): List<LayoutCoordinates> = getModifierInfo().map { it.coordinates } + coordinates
+internal fun LayoutInfo.ownCoordinates(): List<LayoutCoordinates> =
+  getModifierInfo().map { it.coordinates } + coordinates
 
-private data class TouchProbe(val onPass: (PointerEvent, PointerEventPass) -> Unit) : ModifierNodeElement<TouchProbeNode>() {
+private data class TouchProbe(
+  val onPass: (PointerEvent, PointerEventPass) -> Unit,
+) : ModifierNodeElement<TouchProbeNode>() {
   override fun create() = TouchProbeNode(onPass)
 
   override fun update(node: TouchProbeNode) {
@@ -153,8 +164,11 @@ private data class TouchProbe(val onPass: (PointerEvent, PointerEventPass) -> Un
   }
 }
 
-private class TouchProbeNode(var onPass: (PointerEvent, PointerEventPass) -> Unit) : Modifier.Node(), PointerInputModifierNode {
-  override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) = onPass(pointerEvent, pass)
+private class TouchProbeNode(
+  var onPass: (PointerEvent, PointerEventPass) -> Unit,
+) : Modifier.Node(), PointerInputModifierNode {
+  override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) =
+    onPass(pointerEvent, pass)
 
   override fun onCancelPointerInput() = Unit
 }

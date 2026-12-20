@@ -8,7 +8,6 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.percentOffset
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -67,7 +66,9 @@ class OpenTagForLaterTest {
         PostDetails(post, searchTags = grid.tags, navigator = TabsNavigator(tabs, messages), tabs = tabs, touch = touch)
       }
     }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Couldn't load recommendations").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithText("Couldn't load recommendations").fetchSemanticsNodes().isNotEmpty()
+    }
     waitForIdle()
   }
 

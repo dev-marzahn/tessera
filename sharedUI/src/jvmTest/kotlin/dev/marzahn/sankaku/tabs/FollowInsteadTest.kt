@@ -25,7 +25,13 @@ class FollowInsteadTest {
   private val server = mapOf(
     "artist_y" to TagDto(name = "artist_y", tagName = "artist_y", type = TagType.Artist.id, id = "t1"),
     "artist_p" to TagDto(name = "artist_p", tagName = "artist_p", type = TagType.Artist.id, id = "t4"),
-    "artist_f" to TagDto(name = "artist_f", tagName = "artist_f", type = TagType.Artist.id, id = "t2", isFollowing = true),
+    "artist_f" to TagDto(
+      name = "artist_f",
+      tagName = "artist_f",
+      type = TagType.Artist.id,
+      id = "t2",
+      isFollowing = true,
+    ),
     "scenery" to TagDto(name = "scenery", tagName = "scenery", type = TagType.General.id, id = "t3"),
   )
   private val known = mutableMapOf<String, TagType>()
@@ -170,7 +176,10 @@ class FollowInsteadTest {
 
     assertEquals(listOf("artist_y"), unfollowed)
     assertEquals(Route.Grid(listOf("artist_y")), deck.card?.top)
-    assertEquals(SortDeck.Tally(undone = listOf(SortDeck.Undone(SortDeck.Answer.Kind.Followed, artist.title))), deck.tally)
+    assertEquals(
+      SortDeck.Tally(undone = listOf(SortDeck.Undone(SortDeck.Answer.Kind.Followed, artist.title))),
+      deck.tally,
+    )
   }
 
   @Test

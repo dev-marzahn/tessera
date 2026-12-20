@@ -46,7 +46,12 @@ class InTabTransitionTest {
   private val entryProvider: (NavKey) -> NavEntry<NavKey> = { key ->
     NavEntry(key) {
       val name = nameOf(key)
-      Box(Modifier.fillMaxSize().background(if (name == FIRST) Color(0xFF3366CC) else Color(0xFFCC6633)).testTag(name)) {
+      Box(
+        Modifier
+          .fillMaxSize()
+          .background(if (name == FIRST) Color(0xFF3366CC) else Color(0xFFCC6633))
+          .testTag(name),
+      ) {
         BasicText(name)
       }
     }
@@ -55,7 +60,11 @@ class InTabTransitionTest {
   @Test
   fun aSearchAndBackCutToTheOtherGrid() = runComposeUiTest {
     mainClock.autoAdvance = false
-    setContent { TabContent(shown = true, tabs.tabs.collectAsState().value) { ActiveTab(tabs.activeTab, tabs, navigator, it, entryProvider) } }
+    setContent {
+      TabContent(shown = true, tabs.tabs.collectAsState().value) {
+        ActiveTab(tabs.activeTab, tabs, navigator, it, entryProvider)
+      }
+    }
     mainClock.advanceTimeByFrame()
     waitForIdle()
     assertShown(FIRST)

@@ -48,13 +48,17 @@ internal expect fun rememberPlatformVideoPlayback(): VideoPlayback
 internal expect fun BindVideoPlayerPool()
 
 @Composable
-internal fun rememberVideoPlayback(create: @Composable () -> VideoPlayback = LocalVideoPlayback.current): VideoPlayback {
+internal fun rememberVideoPlayback(
+  create: @Composable () -> VideoPlayback = LocalVideoPlayback.current,
+): VideoPlayback {
   val playback = create()
   DisposableEffect(playback) { onDispose { playback.release() } }
   return playback
 }
 
-internal val LocalVideoPlayback = staticCompositionLocalOf<@Composable () -> VideoPlayback> { { rememberPlatformVideoPlayback() } }
+internal val LocalVideoPlayback = staticCompositionLocalOf<@Composable () -> VideoPlayback> {
+  { rememberPlatformVideoPlayback() }
+}
 
 @Composable
 internal expect fun VideoPlaybackSurface(playback: VideoPlayback, modifier: Modifier = Modifier)

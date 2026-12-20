@@ -52,7 +52,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.fonts.icons.chevron_left
@@ -88,7 +87,12 @@ fun CountPill(
   val colors = MaterialTheme.colorScheme
   BadgedBox(badge = { if (canReopen) ReopenBadge() }, modifier = modifier) {
     Box(Modifier.height(BottomRowLayout.PieceTarget), contentAlignment = Alignment.Center) {
-      Surface(shape = CircleShape, color = colors.primaryContainer, shadowElevation = FabElevation, modifier = Modifier.matchParentSize().padding(vertical = 4.dp)) {}
+      Surface(
+        shape = CircleShape,
+        color = colors.primaryContainer,
+        shadowElevation = FabElevation,
+        modifier = Modifier.matchParentSize().padding(vertical = 4.dp),
+      ) {}
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(BottomRowLayout.PieceTarget)) {
         if (arrows) PillArrow(chevron_left, previousLabel, enabled = previousEnabled, onClick = onPrevious)
         Box(
@@ -127,13 +131,25 @@ fun CountPill(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             if (!arrows || hold.showsReopen) {
-              Icon(if (hold.showsReopen) undo else view_agenda, contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.size(18.dp))
+              Icon(
+                if (hold.showsReopen) undo else view_agenda,
+                contentDescription = null,
+                tint = colors.onPrimaryContainer,
+                modifier = Modifier.size(18.dp),
+              )
             }
             if (text.source != null) {
               PillSource(text.source, text.short, Modifier.weight(1f, fill = false))
               Text("·", style = PillSourceStyle, color = colors.onPrimaryContainer.copy(alpha = 0.6f), maxLines = 1)
             }
-            Text(text.figures, style = PillCountStyle, color = colors.onPrimaryContainer, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            Text(
+              text.figures,
+              style = PillCountStyle,
+              color = colors.onPrimaryContainer,
+              maxLines = 1,
+              softWrap = false,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
           text.progress?.let { progress ->
             val track = colors.primary.copy(alpha = 0.2f)
@@ -183,7 +199,9 @@ private fun PillSource(name: String, short: ShortSource?, modifier: Modifier = M
     modifier = modifier,
   ) { (wholes, shorts), constraints ->
     val whole = wholes.single()
-    val shortened = shorts.firstOrNull()?.takeIf { whole.maxIntrinsicWidth(constraints.maxHeight) > constraints.maxWidth }
+    val shortened = shorts.firstOrNull()?.takeIf {
+      whole.maxIntrinsicWidth(constraints.maxHeight) > constraints.maxWidth
+    }
     val placed = (shortened ?: whole).measure(constraints)
     layout(placed.width, placed.height) { placed.placeRelative(0, 0) }
   }
@@ -200,7 +218,12 @@ private fun PillArrow(icon: ImageVector, label: String, enabled: Boolean, onClic
     contentAlignment = Alignment.Center,
   ) {
     Box(Modifier.size(40.dp).clip(CircleShape).indication(presses, ripple()))
-    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.alpha(if (enabled) 1f else 0.38f))
+    Icon(
+      icon,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onPrimaryContainer,
+      modifier = Modifier.alpha(if (enabled) 1f else 0.38f),
+    )
   }
 }
 
@@ -213,7 +236,11 @@ private val PillCountStyle: TextStyle
   )
 
 private val PillSourceStyle: TextStyle
-  @Composable get() = TextStyle(fontFamily = MaterialTheme.typography.labelLarge.fontFamily, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+  @Composable get() = TextStyle(
+    fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
+    fontSize = 15.sp,
+    fontWeight = FontWeight.Medium,
+  )
 
 private val PillBarHeight = 3.dp
 
@@ -254,7 +281,12 @@ fun PillWithLine(line: (@Composable () -> Unit)?, modifier: Modifier = Modifier,
 private val BlockEndLineMargin = 16.dp
 
 @Composable
-fun DoneWithChip(title: String, onClose: () -> Unit, modifier: Modifier = Modifier, label: String = doneWithLabel(title)) {
+fun DoneWithChip(
+  title: String,
+  onClose: () -> Unit,
+  modifier: Modifier = Modifier,
+  label: String = doneWithLabel(title),
+) {
   val colors = MaterialTheme.colorScheme
   Surface(
     onClick = onClose,
@@ -281,7 +313,11 @@ fun DoneWithChip(title: String, onClose: () -> Unit, modifier: Modifier = Modifi
         modifier = Modifier.weight(1f, fill = false),
       )
       Surface(shape = CircleShape, color = colors.inversePrimary, contentColor = colors.inverseSurface) {
-        Text(DONE_WITH_CLOSE, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+        Text(
+          DONE_WITH_CLOSE,
+          style = MaterialTheme.typography.labelLarge,
+          modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
       }
     }
   }

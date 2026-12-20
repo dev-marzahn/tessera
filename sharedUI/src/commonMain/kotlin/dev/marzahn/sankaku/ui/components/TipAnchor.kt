@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.ui.Tip
 import dev.marzahn.sankaku.ui.TipAction
-import dev.marzahn.sankaku.ui.TipBubble
 import dev.marzahn.sankaku.ui.Tips
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first

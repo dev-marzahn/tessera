@@ -7,7 +7,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.PointerEventType
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.SideEffect
@@ -243,7 +242,9 @@ fun TagPageHost(
   val drawn = if (closing) lastOpen.value else stack
   if (drawn.isEmpty()) return
   val all by tabs.tabs.collectAsStateWithLifecycle()
-  LaunchedEffect(stack, all) { stack.firstOrNull()?.item?.let { item -> if (all.none { it.id == item }) pages.close() } }
+  LaunchedEffect(stack, all) {
+    stack.firstOrNull()?.item?.let { item -> if (all.none { it.id == item }) pages.close() }
+  }
   Box(Modifier.fillMaxSize()) {
     if (sheet && (shownNow || closing)) {
       Box(
@@ -375,14 +376,19 @@ internal fun TagPage(
         when {
           shown -> Modifier
           leaving -> Modifier.clearAndSetSemantics {}
-          else -> Modifier.clearAndSetSemantics {}.layout { measurable, constraints -> measurable.measure(constraints).let { layout(0, 0) {} } }
+          else -> Modifier.clearAndSetSemantics {}.layout { measurable, constraints ->
+            measurable.measure(constraints).let { layout(0, 0) {} }
+          }
         },
       )
       .fillMaxSize()
       .semantics { paneTitle = tag.displayName }
       .focusProperties {
         onExit = {
-          if (shown && (requestedFocusDirection == FocusDirection.Next || requestedFocusDirection == FocusDirection.Previous)) {
+          if (
+            shown &&
+            (requestedFocusDirection == FocusDirection.Next || requestedFocusDirection == FocusDirection.Previous)
+          ) {
             cancelFocusChange()
           }
         }
@@ -402,12 +408,29 @@ internal fun TagPage(
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(bottom = 24.dp),
         ) {
-          Header(tag, typed || loaded != null, following, onToggleFollow = { actions.toggleFollow(tag) }.takeIf { signedIn && tag.id != null })
+          Header(
+            tag,
+            typed || loaded != null,
+            following,
+            onToggleFollow = { actions.toggleFollow(tag) }.takeIf { signedIn && tag.id != null },
+          )
           if (loaded == null || tag.postCount != 0) {
-            OpenRow(grid_view, POSTS, tag.postCount?.let(::postsCount), onOpen = { open(posts) }, onOpenInNewTab = { navigator.openInNewTab(posts) })
+            OpenRow(
+              grid_view,
+              POSTS,
+              tag.postCount?.let(::postsCount),
+              onOpen = { open(posts) },
+              onOpenInNewTab = { navigator.openInNewTab(posts) },
+            )
           }
           if (loaded == null || tag.poolCount != 0) {
-            OpenRow(menu_book, BOOKS, tag.poolCount?.let(::booksCount), onOpen = { open(books) }, onOpenInNewTab = { navigator.openInNewTab(books) })
+            OpenRow(
+              menu_book,
+              BOOKS,
+              tag.poolCount?.let(::booksCount),
+              onOpen = { open(books) },
+              onOpenInNewTab = { navigator.openInNewTab(books) },
+            )
           }
           when (val s = state) {
             TagPageState.Loading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -452,7 +475,9 @@ private fun TopRow(tag: TagDto, signedIn: Boolean, onClose: () -> Unit, blacklis
   var menu by remember { mutableStateOf(false) }
   var confirming by remember { mutableStateOf(false) }
   Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-    ButtonHint("Back (${Shortcuts.Back.label})") { IconButton(onClick = onClose) { Icon(arrow_back, contentDescription = "Back") } }
+    ButtonHint("Back (${Shortcuts.Back.label})") {
+      IconButton(onClick = onClose) { Icon(arrow_back, contentDescription = "Back") }
+    }
     Text(TAG, Modifier.weight(1f).padding(horizontal = 8.dp), style = MaterialTheme.typography.titleLarge)
     Box {
       ButtonHint("More") { IconButton(onClick = { menu = true }) { Icon(more_vert, contentDescription = "More") } }
@@ -479,7 +504,12 @@ private fun TopRow(tag: TagDto, signedIn: Boolean, onClose: () -> Unit, blacklis
     }
   }
   if (confirming) {
-    BlacklistConfirmation(tag, blacklisting::usedRules, onDismiss = { confirming = false }, onConfirm = { blacklisting.blacklist(tag) })
+    BlacklistConfirmation(
+      tag,
+      blacklisting::usedRules,
+      onDismiss = { confirming = false },
+      onConfirm = { blacklisting.blacklist(tag) },
+    )
   }
 }
 
@@ -538,7 +568,12 @@ private fun OpenRow(icon: ImageVector, label: String, count: String?, onOpen: ()
 }
 
 @Composable
-private fun About(body: String, onTag: (WikiTag) -> Unit, onTagForLater: (String) -> Unit, touch: Boolean = platformIsTouch) {
+private fun About(
+  body: String,
+  onTag: (WikiTag) -> Unit,
+  onTagForLater: (String) -> Unit,
+  touch: Boolean = platformIsTouch,
+) {
   val linkColor = MaterialTheme.colorScheme.primary
   val tagClicked by rememberUpdatedState(onTag)
   val forLater by rememberUpdatedState(onTagForLater)
@@ -552,12 +587,22 @@ private fun About(body: String, onTag: (WikiTag) -> Unit, onTagForLater: (String
   fun tagAt(at: Offset): String? {
     val laid = layout ?: return null
     val near = laid.getOffsetForPosition(at)
-    val char = listOf(near, near - 1).firstOrNull { it in text.indices && laid.getBoundingBox(it).contains(at) } ?: return null
+    val char = listOf(near, near - 1).firstOrNull {
+      it in text.indices && laid.getBoundingBox(it).contains(at)
+    } ?: return null
     return text.getLinkAnnotations(char, char + 1).firstNotNullOfOrNull { (it.item as? LinkAnnotation.Clickable)?.tag }
   }
   HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-  Column(Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Text(ABOUT, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  Column(
+    Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(horizontal = 24.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Text(
+      ABOUT,
+      Modifier.semantics { heading() },
+      style = MaterialTheme.typography.labelLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Text(
       text,
       Modifier
@@ -567,7 +612,9 @@ private fun About(body: String, onTag: (WikiTag) -> Unit, onTagForLater: (String
             while (true) {
               val event = awaitPointerEvent(PointerEventPass.Initial)
               when (event.type) {
-                PointerEventType.Press -> middleAt = event.changes.firstOrNull()?.position?.takeIf { event.buttons.isTertiaryPressed }
+                PointerEventType.Press -> middleAt = event.changes.firstOrNull()?.position?.takeIf {
+                  event.buttons.isTertiaryPressed
+                }
                 PointerEventType.Release -> middleAt?.let { at ->
                   middleAt = null
                   tagAt(at)?.let(forLater)
@@ -583,8 +630,14 @@ private fun About(body: String, onTag: (WikiTag) -> Unit, onTagForLater: (String
             val tag = tagAt(down.position) ?: return@awaitEachGesture
             val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
               while (true) {
-                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                val change = awaitPointerEvent(PointerEventPass.Initial)
+                  .changes
+                  .firstOrNull { it.id == down.id }
+                  ?: break
+                if (
+                  !change.pressed ||
+                  (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                ) break
               }
               true
             }

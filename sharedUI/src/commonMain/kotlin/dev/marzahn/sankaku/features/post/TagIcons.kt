@@ -7,7 +7,13 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 private fun symbol(name: String, path: String): ImageVector =
-  ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 960f, viewportHeight = 960f)
+  ImageVector.Builder(
+    name = name,
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 960f,
+    viewportHeight = 960f,
+  )
     .addGroup(translationY = 960f)
     .addPath(pathData = addPathNodes(path), fill = SolidColor(Color.Black))
     .clearGroup()

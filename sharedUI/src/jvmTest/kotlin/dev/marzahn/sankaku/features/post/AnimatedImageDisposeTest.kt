@@ -17,7 +17,10 @@ import kotlin.test.Test
 class AnimatedImageDisposeTest {
   @Test
   fun disposingMidDecodeDoesNotFreeTheCodecUnderIt() = runComposeUiTest {
-    val gif = File.createTempFile("dispose", ".gif").apply { deleteOnExit(); writeBytes(gif(width = 1500, height = 1500, frames = 2)) }.toOkioPath()
+    val gif = File.createTempFile("dispose", ".gif").apply {
+      deleteOnExit()
+      writeBytes(gif(width = 1500, height = 1500, frames = 2))
+    }.toOkioPath()
     var shown by mutableStateOf(false)
     setContent {
       if (shown) AnimatedImage(gif, Modifier.size(100.dp)) {}

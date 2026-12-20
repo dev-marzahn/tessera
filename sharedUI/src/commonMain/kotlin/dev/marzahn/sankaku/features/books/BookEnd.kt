@@ -55,7 +55,12 @@ internal fun EndCard(title: String, pages: Int, end: BookEnd, onBack: () -> Unit
       Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp)) {
           Box(contentAlignment = Alignment.Center) {
-            Icon(check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+            Icon(
+              check,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onPrimary,
+              modifier = Modifier.size(18.dp),
+            )
           }
         }
         Column(Modifier.weight(1f)) {
@@ -70,10 +75,24 @@ internal fun EndCard(title: String, pages: Int, end: BookEnd, onBack: () -> Unit
         }
       }
       end.nextVolume?.let { book ->
-        EndChoice(NEXT_VOLUME, book, end.locked, primary = true, onClick = end.onNextVolume, label = nextVolumeLabel(book.titleOrUntitled()))
+        EndChoice(
+          NEXT_VOLUME,
+          book,
+          end.locked,
+          primary = true,
+          onClick = end.onNextVolume,
+          label = nextVolumeLabel(book.titleOrUntitled()),
+        )
       }
       end.nextResult?.let { book ->
-        EndChoice(NEXT_RESULT, book, end.locked, primary = end.nextVolume == null, onClick = end.onNextResult, label = nextResultLabel(book.titleOrUntitled()))
+        EndChoice(
+          NEXT_RESULT,
+          book,
+          end.locked,
+          primary = end.nextVolume == null,
+          onClick = end.onNextResult,
+          label = nextResultLabel(book.titleOrUntitled()),
+        )
       }
       TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(end.back) }
     }
@@ -81,11 +100,22 @@ internal fun EndCard(title: String, pages: Int, end: BookEnd, onBack: () -> Unit
 }
 
 @Composable
-private fun EndChoice(heading: String, book: BookDto, locked: Boolean, primary: Boolean, onClick: () -> Unit, label: String) {
+private fun EndChoice(
+  heading: String,
+  book: BookDto,
+  locked: Boolean,
+  primary: Boolean,
+  onClick: () -> Unit,
+  label: String,
+) {
   Surface(
     onClick = onClick,
     shape = MaterialTheme.shapes.large,
-    color = if (primary) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+    color = if (primary) {
+      MaterialTheme.colorScheme.secondaryContainer
+    } else {
+      MaterialTheme.colorScheme.surfaceContainerHigh
+    },
     modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = label },
   ) {
     Row(

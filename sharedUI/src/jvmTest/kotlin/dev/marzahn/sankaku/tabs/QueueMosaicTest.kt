@@ -72,7 +72,10 @@ class QueueMosaicTest {
 
     val text = file.read()!!
     assertTrue(
-      text.contains(""""mosaic":[{"md5":"m0","rating":"s"},{"md5":"m1","rating":"e"},{"md5":"m2","rating":"s"},{"md5":"m3","rating":"s"}],"posts":60"""),
+      text.contains(
+        """"mosaic":[{"md5":"m0","rating":"s"},{"md5":"m1","rating":"e"},""" +
+          """{"md5":"m2","rating":"s"},{"md5":"m3","rating":"s"}],"posts":60""",
+      ),
       text,
     )
     val restored = TabsController(store).tabs.value.single { it.top == a }
@@ -111,8 +114,10 @@ class QueueMosaicTest {
   @Test
   fun aFileWithoutMosaicsLoadsAndSavesBackUnchanged() {
     val saved = """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" +
-      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],"kind":"source","touched":1000,"addedIn":"s1"},""" +
-      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_b"]}],"place":{"post":"p9"},"kind":"source","touched":1000,"addedIn":"s1"}""" +
+      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],""" +
+        """"kind":"source","touched":1000,"addedIn":"s1"},""" +
+      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_b"]}],"place":{"post":"p9"},""" +
+        """"kind":"source","touched":1000,"addedIn":"s1"}""" +
       """]}"""
     val existing = InMemoryTextFile(saved)
     val existingStore = FileTabStateStore(existing)

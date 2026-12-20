@@ -14,7 +14,11 @@ import androidx.compose.ui.unit.em
 
 internal data class WikiTag(val shown: String, val searchName: String)
 
-internal fun wikiText(dtext: String, linkColor: Color = Color.Unspecified, onTag: (WikiTag) -> Unit = {}): AnnotatedString {
+internal fun wikiText(
+  dtext: String,
+  linkColor: Color = Color.Unspecified,
+  onTag: (WikiTag) -> Unit = {},
+): AnnotatedString {
   val links = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
   val open = mutableMapOf<String, Int>()
   var quoted = false
@@ -38,13 +42,20 @@ internal fun wikiText(dtext: String, linkColor: Color = Color.Unspecified, onTag
         when {
           g[WIKI_TARGET] != null -> {
             val target = g[WIKI_TARGET]!!.value.trim()
-            val tag = WikiTag(shown = target.replace('_', ' '), searchName = target.substringBefore('#').trim().lowercase().replace(' ', '_'))
+            val tag = WikiTag(
+              shown = target.replace('_', ' '),
+              searchName = target.substringBefore('#').trim().lowercase().replace(' ', '_'),
+            )
             val label = g[WIKI_LABEL]?.value?.takeIf { it.isNotBlank() } ?: tag.shown
             withLink(LinkAnnotation.Clickable(tag.searchName, links) { onTag(tag) }) { append(label) }
           }
           g[NAMED_TEXT] != null -> {
             val url = g[NAMED_URL]!!.value
-            if (url.startsWith("/")) append(g[NAMED_TEXT]!!.value) else withLink(LinkAnnotation.Url(url, links)) { append(g[NAMED_TEXT]!!.value) }
+            if (url.startsWith("/")) {
+              append(g[NAMED_TEXT]!!.value)
+            } else {
+              withLink(LinkAnnotation.Url(url, links)) { append(g[NAMED_TEXT]!!.value) }
+            }
           }
           g[TAG_NAME] != null -> {
             val name = g[TAG_NAME]!!.value.lowercase()

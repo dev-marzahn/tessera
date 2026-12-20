@@ -24,7 +24,11 @@ class EmptySearchTokensTest {
 
   @Test
   fun aFilterIsNeverUnknown() {
-    val tokens = EmptySearchTokens.of(listOf("order:popularity"), unknownKeys = setOf("order:popularity"), ratingLocked = false)
+    val tokens = EmptySearchTokens.of(
+      listOf("order:popularity"),
+      unknownKeys = setOf("order:popularity"),
+      ratingLocked = false,
+    )
 
     assertEquals(emptyList(), tokens.unknown)
   }

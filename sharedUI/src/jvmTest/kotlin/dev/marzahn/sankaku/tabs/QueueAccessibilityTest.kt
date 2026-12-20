@@ -100,7 +100,10 @@ class QueueAccessibilityTest {
 
   @Test
   fun aTwoHundredPercentFontCutsNoRowShort() = runComposeUiTest {
-    tabs.open(Route.Grid(listOf("an_artist_with_a_very_long_name", "another_tag_that_is_long", "and_a_third_one")), background = true)
+    tabs.open(
+      Route.Grid(listOf("an_artist_with_a_very_long_name", "another_tag_that_is_long", "and_a_third_one")),
+      background = true,
+    )
     tabs.activate(tabs.tabs.value.last().id)
     val title = tabs.activeTab.title
     show(fontScale = 2f)

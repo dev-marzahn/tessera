@@ -65,7 +65,13 @@ class SignedOutNoticeTest {
 
   private fun signedIn(): StoredTokens {
     val at = Clock.System.now()
-    return StoredTokens("access", "refresh", at + 7.days, at + 90.days, UserSummary(id = "42", name = "tester", avatarUrl = null))
+    return StoredTokens(
+      "access",
+      "refresh",
+      at + 7.days,
+      at + 90.days,
+      UserSummary(id = "42", name = "tester", avatarUrl = null),
+    )
   }
 
   private companion object {

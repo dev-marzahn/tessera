@@ -21,7 +21,9 @@ class ImageConnectTest {
   @Test
   fun imageHostsConnectWithTheShortTimeoutAndTheApiWithTheLongOne() = runTest {
     val h = Harness { request ->
-      if (request.url.host in IMAGE_HOSTS) respond(byteArrayOf(1), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
+      if (request.url.host in IMAGE_HOSTS) {
+        respond(byteArrayOf(1), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
+      }
       else json("{}")
     }
     h.mainClient.get("https://s.sankakucomplex.com/o/x.png?e=1")

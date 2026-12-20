@@ -76,7 +76,8 @@ class OpenOnClickTest {
     setContent {
       CompositionLocalProvider(LocalHapticFeedback provides haptics) {
         Box(
-          Modifier.size(100.dp).testTag("cell").openOnClick(onOpen = {}, onOpenInNewTab = {}, touch = true, inTab = inTab),
+          Modifier.size(100.dp).testTag("cell")
+            .openOnClick(onOpen = {}, onOpenInNewTab = {}, touch = true, inTab = inTab),
         )
       }
     }

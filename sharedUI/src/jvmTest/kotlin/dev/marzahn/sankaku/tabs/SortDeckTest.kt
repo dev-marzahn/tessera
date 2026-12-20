@@ -198,7 +198,10 @@ class SortDeckTest {
   fun backFromAnItemWanderedOnToReturnsToTheDeck() {
     assertEquals(QueueBack.Deck, queueBack(cardUp = false, lonePost = false, previous = true, deckWaiting = true))
     assertEquals(QueueBack.Deck, queueBack(cardUp = false, lonePost = true, previous = false, deckWaiting = true))
-    assertEquals(QueueBack.Close, queueBack(cardUp = false, lonePost = false, previous = true, opened = true, deckWaiting = true))
+    assertEquals(
+      QueueBack.Close,
+      queueBack(cardUp = false, lonePost = false, previous = true, opened = true, deckWaiting = true),
+    )
     assertEquals(QueueBack.Previous, queueBack(cardUp = false, lonePost = true, previous = true, deckWaiting = true))
     assertEquals(QueueBack.Previous, queueBack(cardUp = true, lonePost = false, previous = true, deckWaiting = true))
   }
@@ -405,7 +408,10 @@ class SortDeckTest {
 
   @Test
   fun backOnTheSourceGoneIntoGoesToTheDeck() {
-    assertEquals(QueueBack.Deck, queueBack(cardUp = false, lonePost = false, previous = true, opened = true, sorting = true))
+    assertEquals(
+      QueueBack.Deck,
+      queueBack(cardUp = false, lonePost = false, previous = true, opened = true, sorting = true),
+    )
     assertEquals(QueueBack.Tab, queueBack(cardUp = false, lonePost = false, previous = true, sorting = false))
   }
 
@@ -663,7 +669,10 @@ class SortDeckTest {
 
     assertEquals("Artist A closed · 2 kept stay", answerText(deck.lastAnswer!!))
     assertEquals(SortDeck.Tally(done = 1, doneWentIn = 1), deck.tally)
-    assertEquals("Artist B closed · in Recently closed", answerText(SortDeck.Answer(SortDeck.Answer.Kind.Done, "Artist B")))
+    assertEquals(
+      "Artist B closed · in Recently closed",
+      answerText(SortDeck.Answer(SortDeck.Answer.Kind.Done, "Artist B")),
+    )
   }
 
   @Test
@@ -681,7 +690,10 @@ class SortDeckTest {
     deck.undoAnswer()
 
     assertEquals(b, deck.card)
-    assertEquals(SortDeck.Tally(done = 1, undone = listOf(SortDeck.Undone(SortDeck.Answer.Kind.Later, b.title))), deck.tally)
+    assertEquals(
+      SortDeck.Tally(done = 1, undone = listOf(SortDeck.Undone(SortDeck.Answer.Kind.Later, b.title))),
+      deck.tally,
+    )
     assertEquals("undone: Artist B, back in its place", undoneText(deck.tally.undone.single()))
     deck.later()
     deck.done()
@@ -691,7 +703,10 @@ class SortDeckTest {
     assertEquals(SortDeck.Tally(later = 2, done = 2, laterWentIn = 1), tally)
     assertEquals(4, tally.sorted)
     assertEquals(tally.sorted, SortDeck.Answer.Kind.entries.sumOf { tally.count(it) })
-    assertEquals("undone: Artist A, back in the queue", undoneText(SortDeck.Undone(SortDeck.Answer.Kind.Done, "Artist A")))
+    assertEquals(
+      "undone: Artist A, back in the queue",
+      undoneText(SortDeck.Undone(SortDeck.Answer.Kind.Done, "Artist A")),
+    )
     assertEquals("Sort 6 more", sortMoreLabel(6))
   }
 

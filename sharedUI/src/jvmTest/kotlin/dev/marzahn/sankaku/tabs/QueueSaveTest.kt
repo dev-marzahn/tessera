@@ -29,9 +29,12 @@ import kotlinx.coroutines.test.runTest
 class QueueSaveTest {
   private val sources = (0 until 300).map { Route.Grid(listOf("artist_$it")) }
 
-  private val store = RecordingTabStateStore(SavedTabs(activeIndex = 0, tabs = sources.mapIndexed { i, route -> SavedTab("tab$i", listOf(route)) }))
+  private val store = RecordingTabStateStore(
+    SavedTabs(activeIndex = 0, tabs = sources.mapIndexed { i, route -> SavedTab("tab$i", listOf(route)) }),
+  )
 
-  private fun TestScope.queue(): TabsController = TabsController(store, inTheBackgroundOnTheTestThread()).also { runCurrent() }
+  private fun TestScope.queue(): TabsController =
+    TabsController(store, inTheBackgroundOnTheTestThread()).also { runCurrent() }
 
   private fun TestScope.settle() {
     Snapshot.sendApplyNotifications()
@@ -149,7 +152,10 @@ class QueueSaveTest {
     queue.reopen(closed)
     advanceTimeBy(TabsController.SAVE_DELAY + 100.milliseconds)
     assertEquals(9, recording.saves.size)
-    assertEquals(place, recording.saves.last().tabs.single { it.routes == listOf(Route.Grid(listOf("artist_a"))) }.place)
+    assertEquals(
+      place,
+      recording.saves.last().tabs.single { it.routes == listOf(Route.Grid(listOf("artist_a"))) }.place,
+    )
 
     val beforeBurst = recording.saves.size
     repeat(10) { i ->
@@ -224,7 +230,7 @@ class QueueSaveTest {
       override fun dispatch(context: CoroutineContext, block: Runnable) {
         if (failNext) {
           failNext = false
-          throw IllegalStateException("transient snapshot failure")
+          error("transient snapshot failure")
         }
         delegate.dispatch(context, block)
       }
@@ -288,7 +294,10 @@ class QueueSaveTest {
       queue.activeTab.reportMosaic(queue.activeTab.top as Route.Grid, QueueMosaic(listOf(QueueThumb("m9")), posts = 3))
     }
     checkSaved("reportPreview", tabState = true) {
-      queue.activeTab.reportPreview(queue.activeTab.top as Route.Grid, SourcePreview(listOf(QueueThumb("m9")), about = 3))
+      queue.activeTab.reportPreview(
+        queue.activeTab.top as Route.Grid,
+        SourcePreview(listOf(QueueThumb("m9")), about = 3),
+      )
     }
     checkSaved("markTouched", tabState = true) {
       val bTab = queue.tabs.value.first { it.top == artistB }

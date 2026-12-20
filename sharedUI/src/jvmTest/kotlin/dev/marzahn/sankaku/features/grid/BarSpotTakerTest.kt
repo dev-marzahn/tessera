@@ -21,7 +21,10 @@ class BarSpotTakerTest {
       Triple(true, true, true) to BarSpotTaker.Nobody,
     )
     checkAll(Exhaustive.boolean(), Exhaustive.boolean(), Exhaustive.boolean()) { closing, barDocked, barDragging ->
-      assertEquals(table.getValue(Triple(closing, barDocked, barDragging)), barSpotTaker(closing, barDocked, barDragging))
+      assertEquals(
+        table.getValue(Triple(closing, barDocked, barDragging)),
+        barSpotTaker(closing, barDocked, barDragging),
+      )
     }
   }
 }

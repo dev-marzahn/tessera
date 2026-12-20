@@ -274,7 +274,13 @@ class QueueSwipeState internal constructor(
   private suspend fun slide(to: Float, velocity: Float) {
     val from = offset
     if (from == to) return
-    val animation = TargetBasedAnimation(spec, Float.VectorConverter, from, to, Float.VectorConverter.convertToVector(velocity))
+    val animation = TargetBasedAnimation(
+      spec,
+      Float.VectorConverter,
+      from,
+      to,
+      Float.VectorConverter.convertToVector(velocity),
+    )
     var start = AnimationConstants.UnspecifiedTime
     var done = false
     while (!done) {
@@ -342,7 +348,12 @@ class ClosePeek internal constructor(val next: String, val behind: @Composable (
   }
 }
 
-fun Modifier.queueSwipe(enabled: Boolean, from: TabId?, claimSideways: Boolean = false, ways: SwipeWays = SwipeWays.Both): Modifier = composed {
+fun Modifier.queueSwipe(
+  enabled: Boolean,
+  from: TabId?,
+  claimSideways: Boolean = false,
+  ways: SwipeWays = SwipeWays.Both,
+): Modifier = composed {
   val state = LocalQueueSwipe.current
   if ((state == null || from == null) && !claimSideways) return@composed this
   val isEnabled by rememberUpdatedState(enabled && state != null && from != null)
@@ -360,7 +371,8 @@ fun Modifier.queueSwipe(enabled: Boolean, from: TabId?, claimSideways: Boolean =
       val coordinates = placed[0]?.takeIf { it.isAttached } ?: return@awaitEachGesture
       val downX = coordinates.localToWindow(down.position).x
       val windowWidth = coordinates.findRootCoordinates().size.width
-      val inEdge = downX < insets.getLeft(density, direction) || downX >= windowWidth - insets.getRight(density, direction)
+      val inEdge = downX < insets.getLeft(density, direction) ||
+        downX >= windowWidth - insets.getRight(density, direction)
       val canMove = isEnabled && !inEdge
       if (!canMove && !claimSideways) return@awaitEachGesture
       val slop = viewConfiguration.touchSlop
@@ -425,7 +437,8 @@ fun QueueSwipeHost(
   content: @Composable () -> Unit,
   tabs: TabsController = koinInject(),
   upNext: UpNextState = koinInject(),
-  preload: @Composable (shown: TabState, neighbours: List<TabState>) -> Map<String, LoadedNeighbour> = { shown, near -> PreloadNeighbours(shown, near) },
+  preload: @Composable (shown: TabState, neighbours: List<TabState>) -> Map<String, LoadedNeighbour> =
+    { shown, near -> PreloadNeighbours(shown, near) },
   undo: ClosedTabUndo = koinInject(),
   onMoved: () -> Unit = {},
 ) {
@@ -550,15 +563,22 @@ fun QueueSwipeHost(
         modifier = Modifier,
       )
     }
-    else -> ahead.closePane(previous != null)?.let { closing -> ClosePeek(closing.title) { CardPeek(closing.title, leavingLabel(place), Modifier) } }
+    else -> ahead.closePane(previous != null)?.let { closing ->
+      ClosePeek(closing.title) { CardPeek(closing.title, leavingLabel(place), Modifier) }
+    }
   }
   val drawnBy = remember(state, active.id) { mutableStateOf(0) }
   val pictureSwipe = remember(state, active.id, previousPeek, nextPeek) {
-    if (previousPeek == null && nextPeek == null) null else QueuePictureSwipe(state, active.id, previousPeek, nextPeek, drawnBy)
+    if (previousPeek == null && nextPeek == null) {
+      null
+    } else {
+      QueuePictureSwipe(state, active.id, previousPeek, nextPeek, drawnBy)
+    }
   }
   val showing by remember(state, active.id) { derivedStateOf { state.offsetFor(active.id).sign } }
   Box(Modifier.fillMaxSize().onSizeChanged { state.width = it.width }.clipToBounds()) {
-    val pictureSide = pictureSwipe?.drawn == true && ((showing > 0f && previousPeek != null) || (showing < 0f && nextPeek != null))
+    val pictureSide = pictureSwipe?.drawn == true &&
+      ((showing > 0f && previousPeek != null) || (showing < 0f && nextPeek != null))
     val neighbour = when {
       pictureSide -> null
       showing > 0f -> if (card != null) active else if (state.closing && backTo != null) backTo else previous
@@ -582,8 +602,7 @@ fun QueueSwipeHost(
         forward = showing < 0f,
         modifier = peekLayer,
       )
-    } else if (pictureSide) {
-    } else if (showing < 0f && pane != null) {
+    } else if (!pictureSide && showing < 0f && pane != null) {
       CardPeek(pane.title, leavingLabel(place), peekLayer)
     }
     val description = queueItemDescription(
@@ -597,7 +616,9 @@ fun QueueSwipeHost(
     Box(
       Modifier
         .fillMaxSize()
-        .graphicsLayer { translationX = (state.offsetFor(active.id) - (pictureSwipe?.offset() ?: 0f)) * state.direction }
+        .graphicsLayer {
+          translationX = (state.offsetFor(active.id) - (pictureSwipe?.offset() ?: 0f)) * state.direction
+        }
         .overscroll(overscroll)
         .semantics {
           if (card == null) {
@@ -647,7 +668,12 @@ private fun QueuePeek(
 ) {
   Box(modifier.fillMaxSize()) {
     if (loaded != null && !(gOnly && Rating.ofCode(loaded.post.rating) != Rating.G)) {
-      LonePostPeek(loaded.post, loaded.picture, origin?.let { PostOrigin(it, (tab.top as? Route.Post)?.originTags.orEmpty()) {} }, barInsets)
+      LonePostPeek(
+        loaded.post,
+        loaded.picture,
+        origin?.let { PostOrigin(it, (tab.top as? Route.Post)?.originTags.orEmpty()) {} },
+        barInsets,
+      )
     } else {
       TextPeek(tab, source, Modifier)
     }
@@ -660,7 +686,13 @@ internal fun BoxScope.LeavingEdge(label: String, forward: Boolean) {
   val colors = MaterialTheme.colorScheme
   val edge = if (forward) Alignment.TopStart else Alignment.TopEnd
   Box(Modifier.matchParentSize().semantics { hideFromAccessibility() }) {
-    Box(Modifier.align(if (forward) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight().width(3.dp).background(colors.primary))
+    Box(
+      Modifier
+        .align(if (forward) Alignment.CenterStart else Alignment.CenterEnd)
+        .fillMaxHeight()
+        .width(3.dp)
+        .background(colors.primary),
+    )
     Surface(
       shape = RoundedCornerShape(8.dp),
       color = colors.primaryContainer,
@@ -748,7 +780,11 @@ internal fun queueItemDescription(
   next: String? = null,
 ): String {
   if (place is BlockPlace.Kept) {
-    return "Queue item $position of $count, ${place.spoken} from ${place.source}${place.closedSuffix}${blockEndSpoken(place, next)}"
+    return buildString {
+      append("Queue item $position of $count, ${place.spoken} from ${place.source}")
+      append(place.closedSuffix)
+      append(blockEndSpoken(place, next))
+    }
   }
   val follow = (place as? BlockPlace.Head)?.let { ", ${it.follow}" }.orEmpty()
   if (tab.kind == QueueKind.Feed) {

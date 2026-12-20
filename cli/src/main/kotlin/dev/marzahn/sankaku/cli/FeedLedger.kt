@@ -61,7 +61,10 @@ class FeedLedger(private val file: File) {
     file.parentFile?.mkdirs()
     if (!file.exists()) {
       runCatching {
-        java.nio.file.Files.createFile(file.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+        java.nio.file.Files.createFile(
+          file.toPath(),
+          PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")),
+        )
       }
     }
     file.writeText(json.encodeToString(LedgerData.serializer(), data) + "\n")

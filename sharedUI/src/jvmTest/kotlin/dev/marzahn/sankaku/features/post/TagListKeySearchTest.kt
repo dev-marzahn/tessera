@@ -70,7 +70,9 @@ class TagListKeySearchTest {
         PostDetails(post, searchTags = search, tagListFocus = focus, navigator = navigator, tabs = tabs)
       }
     }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Couldn't load recommendations").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithText("Couldn't load recommendations").fetchSemanticsNodes().isNotEmpty()
+    }
     runOnIdle { focus.requestFocus() }
     waitForIdle()
   }
@@ -84,7 +86,11 @@ class TagListKeySearchTest {
     waitForIdle()
   }
 
-  private fun searchesHereWithTheCursor(key: Key, search: List<String>, expected: List<String>) = runDesktopComposeUiTest {
+  private fun searchesHereWithTheCursor(
+    key: Key,
+    search: List<String>,
+    expected: List<String>,
+  ) = runDesktopComposeUiTest {
     showTagList(search)
     press(key)
 

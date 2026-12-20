@@ -243,9 +243,16 @@ internal fun rememberViewerSheetState(
   @Suppress("DEPRECATION")
   var saved by rememberSaveable(key = postId?.let(::viewerSheetKey)) { mutableStateOf(SheetStop.Peek.name) }
   val sheet = remember {
-    ViewerSheetState(scope, spec, flingThreshold, initial = SheetStop.entries.firstOrNull { it.name == saved } ?: SheetStop.Peek)
+    ViewerSheetState(
+      scope,
+      spec,
+      flingThreshold,
+      initial = SheetStop.entries.firstOrNull { it.name == saved } ?: SheetStop.Peek,
+    )
   }
-  LaunchedEffect(sheet) { snapshotFlow { sheet.stop.takeIf { sheet.measured } }.collect { if (it != null) saved = it.name } }
+  LaunchedEffect(sheet) {
+    snapshotFlow { sheet.stop.takeIf { sheet.measured } }.collect { if (it != null) saved = it.name }
+  }
   return sheet
 }
 

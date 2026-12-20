@@ -51,7 +51,10 @@ class FoundHereTest {
     val found = assertNotNull(tab(scenery).foundOn)
     assertEquals(listOf("artist_x"), found.search)
     assertEquals(FindWay.Grid, found.way)
-    assertEquals("Grid · from Artist X", queueRowSubtitle(tab(scenery), current = false, seen = false, rating = null).text)
+    assertEquals(
+      "Grid · from Artist X",
+      queueRowSubtitle(tab(scenery), current = false, seen = false, rating = null).text,
+    )
     assertNull(tab(landscape).foundOn)
   }
 

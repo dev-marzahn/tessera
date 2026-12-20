@@ -73,7 +73,12 @@ internal class ControlPort private constructor(port: Int) {
         onEdt { type(window, text) }
       }
       "/key" -> onEdt { key(window, query["name"] ?: error("missing name"), mods(query["mods"])) }
-      "/resize" -> onEdt { window.setSize(int("w") + window.insets.left + window.insets.right, int("h") + window.insets.top + window.insets.bottom) }
+      "/resize" -> onEdt {
+        window.setSize(
+          int("w") + window.insets.left + window.insets.right,
+          int("h") + window.insets.top + window.insets.bottom,
+        )
+      }
       else -> return reply(exchange, 404, "unknown call")
     }
     reply(exchange, 200, "ok")
@@ -133,11 +138,16 @@ internal class ControlPort private constructor(port: Int) {
     for (i in 1..steps) {
       val x = start.x + (x2 - x1) * i / steps
       val y = start.y + (y2 - y1) * i / steps
-      component.dispatchEvent(MouseEvent(component, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), down, x, y, 0, false, 0))
+      component.dispatchEvent(
+        MouseEvent(component, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), down, x, y, 0, false, 0),
+      )
     }
     val end = java.awt.Point(start.x + x2 - x1, start.y + y2 - y1)
     component.dispatchEvent(
-      MouseEvent(component, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, end.x, end.y, 1, false, MouseEvent.BUTTON1),
+      MouseEvent(
+        component, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, end.x, end.y, 1, false,
+        MouseEvent.BUTTON1,
+      ),
     )
   }
 
@@ -253,7 +263,8 @@ internal class ControlPort private constructor(port: Int) {
   private fun components(window: Window): String {
     val lines = mutableListOf("focus owner: ${window.mostRecentFocusOwner?.javaClass?.name}")
     fun walk(component: Component, depth: Int) {
-      lines += "  ".repeat(depth) + "${component.javaClass.name} ${component.bounds.width}x${component.bounds.height} " +
+      lines += "  ".repeat(depth) + "${component.javaClass.name} " +
+        "${component.bounds.width}x${component.bounds.height} " +
         "keys=${component.keyListeners.size} mouse=${component.mouseListeners.size} focusable=${component.isFocusable}"
       if (component is Container) component.components.forEach { walk(it, depth + 1) }
     }

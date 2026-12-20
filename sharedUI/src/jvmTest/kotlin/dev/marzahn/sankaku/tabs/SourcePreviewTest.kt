@@ -73,7 +73,12 @@ class SourcePreviewTest {
 
   private fun sourcePreviews(scope: CoroutineScope) =
     SourcePreviews(
-      PostsRepository(PostsApi(createMainClient(engine, log, limiter, connectivity, session)), PostStateStore(), session, scope),
+      PostsRepository(
+        PostsApi(createMainClient(engine, log, limiter, connectivity, session)),
+        PostStateStore(),
+        session,
+        scope,
+      ),
       session,
       privacy,
     )
@@ -98,10 +103,13 @@ class SourcePreviewTest {
   private fun page(count: Int, vararg tags: Pair<String, Int?>) = (1..count).map { post(it, *tags) }
 
   private fun sourceJson(id: String, tag: String) =
-    """{"id":"$id","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["$tag"]}],"kind":"source","touched":1000,"addedIn":"s1"}"""
+    """{"id":"$id","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["$tag"]}],""" +
+      """"kind":"source","touched":1000,"addedIn":"s1"}"""
 
   private fun savedQueue(sources: Int) =
-    """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" + (1..sources).joinToString(",") { sourceJson("t$it", "artist_$it") } + "]}"
+    """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" +
+      (1..sources).joinToString(",") { sourceJson("t$it", "artist_$it") } +
+      "]}"
 
   @Test
   fun thePreviewAndSizeAreSavedAndLoadedWithTheItem() {
@@ -142,19 +150,37 @@ class SourcePreviewTest {
     val posts = page(3, "copyright_y" to 9000) + post(4, "artist_x" to 240)
 
     assertEquals(SourceSize.About(240), SourcePreview.of(posts, listOf("artist_x"), more = true)!!.size)
-    assertEquals(SourceSize.About(240), SourcePreview.of(posts, listOf("order:popularity", "artist_x"), more = true)!!.size)
-    assertEquals(SourceSize.Counted(3, more = true), SourcePreview.of(page(3, "copyright_y" to 9000), listOf("artist_x"), more = true)!!.size)
+    assertEquals(
+      SourceSize.About(240),
+      SourcePreview.of(posts, listOf("order:popularity", "artist_x"), more = true)!!.size,
+    )
+    assertEquals(
+      SourceSize.Counted(3, more = true),
+      SourcePreview.of(page(3, "copyright_y" to 9000), listOf("artist_x"), more = true)!!.size,
+    )
   }
 
   @Test
   fun aMultiTagSearchCountsWhatsLoaded() {
     val posts = page(30, "artist_x" to 240, "blue_hair" to 90_000)
 
-    assertEquals(SourceSize.Counted(30, more = true), SourcePreview.of(posts, listOf("artist_x", "blue_hair"), more = true)!!.size)
-    assertEquals(SourceSize.Counted(30, more = false), SourcePreview.of(posts, listOf("artist_x", "blue_hair"), more = false)!!.size)
+    assertEquals(
+      SourceSize.Counted(30, more = true),
+      SourcePreview.of(posts, listOf("artist_x", "blue_hair"), more = true)!!.size,
+    )
+    assertEquals(
+      SourceSize.Counted(30, more = false),
+      SourcePreview.of(posts, listOf("artist_x", "blue_hair"), more = false)!!.size,
+    )
     assertEquals(SourceSize.Counted(30, more = true), SourcePreview.of(posts, listOf("-artist_x"), more = true)!!.size)
-    assertEquals(SourceSize.Counted(30, more = true), SourcePreview.of(posts, listOf("fav:someone"), more = true)!!.size)
-    assertEquals(SourceSize.Counted(30, more = true), SourcePreview.of(posts, listOf("rating:s", "artist_x"), more = true)!!.size)
+    assertEquals(
+      SourceSize.Counted(30, more = true),
+      SourcePreview.of(posts, listOf("fav:someone"), more = true)!!.size,
+    )
+    assertEquals(
+      SourceSize.Counted(30, more = true),
+      SourcePreview.of(posts, listOf("rating:s", "artist_x"), more = true)!!.size,
+    )
   }
 
   @Test
@@ -193,7 +219,10 @@ class SourcePreviewTest {
   @Test
   fun aQueueOfThreeHundredSourcesAsksForNoPreviewAtLaunch() = runTest {
     val testPreviews = sourcePreviews(backgroundScope)
-    val tabs = TabsController(FileTabStateStore(InMemoryTextFile(savedQueue(300))), TabsBackground(backgroundScope, snapshotThread = EmptyCoroutineContext))
+    val tabs = TabsController(
+      FileTabStateStore(InMemoryTextFile(savedQueue(300))),
+      TabsBackground(backgroundScope, snapshotThread = EmptyCoroutineContext),
+    )
     tabs.tabs.value.forEach { assertNull(testPreviews.shown(it, gOnly = true)) }
     advanceUntilIdle()
 
@@ -208,7 +237,10 @@ class SourcePreviewTest {
 
   @Test
   fun aSourceAskedAboutPaysOneRequestOnce() = runBlocking {
-    val tabs = TabsController(FileTabStateStore(InMemoryTextFile(savedQueue(300))), TabsBackground(scope, snapshotThread = EmptyCoroutineContext))
+    val tabs = TabsController(
+      FileTabStateStore(InMemoryTextFile(savedQueue(300))),
+      TabsBackground(scope, snapshotThread = EmptyCoroutineContext),
+    )
     val asked = tabs.tabs.value[41]
 
     listOf(async { previews.load(asked) }, async { previews.load(asked) }).awaitAll()

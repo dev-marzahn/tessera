@@ -10,7 +10,11 @@ import kotlin.test.assertEquals
 
 class ErrorAdviceTest {
   private val cases: List<Triple<Throwable, String, List<ErrorAction>>> = listOf(
-    Triple(ApiError.Network(IOException("refused")), "Can't reach Sankaku. Check your connection and try again.", listOf(Retry)),
+    Triple(
+      ApiError.Network(IOException("refused")),
+      "Can't reach Sankaku. Check your connection and try again.",
+      listOf(Retry),
+    ),
     Triple(
       ApiError.Network(HttpRequestTimeoutException("u", 30_000)),
       "Sankaku took too long to answer. Try again.",
@@ -29,7 +33,11 @@ class ErrorAdviceTest {
       listOf(EditSearch, Retry),
     ),
     Triple(ApiError.TagLimit(9), "Your search limit is 9 tags. Remove a tag first.", listOf(EditSearch)),
-    Triple(ApiError.TagLimit(null), "Your search has more tags than Sankaku allows. Remove a tag first.", listOf(EditSearch)),
+    Triple(
+      ApiError.TagLimit(null),
+      "Your search has more tags than Sankaku allows. Remove a tag first.",
+      listOf(EditSearch),
+    ),
     Triple(ApiError.Http(502, "code=\"x\""), "Sankaku is having trouble. Try again in a moment.", listOf(Retry)),
     Triple(ApiError.Http(404, "post not found"), "Sankaku couldn't find it. It may have been deleted.", listOf(Retry)),
     Triple(ApiError.Http(400, "code=\"bad\""), "Sankaku didn't accept that. Try again later.", listOf(Retry)),

@@ -107,7 +107,13 @@ private fun cardText(card: UpNextCard, kept: KeptEndCounts?, waiting: Boolean): 
   }
 }
 
-private class KeptEndCounts(val kind: KeptRunKind, val goneThrough: Int, val dropped: Int, val liked: Int, val later: Int)
+private class KeptEndCounts(
+  val kind: KeptRunKind,
+  val goneThrough: Int,
+  val dropped: Int,
+  val liked: Int,
+  val later: Int,
+)
 
 private class TallyPart(val count: Int, val word: String, val later: Boolean = false) {
   override fun toString() = "${grouped(count)} $word"
@@ -116,7 +122,11 @@ private class TallyPart(val count: Int, val word: String, val later: Boolean = f
 private fun keptEndParts(counts: KeptEndCounts?): List<TallyPart> = if (counts == null) {
   emptyList()
 } else {
-  listOf(TallyPart(counts.dropped, "dropped"), TallyPart(counts.liked, "liked"), TallyPart(counts.later, "for later", later = true))
+  listOf(
+    TallyPart(counts.dropped, "dropped"),
+    TallyPart(counts.liked, "liked"),
+    TallyPart(counts.later, "for later", later = true),
+  )
     .filter { it.count > 0 }
 }
 
@@ -150,7 +160,11 @@ private fun CardContent(card: UpNextCard, state: UpNextState, sources: EndLeftov
     laterCount = later.size,
     goThroughLater = { state.goThroughLater(later.map { it.id }) },
   )
-  val waiting = if (card == UpNextCard.End && sources != null) rememberEndLeftovers(state, sources) else EndLeftovers.NONE
+  val waiting = if (card == UpNextCard.End && sources != null) {
+    rememberEndLeftovers(state, sources)
+  } else {
+    EndLeftovers.NONE
+  }
   val rows = leftoverRows(waiting, state, hasSortDeck)
   val text = cardText(card, counts, rows.isNotEmpty())
   val actions = rows.map { row -> CustomAccessibilityAction(row.spoken) { row.onClick(); true } } +
@@ -176,7 +190,9 @@ private fun CardContent(card: UpNextCard, state: UpNextState, sources: EndLeftov
       ) {
         Text(text.title, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
         if (counts != null) KeptTallyChips(counts)
-        if (text.detail.isNotEmpty()) Text(text.detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        if (text.detail.isNotEmpty()) {
+          Text(text.detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
       }
       if (rows.isNotEmpty()) {
         Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -239,11 +255,18 @@ private fun KeptEndButtonView(button: KeptEndButton, leads: Boolean, kept: KeptE
   when (button) {
     KeptEndButton.GoThroughLater -> PrimaryIconButton(goThroughLaterLabel(kept.laterCount), replay, kept.goThroughLater)
     KeptEndButton.ClearViewed ->
-      OutlinedButton(onClick = kept.clear, modifier = Modifier.semantics { contentDescription = clearViewedLabel(kept.clearCount) }) {
+      OutlinedButton(
+        onClick = kept.clear,
+        modifier = Modifier.semantics { contentDescription = clearViewedLabel(kept.clearCount) },
+      ) {
         Text("$CLEAR_VIEWED · ${kept.clearCount}")
       }
     KeptEndButton.ToTheQueue ->
-      if (leads) PrimaryButton(TO_THE_QUEUE, kept.toQueue) else OutlinedButton(onClick = kept.toQueue) { Text(TO_THE_QUEUE) }
+      if (leads) {
+        PrimaryButton(TO_THE_QUEUE, kept.toQueue)
+      } else {
+        OutlinedButton(onClick = kept.toQueue) { Text(TO_THE_QUEUE) }
+      }
   }
 }
 
@@ -253,7 +276,11 @@ private fun KeptTallyChips(counts: KeptEndCounts) {
   val colors = MaterialTheme.colorScheme
   val parts = keptEndParts(counts)
   if (parts.isEmpty()) return
-  FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+  FlowRow(
+    Modifier.padding(top = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
     parts.forEach { part ->
       val (count, word, later) = Triple(part.count, part.word, part.later)
       Surface(
@@ -263,7 +290,12 @@ private fun KeptTallyChips(counts: KeptEndCounts) {
       ) {
         Text(
           buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = if (later) colors.onPrimaryContainer else colors.onSurface)) { append(grouped(count)) }
+            withStyle(
+              SpanStyle(
+                fontWeight = FontWeight.SemiBold,
+                color = if (later) colors.onPrimaryContainer else colors.onSurface,
+              ),
+            ) { append(grouped(count)) }
             append(" $word")
           },
           style = MaterialTheme.typography.labelLarge,
@@ -275,7 +307,11 @@ private fun KeptTallyChips(counts: KeptEndCounts) {
 }
 
 @Composable
-internal fun rememberLaterPosts(controller: TabsController = koinInject(), posts: TabPosts = koinInject(), privacy: PrivacySettings = koinInject()): List<TabState> {
+internal fun rememberLaterPosts(
+  controller: TabsController = koinInject(),
+  posts: TabPosts = koinInject(),
+  privacy: PrivacySettings = koinInject(),
+): List<TabState> {
   val tabs by controller.tabs.collectAsStateWithLifecycle()
   val gOnly by privacy.gOnly.collectAsStateWithLifecycle()
   val ids = controller.openPosts(tabs)
@@ -292,12 +328,18 @@ private fun rememberLiked(dropped: List<String?>, posts: TabPosts = koinInject()
 
 internal fun goThroughLaterLabel(count: Int) = "Go through later · ${grouped(count)}"
 
-private fun cardActions(card: UpNextCard, state: UpNextState, kept: KeptEndActions): List<CustomAccessibilityAction> = when (card) {
+private fun cardActions(
+  card: UpNextCard,
+  state: UpNextState,
+  kept: KeptEndActions,
+): List<CustomAccessibilityAction> = when (card) {
   UpNextCard.End -> listOf(
     CustomAccessibilityAction(BACK_TO_START) { state.backToStart(); true },
     CustomAccessibilityAction(BROWSE) { state.browse(); true },
   )
-  UpNextCard.KeptEnd -> keptEndButtons(kept).shown.map { button -> CustomAccessibilityAction(button.action) { kept.press(button); true } }
+  UpNextCard.KeptEnd -> keptEndButtons(kept).shown.map { button ->
+    CustomAccessibilityAction(button.action) { kept.press(button); true }
+  }
 }
 
 private class KeptEndActions(
@@ -352,13 +394,25 @@ private class LeftoverRow(val icon: ImageVector, val title: String, val detail: 
   val spoken: String get() = listOfNotNull(title, detail).joinToString(", ")
 }
 
-private fun leftoverRows(waiting: EndLeftovers, state: UpNextState, hasSortDeck: Boolean): List<LeftoverRow> = buildList {
+private fun leftoverRows(
+  waiting: EndLeftovers,
+  state: UpNextState,
+  hasSortDeck: Boolean,
+): List<LeftoverRow> = buildList {
   val start = waiting.keptStart
   if (waiting.keptUnseen > 0 && start != null) {
-    add(LeftoverRow(bookmark, keptNotSeen(waiting.keptUnseen), waiting.keptWhere) { state.goThroughKeptFromEndCard(waiting.kept, start) })
+    add(
+      LeftoverRow(bookmark, keptNotSeen(waiting.keptUnseen), waiting.keptWhere) {
+        state.goThroughKeptFromEndCard(waiting.kept, start)
+      },
+    )
   }
   if (waiting.later.isNotEmpty()) {
-    add(LeftoverRow(replay, "${grouped(waiting.later.size)} for later", waiting.laterWhere) { state.goThroughLaterFromEndCard(waiting.later.map { it.id }) })
+    add(
+      LeftoverRow(replay, "${grouped(waiting.later.size)} for later", waiting.laterWhere) {
+        state.goThroughLaterFromEndCard(waiting.later.map { it.id })
+      },
+    )
   }
   if (waiting.newSources > 0 && hasSortDeck) {
     val found = waiting.foundToday.takeIf { it > 0 }?.let { "found today: ${grouped(it)}" }

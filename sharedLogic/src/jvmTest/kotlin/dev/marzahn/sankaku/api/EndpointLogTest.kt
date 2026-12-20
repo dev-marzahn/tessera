@@ -56,10 +56,15 @@ class EndpointLogTest {
 
   @Test
   fun everyPublicApiCallIsCovered() {
-    val apis = listOf(PostsApi::class, BooksApi::class, TagsApi::class, BlacklistApi::class, UsersApi::class, AuthApi::class)
+    val apis = listOf(
+      PostsApi::class, BooksApi::class, TagsApi::class, BlacklistApi::class, UsersApi::class, AuthApi::class,
+    )
     val public = apis.flatMap { api ->
       api.java.declaredMethods
-        .filter { !it.isSynthetic && Modifier.isPublic(it.modifiers) && it.parameterTypes.lastOrNull() == Continuation::class.java }
+        .filter {
+          !it.isSynthetic && Modifier.isPublic(it.modifiers) &&
+            it.parameterTypes.lastOrNull() == Continuation::class.java
+        }
         .map { "${api.simpleName}.${it.name.substringBefore('$')}" }
     }.toSet()
     assertEquals(public, calls.keys)
@@ -85,7 +90,9 @@ class EndpointLogTest {
       }
     }
     val sent = harness.requests.map { it.url.encodedPath }
-    for (id in listOf(POST_ID, NUMERIC_ID, BOOK_ID, RULE_ID, TAG)) assertTrue(sent.any { id in it }, "no path carried $id")
+    for (id in listOf(POST_ID, NUMERIC_ID, BOOK_ID, RULE_ID, TAG)) {
+      assertTrue(sent.any { id in it }, "no path carried $id")
+    }
   }
 
   private companion object {

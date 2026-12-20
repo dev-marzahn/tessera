@@ -46,7 +46,13 @@ import kotlin.time.Duration.Companion.days
 
 internal fun testTokens(): StoredTokens {
   val now = Clock.System.now()
-  return StoredTokens("access", "refresh", now + 7.days, now + 90.days, UserSummary(id = "42", name = "tester", avatarUrl = null))
+  return StoredTokens(
+    "access",
+    "refresh",
+    now + 7.days,
+    now + 90.days,
+    UserSummary(id = "42", name = "tester", avatarUrl = null),
+  )
 }
 
 internal fun mockEngine(
@@ -102,7 +108,9 @@ internal class TestKoin(
       single<HttpClientEngine> { engine() }
       if (images == TestImages.Stub) single<ImageLoader> { ImageLoader.Builder(PlatformContext.INSTANCE).build() }
       tabStateStore?.let { store -> single<TabStateStore> { store } }
-      dispatcher?.let { testDispatcher -> single<CoroutineScope> { CoroutineScope(SupervisorJob() + testDispatcher) } onClose { it?.cancel() } }
+      dispatcher?.let { testDispatcher ->
+        single<CoroutineScope> { CoroutineScope(SupervisorJob() + testDispatcher) } onClose { it?.cancel() }
+      }
       overrides()
     }
     started = startKoin {

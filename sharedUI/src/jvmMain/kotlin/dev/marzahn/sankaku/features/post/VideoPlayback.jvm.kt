@@ -109,17 +109,17 @@ internal actual fun rememberPlatformVideoPlayback(): VideoPlayback {
 }
 
 @Composable
-internal actual fun BindVideoPlayerPool() {}
+internal actual fun BindVideoPlayerPool() = Unit
 
 @Composable
 internal actual fun VideoPlaybackSurface(playback: VideoPlayback, modifier: Modifier) {
   VideoPlayerSurface((playback as LibraryVideoPlayback).state, modifier)
 }
 
-actual suspend fun clearVideoCache() {}
+actual suspend fun clearVideoCache() = Unit
 
 actual suspend fun videoCacheBytes(): Long = 0
 
 actual val platformKeepsVideos: Boolean = false
 
-actual suspend fun resizeVideoCache(bytes: Long) {}
+actual suspend fun resizeVideoCache(bytes: Long) = Unit

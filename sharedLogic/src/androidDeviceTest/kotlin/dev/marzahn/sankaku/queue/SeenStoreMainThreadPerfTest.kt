@@ -11,6 +11,7 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -74,7 +75,7 @@ class SeenStoreMainThreadPerfTest {
       }
       assertEquals(SeenStore.LIMIT, store.size)
 
-      Log.i(TAG, "file=${file.length()} bytes, load=%.2f ms, samples=$samples".format(loadMs))
+      Log.i(TAG, "file=${file.length()} bytes, load=%.2f ms, samples=$samples".format(Locale.ROOT, loadMs))
       Log.i(TAG, "record(): ${formatStats(recordNs)}")
       Log.i(TAG, "lastSeen(): ${formatStats(lastSeenNs)}")
       Log.i(TAG, "record()+lastSeen(): ${formatStats(combinedNs)}")
@@ -82,7 +83,7 @@ class SeenStoreMainThreadPerfTest {
       val combinedP90Ms = percentileMs(combinedNs.sortedArray(), 0.90)
       assertTrue(
         combinedP90Ms < MAX_COMBINED_P90_MS,
-        "expected combined p90 < $MAX_COMBINED_P90_MS ms, got %.4f ms".format(combinedP90Ms),
+        "expected combined p90 < $MAX_COMBINED_P90_MS ms, got %.4f ms".format(Locale.ROOT, combinedP90Ms),
       )
     } finally {
       scope.cancel()
@@ -98,7 +99,7 @@ class SeenStoreMainThreadPerfTest {
     val p90 = percentileMs(sorted, 0.90)
     val p99 = percentileMs(sorted, 0.99)
     val max = sorted.last() / 1_000_000.0
-    return "p50=%.4f ms, p90=%.4f ms, p99=%.4f ms, max=%.4f ms".format(p50, p90, p99, max)
+    return "p50=%.4f ms, p90=%.4f ms, p99=%.4f ms, max=%.4f ms".format(Locale.ROOT, p50, p90, p99, max)
   }
 
   private companion object {

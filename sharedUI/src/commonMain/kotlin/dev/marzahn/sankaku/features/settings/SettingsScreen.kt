@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -185,7 +184,12 @@ internal fun clearCacheConfirmText(touch: Boolean): String =
 @Composable
 fun SettingsSheet(onSidebarKey: (KeyEvent) -> Boolean, controller: SettingsController = koinInject()) {
   val isOpen by controller.isOpen.collectAsStateWithLifecycle()
-  ModalSideSheet(isOpen, onClose = controller::close, title = SETTINGS_TITLE, modifier = Modifier.onKeyEvent(onSidebarKey)) {
+  ModalSideSheet(
+    isOpen,
+    onClose = controller::close,
+    title = SETTINGS_TITLE,
+    modifier = Modifier.onKeyEvent(onSidebarKey),
+  ) {
     Row(
       Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 16.dp),
       verticalAlignment = Alignment.CenterVertically,

@@ -125,7 +125,9 @@ class PostsRepository(
       val cursor = from?.cursor ?: PageCursor()
       from = null
       KeysetPagingSource(PostDto::id, cursor, onLoaded, hide = PostDto::redirectToSignup, onHidden = onLocked) { at ->
-        page(searched, at, onPage).also { if (atTop) onTopPage?.invoke(TopPage(list, at, it.data, more = at.after(it) != null)) }
+        page(searched, at, onPage).also {
+          if (atTop) onTopPage?.invoke(TopPage(list, at, it.data, more = at.after(it) != null))
+        }
       }
     }.flow
   }
@@ -168,7 +170,8 @@ class PostsRepository(
   fun cachedFirstPage(tags: List<String>): List<PostDto>? {
     if (!lock.tryLock()) return null
     try {
-      val cached = pages[PageKey(tags, PageCursor())]?.takeIf { clock.now() - it.loadedAt < PAGE_CACHE_TTL } ?: return null
+      val cached = pages[PageKey(tags, PageCursor())]
+        ?.takeIf { clock.now() - it.loadedAt < PAGE_CACHE_TTL } ?: return null
       return cached.page.data.takeIf { it.isNotEmpty() }
     } finally {
       lock.unlock()
@@ -221,7 +224,8 @@ class PostsRepository(
     return true
   }
 
-  private fun fetchPage(key: PageKey, asked: Int): Deferred<Result<Page<PostDto>>> = scope.async(start = CoroutineStart.LAZY) {
+  private fun fetchPage(key: PageKey, asked: Int): Deferred<Result<Page<PostDto>>> =
+    scope.async(start = CoroutineStart.LAZY) {
     val self = coroutineContext[Job]
     val overridesWhenAsked = store.overrides.value
     val page = try {
@@ -304,7 +308,9 @@ class PostsRepository(
       Outcome.Sent -> store.setFavourite(post.id, target, favCount, inFlight = false, generation = generation)
       Outcome.Waits -> {}
       is Outcome.Failed -> {
-        val reverted = store.setFavourite(post.id, current.isFavorited, current.favCount, inFlight = outcome.pending, generation = generation)
+        val reverted = store.setFavourite(
+          post.id, current.isFavorited, current.favCount, inFlight = outcome.pending, generation = generation,
+        )
         if (reverted) today?.liked(post.id, on = likedBefore)
       }
     }
@@ -362,7 +368,9 @@ class PostsRepository(
     if (error == null) {
       store.setFavourite(change.postId, change.favourited, change.favCount, inFlight = false, generation = generation)
     } else {
-      store.setFavourite(change.postId, change.wasFavourited, change.wasFavCount, inFlight = false, generation = generation)
+      store.setFavourite(
+        change.postId, change.wasFavourited, change.wasFavCount, inFlight = false, generation = generation,
+      )
     }
     return error
   }

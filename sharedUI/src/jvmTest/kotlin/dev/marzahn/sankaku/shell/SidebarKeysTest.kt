@@ -72,7 +72,12 @@ class SidebarKeysTest {
               modifier = Modifier.keyRing(CircleShape),
               icon = shield,
             )
-            Entry("Settings", search, onOpen = { opened += "Settings" }, onOpenInNewTab = { openedInNewTab += "Settings" })
+            Entry(
+              "Settings",
+              search,
+              onOpen = { opened += "Settings" },
+              onOpenInNewTab = { openedInNewTab += "Settings" },
+            )
             AccountRow(
               "someone",
               avatarUrl = null,

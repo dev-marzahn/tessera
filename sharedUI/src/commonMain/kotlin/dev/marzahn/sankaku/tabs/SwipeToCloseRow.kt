@@ -69,7 +69,10 @@ internal fun SwipeToCloseRow(
     if (revealed) {
       val colors = MaterialTheme.colorScheme
       Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
-        Box(Modifier.fillMaxHeight().width(SWIPE_ACTION_WIDTH).background(colors.error), contentAlignment = Alignment.Center) {
+        Box(
+          Modifier.fillMaxHeight().width(SWIPE_ACTION_WIDTH).background(colors.error),
+          contentAlignment = Alignment.Center,
+        ) {
           Icon(close, contentDescription = null, tint = colors.onError)
         }
       }

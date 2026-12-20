@@ -53,7 +53,9 @@ class BlockOffer {
 
   fun take(controller: TabsController, messages: Messages): Boolean {
     val (closed, title) = controller.closeBlock(takeHead() ?: return false) ?: return false
-    messages.show(Message("Closed “$title” · ${closed.size}", actionLabel = "Undo", short = true) { controller.reopen(closed) })
+    messages.show(
+      Message("Closed “$title” · ${closed.size}", actionLabel = "Undo", short = true) { controller.reopen(closed) },
+    )
     return true
   }
 
@@ -99,7 +101,11 @@ fun LeavingBlockMessages(
   OfferLifetime(offer, controller, blockFinds = null)
   val shown = offer.shown ?: return
   LaunchedEffect(shown) {
-    if (shownOn.showSnackbar(doneWithVisuals(shown)) == SnackbarResult.ActionPerformed && offer.take(controller, messages)) afterAction()
+    if (shownOn.showSnackbar(doneWithVisuals(shown)) == SnackbarResult.ActionPerformed &&
+      offer.take(controller, messages)
+    ) {
+      afterAction()
+    }
   }
 }
 
@@ -118,7 +124,12 @@ fun LeavingBlockOffers(
   blockFinds: BlockFinds? = blockFindsOrNull(),
 ) {
   val isQuiet by rememberUpdatedState(quiet)
-  OnLeavingBlock(offer, controller, seen, judge = { moved -> leftSource(moved.tabs, moved.left, moved.hadKept, moved.now, offer.offered) }) { said ->
+  OnLeavingBlock(
+    offer,
+    controller,
+    seen,
+    judge = { moved -> leftSource(moved.tabs, moved.left, moved.hadKept, moved.now, offer.offered) },
+  ) { said ->
     if (said is LeavingBlock.Done && !isQuiet) offer.show(said)
   }
   OfferLifetime(offer, controller, blockFinds)
@@ -135,20 +146,36 @@ private fun OfferLifetime(offer: BlockOffer, controller: TabsController, blockFi
   }
 }
 
-internal fun leftSource(tabs: List<TabState>, left: TabId?, hadKept: Boolean, now: TabId, offered: Set<TabId>): LeavingBlock {
+internal fun leftSource(
+  tabs: List<TabState>,
+  left: TabId?,
+  hadKept: Boolean,
+  now: TabId,
+  offered: Set<TabId>,
+): LeavingBlock {
   if (left == null || !hadKept || left in offered || blockHeadOf(tabs, now) == left) return LeavingBlock.None
   val head = tabs.firstOrNull { it.id == left && it.kind == QueueKind.Source } ?: return LeavingBlock.None
   return LeavingBlock.Done(head.id, head.title, seen = 0)
 }
 
-private class Moved(val tabs: List<TabState>, val left: TabId?, val hadKept: Boolean, val keptBefore: Int, val keptNow: Int, val now: TabId, val seen: (TabState) -> Boolean)
+private class Moved(
+  val tabs: List<TabState>,
+  val left: TabId?,
+  val hadKept: Boolean,
+  val keptBefore: Int,
+  val keptNow: Int,
+  val now: TabId,
+  val seen: (TabState) -> Boolean,
+)
 
 @Composable
 private fun OnLeavingBlock(
   offer: BlockOffer,
   controller: TabsController,
   seen: SeenStore,
-  judge: (Moved) -> LeavingBlock = { leavingBlock(it.tabs, it.left, it.hadKept, it.keptBefore, it.keptNow, it.now, offer.offered, it.seen) },
+  judge: (Moved) -> LeavingBlock = {
+    leavingBlock(it.tabs, it.left, it.hadKept, it.keptBefore, it.keptNow, it.now, offer.offered, it.seen)
+  },
   said: (LeavingBlock) -> Unit,
 ) {
   val last = remember { Shown() }
@@ -160,7 +187,11 @@ private fun OnLeavingBlock(
     val seenNow = { tab: TabState -> !tab.later && tab.seenSinceKept(seen) }
     val keptNow = controller.keptPostsLeftToView(seen)
     val quiet = controller.backClosedTo == active || controller.clearedTo == active
-    val result = if (quiet) LeavingBlock.None else judge(Moved(tabs, last.head, last.hadKept, last.keptLeft, keptNow, active, seenNow))
+    val result = if (quiet) {
+      LeavingBlock.None
+    } else {
+      judge(Moved(tabs, last.head, last.hadKept, last.keptLeft, keptNow, active, seenNow))
+    }
     val head = blockHeadOf(tabs, active)
     val hasKept = blockProgress(tabs, active, seenNow) != null
     last.hadKept = hasKept || (head == last.head && last.hadKept)

@@ -54,7 +54,8 @@ enum class FollowOutcome { Followed, AlreadyFollowed, Refused }
 
 data class FavouriteHeart(val postId: String, val favourited: Boolean)
 
-fun Flow<FavouriteHeart>.forShown(shownId: () -> String?): Flow<Boolean> = filter { it.postId == shownId() }.map { it.favourited }
+fun Flow<FavouriteHeart>.forShown(shownId: () -> String?): Flow<Boolean> =
+  filter { it.postId == shownId() }.map { it.favourited }
 
 class PostActions(
   private val repository: PostsRepository,
@@ -77,11 +78,17 @@ class PostActions(
     shown.value = postId
   }
 
-  private val _rejections = MutableSharedFlow<Rejection>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val _rejections = MutableSharedFlow<Rejection>(
+    extraBufferCapacity = 16,
+    onBufferOverflow = BufferOverflow.DROP_OLDEST,
+  )
 
   val rejections: SharedFlow<Rejection> = _rejections.asSharedFlow()
 
-  private val _hearts = MutableSharedFlow<FavouriteHeart>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val _hearts = MutableSharedFlow<FavouriteHeart>(
+    extraBufferCapacity = 16,
+    onBufferOverflow = BufferOverflow.DROP_OLDEST,
+  )
 
   val hearts: SharedFlow<FavouriteHeart> = _hearts.asSharedFlow()
 
@@ -100,7 +107,10 @@ class PostActions(
     when (val change = refusal.change) {
       is PendingChange.Favourite -> {
         _hearts.tryEmit(FavouriteHeart(change.postId, change.wasFavourited))
-        reject(Rejection.Favourite(change.postId), error.couldNot(if (change.favourited) "favourite" else "unfavourite"))
+        reject(
+          Rejection.Favourite(change.postId),
+          error.couldNot(if (change.favourited) "favourite" else "unfavourite"),
+        )
       }
       is PendingChange.Vote -> reject(
         Rejection.Vote(change.postId),
@@ -150,7 +160,9 @@ class PostActions(
     fun favourited(overrides: Map<String, PostOverride>) = post.merge(overrides[post.id]).isFavorited
     val favouritedAgain = store.overrides.filter(::favourited)
     val movedOn = shown.drop(1).filter { it != post.id }
-    val until: suspend () -> Unit = { merge(flow { emit(nextAction()) }, favouritedAgain.map {}, movedOn.map {}).first() }
+    val until: suspend () -> Unit = {
+      merge(flow { emit(nextAction()) }, favouritedAgain.map {}, movedOn.map {}).first()
+    }
     return Message("Unfavourited", actionLabel = UNDO, until = until) {
       val current = post.merge(store.overrides.value[post.id])
       if (current.isFavorited) return@Message
@@ -209,7 +221,9 @@ class PostActions(
     if (follows.isFollowing(tag)) return FollowOutcome.AlreadyFollowed
     return scope.async {
       if (follows.isFollowing(tag)) return@async FollowOutcome.AlreadyFollowed
-      val result = follows.toggle(tag).onFailure { reject(Rejection.Follow(tag.name), it.couldNot("follow ${tag.displayName}")) }
+      val result = follows.toggle(tag).onFailure {
+        reject(Rejection.Follow(tag.name), it.couldNot("follow ${tag.displayName}"))
+      }
       if (result.isSuccess) FollowOutcome.Followed else FollowOutcome.Refused
     }.await()
   }

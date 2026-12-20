@@ -36,7 +36,8 @@ class ViewerEndTest {
     fixture?.stop()
   }
 
-  private fun ComposeUiTest.has(text: String) = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+  private fun ComposeUiTest.has(text: String) =
+    onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
   private fun ComposeUiTest.openTheLastLoadedPost(fixture: GridScreenFixture) = with(fixture) {
     showGrid()
@@ -105,5 +106,6 @@ class ViewerEndTest {
   }
 
   private fun ComposeUiTest.onEndPage(text: String) =
-    onAllNodes(hasText(text, substring = true) and hasAnyAncestor(hasTestTag(ViewerEndTag))).fetchSemanticsNodes().isNotEmpty()
+    onAllNodes(hasText(text, substring = true) and hasAnyAncestor(hasTestTag(ViewerEndTag)))
+      .fetchSemanticsNodes().isNotEmpty()
 }

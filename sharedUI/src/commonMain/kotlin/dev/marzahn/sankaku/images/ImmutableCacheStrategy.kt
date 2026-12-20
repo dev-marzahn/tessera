@@ -20,5 +20,9 @@ object ImmutableCacheStrategy : CacheStrategy {
     networkResponse: NetworkResponse,
     options: Options,
   ): CacheStrategy.WriteResult =
-    if (networkResponse.code in 200..299) CacheStrategy.WriteResult(networkResponse) else CacheStrategy.WriteResult.DISABLED
+    if (networkResponse.code in 200..299) {
+      CacheStrategy.WriteResult(networkResponse)
+    } else {
+      CacheStrategy.WriteResult.DISABLED
+    }
 }

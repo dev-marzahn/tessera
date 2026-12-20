@@ -61,7 +61,11 @@ fun CellOverlay(
         color = MaterialTheme.colorScheme.inverseSurface,
         modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
       ) {
-        Row(Modifier.height(24.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+          Modifier.height(24.dp).padding(horizontal = 6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
           KbdBadge(Shortcuts.OpenInTab.label)
           KbdBadge("␣")
         }
@@ -86,7 +90,9 @@ private fun UnfavouritedScrim(onUndo: () -> Unit) {
       val style = MaterialTheme.typography.labelLarge
       UndoPillLayout(
         label = { Text("Unfavourited", style = style, maxLines = 1, softWrap = false) },
-        dot = { Text(" ·", style = style, maxLines = 1, softWrap = false, modifier = Modifier.clearAndSetSemantics {}) },
+        dot = {
+          Text(" ·", style = style, maxLines = 1, softWrap = false, modifier = Modifier.clearAndSetSemantics {})
+        },
         undo = {
           TextButton(onClick = onUndo) {
             val size = LocalTextStyle.current.fontSize

@@ -32,7 +32,8 @@ internal class SessionExpiry(private val phase: MutableState<ExpiryPhase>) {
   fun follow(auth: AuthState) {
     phase.value = when {
       auth is AuthState.SignedIn -> ExpiryPhase.None
-      auth == AuthState.SignedOut(AuthState.SignedOut.Reason.Expired) && phase.value == ExpiryPhase.None -> ExpiryPhase.Unannounced
+      auth == AuthState.SignedOut(AuthState.SignedOut.Reason.Expired) && phase.value == ExpiryPhase.None ->
+        ExpiryPhase.Unannounced
       else -> phase.value
     }
   }

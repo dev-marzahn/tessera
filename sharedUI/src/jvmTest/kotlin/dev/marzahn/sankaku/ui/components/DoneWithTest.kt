@@ -39,7 +39,9 @@ class DoneWithTest {
     var closed = 0
     var later = 0
     setContent {
-      SankakuTheme { DoneWith("scenery", keptStay = 4, onClose = { closed++ }, closeLabel = CLOSE_NEXT_CARD, onLater = { later++ }) }
+      SankakuTheme {
+        DoneWith("scenery", keptStay = 4, onClose = { closed++ }, closeLabel = CLOSE_NEXT_CARD, onLater = { later++ })
+      }
     }
 
     onNodeWithText("Done with scenery?").assertExists()
@@ -56,7 +58,14 @@ class DoneWithTest {
     var closed = 0
     var followed = 0
     setContent {
-      SankakuTheme { DoneWith("artist_y", keptStay = 4, onClose = { closed++ }, followAndClose = DoneWithFollow(close) { followed++ }) }
+      SankakuTheme {
+        DoneWith(
+          "artist_y",
+          keptStay = 4,
+          onClose = { closed++ },
+          followAndClose = DoneWithFollow(close) { followed++ },
+        )
+      }
     }
 
     onNodeWithText("Close artist_y").assertExists()
@@ -71,7 +80,14 @@ class DoneWithTest {
   fun goneIntoFromSortAnArtistOffersAllThree() = runComposeUiTest {
     setContent {
       SankakuTheme {
-        DoneWith("artist_y", 0, onClose = {}, closeLabel = CLOSE_NEXT_CARD, onLater = {}, followAndClose = DoneWithFollow(close) {})
+        DoneWith(
+          "artist_y",
+          0,
+          onClose = {},
+          closeLabel = CLOSE_NEXT_CARD,
+          onLater = {},
+          followAndClose = DoneWithFollow(close) {},
+        )
       }
     }
 

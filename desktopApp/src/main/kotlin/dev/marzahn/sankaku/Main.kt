@@ -63,13 +63,17 @@ fun runApp(launch: DesktopLaunch) {
   keepAccessibleFocusInBackground()
   application {
     val windowState = rememberWindowState(width = 1280.dp, height = 860.dp)
-    CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides recordingWindowCrashes(launch.crashReports)) {
+    CompositionLocalProvider(
+      LocalWindowExceptionHandlerFactory provides recordingWindowCrashes(launch.crashReports),
+    ) {
       Window(
         onCloseRequest = ::exitApplication,
         title = "Tessera",
         icon = @Suppress("DEPRECATION") painterResource("icon.png"),
         state = windowState,
-        onPreviewKeyEvent = { firstLaunch.accepted.value && tabShortcuts(it, tabs, upNext, newTab, refresh, clearViewed, messages) },
+        onPreviewKeyEvent = {
+          firstLaunch.accepted.value && tabShortcuts(it, tabs, upNext, newTab, refresh, clearViewed, messages)
+        },
       ) {
         val accepted by firstLaunch.accepted.collectAsState()
         WindowBackHandler(enabled = accepted, goBack = navigator::goBack)
@@ -111,12 +115,15 @@ private fun tabShortcuts(
   if (event.type != KeyEventType.KeyDown) return false
   val command = event.isCommand
   return when {
-    event.key == Shortcuts.NextTabCommand.key && event.isCtrlPressed -> true.also { upNext.cycle(forward = !event.isShiftPressed) }
-    command && event.isShiftPressed && event.key == Shortcuts.ReopenTabCommand.key -> true.also { tabs.reopenClosedSaying(messages) }
+    event.key == Shortcuts.NextTabCommand.key && event.isCtrlPressed ->
+      true.also { upNext.cycle(forward = !event.isShiftPressed) }
+    command && event.isShiftPressed && event.key == Shortcuts.ReopenTabCommand.key ->
+      true.also { tabs.reopenClosedSaying(messages) }
     command && event.isShiftPressed && Shortcuts.ClearViewed.matches(event.key) -> true.also { clearViewed() }
     command && event.key == Shortcuts.NewTab.key -> true.also { newTab.open() }
     command && event.key == Shortcuts.CloseTabCommand.key -> true.also { upNext.closeActive() }
-    (command && event.key == Shortcuts.Refresh.key) || event.key == Shortcuts.Refresh.alias -> true.also { refresh.request() }
+    (command && event.key == Shortcuts.Refresh.key) || event.key == Shortcuts.Refresh.alias ->
+      true.also { refresh.request() }
     else -> false
   }
 }

@@ -69,7 +69,9 @@ class TinkTokenStore(private val dataStore: DataStore<Preferences>, private val 
         tokens.refreshExpiresAt.toEpochMilliseconds(),
         tokens.user,
       )
-      val sealed = orNullOnKeyFailure { aead().encrypt(Json.encodeToString(payload).encodeToByteArray(), ASSOCIATED_DATA) }
+      val sealed = orNullOnKeyFailure {
+        aead().encrypt(Json.encodeToString(payload).encodeToByteArray(), ASSOCIATED_DATA)
+      }
       if (sealed == null) {
         dropKeyAndValue()
       } else {

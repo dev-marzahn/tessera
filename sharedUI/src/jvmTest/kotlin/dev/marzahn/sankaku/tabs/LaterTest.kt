@@ -209,7 +209,10 @@ class LaterTest {
     undo.dragClose(p2.id, upNext)
     undo.undo()
 
-    assertEquals(KeptProgress(decided = 0, total = 4), (tabs.blockPlace(tabs.tabs.value, index("p1")) as BlockPlace.Kept).decisions)
+    assertEquals(
+      KeptProgress(decided = 0, total = 4),
+      (tabs.blockPlace(tabs.tabs.value, index("p1")) as BlockPlace.Kept).decisions,
+    )
     assertEquals(p1.block, tab("p2").block)
   }
 
@@ -279,7 +282,11 @@ class LaterTest {
     assertNull(upNext.card)
     assertEquals("p1", shown())
     assertEquals(KeptRunKind.Later, tabs.keptRunKind())
-    assertEquals(RunProgress(place = 1, KeptProgress(0, 4)), tabs.runProgress(), "a later pass starts with nothing decided")
+    assertEquals(
+      RunProgress(place = 1, KeptProgress(0, 4)),
+      tabs.runProgress(),
+      "a later pass starts with nothing decided",
+    )
 
     upNext.forward()
     assertTrue(tab("p1").later)
@@ -341,7 +348,10 @@ class LaterTest {
 
   @Test
   fun theEndCardSaysWhereTheLaterPostsStay() {
-    assertEquals("The 8 stay in their blocks, across a relaunch, until you drop them or press Clear viewed.", keptEndDetail(8))
+    assertEquals(
+      "The 8 stay in their blocks, across a relaunch, until you drop them or press Clear viewed.",
+      keptEndDetail(8),
+    )
     assertEquals("It stays in its block, across a relaunch, until you drop it or press Clear viewed.", keptEndDetail(1))
     assertEquals("", keptEndDetail(0))
   }
@@ -362,7 +372,8 @@ class LaterTest {
     p1.markLater()
     p3.markLater()
 
-    val rows = queueRows(tabs.tabs.value, emptyList(), null, null, gOnly = false, QueueFilter.Later, emptySet()) { null }
+    val rows =
+      queueRows(tabs.tabs.value, emptyList(), null, null, gOnly = false, QueueFilter.Later, emptySet()) { null }
 
     val head = rows.first() as QueueRow.Item
     assertEquals("Artist A", head.tab.title)
@@ -379,7 +390,16 @@ class LaterTest {
     now += 1.minutes
     seen.record("p4", "mp4")
 
-    val rows = queueRows(tabs.tabs.value, emptyList(), null, null, gOnly = false, QueueFilter.All, emptySet(), seen = { it.seenSinceKept(seen) }) { null }
+    val rows = queueRows(
+      tabs.tabs.value,
+      emptyList(),
+      null,
+      null,
+      gOnly = false,
+      QueueFilter.All,
+      emptySet(),
+      seen = { it.seenSinceKept(seen) },
+    ) { null }
 
     val head = rows.filterIsInstance<QueueRow.Item>().first { it.tab.title == "Artist A" }
     assertEquals("2 later · 1 seen · 1 not seen", head.fold?.label)

@@ -57,7 +57,12 @@ class DesktopKeptEndTest {
   private fun ComposeUiTest.showDesktop() {
     setContent {
       SankakuTheme {
-        EndCardOr(upNext, openQueueList = { queueListOpened++ }, overrides = overrides, leftovers = EndLeftoverSources(seen)) {
+        EndCardOr(
+          upNext,
+          openQueueList = { queueListOpened++ },
+          overrides = overrides,
+          leftovers = EndLeftoverSources(seen),
+        ) {
           Text("the tab")
         }
       }

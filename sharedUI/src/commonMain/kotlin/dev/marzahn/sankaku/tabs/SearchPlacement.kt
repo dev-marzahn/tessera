@@ -79,7 +79,11 @@ internal class SearchPlacer(
       wayBack = wayBack.id,
       arrival = if (fromItem) Arrival.Opened else Arrival.GoTo,
       openedFrom = from.id.takeIf { fromItem },
-      refines = if (fromItem && route is Route.Grid) (from.top as? Route.Grid)?.tags?.takeIf { changes(it, route.tags) } else null,
+      refines = if (fromItem && route is Route.Grid) {
+        (from.top as? Route.Grid)?.tags?.takeIf { changes(it, route.tags) }
+      } else {
+        null
+      },
       foundOn = if (fromItem) foundOnFor(from, route, typed) else null,
     )
   }
@@ -90,7 +94,8 @@ internal class SearchPlacer(
     return when {
       source === from -> if (route in from.backStack) BooksPlacement.PopTo else BooksPlacement.Push
       source != null -> BooksPlacement.AtSource(source)
-      from.top?.isBooks == true && keptPostsOf(from) == 0 && closedBlockIn(queue(), route).isEmpty() -> BooksPlacement.Push
+      from.top?.isBooks == true && keptPostsOf(from) == 0 && closedBlockIn(queue(), route).isEmpty() ->
+        BooksPlacement.Push
       else -> BooksPlacement.InFront(inFront(from, route, fromItem = true, typed = typed))
     }
   }
@@ -120,7 +125,11 @@ internal class SearchPlacer(
   }
 
   private fun holdsItsPlace(tab: TabState, route: Route): Boolean =
-    tab.top?.isLone == true || tab.top?.isBooks == true || used(tab) || isFeedItem(tab) || closedBlockIn(queue(), route).isNotEmpty()
+    tab.top?.isLone == true ||
+      tab.top?.isBooks == true ||
+      used(tab) ||
+      isFeedItem(tab) ||
+      closedBlockIn(queue(), route).isNotEmpty()
 
   private fun changes(parent: List<String>, tags: List<String>): Boolean {
     val kept = parent.filterNot(SearchTags::isFilter).map { it.lowercase() }.toSet()
@@ -136,7 +145,8 @@ internal class SearchPlacer(
     return sourceKeyOf(route)?.let(::sourceFor)
   }
 
-  fun exactSourceFor(route: Route): TabState? = sourceKeyOf(route)?.let(::sourceFor)?.takeIf { searchesExactly(it.top, route) }
+  fun exactSourceFor(route: Route): TabState? =
+    sourceKeyOf(route)?.let(::sourceFor)?.takeIf { searchesExactly(it.top, route) }
 
   fun sourceFor(key: SourceKey): TabState? = queue().firstOrNull { it.sourceKey == key }
 

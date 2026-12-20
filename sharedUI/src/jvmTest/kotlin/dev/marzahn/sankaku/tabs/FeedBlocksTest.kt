@@ -14,7 +14,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -78,7 +77,10 @@ class FeedBlocksTest {
 
     keepFrom(feed, "y1", "y2")
 
-    assertEquals(listOf("Browse", "A", "Post p1", "B", "Following", "Post f1", "For you", "Post y1", "Post y2"), titles())
+    assertEquals(
+      listOf("Browse", "A", "Post p1", "B", "Following", "Post f1", "For you", "Post y1", "Post y2"),
+      titles(),
+    )
     assertSame(feed, tabs.sourceOf(tab("Post y1")))
     assertTrue(tabs.next())
     assertEquals("Post y1", tabs.activeTab.title)
@@ -245,9 +247,12 @@ class FeedBlocksTest {
   @Test
   fun aFileSavedSinceFeedsStoodLastLoadsAndSavesBackUnchanged() {
     val text = """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" +
-      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],"kind":"source","touched":1000,"addedIn":"s1"},""" +
-      """{"id":"k","routes":[{"type":"dev.marzahn.sankaku.Route.Post","id":"p1","md5":null,"originTags":[]}],"kind":"post","touched":1000,"addedIn":"s1","keptAt":1000},""" +
-      """{"id":"f","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["feed:following"]}],"kind":"feed","touched":1000,"addedIn":"s1"}""" +
+      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],""" +
+      """"kind":"source","touched":1000,"addedIn":"s1"},""" +
+      """{"id":"k","routes":[{"type":"dev.marzahn.sankaku.Route.Post","id":"p1","md5":null,"originTags":[]}],""" +
+      """"kind":"post","touched":1000,"addedIn":"s1","keptAt":1000},""" +
+      """{"id":"f","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["feed:following"]}],""" +
+      """"kind":"feed","touched":1000,"addedIn":"s1"}""" +
       """]}"""
     val file = InMemoryTextFile(text)
     val store = FileTabStateStore(file)

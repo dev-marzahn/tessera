@@ -228,7 +228,8 @@ class TabsControllerPlacementTest {
 
   @Test
   fun aFileSavedBeforeBlocksLoadsWithItsTabsAndNoBlocks() {
-    fun routes(vararg routes: Route) = routes.joinToString(",", "[", "]") { Json.encodeToString(Route.serializer(), it) }
+    fun routes(vararg routes: Route) =
+      routes.joinToString(",", "[", "]") { Json.encodeToString(Route.serializer(), it) }
     val text = """{"activeIndex":1,"tabs":[{"id":"t0","routes":${routes(Route.Grid(emptyList()))}},""" +
       """{"id":"t1","routes":${routes(Route.Grid(listOf("a"), at = "p1"), Route.Post("p1", "m1", listOf("a")))}}]}"""
     val loaded = FileTabStateStore(InMemoryTextFile(text)).load()!!

@@ -125,7 +125,10 @@ class KeptEndCardTest {
       listOf("Go through later · 4", "Clear viewed · 4", TO_THE_QUEUE).forEach { label ->
         val button = onNodeWithText(label, useUnmergedTree = true)
         val bounds = button.getUnclippedBoundsInRoot()
-        assertTrue(bounds.left >= card.left && bounds.right <= card.right, "$label at $scale× sticks out: $bounds of $card")
+        assertTrue(
+          bounds.left >= card.left && bounds.right <= card.right,
+          "$label at $scale× sticks out: $bounds of $card",
+        )
         val layout = mutableListOf<TextLayoutResult>()
         button.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
         val text = layout.single()

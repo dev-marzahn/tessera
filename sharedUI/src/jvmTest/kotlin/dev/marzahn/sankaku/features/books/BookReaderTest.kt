@@ -208,9 +208,18 @@ class BookReaderTest {
     startFixtureKoin(gOnly = false)
     var open by mutableStateOf(true)
     setContent {
-      if (open) BookReaderScreen(OpenBook(BOOK, "Fixture"), onClose = { open = false }, navigator = navigator, videoPlayback = players.playback)
+      if (open) {
+        BookReaderScreen(
+          OpenBook(BOOK, "Fixture"),
+          onClose = { open = false },
+          navigator = navigator,
+          videoPlayback = players.playback,
+        )
+      }
     }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Page 1 of 4", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription("Page 1 of 4", substring = true).fetchSemanticsNodes().isNotEmpty()
+    }
     val seen = GlobalContext.get().get<SeenStore>()
     assertFalse(seen.isSeen(bookSeenId(BOOK)), "not while it's shown")
 
@@ -228,7 +237,9 @@ class BookReaderTest {
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
     bookUnreachable = false
     runOnIdle { KoinPlatform.getKoin().get<ConnectivityState>().requestRetry() }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Page 1 of 4").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription("Page 1 of 4").fetchSemanticsNodes().isNotEmpty()
+    }
   }
 
   @Test
@@ -297,7 +308,10 @@ class BookReaderTest {
   private fun ComposeUiTest.shownRect(description: String): Rect {
     val coordinates = onNodeWithContentDescription(description).fetchSemanticsNode().layoutInfo.coordinates
     val size = coordinates.size
-    return Rect(coordinates.localToRoot(Offset.Zero), coordinates.localToRoot(Offset(size.width.toFloat(), size.height.toFloat())))
+    return Rect(
+      coordinates.localToRoot(Offset.Zero),
+      coordinates.localToRoot(Offset(size.width.toFloat(), size.height.toFloat())),
+    )
   }
 
   @Test
@@ -374,7 +388,8 @@ class BookReaderTest {
     waitForIdle()
   }
 
-  private fun ComposeUiTest.sheetShown() = onAllNodesWithText("A fixture description").fetchSemanticsNodes().isNotEmpty()
+  private fun ComposeUiTest.sheetShown() =
+    onAllNodesWithText("A fixture description").fetchSemanticsNodes().isNotEmpty()
 
   @Test
   fun theTopRowsDetailsButtonOpensTheBookSheet() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
@@ -391,7 +406,10 @@ class BookReaderTest {
   }
 
   @Test
-  fun aTapAtTheBottomTogglesTheChromeRatherThanOpeningTheSheet() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+  fun aTapAtTheBottomTogglesTheChromeRatherThanOpeningTheSheet() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
     showBook()
     onRoot().performMouseInput { click(Offset(width / 2f, height - 20f)) }
     mainClock.advanceTimeBy(500)
@@ -413,7 +431,10 @@ class BookReaderTest {
   }
 
   @Test
-  fun overTheWindowTheCountPillClosesTheReaderForTheQueuePage() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+  fun overTheWindowTheCountPillClosesTheReaderForTheQueuePage() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
     showBook(touch = true)
 
     onNodeWithTag(COUNT_PILL).performClick()
@@ -427,8 +448,14 @@ class BookReaderTest {
   fun overTheWindowThePillOffersNoQueueButtons() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     startFixtureKoinWithButtons()
     showBook(touch = true, koin = false)
-    assertTrue(onAllNodesWithContentDescription("Close", substring = true).fetchSemanticsNodes().size == 1, "only the top row's ✕")
-    assertTrue(onAllNodesWithContentDescription(PREVIOUS_ITEM, substring = true).fetchSemanticsNodes().isEmpty(), "no ‹")
+    assertTrue(
+      onAllNodesWithContentDescription("Close", substring = true).fetchSemanticsNodes().size == 1,
+      "only the top row's ✕",
+    )
+    assertTrue(
+      onAllNodesWithContentDescription(PREVIOUS_ITEM, substring = true).fetchSemanticsNodes().isEmpty(),
+      "no ‹",
+    )
     onNodeWithTag(COUNT_PILL).performClick()
     waitForIdle()
     assertEquals(1, queueOpened)
@@ -438,7 +465,10 @@ class BookReaderTest {
   fun inAKeptBooksTabThePillKeepsItsQueueButtons() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     startFixtureKoinWithButtons()
     showBook(touch = true, tab = TabId("kept"), koin = false)
-    assertTrue(onAllNodesWithContentDescription("Close", substring = true).fetchSemanticsNodes().size > 1, "the pill's ✕ too")
+    assertTrue(
+      onAllNodesWithContentDescription("Close", substring = true).fetchSemanticsNodes().size > 1,
+      "the pill's ✕ too",
+    )
   }
 
   private fun startFixtureKoinWithButtons() {
@@ -528,12 +558,16 @@ class BookReaderTest {
     showBook(signedIn = true)
 
     onRoot().performKeyInput { pressKey(Key.F) }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Unfavourite").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription("Unfavourite").fetchSemanticsNodes().isNotEmpty()
+    }
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { favouriteCalls.size == 1 }
     assertEquals(listOf(HttpMethod.Post), favouriteCalls.toList())
 
     onRoot().performKeyInput { pressKey(Key.F) }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Favourite").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription("Favourite").fetchSemanticsNodes().isNotEmpty()
+    }
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { favouriteCalls.size == 2 }
     assertEquals(listOf(HttpMethod.Post, HttpMethod.Delete), favouriteCalls.toList())
     assertEquals(0, closed)
@@ -665,7 +699,8 @@ class BookReaderTest {
         ] }
     """.trimIndent()
 
-    val EMPTY_BOOK_JSON = """{ "id": "$BOOK", "name_en": "Fixture book", "rating": "s", "status": "pending", "posts": [] }"""
+    val EMPTY_BOOK_JSON =
+      """{ "id": "$BOOK", "name_en": "Fixture book", "rating": "s", "status": "pending", "posts": [] }"""
 
     val SERIES_JSON = """
       { "data": { "series": { "id": "s1", "name_en": "Fixture series", "pool_count": 6,

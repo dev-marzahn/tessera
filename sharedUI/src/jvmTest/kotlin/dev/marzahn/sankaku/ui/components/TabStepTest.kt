@@ -34,7 +34,13 @@ class TabStepTest {
       LaunchedEffect(Unit) { focus.requestFocus() }
       Box(
         Modifier.size(10.dp).testTag("keys").focusRequester(focus).focusable()
-          .onKeyEvent { event -> false.also { if (event.type == KeyEventType.KeyDown && event.key != Key.ShiftLeft && event.key != Key.CtrlLeft) steps += event.tabStep } },
+          .onKeyEvent { event ->
+            false.also {
+              if (event.type == KeyEventType.KeyDown && event.key != Key.ShiftLeft && event.key != Key.CtrlLeft) {
+                steps += event.tabStep
+              }
+            }
+          },
       )
     }
     val keys = onNodeWithTag("keys")

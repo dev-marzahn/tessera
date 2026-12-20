@@ -29,7 +29,14 @@ fun MediaBadge(icon: ImageVector?, text: String?, description: String, modifier:
     modifier = modifier.semantics { contentDescription = description },
   ) {
     Row(
-      Modifier.heightIn(min = 24.dp).padding(start = if (icon == null) 9.dp else 5.dp, end = if (text == null) 5.dp else 9.dp, top = 1.dp, bottom = 1.dp),
+      Modifier
+        .heightIn(min = 24.dp)
+        .padding(
+          start = if (icon == null) 9.dp else 5.dp,
+          end = if (text == null) 5.dp else 9.dp,
+          top = 1.dp,
+          bottom = 1.dp,
+        ),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {

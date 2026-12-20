@@ -20,7 +20,9 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 
 class DiagnosticsTest {
-  private val environment = AppEnvironment(version = "1.2.3", platform = "Android", os = "Android 16", device = "Pixel 9")
+  private val environment = AppEnvironment(
+    version = "1.2.3", platform = "Android", os = "Android 16", device = "Pixel 9",
+  )
 
   private val postId = "PostIdQx7Lm"
   private val md5 = "9f8e7d6c5b4a39281706f5e4d3c2b1a0"
@@ -85,7 +87,15 @@ class DiagnosticsTest {
       postId, md5, md5.take(8), "9f/8e", tagSearched, "rating", "Cursor", userId, userName, accessToken, refreshToken,
       loginToken, login, password, signature, "Bearer", "?", "&", "=",
     )
-    for (secret in secrets) assertFalse(secret in text, "Copy log holds \"$secret\":\n$text")
+    for (secret in secrets) {
+      assertFalse(
+        secret in text,
+        """
+        Copy log holds "$secret":
+        $text
+        """.trimIndent(),
+      )
+    }
     assertEquals(h.requests.size, h.log.entries.value.size)
     assertTrue("/posts/{id}/favorite" in text, text)
     assertTrue("  IOException  " in text, text)
@@ -95,7 +105,10 @@ class DiagnosticsTest {
   fun copyLogStartsWithWhereItCameFrom() {
     val log = RequestLog(FixedClock)
     log.record("GET", "sankakuapi.com", "/users/me", 200, 12, null)
-    log.record("GET", "v.sankakucomplex.com", "/data/sample/01/23/sample-0123456789abcdef0123456789abcdef.jpg", null, 30_000, "SocketTimeoutException")
+    log.record(
+      "GET", "v.sankakucomplex.com", "/data/sample/01/23/sample-0123456789abcdef0123456789abcdef.jpg", null, 30_000,
+      "SocketTimeoutException",
+    )
 
     assertEquals(
       """
@@ -138,7 +151,14 @@ class DiagnosticsTest {
     val crash = "Crashed: 2026-10-29T12:00:00Z, Tessera 1.2.2\njava.lang.IllegalStateException\n"
 
     assertEquals(
-      "Tessera 1.2.3\nPlatform: Android\nOS: Android 16\nDevice: Pixel 9\n\n$crash",
+      """
+      |Tessera 1.2.3
+      |Platform: Android
+      |OS: Android 16
+      |Device: Pixel 9
+      |
+      |$crash
+      """.trimMargin(),
       Diagnostics(log, environment).crashText(crash),
     )
   }

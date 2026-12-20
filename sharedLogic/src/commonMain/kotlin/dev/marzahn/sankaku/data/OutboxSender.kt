@@ -27,7 +27,9 @@ class OutboxSender(
 ) {
   data class Refusal(val change: PendingChange, val error: ApiError)
 
-  private val _refusals = MutableSharedFlow<Refusal>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val _refusals = MutableSharedFlow<Refusal>(
+    extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST,
+  )
 
   val refusals: SharedFlow<Refusal> = _refusals.asSharedFlow()
 

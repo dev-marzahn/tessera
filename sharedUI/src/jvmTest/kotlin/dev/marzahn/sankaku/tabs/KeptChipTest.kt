@@ -46,7 +46,8 @@ class KeptChipTest {
     tabs.openInBlock(listOf(Route.Post(id, md5 = "m$id", originTags = emptyList(), label = "Post $id", rating = "s")))
   }
 
-  private fun keptRows() = queueRows(tabs.tabs.value, emptyList(), null, null, gOnly = false, QueueFilter.Kept, emptySet()) { null }
+  private fun keptRows() =
+    queueRows(tabs.tabs.value, emptyList(), null, null, gOnly = false, QueueFilter.Kept, emptySet()) { null }
 
   private fun heads(rows: List<QueueRow>) = rows.mapNotNull {
     when (it) {
@@ -183,7 +184,9 @@ class KeptChipTest {
       .map { it.config[SemanticsProperties.Text].joinToString() }
 
   private fun unseenRows(gOnly: Boolean = false) =
-    queueRows(tabs.tabs.value, emptyList(), null, null, gOnly, QueueFilter.Unseen, null, seen = { it.seenSinceKept(seen) }) { null }
+    queueRows(
+      tabs.tabs.value, emptyList(), null, null, gOnly, QueueFilter.Unseen, null, seen = { it.seenSinceKept(seen) },
+    ) { null }
       .filterIsInstance<QueueRow.Item>()
       .map { it.tab.title }
 
@@ -289,7 +292,9 @@ class KeptChipTest {
 
   private fun keepRated(into: TabState, id: String, rating: String) {
     tabs.activate(into.id)
-    tabs.openInBlock(listOf(Route.Post(id, md5 = "m$id", originTags = emptyList(), label = "Post $id", rating = rating)))
+    tabs.openInBlock(
+      listOf(Route.Post(id, md5 = "m$id", originTags = emptyList(), label = "Post $id", rating = rating)),
+    )
   }
 
   @Test

@@ -31,7 +31,9 @@ class PostStateStoreTest {
     val favGen = store.beginToggle("fav-1", value = true, favCount = 10)
     store.setFavourite("fav-1", value = true, favCount = 10, inFlight = false, generation = favGen)
     val voteGen = store.beginVote("vote-1", VoteState(userVote = 4, voteCount = 2, totalScore = 9))
-    store.setVote("vote-1", VoteState(userVote = 4, voteCount = 2, totalScore = 9), generation = voteGen, inFlight = false)
+    store.setVote(
+      "vote-1", VoteState(userVote = 4, voteCount = 2, totalScore = 9), generation = voteGen, inFlight = false,
+    )
     store.beginToggle("inflight-1", value = true, favCount = 3)
 
     repeat(300) { i ->

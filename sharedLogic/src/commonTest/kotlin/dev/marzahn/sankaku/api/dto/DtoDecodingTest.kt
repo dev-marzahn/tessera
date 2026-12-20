@@ -70,7 +70,10 @@ class DtoDecodingTest {
   fun videoDurationIsFractionalSecondsOrAbsent() {
     val base = """"id":"p1","md5":"m","rating":"s","status":"active""""
 
-    assertEquals(127.658667, SankakuJson.decodeFromString<PostDto>("""{$base,"video_duration":127.658667}""").videoDuration)
+    assertEquals(
+      127.658667,
+      SankakuJson.decodeFromString<PostDto>("""{$base,"video_duration":127.658667}""").videoDuration,
+    )
     assertNull(SankakuJson.decodeFromString<PostDto>("""{$base,"video_duration":null}""").videoDuration)
     assertNull(SankakuJson.decodeFromString<PostDto>("{$base}").videoDuration)
   }

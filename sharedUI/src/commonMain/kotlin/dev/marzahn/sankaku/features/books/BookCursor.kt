@@ -201,7 +201,8 @@ private suspend fun LazyGridState.moveBookCursor(from: Int?, move: GridMove, pag
   val next = when {
     page -> cellNear(rowsScrolled(PAGE_JUMP), at.center.x, at.center.y)
     move == GridMove.Left || move == GridMove.Right -> nextCell(rows, from, move)
-    else -> nextCell(rows, from, move) ?: (1..LOOK_AHEAD_STEPS).firstNotNullOfOrNull { nextCell(rowsScrolled(0.5f), from, move) }
+    else -> nextCell(rows, from, move)
+      ?: (1..LOOK_AHEAD_STEPS).firstNotNullOfOrNull { nextCell(rowsScrolled(0.5f), from, move) }
   }
   showWhole(next ?: from)
   return next ?: from

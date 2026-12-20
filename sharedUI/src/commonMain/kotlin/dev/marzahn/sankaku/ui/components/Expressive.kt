@@ -209,7 +209,8 @@ fun <T> effectsSpec(slow: Boolean = false): FiniteAnimationSpec<T> =
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> spatialFadeSpec(): FiniteAnimationSpec<T> {
-  val stiffness = (MaterialTheme.motionScheme.defaultSpatialSpec<T>() as? SpringSpec<T>)?.stiffness ?: Spring.StiffnessMediumLow
+  val stiffness = (MaterialTheme.motionScheme.defaultSpatialSpec<T>() as? SpringSpec<T>)?.stiffness
+    ?: Spring.StiffnessMediumLow
   return spring(Spring.DampingRatioNoBouncy, stiffness)
 }
 

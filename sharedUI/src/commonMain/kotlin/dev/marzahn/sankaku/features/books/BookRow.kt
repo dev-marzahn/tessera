@@ -107,7 +107,8 @@ internal fun favouritesLabel(count: Int) = if (count == 1) "1 favourite" else "$
 
 internal fun booksLabel(books: Int) = if (books == 1) "1 book" else "$books books"
 
-internal fun readingLabel(reading: SavedReading) = if (reading.finished) READ else "Page ${reading.page} / ${reading.pages}"
+internal fun readingLabel(reading: SavedReading) =
+  if (reading.finished) READ else "Page ${reading.page} / ${reading.pages}"
 
 internal const val READ = "Read"
 
@@ -123,7 +124,14 @@ internal fun pageThumbs(rowWidth: Dp): Int = if (rowWidth >= WIDE_ROW) 3 else 2
 
 internal data class BookRowLayout(val thumbs: Int, val stacked: Boolean)
 
-internal fun bookRowLayout(width: Dp, cover: Dp, thumb: Dp, maxThumbs: Int, trailing: Dp, fontScale: Float): BookRowLayout {
+internal fun bookRowLayout(
+  width: Dp,
+  cover: Dp,
+  thumb: Dp,
+  maxThumbs: Int,
+  trailing: Dp,
+  fontScale: Float,
+): BookRowLayout {
   if (fontScale <= 1f) return BookRowLayout(maxThumbs, stacked = false)
   fun titleRoom(thumbs: Int) = width - DETAILS_GAP - (cover + 8.dp + (thumb + 4.dp) * thumbs) - trailing
   val needed = MIN_TITLE * fontScale
@@ -182,7 +190,13 @@ internal fun BookRow(
       .fillMaxWidth()
       .cursorRing(cursor)
       .clip(MaterialTheme.shapes.large)
-      .openOnClick(onOpen, onOpenInNewTab, inTab = marks.kept, longPressLabel = openInBackgroundLabel(), focusFill = platformIsTouch)
+      .openOnClick(
+        onOpen,
+        onOpenInNewTab,
+        inTab = marks.kept,
+        longPressLabel = openInBackgroundLabel(),
+        focusFill = platformIsTouch,
+      )
       .semantics(mergeDescendants = true) {
         role = Role.Button
         testTag = BOOK_ROW_TAG
@@ -271,7 +285,13 @@ private fun BookRowDetails(
 ) {
   Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Row(verticalAlignment = Alignment.Top) {
-      Text(text.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      Text(
+        text.title,
+        Modifier.weight(1f),
+        style = MaterialTheme.typography.titleSmall,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
       trailing?.invoke()
     }
     Text(text.count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -279,7 +299,12 @@ private fun BookRowDetails(
       text.rating?.let { RatingBadge(it) }
       text.favCount?.let { count ->
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-          Icon(favorite, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+          Icon(
+            favorite,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp),
+          )
           Text(
             "$count",
             style = MaterialTheme.typography.bodySmall,
@@ -291,7 +316,11 @@ private fun BookRowDetails(
     }
     if (marks.kept) InTabChip(Modifier.padding(top = 2.dp), marks.already, elevated = false)
     text.reading?.let { reading ->
-      Text(readingLabel(reading), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(
+        readingLabel(reading),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
     }
   }
 }

@@ -59,7 +59,8 @@ internal fun settingsDiffering(shown: List<String>, asked: List<String>): List<S
 
 private fun hidesFavourites(tags: List<String>): Boolean = tags.any { it.trim().startsWith("-fav:", ignoreCase = true) }
 
-private fun favouritesNote(tags: List<String>): String = if (hidesFavourites(tags)) "hiding my favourites" else "showing my favourites"
+private fun favouritesNote(tags: List<String>): String =
+  if (hidesFavourites(tags)) "hiding my favourites" else "showing my favourites"
 
 internal fun notesButOrder(tags: List<String>): List<String> {
   val note = order(tags.filter(SearchTags::isFilter))?.note

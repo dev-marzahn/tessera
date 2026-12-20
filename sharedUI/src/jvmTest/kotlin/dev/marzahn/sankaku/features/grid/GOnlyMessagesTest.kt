@@ -100,7 +100,9 @@ class GOnlyMessagesTest {
     onNodeWithText("Nothing in Following yet").assertIsDisplayed()
     onNodeWithText("Follow tags to see their new posts here", substring = true).assertIsDisplayed()
     onNodeWithText("No posts for this search").assertDoesNotExist()
-    onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading).and(hasText("Nothing in Following yet"))).assertExists()
+    onNode(
+      SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading).and(hasText("Nothing in Following yet")),
+    ).assertExists()
     onNodeWithText("Browse Popular").performClick()
     assertEquals(1, browsed)
   }
@@ -186,7 +188,9 @@ class GOnlyMessagesTest {
 
   @Test
   fun lockedFollowingDoesNotClaimItIsEmptyEither() = runComposeUiTest {
-    setContent { EmptyFeedContent(EmptyFeed.Following, reason = GOnlyReason.Switch, onReasonAction = {}, onBrowse = {}) }
+    setContent {
+      EmptyFeedContent(EmptyFeed.Following, reason = GOnlyReason.Switch, onReasonAction = {}, onBrowse = {})
+    }
 
     onNodeWithText("No G posts in Following").assertIsDisplayed()
     onNodeWithText("Nothing in Following yet").assertDoesNotExist()
