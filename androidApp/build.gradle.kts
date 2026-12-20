@@ -1,7 +1,7 @@
 plugins {
-  alias(libs.plugins.androidApplication)
-  alias(libs.plugins.composeCompiler)
-  alias(libs.plugins.koin.compiler)
+  id("conventions.android-app")
+  alias(conventions.plugins.kotlin.compose)
+  alias(conventions.plugins.koin.compiler)
 }
 
 koinCompiler {
@@ -26,23 +26,19 @@ dependencies {
   implementation(projects.sharedUI)
   debugImplementation(projects.demo)
 
-  implementation(libs.androidx.activity.compose)
-  implementation(libs.koin.android)
+  implementation(conventions.androidx.activity.compose)
+  implementation(conventions.koin.android)
 
-  implementation(libs.compose.uiToolingPreview)
-  debugImplementation(libs.compose.uiTooling)
-
-  testImplementation(libs.kotlin.test.junit5)
+  implementation(conventions.compose.ui.tooling.preview)
+  debugImplementation(conventions.compose.ui.tooling)
 }
 
 android {
   namespace = "dev.marzahn.sankaku"
-  compileSdk = libs.versions.android.compileSdk.get().toInt()
 
   defaultConfig {
     applicationId = "dev.marzahn.tessera"
     minSdk = libs.versions.android.minSdk.get().toInt()
-    targetSdk = libs.versions.android.targetSdk.get().toInt()
     versionCode = appVersionCode
     versionName = providers.gradleProperty("tessera.versionLabel").getOrElse(appVersion)
   }
@@ -63,22 +59,17 @@ android {
   }
   buildTypes {
     release {
-      isMinifyEnabled = true
-      isShrinkResources = true
       signingConfig = signingConfigs.findByName("release")
-      proguardFiles(
-        getDefaultProguardFile("proguard-android-optimize.txt"),
-        "proguard-rules.pro"
-      )
+      proguardFiles("proguard-rules.pro")
     }
-  }
-  compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
   }
   buildFeatures {
     compose = true
   }
+}
+
+tasks.named("lint") {
+  dependsOn("lintRelease")
 }
 
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {

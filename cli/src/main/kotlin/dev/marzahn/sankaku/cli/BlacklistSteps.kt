@@ -43,7 +43,7 @@ internal class BlacklistSteps(private val smoke: SmokeSteps) {
       var removed: RawResponse? = null
       val during = undoing({
         removed = smoke.authClient.probe(HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2, bearer = token, query = LANG)
-        if (removed!!.status !in 200..299) fail("DELETE answered ${removed!!.status}: remove the $BLACKLIST_TAG rule by hand")
+        if (removed.status !in 200..299) fail("DELETE answered ${removed.status}: remove the $BLACKLIST_TAG rule by hand")
       }) { Rules(list(token!!)) }
       val again = smoke.authClient.probe(HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2, bearer = token, query = LANG)
       val after = Rules(list(token!!))

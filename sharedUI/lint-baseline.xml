@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.1" type="baseline" client="gradle" dependencies="false" name="AGP (9.5.1)" variant="all" version="9.5.1">
+
+    <issue
+        id="TextConcatSpace"
+        message="Missing space between &quot;56Z&quot; on the previous line and &quot;M260-240h346L284-562q-2&quot; here? Resulting string is &quot;56ZM260-240h346L284-562q-2&quot;."
+        errorLine1="      &quot;M260-240h346L284-562q-2 11-3 21t-1 21h-20q-58 0-99 41t-41 99q0 58 41 99t99 41Zm185-161Zm419 191-58-56q17-14 &quot; +"
+        errorLine2="       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/com/google/fonts/icons/cloud_off.kt"
+            line="13"
+            column="8"/>
+        <location
+            file="src/commonMain/kotlin/com/google/fonts/icons/cloud_off.kt"
+            line="12"
+            column="6"
+            message="Previous text here"/>
+    </issue>
+
+    <issue
+        id="TextConcatSpace"
+        message="Missing space between &quot;64Z&quot; on the previous line and &quot;M420-648&quot; here? Resulting string is &quot;64ZM420-648&quot;."
+        errorLine1="                  &quot;M420-648 307-540H180v120h127l113 109v-337Zm-94 168Z&quot;,"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/com/google/fonts/icons/volume_up.kt"
+            line="29"
+            column="20"/>
+        <location
+            file="src/commonMain/kotlin/com/google/fonts/icons/volume_up.kt"
+            line="28"
+            column="20"
+            message="Previous text here"/>
+    </issue>
+
+    <issue
+        id="RememberInComposition"
+        message="Calling a @RememberInComposition annotated declaration inside composition without using `remember`"
+        errorLine1="                focus = focusers.getOrPut(tab.id) { FocusRequester() },"
+        errorLine2="                                                    ~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/tabs/TabStrip.kt"
+            line="231"
+            column="53"/>
+    </issue>
+
+    <issue
+        id="ComposableNaming"
+        message="Composable functions with a return type should start with a lowercase letter"
+        errorLine1="internal fun PreloadNeighbours("
+        errorLine2="             ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/tabs/QueuePreload.kt"
+            line="39"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="ModifierFactoryExtensionFunction"
+        message="Modifier factory functions should be extensions on Modifier"
+        errorLine1="internal fun BookResults.coverTracker(bookId: String): Modifier {"
+        errorLine2="                         ~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/features/books/BookResults.kt"
+            line="85"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="ModifierFactoryExtensionFunction"
+        message="Modifier factory functions should be extensions on Modifier"
+        errorLine1="private fun itemClip(): Modifier = Modifier.clip(MaterialTheme.shapes.medium)"
+        errorLine2="            ~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/ui/components/Menus.kt"
+            line="180"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be named modifier"
+        errorLine1="  coverModifier: Modifier,"
+        errorLine2="  ~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/features/books/ContinueReading.kt"
+            line="206"
+            column="3"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be named modifier"
+        errorLine1="  firstSetting: Modifier = Modifier,"
+        errorLine2="  ~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/features/settings/SettingsScreen.kt"
+            line="305"
+            column="3"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="  firstSetting: Modifier = Modifier,"
+        errorLine2="  ~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/features/settings/SettingsScreen.kt"
+            line="305"
+            column="3"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be named modifier"
+        errorLine1="  firstRow: Modifier,"
+        errorLine2="  ~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/features/settings/SettingsScreen.kt"
+            line="386"
+            column="3"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be named modifier"
+        errorLine1="  loginModifier: Modifier = Modifier,"
+        errorLine2="  ~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/features/auth/SignInDialog.kt"
+            line="85"
+            column="3"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="  loginModifier: Modifier = Modifier,"
+        errorLine2="  ~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/features/auth/SignInDialog.kt"
+            line="85"
+            column="3"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="  modifier: Modifier = Modifier,"
+        errorLine2="  ~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/tabs/SortDeckPage.kt"
+            line="527"
+            column="3"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="  modifier: Modifier = Modifier,"
+        errorLine2="  ~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/tabs/TabStrip.kt"
+            line="455"
+            column="3"/>
+    </issue>
+
+    <issue
+        id="RememberReturnType"
+        message="`remember` calls must not return `Unit`"
+        errorLine1="  if (platformIsTouch) remember(start) { start.launched() }"
+        errorLine2="                       ~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/App.kt"
+            line="274"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="RememberReturnType"
+        message="`remember` calls must not return `Unit`"
+        errorLine1="  remember(loaded) { if (savedIndex > 0) listState.requestScrollToItem(savedIndex) }"
+        errorLine2="  ~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/features/books/BookReaderScreen.kt"
+            line="208"
+            column="3"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="This field leaks a context object"
+        errorLine1="  private val context: PlatformContext,"
+        errorLine2="  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/features/grid/GridViewModel.kt"
+            line="94"
+            column="3"/>
+    </issue>
+
+    <issue
+        id="FrequentlyChangingValue"
+        message="Reading a value annotated with @FrequentlyChangingValue inside composition"
+        errorLine1="          scrolled = scroll.value > 0,"
+        errorLine2="                            ~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/features/grid/PostViewer.kt"
+            line="483"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="AutoboxingStateCreation"
+        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
+        errorLine1="  var shownIndex by remember { mutableStateOf(0) }"
+        errorLine2="                               ~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/features/grid/GridScreen.kt"
+            line="372"
+            column="32"/>
+    </issue>
+
+    <issue
+        id="AutoboxingStateCreation"
+        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
+        errorLine1="  var opening by remember { mutableStateOf(0) }"
+        errorLine2="                            ~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/features/grid/GridScreen.kt"
+            line="374"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="AutoboxingStateCreation"
+        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
+        errorLine1="  val drawnBy = remember(state, active.id) { mutableStateOf(0) }"
+        errorLine2="                                             ~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/tabs/QueueSwipe.kt"
+            line="555"
+            column="46"/>
+    </issue>
+
+    <issue
+        id="AutoboxingStateCreation"
+        message="Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
+        errorLine1="  var topBarBottom by mutableStateOf(0f)"
+        errorLine2="                      ~~~~~~~~~~~~~~">
+        <location
+            file="src/commonMain/kotlin/dev/marzahn/sankaku/ui/Tips.kt"
+            line="69"
+            column="23"/>
+    </issue>
+
+</issues>

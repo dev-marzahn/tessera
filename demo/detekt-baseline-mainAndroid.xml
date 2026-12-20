@@ -1,0 +1,29 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:DemoRoute.kt:DemoRoute.Companion$private fun api: DemoRoute</ID>
+    <ID>CyclomaticComplexMethod:DemoSankaku.kt:DemoSankaku$private fun MockRequestHandleScope.answer: HttpResponseData</ID>
+    <ID>LongParameterList:DemoCatalogue.kt:DemoCatalogue.Spec</ID>
+    <ID>MagicNumber:DemoCatalogue.kt:16</ID>
+    <ID>MagicNumber:DemoCatalogue.kt:4</ID>
+    <ID>MagicNumber:DemoCatalogue.kt:8</ID>
+    <ID>MagicNumber:DemoRoute.kt:DemoRoute.Companion$3</ID>
+    <ID>MatchingDeclarationName:AndroidDemo.kt:DemoStorage</ID>
+    <ID>MaxLineLength:AndroidDemo.kt:single { VideoCacheStorage(scratch.resolve("video"), DefaultDatabaseProvider(ScratchDatabase(context, scratch.resolve("video.db")))) }</ID>
+    <ID>MaxLineLength:DemoCatalogue.kt:DemoCatalogue$"house"</ID>
+    <ID>MaxLineLength:DemoCatalogue.kt:DemoCatalogue$"sky"</ID>
+    <ID>MaxLineLength:DemoCatalogue.kt:DemoCatalogue$return TagDto(name = name.replace('_', ' '), type = type.id, tagName = name, id = "demo-tag-$name", postCount = COUNTS[name])</ID>
+    <ID>MaxLineLength:DemoMedia.kt:MissingDemoMedia : IllegalStateException</ID>
+    <ID>MaxLineLength:DemoRoute.kt:DemoRoute.Companion$API_HOST -&gt; api(request.method, url.encodedPath.trim('/').split('/').map { it.decodeURLPart() }, url.parameters, request.jsonBody())</ID>
+    <ID>MaxLineLength:DemoRoute.kt:DemoRoute.Companion$path == listOf("users", "blacklist") -&gt; Hide(body?.get("tags")?.jsonArray?.firstOrNull()?.jsonPrimitive?.contentOrNull.orEmpty())</ID>
+    <ID>MaxLineLength:DemoSankaku.kt:DemoReplies$fun hiddenCount: String</ID>
+    <ID>MaxLineLength:DemoSankaku.kt:DemoReplies$fun me: String</ID>
+    <ID>MaxLineLength:DemoSankaku.kt:DemoSankaku$DemoRoute.FollowedTags -&gt; json(encode(FollowedTags.serializer(), FollowedTags(DemoCatalogue.tags.filter { it.searchName in account.get().follows }.map { it.followed() })))</ID>
+    <ID>MaxLineLength:DemoSankaku.kt:DemoSankaku$TagSuggestion(tagName = tag.searchName, name = tag.name, type = tag.type, postCount = tag.postCount, rating = DemoCatalogue.RATING)</ID>
+    <ID>MaxLineLength:DemoSankaku.kt:DemoSankaku$is DemoRoute.Media -&gt; media.find(route.name)?.let { respond(it, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, mediaType(route.name))) } ?: notFound()</ID>
+    <ID>MaxLineLength:DemoSankaku.kt:DemoSankaku$is DemoRoute.Unhide -&gt; json(DemoReplies.hiddenCount(update { it.copy(hidden = it.hidden - route.ruleId) }.hidden.size))</ID>
+    <ID>ReturnCount:DemoQueueSeed.kt:DemoQueueSeed$fun resolve: DemoPost?</ID>
+    <ID>TooManyFunctions:DemoSankaku.kt:DemoSankaku</ID>
+  </CurrentIssues>
+</SmellBaseline>

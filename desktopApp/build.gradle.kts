@@ -2,27 +2,26 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import javax.inject.Inject
 
 plugins {
-  alias(libs.plugins.kotlinJvm)
-  alias(libs.plugins.composeMultiplatform)
-  alias(libs.plugins.composeCompiler)
-  alias(libs.plugins.koin.compiler)
+  id("conventions.kotlin-jvm")
+  alias(conventions.plugins.compose.multiplatform)
+  alias(conventions.plugins.kotlin.compose)
+  alias(conventions.plugins.koin.compiler)
 }
 
 koinCompiler {
   strictSafety = true
 }
 
-val demoLauncher by sourceSets.creating {
+val demoLauncher = sourceSets.create("demoLauncher") {
   compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
 }
 
 dependencies {
   implementation(projects.sharedUI)
   implementation(compose.desktop.currentOs)
-  implementation(libs.kotlinx.coroutines.swing)
-  implementation(libs.jna)
+  implementation(conventions.kotlinx.coroutines.swing)
+  implementation(conventions.jna)
   demoLauncher.implementationConfigurationName(projects.demo)
-  testImplementation(libs.kotlin.test.junit5)
 }
 
 sourceSets.test {
@@ -30,7 +29,7 @@ sourceSets.test {
   runtimeClasspath += demoLauncher.output + demoLauncher.runtimeClasspath
 }
 
-val runDemo by tasks.registering(JavaExec::class) {
+tasks.register<JavaExec>("runDemo") {
   group = "compose desktop"
   description = "Runs the app in demo mode: bundled demo posts, no Sankaku connection, nothing stored."
   javaLauncher = tasks.named<JavaExec>("run").flatMap { it.javaLauncher }

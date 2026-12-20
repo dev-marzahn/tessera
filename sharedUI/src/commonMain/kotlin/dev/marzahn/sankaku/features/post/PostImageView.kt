@@ -106,7 +106,7 @@ fun PostImageView(
   LaunchedEffect(seek) {
     if (seek == null) return@LaunchedEffect
     delay(SEEK_SHOWN_MS)
-    videoKeys?.tapSeekShown(seek)
+    videoKeys.tapSeekShown(seek)
   }
   val longPress by rememberUpdatedState(onLongPress)
   val pressHandler: (() -> Unit)? = if (onLongPress == null) null else ({ longPress?.invoke() })

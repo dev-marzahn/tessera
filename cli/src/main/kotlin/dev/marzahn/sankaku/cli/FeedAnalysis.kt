@@ -50,7 +50,7 @@ fun cursorShape(cursor: String, ids: Collection<String>): String {
   }
   val bytes = runCatching { Base64.getUrlDecoder().decode(cursor) }.getOrNull()
   val readable = bytes != null && bytes.isNotEmpty() && bytes.count { it in 32..126 } * 10 >= bytes.size * 9
-  val text = if (readable) String(bytes!!, Charsets.UTF_8) else null
+  val text = if (readable) String(bytes, Charsets.UTF_8) else null
   val json = text?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() }
   val holdsId = ids.any { it in cursor || (text != null && it in text) }
   return listOf(

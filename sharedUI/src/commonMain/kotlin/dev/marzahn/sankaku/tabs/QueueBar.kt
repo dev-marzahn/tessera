@@ -90,7 +90,7 @@ fun QueueBar(
     blockOffer.pending != null && !openOnly && !cardUp && upNext.sortGoneInto == null && blockFinds?.offer == null
   }
   val doneWithName = doneWith?.let { title ->
-    val keptStay = tabs.firstOrNull { it.id == blockOffer?.pending }?.let { controller.keptPostsOf(it) } ?: 0
+    val keptStay = tabs.firstOrNull { it.id == blockOffer.pending }?.let { controller.keptPostsOf(it) } ?: 0
     "${doneWithLabel(title)}${keptStaySuffix(keptStay)}"
   }
   val takeDoneWith = { blockOffer?.take(undo) == true }

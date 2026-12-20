@@ -240,6 +240,7 @@ internal fun rememberViewerSheetState(
   flingThreshold: Float,
   postId: String?,
 ): ViewerSheetState {
+  @Suppress("DEPRECATION")
   var saved by rememberSaveable(key = postId?.let(::viewerSheetKey)) { mutableStateOf(SheetStop.Peek.name) }
   val sheet = remember {
     ViewerSheetState(scope, spec, flingThreshold, initial = SheetStop.entries.firstOrNull { it.name == saved } ?: SheetStop.Peek)
