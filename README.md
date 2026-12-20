@@ -1,21 +1,18 @@
 # Tessera
 
-Tessera is an unofficial client for [sankakucomplex.com](https://www.sankakucomplex.com), for Android and macOS. You
-can browse and search posts, open them in tabs, and favourite, vote and react with your own Sankaku account.
+Tessera is an unofficial [Sankaku](https://www.sankakucomplex.com) client for Android and macOS. Browse posts,
+search by tag and keep posts and books in your [queue](GLOSSARY.md#the-queue). Sign in to favourite posts,
+vote and follow tags.
 
-> **Unofficial, and at your own risk.** Tessera isn't made by Sankaku or affiliated with it. Sankaku's
-> [terms of service](https://legal.sankakucomplex.com/terms-of-service) prohibit "Use of the Platform or its constituent
-> API in conjunction with unauthorized User software" (the terms don't define it) and "Any act which imposes excessive
-> burden on the servers or administration of the Platform". Sankaku reserves the right to restrict or terminate your
-> use of it, or to block your IP address. Tessera limits its own request rate, but the risk is yours.
+> **Use at your own risk.** Sankaku has no affiliation with Tessera. Read Sankaku's
+> [terms of service](https://legal.sankakucomplex.com/terms-of-service) before you connect. Tessera warns on first
+> launch that Sankaku prohibits “unauthorized User software” and may restrict your account or IP address.
 >
-> **18+ only.** Sankaku is an adult site, and its terms require you to be at least 18. Tessera asks you to confirm
-> this on its first launch.
+> **18+ only.** Sankaku is an adult site. You must confirm you're at least 18 to continue.
 
 ## Install
 
-Every release is on the [Releases page](../../releases): `Tessera-<version>.apk` for Android and
-`Tessera-<version>.dmg` for macOS.
+Choose a stable release on the [Releases page](../../releases). Use its version number in place of `<version>`.
 
 ### Android
 
@@ -23,38 +20,33 @@ Android 12 or newer.
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/dev-marzahn/tessera"><img src=".github/obtainium-badge.png" alt="Get it on Obtainium" height="48"></a>
 
-- **With [Obtainium](https://obtainium.imranr.dev)** (recommended), which installs Tessera and notifies you of each
-  new release. On your phone, tap the badge above, or open `obtainium://add/https://github.com/dev-marzahn/tessera`.
-  Or, in Obtainium, tap **Add app** and paste `https://github.com/dev-marzahn/tessera`.
-- **By hand:** download `Tessera-<version>.apk` from the Releases page on your phone and open it. Android asks you
-  once to let your browser or file manager install apps. Install each update the same way; it keeps your data.
+- **With [Obtainium](https://obtainium.imranr.dev)** (recommended): tap the badge above on your phone or add
+  `https://github.com/dev-marzahn/tessera` in Obtainium to track updates.
+- **By hand:** download `Tessera-<version>.apk` on your phone and open it. If prompted, allow your browser or
+  file manager to install apps. Install each update the same way.
 
-Either way, Google Play Protect may say it hasn't seen the app before and recommend a scan, because Tessera isn't on
-Google Play. **Scan app** sends the APK to Google first; **More details → Install without scanning** installs it
-directly. To check the file yourself, see [Check a download](#check-a-download).
+Google Play Protect may offer to scan the APK. You can also [check the download](#check-a-download) yourself.
 
 ### macOS
 
 A Mac with Apple silicon.
 
 1. Download `Tessera-<version>.dmg`, open it and drag Tessera to Applications.
-2. Open Tessera. The DMG **isn't notarized** by Apple, so the first time macOS refuses to open it and says it can't
-   verify it. Click **Done**.
-3. Open System Settings → **Privacy & Security**, scroll to **Security**, and click **Open Anyway** next to the
-   message about Tessera. The button is there for about an hour after you try to open the app.
-4. Enter your login password and click **OK**, then **Open Anyway** once more if macOS asks.
+2. Open Tessera. Apple hasn't notarized the DMG. If macOS blocks the app, dismiss the warning.
+3. In System Settings → **Privacy & Security**, find the message about Tessera under **Security**.
+   If you trust the download, click **Open Anyway** and confirm when prompted.
 
-macOS then opens Tessera as usual. When there's a newer release, Tessera shows "Update available" in Settings →
-Updates. Download its DMG, replace the app in Applications, and allow the new version once with steps 2 to 4.
+To update, open **Update available** in Settings → Updates, download the DMG and replace Tessera in Applications.
+Repeat steps 2 and 3 if macOS asks.
 
 ## Check a download
 
-Each stable release's APK and DMG have a build provenance attestation: it shows that GitHub's release workflow built
-the file from this repository's tag. With the [GitHub CLI](https://cli.github.com):
+To check that a stable build came from this repository, open a terminal in the download folder. Run the
+[GitHub CLI](https://cli.github.com) command for your file, substituting the version number before you run it:
 
 ```sh
-gh attestation verify Tessera-<version>.apk --repo dev-marzahn/tessera
-gh attestation verify Tessera-<version>.dmg --repo dev-marzahn/tessera
+gh attestation verify 'Tessera-<version>.apk' --repo dev-marzahn/tessera
+gh attestation verify 'Tessera-<version>.dmg' --repo dev-marzahn/tessera
 ```
 
 ## Privacy
@@ -66,28 +58,27 @@ Tessera contacts only two services:
   for the latest release without an account or token. A completed check prevents another for 24 hours. A failed
   request doesn't start that wait. Turn the setting off to stop these checks.
 
-There are no analytics, no telemetry and no ads, and no crash or bug report is ever sent automatically. Your password is sent only to
-Sankaku when you sign in, and stored nowhere. Settings → Diagnostics shows a log of the app's requests (paths, statuses
-and timings, never search terms, ids or tokens). It's kept in memory only. **Copy log** and **Report a bug** let you
-paste it into a bug report yourself.
+Tessera has no analytics, telemetry or ads. It sends your password only to Sankaku at sign-in and doesn't save it.
+In Settings → Diagnostics you can see request methods, hosts, redacted paths, statuses and timings. Tessera keeps
+this log in memory. You choose whether to [share it or a crash report](#report-a-bug).
 
-Everything Tessera stores stays on your device:
+Tessera stores this data on your device:
 
 | What | macOS | Android |
 | --- | --- | --- |
-| Sign-in tokens, with your account's id, name and avatar address | The login keychain, as `dev.marzahn.tessera` | App storage (`files/datastore/tokens.preferences_pb`), encrypted with AES-256-GCM; that key (`shared_prefs/tessera_token_keyset.xml`) is itself encrypted with a key in the Android Keystore |
-| Saved tabs: their searches, places and recently closed tabs (`tabs.json`, and its copies `tabs.v1.bak` and `tabs.json.broken`) | App data | App storage |
+| Sign-in tokens, with your account's id, name and avatar address | The login keychain, as `dev.marzahn.tessera`. If Tessera can't open the keychain, it keeps tokens in memory until you quit. | App storage (`files/datastore/tokens.preferences_pb`), encrypted with AES-256-GCM; that key (`shared_prefs/tessera_token_keyset.xml`) is itself encrypted with a key in the Android Keystore |
+| Queue and recently closed tabs, including searches, places, kept items, preview MD5s and ratings (`tabs.json`, backup `tabs.v1.bak` and unreadable data in `tabs.json.broken`) | App data | App storage |
 | Tags learnt from Sankaku, for search chips and autocomplete (`tags.json`) | App data | App storage |
-| Posts you've seen: id, md5 and when, at most 50,000 and for 90 days (`seen.json`) | App data | App storage |
+| Seen history (`seen.json`): up to 50,000 post and book IDs combined, with timestamps and available post MD5s. Cleanup removes entries older than 90 days. The file also holds up to 5,000 preview hashes with post IDs and available parent IDs and upload times. | App data | App storage |
 | Favourites, votes and follows you made while Sankaku couldn't be reached, with your account's id, until they're sent; signing out deletes them (`outbox.json`) | App data | App storage |
-| Where you got to in Following and For you: post ids, their upload times and the unread stretches between visits; signing out deletes them (`feed-marks.json`) | App data | App storage |
-| Book places: where each book was left while signed out, and signed in, places not yet sent to Sankaku and the books you finished here, with your account's id; signing out deletes the account's (`readings.json`) | App data | App storage |
+| [Feed marks](GLOSSARY.md#browsing) (`feed-marks.json`): post IDs and upload times for Following and For you, plus unread gaps for Following only. Signing out clears these marks. | App data | App storage |
+| Book places (`readings.json`): where you left each book while signed out. While signed in, Tessera records finished books and unsent places. Only unsent places include your account ID. Signing out clears both the finished markers and unsent places. | App data | App storage |
 | That you accepted the first-launch screen (`first-launch.json`) | App data | App storage |
-| Settings: Hide in Recents, G only and how it starts (`privacy.json`), the update check and the newest release it found (`updates.json`), the queue (`queue.json`), video volume (`player.json`), post size (`grid.json`), tips already shown (`tips.json`) | App data | App storage |
-| Android-only settings: queue buttons (`accessibility.json`) | — | App storage |
-| The last crash that closed the app: when, the version, and the exceptions' class names and stack frames, never their messages (`crash.txt`). It stays until the next launch shows it and you report or dismiss it; a crash after that waits for the launch after | App data | App storage |
-| Today's queue activity: sources added or closed and ids of posts liked or dropped (`today.json`). Signing out clears the likes. | App data | App storage |
-| Copy of the queue and seen posts for sharing when you export the queue | — | App cache (`cache/exports/tessera-queue.json`) |
+| Settings: G only and Always start in G only (`privacy.json`), the update check and the newest release it found (`updates.json`), the queue (`queue.json`), video volume (`player.json`), post size (`grid.json`), tips already shown (`tips.json`) | App data | App storage |
+| Android-only settings: Hide in Recents and Start on (`privacy.json`), queue buttons (`accessibility.json`) | — | App storage |
+| Crash report: time, app version, exception classes and stack frames, without exception messages (`crash.txt`) | App data | App storage |
+| Today's queue activity: sources you added or closed, IDs of posts you liked and IDs of posts or books you dropped (`today.json`). Signing out clears the likes. | App data | App storage |
+| Copy of the queue and all of `seen.json` for sharing when you export the queue | — | App cache (`cache/exports/tessera-queue.json`) |
 | Cache limits you choose in Settings → Storage (`cache.json`) | App data | App storage |
 | Image cache: previews, samples and full images, 2 GB by default | `~/Library/Caches/Tessera/images/` | App cache (`cache/images/`) |
 | Video cache, 1 GB by default | — (videos stream without one) | App cache (`cache/video/`), with its index in `databases/exoplayer_internal.db` |
@@ -98,27 +89,30 @@ Everything Tessera stores stays on your device:
 - **App storage** on Android is the app's private storage. Tessera opts out of Android's cloud backup, so none of it
   goes to Google. A device-to-device transfer to a new phone can still copy it; the tokens can't be decrypted there,
   so you sign in again. Uninstalling Tessera deletes it all, except the posts you saved.
-- **Clearing it:** Settings → Account → **Sign out** deletes the tokens. Settings → Storage → **Clear cache** empties
-  both caches, and **Clear saved tabs** (on a phone, **Clear the queue**) the tabs. Settings → Privacy → **Clear
-  everything** does both, and also forgets the posts you've seen, your recent searches and the tags learnt.
+
+### Clear local data
+
+- **Settings → Account → Sign out** deletes your tokens, seen history and the cached Android queue export, along
+  with the account data marked above.
+- **Settings → Storage → Clear cache** empties the image cache and, on Android, the video cache.
+  **Clear saved tabs** (**Clear the queue** on a phone) removes open and recently closed tabs.
+- **Settings → Privacy → Clear everything** clears those caches and tabs, seen history, the cached queue export,
+  recent searches, learned tags, feed marks, today's queue activity and book places. You stay signed in.
+  Your settings, pending changes in `outbox.json` and downloaded posts remain.
 
 ## Report a bug
 
-Open an [issue](../../issues/new/choose) with the bug or feature form. In the app, Settings → Diagnostics → **Report a
-bug** opens the bug form with your version, OS and device filled in. If Tessera closes because of a crash, the next
-launch shows "Tessera closed unexpectedly" with the report. **Report** copies it and opens the bug form for you to
-paste it into; **Dismiss** doesn't. Either one deletes the saved report. On macOS, an error that leaves the app running isn't saved.
+Open an [issue](../../issues/new/choose) with the bug or feature form. In Settings → Diagnostics, **Report a bug**
+opens the bug form with your version, OS and device filled in. Use **Copy log** if you want to paste in the log.
 
-To work on Tessera itself, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+After a crash, look for “Tessera closed unexpectedly” at the next launch. **Report** copies the report for you to
+paste, deletes the file and tries to open the bug form. **Dismiss** deletes it without opening the form.
+On macOS, Tessera doesn't save errors that leave the app running.
 
 ## Build from source
 
-Set up the [JDK and Android SDK](CONTRIBUTING.md#prerequisites), then [run the desktop app](CONTRIBUTING.md#running)
-or run `./gradlew :androidApp:assembleDebug` from the repository root to build a debug APK in
-`androidApp/build/outputs/apk/debug/`. See [Checks](CONTRIBUTING.md#checks) for tests and Android Lint.
-
-A debug APK is signed with another key than the releases, so Android installs it only after you uninstall a release,
-which deletes the app's data.
+See [Prerequisites](CONTRIBUTING.md#prerequisites), [Running](CONTRIBUTING.md#running) and
+[Checks](CONTRIBUTING.md#checks).
 
 ## Licence
 
