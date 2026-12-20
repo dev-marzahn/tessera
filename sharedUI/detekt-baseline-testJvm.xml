@@ -34,7 +34,6 @@
     <ID>LongParameterList:BookReaderTest.kt:BookReaderTest$private fun ComposeUiTest.showBook</ID>
     <ID>LongParameterList:DragDownClosesTest.kt:DragDownClosesTest$private fun closes</ID>
     <ID>LongParameterList:GridScreenFixture.kt:GridScreenFixture</ID>
-    <ID>LongParameterList:PhoneQueuePage.kt:@Composable internal fun PhoneQueuePage</ID>
     <ID>LongParameterList:PostImageFetcherTest.kt:PostImageFetcherTest.Rig</ID>
     <ID>LongParameterList:QueueBarTest.kt:QueueBarTest$private fun ComposeUiTest.showBar</ID>
     <ID>LongParameterList:QueueFixtures.kt:internal fun queueStart</ID>
@@ -44,5 +43,30 @@
     <ID>NoNameShadowing:FeedMarksGridTest.kt:FeedMarksGridTest${ it.top == route }</ID>
     <ID>NoNameShadowing:KeptPostEvictionTest.kt:KeptPostEvictionTest${ scroll.intValue = it }</ID>
     <ID>NoNameShadowing:QueuePageKeepsGridTest.kt:QueuePageKeepsGridTest${ viewer.value = it }</ID>
+    <ID>RestatedDesignValue:FittedPictureInsetTest.kt:FittedPictureInsetTest$0.dp</ID>
+    <ID>RestatedDesignValue:FittedPictureInsetTest.kt:FittedPictureInsetTest$120.dp</ID>
+    <ID>RestatedDesignValue:FittedPictureInsetTest.kt:FittedPictureInsetTest$60.dp</ID>
+    <ID>RestatedDesignValue:PostStatsTest.kt:PostStatsTest$0.dp</ID>
+    <ID>RestatedDesignValue:PostStatsTest.kt:PostStatsTest$320.dp</ID>
+    <ID>RestatedDesignValue:PostStatsTest.kt:PostStatsTest$48.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$0.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$1000.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$28.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$300.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$310.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$690.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$700.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$8.dp</ID>
+    <ID>RestatedDesignValue:QueueBarTest.kt:QueueBarTest$28.dp</ID>
+    <ID>RestatedDesignValue:QueueBarTest.kt:QueueBarTest$52.dp</ID>
+    <ID>RestatedDesignValue:QueueBarTest.kt:QueueBarTest$56.dp</ID>
+    <ID>RestatedDesignValue:QueueBarTest.kt:QueueBarTest$BottomRowLayout.CentreLine</ID>
+    <ID>RestatedDesignValue:SettingsScreenTest.kt:SettingsScreenTest$SideSheetWidth</ID>
+    <ID>RestatedDesignValue:SortDeckPageTest.kt:SortDeckPageTest$356.dp</ID>
+    <ID>RestatedDesignValue:TabStripAccessTest.kt:TabStripAccessTest$175.dp</ID>
+    <ID>RestatedDesignValue:TabStripAccessTest.kt:TabStripAccessTest$TabMaxWidth</ID>
+    <ID>RestatedDesignValue:TabStripAccessTest.kt:TabStripAccessTest$TabMinWidth</ID>
+    <ID>RestatedDesignValue:TabStripReopenBadgeTest.kt:TabStripReopenBadgeTest$22.dp</ID>
+    <ID>RestatedDesignValue:TagPageTest.kt:TagPageTest$480.dp</ID>
   </CurrentIssues>
 </SmellBaseline>

@@ -4,6 +4,8 @@
   <CurrentIssues>
     <ID>CyclomaticComplexMethod:ControlPort.kt:ControlPort$private fun handle</ID>
     <ID>CyclomaticComplexMethod:Main.kt:private fun tabShortcuts: Boolean</ID>
+    <ID>FallbackWithoutCause:ControlPort.kt:ControlPort$getOrDefault("")</ID>
+    <ID>FallbackWithoutCause:LaunchFocus.kt:LaunchFocus$getOrNull()</ID>
     <ID>LongParameterList:ControlPort.kt:ControlPort$private fun click</ID>
     <ID>LongParameterList:ControlPort.kt:ControlPort$private fun mouse</ID>
     <ID>LongParameterList:Main.kt:private fun tabShortcuts: Boolean</ID>

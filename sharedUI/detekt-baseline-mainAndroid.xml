@@ -78,6 +78,12 @@
     <ID>CyclomaticComplexMethod:TagSearchBar.kt:SearchEditor$suspend fun suggestWhileTyping</ID>
     <ID>CyclomaticComplexMethod:UpNextCardView.kt:@OptIn(ExperimentalLayoutApi::class) @Composable private fun CardContent</ID>
     <ID>CyclomaticComplexMethod:WikiText.kt:internal fun wikiText: AnnotatedString</ID>
+    <ID>FallbackWithoutCause:BookStrip.kt:getOrNull()</ID>
+    <ID>FallbackWithoutCause:Platform.android.kt:getOrNull()</ID>
+    <ID>FallbackWithoutCause:PreviewHashes.kt:PreviewHashes$getOrNull()</ID>
+    <ID>FallbackWithoutCause:QueueExport.kt:getOrElse { JsonPrimitive(this) }</ID>
+    <ID>FallbackWithoutCause:ResizableDiskCache.kt:ResizableDiskCache$getOrNull()</ID>
+    <ID>FallbackWithoutCause:SettingsScreen.kt:getOrNull()</ID>
     <ID>InjectDispatcher:About.kt:Default</ID>
     <ID>InjectDispatcher:AnimatedSample.kt:Default</ID>
     <ID>InjectDispatcher:App.kt:Default</ID>
@@ -150,97 +156,31 @@
     <ID>LongMethod:TagSearchBar.kt:@Composable fun SearchPanel</ID>
     <ID>LongMethod:TagSearchBar.kt:@Composable private fun SuggestionList</ID>
     <ID>LongMethod:UpNextCardView.kt:@OptIn(ExperimentalLayoutApi::class) @Composable private fun CardContent</ID>
-    <ID>LongParameterList:AccountSection.kt:@Composable internal fun AccountRow</ID>
-    <ID>LongParameterList:App.kt:@Composable internal fun MessagesEffect</ID>
-    <ID>LongParameterList:App.kt:@Composable private fun Shell</ID>
-    <ID>LongParameterList:BlockOffers.kt:@Composable fun LeavingBlockMessages</ID>
     <ID>LongParameterList:BlockOffers.kt:Moved</ID>
     <ID>LongParameterList:BlockPlace.kt:internal fun pillText: CountPillText</ID>
     <ID>LongParameterList:BlockProgress.kt:internal fun leavingBlock: LeavingBlock</ID>
-    <ID>LongParameterList:BookEnd.kt:@Composable private fun EndChoice</ID>
-    <ID>LongParameterList:BookListScreen.kt:@Composable fun BookListScreen</ID>
-    <ID>LongParameterList:BookListScreen.kt:@Composable private fun BookListBody</ID>
-    <ID>LongParameterList:BookListScreen.kt:@Composable private fun BooksFrame</ID>
-    <ID>LongParameterList:BookReaderPage.kt:@Composable private fun ResultPage</ID>
-    <ID>LongParameterList:BookReaderPage.kt:@Composable private fun ResultsPager</ID>
-    <ID>LongParameterList:BookReaderScreen.kt:@Composable internal fun BookReaderScreen</ID>
-    <ID>LongParameterList:BookReaderScreen.kt:@Composable private fun Strip</ID>
-    <ID>LongParameterList:BookReaderScreen.kt:@Composable private fun StripPage</ID>
-    <ID>LongParameterList:BookReaderScreen.kt:@Composable private fun TopRow</ID>
-    <ID>LongParameterList:BookRow.kt:@Composable internal fun BookRow</ID>
     <ID>LongParameterList:BookRow.kt:internal fun bookRowLayout: BookRowLayout</ID>
-    <ID>LongParameterList:BookSheet.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun BookSheet</ID>
-    <ID>LongParameterList:CellOverlay.kt:@Composable fun CellOverlay</ID>
     <ID>LongParameterList:CellOverlay.kt:internal fun undoPillShape: UndoPillShape</ID>
     <ID>LongParameterList:ClearEverything.kt:ClearEverything</ID>
     <ID>LongParameterList:ClosedTab.kt:ClosedTab</ID>
-    <ID>LongParameterList:Components.kt:@OptIn(ExperimentalMaterial3ExpressiveApi::class) @Composable fun ApiErrorState</ID>
     <ID>LongParameterList:ConnectedButtonLine.kt:ButtonSpec</ID>
     <ID>LongParameterList:ConnectedButtonLine.kt:LineButton</ID>
     <ID>LongParameterList:ConnectedButtonLine.kt:internal fun lineLayout: LineLayout</ID>
-    <ID>LongParameterList:ConnectedGroup.kt:@OptIn(ExperimentalMaterial3ExpressiveApi::class) @Composable fun ConnectedTrailingToggle</ID>
-    <ID>LongParameterList:ContinueReading.kt:@Composable internal fun ContinueReadingShelf</ID>
-    <ID>LongParameterList:ContinueReading.kt:@Composable private fun ShelfBook</ID>
-    <ID>LongParameterList:CountPill.kt:@Composable fun CountPill</ID>
-    <ID>LongParameterList:DoneWith.kt:@Composable fun DoneWith</ID>
-    <ID>LongParameterList:EmptySearch.kt:@Composable internal fun EmptySearch</ID>
-    <ID>LongParameterList:EmptySearch.kt:@OptIn(ExperimentalLayoutApi::class) @Composable internal fun EmptySearchContent</ID>
     <ID>LongParameterList:EndLeftovers.kt:EndLeftovers</ID>
     <ID>LongParameterList:EndLeftovers.kt:internal fun endLeftovers: EndLeftovers</ID>
-    <ID>LongParameterList:Expressive.kt:@Composable fun ScrollToTopButton</ID>
     <ID>LongParameterList:Expressive.kt:fun Modifier.entrance: Modifier</ID>
-    <ID>LongParameterList:FeedHeadings.kt:@Composable internal fun FeedHeadingRow</ID>
-    <ID>LongParameterList:Feedback.kt:@Composable fun CornerActionChip</ID>
-    <ID>LongParameterList:FindsViews.kt:@Composable fun FoundHereChip</ID>
-    <ID>LongParameterList:FindsViews.kt:@Composable internal fun FindRow</ID>
-    <ID>LongParameterList:FindsViews.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun FoundHereSheet</ID>
     <ID>LongParameterList:FollowInstead.kt:FollowInstead</ID>
-    <ID>LongParameterList:FollowedTags.kt:@Composable internal fun FollowedTagsPage</ID>
-    <ID>LongParameterList:FromTheBook.kt:@Composable fun FromTheBook</ID>
-    <ID>LongParameterList:FullScreenSearch.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FullScreenSearchBar</ID>
-    <ID>LongParameterList:GridScreen.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun GridScreen</ID>
     <ID>LongParameterList:GridViewModel.kt:GridViewModel</ID>
     <ID>LongParameterList:ImageLoaderFactory.kt:@OptIn(ExperimentalCoilApi::class) fun createImageLoader: ImageLoader</ID>
     <ID>LongParameterList:KeepPost.kt:internal fun keepPost: Kept</ID>
     <ID>LongParameterList:KeptDecisions.kt:internal fun keptPillText: CountPillText</ID>
-    <ID>LongParameterList:MediaSlider.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class) @Composable fun MediaSlider</ID>
-    <ID>LongParameterList:Menus.kt:@Composable fun MenuAction</ID>
-    <ID>LongParameterList:Menus.kt:@Composable fun MenuChip</ID>
-    <ID>LongParameterList:NavigationRail.kt:@OptIn(ExperimentalMaterial3ExpressiveApi::class) @Composable fun ModalNavigationRail</ID>
     <ID>LongParameterList:OpenOnClick.kt:fun Modifier.openOnClick: Modifier</ID>
-    <ID>LongParameterList:PanelToggle.kt:@OptIn(ExperimentalMaterial3ExpressiveApi::class) @Composable fun PanelToggleButton</ID>
-    <ID>LongParameterList:PhoneViewer.kt:@Composable internal fun PostMenu</ID>
-    <ID>LongParameterList:PhoneViewer.kt:@Composable private fun SheetHeader</ID>
-    <ID>LongParameterList:PhoneViewer.kt:@Composable private fun TopRow</ID>
-    <ID>LongParameterList:PhoneViewer.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun SharedTransitionScope.PhoneViewer</ID>
     <ID>LongParameterList:PhoneViewer.kt:internal fun dragDownCloses: Boolean</ID>
     <ID>LongParameterList:PostActions.kt:PostActions</ID>
-    <ID>LongParameterList:PostDetails.kt:@Composable fun PostDetails</ID>
-    <ID>LongParameterList:PostDetails.kt:@Composable private fun TagChipItem</ID>
     <ID>LongParameterList:PostDetails.kt:TagActions</ID>
-    <ID>LongParameterList:PostGrid.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun SharedTransitionScope.PostGrid</ID>
-    <ID>LongParameterList:PostHeader.kt:@Composable fun PostStats</ID>
-    <ID>LongParameterList:PostHeader.kt:@Composable private fun VoteStars</ID>
     <ID>LongParameterList:PostImageFetcher.kt:PostImageFetcher</ID>
-    <ID>LongParameterList:PostImageView.kt:@Composable fun PostImageView</ID>
-    <ID>LongParameterList:PostImageView.kt:@Composable private fun ZoomableSample</ID>
-    <ID>LongParameterList:PostScreen.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun PostScreen</ID>
     <ID>LongParameterList:PostSemantics.kt:internal fun cellDescription: String</ID>
-    <ID>LongParameterList:PostVideo.kt:@Composable fun PostVideo</ID>
-    <ID>LongParameterList:PostVideo.kt:@Composable fun VideoSeekRow</ID>
-    <ID>LongParameterList:PostViewer.kt:@Composable private fun BoxScope.StepButton</ID>
-    <ID>LongParameterList:PostViewer.kt:@Composable private fun InfoPanel</ID>
-    <ID>LongParameterList:PostViewer.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun SharedTransitionScope.PostViewer</ID>
-    <ID>LongParameterList:QueueBacklog.kt:@Composable internal fun QueueChips</ID>
-    <ID>LongParameterList:QueueBar.kt:@Composable fun QueueBar</ID>
-    <ID>LongParameterList:QueueBar.kt:@Composable private fun rememberPillTip: PillTip?</ID>
     <ID>LongParameterList:QueueBar.kt:internal fun queueBarPillText: CountPillText</ID>
-    <ID>LongParameterList:QueuePage.kt:@Composable fun QueuePage</ID>
-    <ID>LongParameterList:QueuePage.kt:@Composable private fun Header</ID>
-    <ID>LongParameterList:QueuePage.kt:@Composable private fun QueueItemRow</ID>
-    <ID>LongParameterList:QueuePage.kt:@Composable private fun QueueItems</ID>
-    <ID>LongParameterList:QueuePage.kt:@Composable private fun SourceRowContent</ID>
-    <ID>LongParameterList:QueuePreload.kt:@Composable internal fun PreloadNeighbours: Map&lt;String, LoadedNeighbour&gt;</ID>
     <ID>LongParameterList:QueuePreload.kt:private fun CoroutineScope.preloadPost: Job</ID>
     <ID>LongParameterList:QueueRows.kt:QueueListing</ID>
     <ID>LongParameterList:QueueRows.kt:QueueRow.Item</ID>
@@ -250,62 +190,16 @@
     <ID>LongParameterList:QueueRows.kt:internal fun queueRows: List&lt;QueueRow&gt;</ID>
     <ID>LongParameterList:QueueRows.kt:private fun buildFilteredRows: List&lt;QueueRow&gt;</ID>
     <ID>LongParameterList:QueueRows.kt:private fun buildQueueListing: QueueListing</ID>
-    <ID>LongParameterList:QueueSwipe.kt:@Composable fun QueueSwipeHost</ID>
-    <ID>LongParameterList:QueueSwipe.kt:@Composable private fun QueuePeek</ID>
     <ID>LongParameterList:QueueSwipe.kt:internal fun queueBack: QueueBack</ID>
     <ID>LongParameterList:QueueSwipe.kt:internal fun queueItemDescription: String</ID>
     <ID>LongParameterList:QueueSwipe.kt:internal fun swipeTarget: QueueMove</ID>
-    <ID>LongParameterList:RecommendedPosts.kt:@Composable internal fun PostStrip</ID>
-    <ID>LongParameterList:RecommendedPosts.kt:@Composable private fun PostThumb</ID>
-    <ID>LongParameterList:SearchOverlay.kt:@Composable fun SearchOverlay</ID>
-    <ID>LongParameterList:SettingsScreen.kt:@Composable internal fun SwitchRow</ID>
-    <ID>LongParameterList:ShellTransitions.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable private fun Modifier.sharedImage: Modifier</ID>
-    <ID>LongParameterList:Sidebar.kt:@Composable fun Sidebar</ID>
-    <ID>LongParameterList:Sidebar.kt:@Composable internal fun Entry</ID>
-    <ID>LongParameterList:Sidebar.kt:@Composable private fun ColumnScope.SidebarEntries</ID>
-    <ID>LongParameterList:Sidebar.kt:@Composable private fun Entry</ID>
-    <ID>LongParameterList:Sidebar.kt:@Composable private fun SignInEntry</ID>
-    <ID>LongParameterList:SignInDialog.kt:@Composable internal fun SignInFields</ID>
     <ID>LongParameterList:SortDeck.kt:SortDeck.SavedSortRun</ID>
-    <ID>LongParameterList:SortDeckPage.kt:@Composable fun SortDeckPage</ID>
-    <ID>LongParameterList:SortDeckPage.kt:@Composable private fun CardWords</ID>
-    <ID>LongParameterList:SortDeckPage.kt:@Composable private fun SortCard</ID>
-    <ID>LongParameterList:SortDeckPage.kt:@Composable private fun SortTally</ID>
-    <ID>LongParameterList:SortDeckPage.kt:@Composable private fun TallyWords</ID>
-    <ID>LongParameterList:SwitcherQueueList.kt:@Composable internal fun QueueListHeader</ID>
-    <ID>LongParameterList:SwitcherQueueList.kt:@Composable internal fun SwitcherQueueList</ID>
-    <ID>LongParameterList:SwitcherQueueList.kt:@Composable private fun ItemRow</ID>
-    <ID>LongParameterList:SwitcherQueueList.kt:@Composable private fun RowFrame</ID>
     <ID>LongParameterList:TabState.kt:TabState</ID>
-    <ID>LongParameterList:TabStrip.kt:@Composable fun TabStrip</ID>
-    <ID>LongParameterList:TabStrip.kt:@Composable private fun HiddenCountSlot</ID>
-    <ID>LongParameterList:TabStrip.kt:@Composable private fun Tab</ID>
-    <ID>LongParameterList:TabSwitcher.kt:@Composable fun TabSwitcher</ID>
-    <ID>LongParameterList:TabSwitcher.kt:@Composable private fun TabCard</ID>
     <ID>LongParameterList:TabSwitcher.kt:internal fun switcherKey: Boolean</ID>
     <ID>LongParameterList:TabsController.kt:TabsController$private fun newTab: TabState</ID>
-    <ID>LongParameterList:TagBadge.kt:@Composable fun TagBadge</ID>
-    <ID>LongParameterList:TagBadge.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun TagBadge</ID>
-    <ID>LongParameterList:TagChip.kt:@Composable fun TagChip</ID>
-    <ID>LongParameterList:TagMenu.kt:@Composable internal fun TagMenu</ID>
-    <ID>LongParameterList:TagMenu.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable private fun TagSheet</ID>
     <ID>LongParameterList:TagMenu.kt:internal fun tagMenuEntries: List&lt;TagMenuEntry&gt;</ID>
-    <ID>LongParameterList:TagPage.kt:@Composable internal fun TagPage</ID>
-    <ID>LongParameterList:TagSearchBar.kt:@Composable fun FullScreenSearch</ID>
-    <ID>LongParameterList:TagSearchBar.kt:@Composable fun SearchPanel</ID>
-    <ID>LongParameterList:TagSearchBar.kt:@Composable fun SearchSummary</ID>
-    <ID>LongParameterList:TagSearchBar.kt:@Composable internal fun RemovableSearchToken</ID>
-    <ID>LongParameterList:TagSearchBar.kt:@Composable private fun &lt;T&gt; ChoiceMenu</ID>
-    <ID>LongParameterList:TagSearchBar.kt:@Composable private fun DraftChips</ID>
-    <ID>LongParameterList:TagSearchBar.kt:@Composable private fun EntryRow</ID>
-    <ID>LongParameterList:TagSearchBar.kt:@Composable private fun SearchToken</ID>
-    <ID>LongParameterList:TagSearchBar.kt:@Composable private fun SearchTokenPill</ID>
-    <ID>LongParameterList:TagSearchBar.kt:@Composable private fun SuggestionList</ID>
-    <ID>LongParameterList:TagSearchBar.kt:@Composable private fun rememberSearchEditor: SearchEditor</ID>
     <ID>LongParameterList:TagSearchBar.kt:SearchEditor</ID>
-    <ID>LongParameterList:TipAnchor.kt:@Composable fun TipAnchor</ID>
     <ID>LongParameterList:TipAnchor.kt:internal fun tipPlacement: TipPlacement</ID>
-    <ID>LongParameterList:TopBar.kt:@Composable fun TopBar</ID>
     <ID>LoopWithTooManyJumpStatements:DragToScroll.kt:while</ID>
     <ID>LoopWithTooManyJumpStatements:LaterOpens.kt:LaterOpens$for</ID>
     <ID>LoopWithTooManyJumpStatements:QueuePreload.kt:for</ID>
@@ -313,19 +207,12 @@
     <ID>LoopWithTooManyJumpStatements:TabStrip.kt:while</ID>
     <ID>LoopWithTooManyJumpStatements:TagPage.kt:while</ID>
     <ID>LoopWithTooManyJumpStatements:WikiText.kt:for</ID>
-    <ID>MagicNumber:App.kt:3_000</ID>
     <ID>MagicNumber:AvifHeader.kt:AvifHeader$10</ID>
     <ID>MagicNumber:AvifHeader.kt:AvifHeader$12</ID>
     <ID>MagicNumber:AvifHeader.kt:AvifHeader$3</ID>
     <ID>MagicNumber:AvifHeader.kt:AvifHeader$4</ID>
     <ID>MagicNumber:AvifHeader.kt:AvifHeader$8</ID>
-    <ID>MagicNumber:BookReaderScreen.kt:50</ID>
     <ID>MagicNumber:BookRow.kt:3</ID>
-    <ID>MagicNumber:CellOverlay.kt:50</ID>
-    <ID>MagicNumber:Components.kt:0.8f</ID>
-    <ID>MagicNumber:Components.kt:1.25f</ID>
-    <ID>MagicNumber:ContinueReading.kt:1.5f</ID>
-    <ID>MagicNumber:CountPill.kt:0.38f</ID>
     <ID>MagicNumber:DateRangeLabel.kt:100</ID>
     <ID>MagicNumber:DateRangeLabel.kt:11</ID>
     <ID>MagicNumber:DateRangeLabel.kt:28</ID>
@@ -343,87 +230,48 @@
     <ID>MagicNumber:Feedback.kt:210</ID>
     <ID>MagicNumber:Feedback.kt:290</ID>
     <ID>MagicNumber:Feedback.kt:2f</ID>
-    <ID>MagicNumber:Feedback.kt:360f</ID>
     <ID>MagicNumber:Feedback.kt:4f</ID>
     <ID>MagicNumber:Feedback.kt:50</ID>
     <ID>MagicNumber:Feedback.kt:6f</ID>
-    <ID>MagicNumber:Feedback.kt:90f</ID>
     <ID>MagicNumber:FoundOn.kt:12</ID>
     <ID>MagicNumber:FoundOn.kt:3</ID>
     <ID>MagicNumber:FoundOn.kt:7L</ID>
     <ID>MagicNumber:GridScrollUp.kt:ScrollUpWatch$10</ID>
     <ID>MagicNumber:ImmutableCacheStrategy.kt:ImmutableCacheStrategy$200</ID>
     <ID>MagicNumber:ImmutableCacheStrategy.kt:ImmutableCacheStrategy$299</ID>
-    <ID>MagicNumber:InTabMark.kt:50</ID>
-    <ID>MagicNumber:MediaBadge.kt:50</ID>
-    <ID>MagicNumber:NewBadge.kt:50</ID>
-    <ID>MagicNumber:PhoneViewer.kt:0.6f</ID>
     <ID>MagicNumber:PhoneViewer.kt:10</ID>
     <ID>MagicNumber:PhoneViewer.kt:10.0</ID>
     <ID>MagicNumber:PhoneViewer.kt:3f</ID>
     <ID>MagicNumber:Platform.android.kt:1024</ID>
-    <ID>MagicNumber:PostDetails.kt:0.5f</ID>
-    <ID>MagicNumber:PostDetails.kt:10</ID>
     <ID>MagicNumber:PostDetails.kt:10.0</ID>
     <ID>MagicNumber:PostDetails.kt:100</ID>
     <ID>MagicNumber:PostDetails.kt:100_000</ID>
-    <ID>MagicNumber:PostDetails.kt:10f</ID>
-    <ID>MagicNumber:PostDetails.kt:16f</ID>
-    <ID>MagicNumber:PostDetails.kt:18f</ID>
     <ID>MagicNumber:PostDetails.kt:1_000</ID>
     <ID>MagicNumber:PostDetails.kt:1_000_000</ID>
-    <ID>MagicNumber:PostDetails.kt:220</ID>
-    <ID>MagicNumber:PostDetails.kt:3</ID>
-    <ID>MagicNumber:PostDetails.kt:350</ID>
-    <ID>MagicNumber:PostDetails.kt:4</ID>
-    <ID>MagicNumber:PostDetails.kt:480</ID>
-    <ID>MagicNumber:PostDetails.kt:5</ID>
-    <ID>MagicNumber:PostDetails.kt:6f</ID>
-    <ID>MagicNumber:PostDetails.kt:700</ID>
-    <ID>MagicNumber:PostDetails.kt:90</ID>
     <ID>MagicNumber:PostGrid.kt:0.3f</ID>
     <ID>MagicNumber:PostGrid.kt:3f</ID>
-    <ID>MagicNumber:PostHeader.kt:1.3f</ID>
     <ID>MagicNumber:PostHeader.kt:10</ID>
     <ID>MagicNumber:PostHeader.kt:10.0</ID>
-    <ID>MagicNumber:PostHeader.kt:4</ID>
-    <ID>MagicNumber:PostHeader.kt:5</ID>
     <ID>MagicNumber:PostSemantics.kt:5</ID>
     <ID>MagicNumber:PostSemantics.kt:5f</ID>
     <ID>MagicNumber:PostVideo.kt:3</ID>
     <ID>MagicNumber:PostVideo.kt:3600</ID>
-    <ID>MagicNumber:PostVideo.kt:50</ID>
     <ID>MagicNumber:PostVideo.kt:60</ID>
     <ID>MagicNumber:PostViewer.kt:0.001f</ID>
-    <ID>MagicNumber:QueueBacklog.kt:180f</ID>
-    <ID>MagicNumber:QueueIntro.kt:3</ID>
-    <ID>MagicNumber:QueuePage.kt:3</ID>
     <ID>MagicNumber:QueueRows.kt:3</ID>
-    <ID>MagicNumber:RatingBadges.kt:6</ID>
     <ID>MagicNumber:RecommendedPosts.kt:SheetStrip.Children$4</ID>
     <ID>MagicNumber:RecommendedPosts.kt:SheetStrip.Recommended$4</ID>
     <ID>MagicNumber:SearchDraft.kt:Filter.Threshold$5</ID>
     <ID>MagicNumber:Shortcuts.kt:Shortcuts$3</ID>
     <ID>MagicNumber:Shortcuts.kt:Shortcuts$4</ID>
     <ID>MagicNumber:Shortcuts.kt:Shortcuts$5</ID>
-    <ID>MagicNumber:SortDeckPage.kt:1.2f</ID>
     <ID>MagicNumber:SortDeckPage.kt:3</ID>
-    <ID>MagicNumber:SortDeckPage.kt:8</ID>
     <ID>MagicNumber:SourceTitle.kt:3</ID>
     <ID>MagicNumber:Storage.kt:10</ID>
     <ID>MagicNumber:Storage.kt:1023</ID>
     <ID>MagicNumber:TabMemory.kt:10</ID>
-    <ID>MagicNumber:TabStrip.kt:3</ID>
-    <ID>MagicNumber:TabSwitcher.kt:0xFF2A1A00</ID>
-    <ID>MagicNumber:TabSwitcher.kt:10f</ID>
-    <ID>MagicNumber:TabSwitcher.kt:16f</ID>
     <ID>MagicNumber:TabSwitcher.kt:4</ID>
     <ID>MagicNumber:TagColors.kt:0.05f</ID>
-    <ID>MagicNumber:TagSearchBar.kt:4</ID>
-    <ID>MagicNumber:TagSearchBar.kt:5</ID>
-    <ID>MagicNumber:TopBar.kt:300</ID>
-    <ID>MagicNumber:TopBar.kt:360f</ID>
-    <ID>MagicNumber:TopBar.kt:700</ID>
     <ID>MagicNumber:VideoPlayback.android.kt:ExoVideoPlayback$1000</ID>
     <ID>MagicNumber:VideoPlayback.android.kt:ExoVideoPlayback$1000.0</ID>
     <ID>MatchingDeclarationName:BlockOffers.kt:BlockOffer</ID>
@@ -538,6 +386,11 @@
     <ID>ReturnCount:ViewerSheet.kt:ViewerSheetState.&lt;no name provided&gt;$override fun onPreScroll: Offset</ID>
     <ID>ReturnCount:ViewerSheet.kt:ViewerSheetState.&lt;no name provided&gt;$override suspend fun onPreFling: Velocity</ID>
     <ID>ReturnCount:WayBackPath.kt:WayBackPath$fun returnsToBlock: Boolean</ID>
+    <ID>RunBlockingOutsideMain:SharedModule.kt:runBlocking { it.restore() }</ID>
+    <ID>StateWrittenDuringLayout:ContinueReading.kt:state.hidden = 0f</ID>
+    <ID>StateWrittenDuringLayout:ContinueReading.kt:state.hidden = if (bodyAtTop()) 0f else topPlaceable.height.toFloat()</ID>
+    <ID>StateWrittenDuringLayout:ReflowWhenSettled.kt:current.intValue = width</ID>
+    <ID>StateWrittenDuringLayout:TabStrip.kt:available = constraints.maxWidth</ID>
     <ID>SwallowedException:GridViewModel.kt:GridViewModel$e: ApiError</ID>
     <ID>TooGenericExceptionCaught:MediaStoreSaveFolder.kt:MediaStoreSaveFolder$e: Throwable</ID>
     <ID>TooGenericExceptionCaught:PostHandoff.kt:PostHandoff$e: Throwable</ID>
@@ -588,69 +441,6 @@
     <ID>TooManyFunctions:VideoPlayback.android.kt:PooledExoPlayer</ID>
     <ID>TooManyFunctions:ViewerSheet.kt:ViewerSheetState</ID>
     <ID>TooManyFunctions:WayBackPath.kt:WayBackPath</ID>
-    <ID>TopLevelPropertyNaming:About.kt:internal const val AboutLicence = "GPL-3.0-only · Copyright the Tessera authors"</ID>
-    <ID>TopLevelPropertyNaming:About.kt:internal const val OpenSourceLicencesTitle = "Open-source licences"</ID>
-    <ID>TopLevelPropertyNaming:CrashNotice.kt:internal const val CrashDismissTag = "crash-notice-dismiss"</ID>
-    <ID>TopLevelPropertyNaming:CrashNotice.kt:internal const val CrashNoticeHelp = "Report copies the text below and opens the bug form on GitHub; paste it there. It holds the app's version, your " + "device and where in the code it stopped: no searches, posts or account details. Nothing is sent unless you do."</ID>
-    <ID>TopLevelPropertyNaming:CrashNotice.kt:internal const val CrashNoticeTag = "crash-notice"</ID>
-    <ID>TopLevelPropertyNaming:CrashNotice.kt:internal const val CrashNoticeTitle = "Tessera closed unexpectedly"</ID>
-    <ID>TopLevelPropertyNaming:CrashNotice.kt:internal const val CrashReportCopied = "The report is copied."</ID>
-    <ID>TopLevelPropertyNaming:CrashNotice.kt:internal const val CrashReportTag = "crash-notice-report"</ID>
-    <ID>TopLevelPropertyNaming:CrashNotice.kt:internal const val CrashTextTag = "crash-notice-text"</ID>
-    <ID>TopLevelPropertyNaming:DiagnosticsPane.kt:internal const val CopyLogHelp = "The app's version, your device and the request log, to paste into a bug report"</ID>
-    <ID>TopLevelPropertyNaming:DiagnosticsPane.kt:internal const val ReportBugHelp = "Opens the bug form on GitHub. Copy the log first and paste it there."</ID>
-    <ID>TopLevelPropertyNaming:DiagnosticsPane.kt:internal const val RequestLogHelp = "The last 200 requests: paths, statuses and timings, with no searches or post ids"</ID>
-    <ID>TopLevelPropertyNaming:DiagnosticsPane.kt:internal const val RequestLogTag = "settings-request-log"</ID>
-    <ID>TopLevelPropertyNaming:FirstLaunchScreen.kt:internal const val FirstLaunchAbout = "Tessera is an unofficial client for Sankaku. It isn't made by Sankaku or affiliated with it."</ID>
-    <ID>TopLevelPropertyNaming:FirstLaunchScreen.kt:internal const val FirstLaunchAge = "Sankaku is an adult site. I'm 18 or older."</ID>
-    <ID>TopLevelPropertyNaming:FirstLaunchScreen.kt:internal const val FirstLaunchContinueTag = "first-launch-continue"</ID>
-    <ID>TopLevelPropertyNaming:FirstLaunchScreen.kt:internal const val FirstLaunchQuitTag = "first-launch-quit"</ID>
-    <ID>TopLevelPropertyNaming:FirstLaunchScreen.kt:internal const val FirstLaunchRisk = "Sankaku's terms prohibit 'unauthorized User software'. Using Tessera, your account or IP may be restricted; " + "that risk is yours."</ID>
-    <ID>TopLevelPropertyNaming:FirstLaunchScreen.kt:internal const val FirstLaunchTag = "first-launch"</ID>
-    <ID>TopLevelPropertyNaming:FollowedTags.kt:internal const val FollowedTagsHelp = "The tags whose posts Following shows"</ID>
-    <ID>TopLevelPropertyNaming:FollowedTags.kt:internal const val FollowedTagsTitle = "Followed tags"</ID>
-    <ID>TopLevelPropertyNaming:FollowedTags.kt:internal const val NoFollowedTags = "You don't follow any tags. Follow one from a post's tags or a tag's page."</ID>
-    <ID>TopLevelPropertyNaming:LoadBar.kt:const val LoadBarDescription = "Loading a sharper picture"</ID>
-    <ID>TopLevelPropertyNaming:Platform.kt:const val NoAppForLink = "No app can open this link"</ID>
-    <ID>TopLevelPropertyNaming:PostVideo.kt:internal const val SeekTrackDescription = "Seek"</ID>
-    <ID>TopLevelPropertyNaming:PostVideo.kt:internal const val VideoBufferingDescription = "Loading the video"</ID>
-    <ID>TopLevelPropertyNaming:PostVideo.kt:internal const val VideoDetailsDescription = "Details"</ID>
-    <ID>TopLevelPropertyNaming:PostVideo.kt:internal const val VolumeSliderDescription = "Volume"</ID>
-    <ID>TopLevelPropertyNaming:QueueExport.kt:internal const val ExportQueueFailed = "Couldn't export the queue"</ID>
-    <ID>TopLevelPropertyNaming:QueueExport.kt:internal const val ExportQueueHelp = "Your queue and the posts you've seen, as one file to send. It holds your searches and post ids."</ID>
-    <ID>TopLevelPropertyNaming:QueueExport.kt:internal const val QueueExportName = "tessera-queue.json"</ID>
-    <ID>TopLevelPropertyNaming:QueueIntro.kt:internal const val QueueIntroSettingsLabel = "How the queue works"</ID>
-    <ID>TopLevelPropertyNaming:QueueIntro.kt:internal const val QueueIntroStartTag = "queue-intro-start"</ID>
-    <ID>TopLevelPropertyNaming:QueueIntro.kt:internal const val QueueIntroTag = "queue-intro"</ID>
-    <ID>TopLevelPropertyNaming:QueueIntro.kt:internal const val QueueIntroTitle = "Your queue"</ID>
-    <ID>TopLevelPropertyNaming:SettingsScreen.kt:internal const val AlwaysStartGOnlyHelp = "Turns G only on each time the app starts. You can still turn it off."</ID>
-    <ID>TopLevelPropertyNaming:SettingsScreen.kt:internal const val CacheRowTag = "settings-cache"</ID>
-    <ID>TopLevelPropertyNaming:SettingsScreen.kt:internal const val ForYouInQueueHelp = "Signed in, For you stays at the end of the queue, after Following."</ID>
-    <ID>TopLevelPropertyNaming:SettingsScreen.kt:internal const val HideInRecentsHelp = "Shows a blank preview in the app switcher. On Android 12 this also blocks screenshots."</ID>
-    <ID>TopLevelPropertyNaming:SettingsScreen.kt:internal const val ImageCacheRowTag = "settings-image-cache"</ID>
-    <ID>TopLevelPropertyNaming:SettingsScreen.kt:internal const val InMemoryTokensWarning = "Can't store tokens; you'll need to sign in each launch"</ID>
-    <ID>TopLevelPropertyNaming:SettingsScreen.kt:internal const val LeftHandedHelp = "Puts ♡ and ⋮ at the left end of a post's vote row, under your left thumb."</ID>
-    <ID>TopLevelPropertyNaming:SettingsScreen.kt:internal const val PostSizeSliderTag = "post-size-slider"</ID>
-    <ID>TopLevelPropertyNaming:SettingsScreen.kt:internal const val SettingsScrollTag = "settings-scroll"</ID>
-    <ID>TopLevelPropertyNaming:SettingsScreen.kt:internal const val ShowQueueButtonsHelp = "Shows ✕, ‹ and › beside the queue count, to close and move without swiping."</ID>
-    <ID>TopLevelPropertyNaming:SettingsScreen.kt:internal const val StartVideosMutedHelp = "Mutes videos each time the app starts. Unmuting lasts until you close it."</ID>
-    <ID>TopLevelPropertyNaming:SettingsScreen.kt:internal const val VideoCacheRowTag = "settings-video-cache"</ID>
-    <ID>TopLevelPropertyNaming:SideSheet.kt:internal const val SideSheetScrimTag = "side-sheet-scrim"</ID>
-    <ID>TopLevelPropertyNaming:SignInDialog.kt:internal const val CreateAccountTag = "sign-in-create-account"</ID>
-    <ID>TopLevelPropertyNaming:SignInDialog.kt:internal const val LoginFieldTag = "sign-in-login"</ID>
-    <ID>TopLevelPropertyNaming:SignInDialog.kt:internal const val PasswordFieldTag = "sign-in-password"</ID>
-    <ID>TopLevelPropertyNaming:SignInDialog.kt:internal const val ShowPasswordTag = "sign-in-show-password"</ID>
-    <ID>TopLevelPropertyNaming:SignInDialog.kt:internal const val SignInButtonTag = "sign-in-button"</ID>
-    <ID>TopLevelPropertyNaming:SignInDialog.kt:internal const val SignUpUrl = "https://login.sankakucomplex.com/registration"</ID>
-    <ID>TopLevelPropertyNaming:TabSwitcher.kt:private const val MaxColumns = 6</ID>
-    <ID>TopLevelPropertyNaming:TagChip.kt:private const val HairlineAlpha = 0.3f</ID>
-    <ID>TopLevelPropertyNaming:TagColors.kt:const val CountAlpha = 0.8f</ID>
-    <ID>TopLevelPropertyNaming:TagColors.kt:const val HoverShade = 0.08f</ID>
-    <ID>TopLevelPropertyNaming:TagColors.kt:const val MinTextContrast = 4.5f</ID>
-    <ID>TopLevelPropertyNaming:Updates.kt:internal const val CheckForUpdatesHelp = "Once a day, asks GitHub whether a newer version exists. Nothing is downloaded."</ID>
-    <ID>TopLevelPropertyNaming:ViewerEnd.kt:internal const val LoadingMorePosts = "Loading more posts"</ID>
-    <ID>TopLevelPropertyNaming:ViewerEnd.kt:internal const val NoMorePosts = "No more posts"</ID>
-    <ID>TopLevelPropertyNaming:ViewerEnd.kt:internal const val ViewerEndTag = "viewer-end"</ID>
     <ID>UnsafeCallOnNullableType:BlockProgress.kt:block.headIndex!!</ID>
     <ID>UnsafeCallOnNullableType:TipAnchor.kt:snapshotFlow { anchor }.first { it != null }!!</ID>
     <ID>UnsafeCallOnNullableType:VideoPlayback.android.kt:VideoDiskCache$evictor!!</ID>

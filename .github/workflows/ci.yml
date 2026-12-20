@@ -16,7 +16,7 @@ env:
 
 jobs:
   drift:
-    uses: dev-marzahn/conventions/.github/workflows/drift.yml@100.1.2
+    uses: dev-marzahn/conventions/.github/workflows/drift.yml@101.0.0
 
   build:
     name: Build and unit tests

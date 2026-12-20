@@ -9,6 +9,19 @@
     <ID>CyclomaticComplexMethod:FeedMarks.kt:FeedReading$fun headings: List&lt;PlacedHeading&gt;</ID>
     <ID>CyclomaticComplexMethod:FeedMarks.kt:FeedVisit$fun reach</ID>
     <ID>CyclomaticComplexMethod:PostStateStore.kt:PostStateStore$fun takeListed</ID>
+    <ID>FallbackWithoutCause:CrashHandler.kt:getOrDefault(true)</ID>
+    <ID>FallbackWithoutCause:CrashReports.kt:CrashReports$getOrNull()</ID>
+    <ID>FallbackWithoutCause:DiskTextFile.kt:DiskTextFile$getOrNull()</ID>
+    <ID>FallbackWithoutCause:InterfaceWatcher.kt:InterfaceWatcher.Companion$getOrNull()</ID>
+    <ID>FallbackWithoutCause:KeyringTokenStore.kt:KeyringTokenStore$getOrNull()</ID>
+    <ID>FallbackWithoutCause:RateLimiter.kt:getOrNull()</ID>
+    <ID>FallbackWithoutCause:SankakuHttpClients.kt:getOrNull()</ID>
+    <ID>FallbackWithoutCause:SignedUrl.kt:getOrNull()</ID>
+    <ID>FallbackWithoutCause:TagsRepository.kt:TagsRepository$getOrDefault(emptyMap())</ID>
+    <ID>FallbackWithoutCause:TagsRepository.kt:TagsRepository$getOrNull()</ID>
+    <ID>ForbiddenMethodCall:Request.kt:bodyAsText()</ID>
+    <ID>ForbiddenMethodCall:SankakuHttpClients.kt:readRawBytes()</ID>
+    <ID>ForbiddenMethodCall:UpdateCheck.kt:UpdateCheck$bodyAsText()</ID>
     <ID>InjectDispatcher:FeedMarksStore.kt:FeedMarksStore$Default</ID>
     <ID>InjectDispatcher:InterfaceWatcher.kt:InterfaceWatcher.Companion$IO</ID>
     <ID>InjectDispatcher:KeyringTokenStore.kt:KeyringTokenStore$IO</ID>

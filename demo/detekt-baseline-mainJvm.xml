@@ -4,6 +4,7 @@
   <CurrentIssues>
     <ID>CyclomaticComplexMethod:DemoRoute.kt:DemoRoute.Companion$private fun api: DemoRoute</ID>
     <ID>CyclomaticComplexMethod:DemoSankaku.kt:DemoSankaku$private fun MockRequestHandleScope.answer: HttpResponseData</ID>
+    <ID>FallbackWithoutCause:DemoRoute.kt:DemoRoute.Companion$getOrNull()</ID>
     <ID>LongParameterList:DemoCatalogue.kt:DemoCatalogue.Spec</ID>
     <ID>MagicNumber:DemoCatalogue.kt:16</ID>
     <ID>MagicNumber:DemoCatalogue.kt:4</ID>
