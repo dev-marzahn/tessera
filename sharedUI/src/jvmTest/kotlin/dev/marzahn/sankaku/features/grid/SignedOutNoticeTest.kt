@@ -7,7 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import dev.marzahn.sankaku.api.dto.UserSummary
 import dev.marzahn.sankaku.auth.StoredTokens
 import dev.marzahn.sankaku.features.auth.SignInController

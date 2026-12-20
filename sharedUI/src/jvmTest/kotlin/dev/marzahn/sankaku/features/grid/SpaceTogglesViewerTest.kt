@@ -2,7 +2,7 @@ package dev.marzahn.sankaku.features.grid
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.features.post.FakeVideoPlayback
 import dev.marzahn.sankaku.shell.BackOverrides

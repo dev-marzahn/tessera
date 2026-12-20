@@ -5,6 +5,7 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.queue.SeenStore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -20,6 +21,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RecentlyClosedRelaunchTest {
   private var now = Instant.parse("2026-11-16T19:00:00Z")
   private val clock = object : Clock {

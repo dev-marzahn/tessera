@@ -1,7 +1,7 @@
 package dev.marzahn.sankaku.features.grid
 
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.TabsNavigator
 import dev.marzahn.sankaku.api.dto.PostDto

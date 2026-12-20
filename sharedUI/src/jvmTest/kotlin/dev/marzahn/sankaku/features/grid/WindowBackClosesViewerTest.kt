@@ -2,7 +2,7 @@ package dev.marzahn.sankaku.features.grid
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import dev.marzahn.sankaku.WindowBackInput
 import dev.marzahn.sankaku.shell.BackOverrides
 import org.koin.core.context.GlobalContext

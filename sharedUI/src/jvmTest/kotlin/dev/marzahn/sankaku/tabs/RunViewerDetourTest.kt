@@ -3,7 +3,7 @@ package dev.marzahn.sankaku.tabs
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.TabsNavigator
 import dev.marzahn.sankaku.features.grid.GridScreenFixture

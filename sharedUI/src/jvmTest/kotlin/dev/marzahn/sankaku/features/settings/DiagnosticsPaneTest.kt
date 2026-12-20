@@ -5,16 +5,13 @@ import app.cash.turbine.test
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.NativeClipboard
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.sankaku.NoAppForLink
 import dev.marzahn.sankaku.OpenUrlResult
 import dev.marzahn.sankaku.data.InMemoryTextFile
@@ -22,6 +19,7 @@ import dev.marzahn.sankaku.data.TextFiles
 import dev.marzahn.sankaku.log.AppEnvironment
 import dev.marzahn.sankaku.log.Diagnostics
 import dev.marzahn.sankaku.log.RequestLog
+import dev.marzahn.sankaku.testing.FakeClipboard
 import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
@@ -49,15 +47,6 @@ class DiagnosticsPaneTest {
   }
 
   private val environment = AppEnvironment("1.2.3", "macOS", "macOS 26.1", "Mac15,12 (Apple M3)")
-
-  private class FakeClipboard : Clipboard {
-    var entry: ClipEntry? = null
-    override suspend fun getClipEntry(): ClipEntry? = entry
-    override suspend fun setClipEntry(clipEntry: ClipEntry?) {
-      entry = clipEntry
-    }
-    override val nativeClipboard: NativeClipboard = java.awt.datatransfer.Clipboard("test")
-  }
 
   @Test
   fun showsTheLogNewestFirstAndCopiesAndReports() = runComposeUiTest {

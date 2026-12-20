@@ -29,7 +29,7 @@ class ResizableDiskCacheTest {
     DiskCache.Builder()
       .directory(dir.toOkioPath())
       .fileSystem(FileSystem.SYSTEM)
-      .cleanupDispatcher(Dispatchers.IO)
+      .cleanupCoroutineContext(Dispatchers.IO)
       .maxSizeBytes(it)
       .build()
   }

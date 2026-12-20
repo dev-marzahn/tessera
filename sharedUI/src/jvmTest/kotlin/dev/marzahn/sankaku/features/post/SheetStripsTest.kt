@@ -20,7 +20,7 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.Navigator
 import dev.marzahn.sankaku.Route

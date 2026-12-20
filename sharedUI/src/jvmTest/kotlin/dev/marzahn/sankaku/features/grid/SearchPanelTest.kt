@@ -15,13 +15,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import dev.marzahn.sankaku.api.dto.TagSuggestion
 import dev.marzahn.sankaku.data.RecentSearches
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import dev.marzahn.sankaku.testing.awaitUntil
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class SearchPanelTest {
@@ -52,12 +52,18 @@ class SearchPanelTest {
 
   private val ComposeUiTest.field get() = onNode(hasSetTextAction())
 
+  private fun ComposeUiTest.advancePastSuggestDelay() {
+    mainClock.advanceTimeBy(SUGGEST_DELAY_MS)
+    waitForIdle()
+  }
+
   @Test
   fun typingAsksOnceThenPickingAddingSafeAndEnterRunsOneSearch() = runComposeUiTest {
     showPanel()
 
     "blue_ha".forEach { field.performTextInput(it.toString()) }
-    awaitUntil { onAllNodes(hasText("blue hat")).fetchSemanticsNodes().isNotEmpty() }
+    advancePastSuggestDelay()
+    onNodeWithText("blue hat").assertExists()
     field.performKeyInput { pressKey(Key.Tab) }
     onNodeWithText("Rating").performClick()
     onNodeWithText("General").performClick()
@@ -90,7 +96,8 @@ class SearchPanelTest {
     showPanel()
 
     "blue ha".forEach { field.performTextInput(it.toString()) }
-    awaitUntil { asked.isNotEmpty() }
+    advancePastSuggestDelay()
+    assertTrue(asked.isNotEmpty())
     field.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Enter) } }
     field.performKeyInput { pressKey(Key.Enter) }
 
@@ -111,14 +118,15 @@ class SearchPanelTest {
     showPanel(safeOnly = true, suggestions = scenery)
 
     "scenery".forEach { field.performTextInput(it.toString()) }
-    awaitUntil { onAllNodes(hasText("landscape scenery")).fetchSemanticsNodes().isNotEmpty() }
+    advancePastSuggestDelay()
+    onNodeWithText("landscape scenery").assertExists()
     hiddenByGOnly.forEach { onNodeWithText(it).assertDoesNotExist() }
     onNodeWithText("night scenery").assertExists()
     field.performKeyInput { pressKey(Key.Enter) }
 
     "underwater_scenery".forEach { field.performTextInput(it.toString()) }
-    awaitUntil { "underwater_scenery" in asked }
-    waitForIdle()
+    advancePastSuggestDelay()
+    assertTrue("underwater_scenery" in asked)
     field.performKeyInput { pressKey(Key.Enter) }
     field.performKeyInput { pressKey(Key.Enter) }
 
@@ -130,7 +138,8 @@ class SearchPanelTest {
     showPanel(suggestions = scenery)
 
     "scenery".forEach { field.performTextInput(it.toString()) }
-    awaitUntil { onAllNodes(hasText("landscape scenery")).fetchSemanticsNodes().isNotEmpty() }
+    advancePastSuggestDelay()
+    onNodeWithText("landscape scenery").assertExists()
     hiddenByGOnly.forEach { onNodeWithText(it).assertExists() }
   }
 
@@ -139,13 +148,15 @@ class SearchPanelTest {
     showPanel(signedIn = false, suggestions = scenery)
 
     "scenery".forEach { field.performTextInput(it.toString()) }
-    awaitUntil { onAllNodes(hasText("landscape scenery")).fetchSemanticsNodes().isNotEmpty() }
+    advancePastSuggestDelay()
+    onNodeWithText("landscape scenery").assertExists()
     hiddenByGOnly.forEach { onNodeWithText(it).assertExists() }
   }
 
   private fun ComposeUiTest.typeAndWaitForSuggestions(text: String) {
     text.forEach { field.performTextInput(it.toString()) }
-    awaitUntil { onAllNodes(hasText("blue hat")).fetchSemanticsNodes().isNotEmpty() }
+    advancePastSuggestDelay()
+    onNodeWithText("blue hat").assertExists()
   }
 
   @Test
@@ -222,7 +233,7 @@ class SearchPanelTest {
 
     "blue ha".forEach { field.performTextInput(it.toString()) }
     field.performTextInput("ir")
-    awaitUntil { asked.isNotEmpty() }
+    advancePastSuggestDelay()
 
     field.assert(hasText("blue hair"))
     assertEquals(listOf("blue_hair"), asked)

@@ -15,11 +15,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import dev.marzahn.sankaku.ActiveTab
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.TabsNavigator
@@ -47,7 +48,7 @@ import kotlin.time.Duration.Companion.hours
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
 class VideoKeyModesTest {
   private val types = mapOf(4 to "video/mp4")
 

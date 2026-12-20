@@ -8,6 +8,7 @@ import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.components.alreadySpoken
 import dev.marzahn.sankaku.ui.wayBackText
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -17,6 +18,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ReturnToOpenerTest {
   private val messages = Messages()
   private var tabs = TabsController()

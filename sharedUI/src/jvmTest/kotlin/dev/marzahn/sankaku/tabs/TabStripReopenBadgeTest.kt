@@ -14,7 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.TabsNavigator
@@ -23,6 +23,7 @@ import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.components.REOPEN_TAB_LABEL
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -31,7 +32,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class TabStripReopenBadgeTest {
   private val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
   private val navigator = TabsNavigator(tabs)

@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -79,11 +78,7 @@ class VideoRotationTest {
           val onScreen = remember { Any() }
           key(onScreen) {
             val video = remember { VideoKeys(PlayerPreferences(InMemoryTextFile())) }
-            rememberSaveable(
-              video,
-              key = VIEWER_VIDEO_KEY,
-              saver = remember(video) { videoPlaceSaver(video) },
-            ) { video }
+            SaveVideoPlace(video)
             CompositionLocalProvider(LocalVideoKeys provides video) {
               key(remember { Any() }) {
                 PostVideo(post, player = player, preferences = PlayerPreferences(InMemoryTextFile()))
@@ -113,7 +108,7 @@ class VideoRotationTest {
       key(registry) {
         CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
           val video = remember { VideoKeys(PlayerPreferences(InMemoryTextFile())) }
-          rememberSaveable(video, key = VIEWER_VIDEO_KEY, saver = remember(video) { videoPlaceSaver(video) }) { video }
+          SaveVideoPlace(video)
           CompositionLocalProvider(LocalVideoKeys provides video) {
             if (shown) PostVideo(post, player = player, preferences = PlayerPreferences(InMemoryTextFile()))
           }

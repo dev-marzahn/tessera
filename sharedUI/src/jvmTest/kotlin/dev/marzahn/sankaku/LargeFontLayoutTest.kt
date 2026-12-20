@@ -27,7 +27,7 @@ import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.UpNextCard
 import dev.marzahn.sankaku.tabs.UpNextCardView
 import dev.marzahn.sankaku.tabs.noUpNext
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.width
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.api.dto.TagType
 import dev.marzahn.sankaku.features.books.BookFilters
@@ -171,6 +172,7 @@ class LargeFontLayoutTest {
   }
 
   @Test
+  @OptIn(DelicateCoilApi::class)
   fun theViewerSheetsTitleAndBylineFitAtTwice() = runComposeUiTest {
     val post = PostDto(id = "1", md5 = "m", rating = "s", status = "active", author = PostDto.Author("uploader"))
     val loader = ImageLoader.Builder(PlatformContext.INSTANCE).build()

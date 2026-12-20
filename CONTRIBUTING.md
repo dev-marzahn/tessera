@@ -118,8 +118,8 @@ Multiplatform's major and minor version.
 
 `./gradlew check` runs the fast tests and detekt with type resolution. Its `NewApi` rule flags unguarded calls
 that require a higher API level than the [Android minimum](README.md#android).
-Kotlin warnings count as errors except in
-`:sharedUI` tests. The fast tier excludes JUnit 5 tests tagged `e2e`, `ui` or `screenshot`.
+Kotlin warnings count as errors in every compilation. The fast tier excludes JUnit 5 tests tagged `e2e`, `ui` or
+`screenshot`.
 
 `check` also runs `cpdCheck`, the [copy-paste check](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#copy-paste-check).
 It fails on repeated blocks of 17 or more Kotlin tokens in a module's main sources that aren't in its baseline.

@@ -8,6 +8,7 @@ import android.content.Context
 import android.graphics.Canvas
 import coil3.Image
 import coil3.ImageLoader
+import coil3.annotation.ExperimentalCoilApi
 import coil3.decode.DataSource
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
@@ -84,6 +85,7 @@ class ImageMemoryAndroidTest {
   }
 
   @Test
+  @OptIn(ExperimentalCoilApi::class)
   fun comingBackKeepsDecodedImagesAgain() {
     decode("a")
     app.hideUi()
