@@ -50,12 +50,6 @@ compose.resources {
 }
 
 kotlin {
-  targets.configureEach {
-    compilations.matching { it.name.endsWith("test", ignoreCase = true) }.configureEach {
-      compileTaskProvider.configure { compilerOptions.allWarningsAsErrors = false }
-    }
-  }
-
   android {
     namespace = "dev.marzahn.sankaku.ui"
     minSdk = libs.versions.android.minSdk.get().toInt()
