@@ -81,8 +81,8 @@ Discovery steps `d16` and `d17` keep a ledger between runs outside the repositor
 
 ## Versions
 
-Tessera pins [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) at `100.0.0`.
-`settings.gradle.kts` loads the `conventions` catalog and plugins from JitPack. Keep both pins and the shared
+Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins from JitPack
+in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins and the shared
 workflow references in `ci.yml`, `canary.yml` and `nightly.yml` on the same release. The Renovate preset in
 `renovate.json` groups those updates and the Gradle wrapper bump in one PR. CI's `drift` job fails if the
 oldest pin falls more than one release behind.
