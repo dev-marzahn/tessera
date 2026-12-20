@@ -55,7 +55,9 @@ internal data class KeptRun(
       ids = ids.map { renamed[it] ?: it },
       current = renamed[current] ?: current,
       endCard = endCard?.let { renamed[it] ?: it },
-      decided = decided.mapNotNullTo(mutableSetOf()) { id -> renamed[id]?.takeIf(stillLater) ?: id.takeIf { it !in renamed } },
+      decided = decided.mapNotNullTo(mutableSetOf()) { id ->
+        renamed[id]?.takeIf(stillLater) ?: id.takeIf { it !in renamed }
+      },
       dropped = dropped.filterKeys { it !in renamed },
       over = over && !back,
     )

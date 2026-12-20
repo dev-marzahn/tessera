@@ -113,7 +113,8 @@ fun List<ShortcutGroup>.matching(query: String): List<ShortcutGroup> {
   return mapNotNull { group ->
     if (byWords && group.title.contains(wanted, ignoreCase = true)) return@mapNotNull group
     val rows = group.rows.filter { row ->
-      (byWords && row.action.contains(wanted, ignoreCase = true)) || row.keys.flatten().any { it.equals(wanted, ignoreCase = true) }
+      (byWords && row.action.contains(wanted, ignoreCase = true)) ||
+        row.keys.flatten().any { it.equals(wanted, ignoreCase = true) }
     }
     if (rows.isEmpty()) null else group.copy(rows = rows)
   }

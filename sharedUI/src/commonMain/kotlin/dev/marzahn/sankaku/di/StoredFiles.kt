@@ -40,7 +40,11 @@ val storedFilesModule = module {
   ).forEach { (file, name) -> single(file) { get<TextFiles>().named(name) } }
   single<TabStateStore> {
     val files = get<TextFiles>()
-    FileTabStateStore(files.named(TABS_FILE_NAME), backup = files.named("tabs.v1.bak"), broken = files.named("tabs.json.broken"))
+    FileTabStateStore(
+      files.named(TABS_FILE_NAME),
+      backup = files.named("tabs.v1.bak"),
+      broken = files.named("tabs.json.broken"),
+    )
   }
 }
 

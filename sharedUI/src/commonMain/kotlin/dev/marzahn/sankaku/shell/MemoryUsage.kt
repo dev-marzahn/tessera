@@ -25,7 +25,11 @@ fun MemoryUsage(modifier: Modifier = Modifier, read: () -> Long? = ::processMemo
   Text(
     "Memory usage ${formatBytes(shown)}",
     style = MaterialTheme.typography.labelSmall,
-    color = if (shown > processMemoryTargetBytes) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    color = if (shown > processMemoryTargetBytes) {
+      MaterialTheme.colorScheme.error
+    } else {
+      MaterialTheme.colorScheme.onSurfaceVariant
+    },
     modifier = modifier,
   )
 }

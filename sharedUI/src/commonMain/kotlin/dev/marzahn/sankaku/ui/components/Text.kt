@@ -1,10 +1,8 @@
 package dev.marzahn.sankaku.ui.components
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.FirstBaseline
@@ -27,8 +25,10 @@ fun BadgeLabel(
   color: Color = Color.Unspecified,
   fontWeight: FontWeight? = null,
 ) {
-  Layout(content = { Text(text, style = style, color = color, fontWeight = fontWeight, maxLines = 1) }, modifier = modifier) {
-    measurables, constraints ->
+  Layout(
+    content = { Text(text, style = style, color = color, fontWeight = fontWeight, maxLines = 1) },
+    modifier = modifier,
+  ) { measurables, constraints ->
     val label = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
     val width = maxOf(label.width, constraints.minWidth)
     val height = maxOf(label.height, constraints.minHeight)

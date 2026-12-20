@@ -104,7 +104,8 @@ fun androidPlatformModule(flags: DebugFlags, crashReports: CrashReports): Module
 actual val platformHasTabs: Boolean = true
 
 @Composable
-actual fun platformUses24HourClock(): Boolean = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
+actual fun platformUses24HourClock(): Boolean =
+  android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
 
 actual fun platformOpenUrl(url: String): OpenUrlResult {
   val context = KoinPlatform.getKoin().get<Context>()
@@ -234,7 +235,12 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 @Composable
-actual fun PlatformPredictiveBackHandler(enabled: Boolean, onProgress: (Float) -> Unit, onCancel: () -> Unit, onBack: () -> Unit) {
+actual fun PlatformPredictiveBackHandler(
+  enabled: Boolean,
+  onProgress: (Float) -> Unit,
+  onCancel: () -> Unit,
+  onBack: () -> Unit,
+) {
   val progress by rememberUpdatedState(onProgress)
   val cancel by rememberUpdatedState(onCancel)
   val back by rememberUpdatedState(onBack)

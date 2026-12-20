@@ -98,9 +98,19 @@ internal fun FindRow(
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       dot?.let { TagDot(it) }
-      Text(tab.title, style = MaterialTheme.typography.bodyLarge, maxLines = rowTextLines(), overflow = TextOverflow.Ellipsis)
+      Text(
+        tab.title,
+        style = MaterialTheme.typography.bodyLarge,
+        maxLines = rowTextLines(),
+        overflow = TextOverflow.Ellipsis,
+      )
     }
-    Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = rowTextLines())
+    Text(
+      line,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      maxLines = rowTextLines(),
+    )
     if (preview?.foundNothing != true) {
       PreviewStrip(
         preview?.thumbs,
@@ -152,11 +162,21 @@ internal fun FoundHereButton(count: Int, onClick: () -> Unit) {
     color = MaterialTheme.colorScheme.secondaryContainer,
     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     shadowElevation = 3.dp,
-    modifier = Modifier.heightIn(min = 34.dp).testTag(FOUND_HERE_CHIP).semantics { contentDescription = foundHereSpoken(count) },
+    modifier = Modifier
+      .heightIn(min = 34.dp)
+      .testTag(FOUND_HERE_CHIP)
+      .semantics { contentDescription = foundHereSpoken(count) },
   ) {
-    Row(Modifier.padding(start = 10.dp, end = 12.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+      Modifier.padding(start = 10.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
       Icon(subdirectory_arrow_right, contentDescription = null, modifier = Modifier.size(18.dp))
-      Text("$FOUND_HERE · $count", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 6.dp))
+      Text(
+        "$FOUND_HERE · $count",
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.padding(start = 6.dp),
+      )
     }
   }
 }
@@ -191,9 +211,19 @@ internal fun FoundHereSheet(
     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     modifier = Modifier.semantics { paneTitle = "$FOUND_ON $name" },
   ) {
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp).testTag(FOUND_HERE_SHEET)) {
+    Column(
+      Modifier
+        .fillMaxWidth()
+        .verticalScroll(rememberScrollState())
+        .padding(bottom = 24.dp)
+        .testTag(FOUND_HERE_SHEET),
+    ) {
       Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Text("$FOUND_ON $name", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        Text(
+          "$FOUND_ON $name",
+          style = MaterialTheme.typography.titleLarge,
+          modifier = Modifier.semantics { heading() },
+        )
         Text(
           "${searchesWord(finds.size)} opened from here · in the queue",
           style = MaterialTheme.typography.bodySmall,
@@ -250,7 +280,10 @@ fun BlockFindsCard(
       .padding(bottom = contentPadding.calculateBottomPadding() + 96.dp)
       .semantics { paneTitle = title },
   ) {
-    Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight), contentAlignment = Alignment.TopCenter) {
+    Box(
+      Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+      contentAlignment = Alignment.TopCenter,
+    ) {
       Surface(
         modifier = Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth().testTag(BLOCK_FINDS_CARD),
         shape = RoundedCornerShape(28.dp),

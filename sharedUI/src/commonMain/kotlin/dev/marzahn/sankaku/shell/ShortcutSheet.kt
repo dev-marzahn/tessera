@@ -102,7 +102,9 @@ fun ShortcutSheet(controller: ShortcutSheetController = koinInject()) {
   ModalSideSheet(open, onClose = controller::close, title = SHORTCUTS_TITLE) {
     Box(
       Modifier.fillMaxSize().onKeyEvent { event ->
-        if (event.type != KeyEventType.KeyDown || finding || event.isCommand || event.isAltPressed) return@onKeyEvent false
+        if (event.type != KeyEventType.KeyDown || finding || event.isCommand || event.isAltPressed) {
+          return@onKeyEvent false
+        }
         val step = if (event.isShiftPressed) scroll.viewportSize * KEY_SCROLL_SCREEN else line
         when {
           Shortcuts.Down.matches(event.key) -> true.also { keyScroll.by(step, scope) }
@@ -116,7 +118,10 @@ fun ShortcutSheet(controller: ShortcutSheetController = koinInject()) {
       Box(Modifier.size(0.dp).focusRequester(list).focusable())
       LaunchedEffect(open) { if (open) list.requestFocus() }
       Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+          Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 16.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
           Text(
             SHORTCUTS_TITLE,
             style = MaterialTheme.typography.headlineSmall,
@@ -206,7 +211,11 @@ private fun ShortcutLine(row: ShortcutRow) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
       row.keys.forEachIndexed { index, way ->
         if (index > 0) {
-          Text(row.joiner, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text(
+            row.joiner,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
         way.forEach { KbdBadge(it) }
       }

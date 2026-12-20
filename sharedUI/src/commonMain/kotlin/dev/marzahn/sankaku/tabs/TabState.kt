@@ -75,7 +75,7 @@ class TabState(
   later: Boolean = false,
   private val onChange: () -> Unit = {},
 ) : ViewModelStoreOwner {
-  val backStack: NavBackStack<NavKey> = NavBackStack(*routes.toTypedArray())
+  val backStack: NavBackStack<NavKey> = NavBackStack<NavKey>().apply { addAll(routes) }
 
   private val titleVersion = mutableIntStateOf(0)
 
@@ -111,7 +111,8 @@ class TabState(
 
   val keptAt: Instant? get() = keptAtFor(top)
 
-  internal fun keptAtFor(top: Route?): Instant? = keptRoute(top)?.let { route -> kept?.takeIf { it.first == route }?.second }
+  internal fun keptAtFor(top: Route?): Instant? =
+    keptRoute(top)?.let { route -> kept?.takeIf { it.first == route }?.second }
 
   internal fun touch(now: Instant) {
     var changed = false
@@ -196,12 +197,14 @@ class TabState(
 
   fun placeFor(route: Route.Grid): GridPlace? = grid?.placed?.takeIf { it.first == route }?.second
 
-  val mosaic: QueueMosaic? get() = (top as? Route.Grid)?.let { route -> grid?.mosaicFor?.takeIf { it.first == route }?.second }
+  val mosaic: QueueMosaic?
+    get() = (top as? Route.Grid)?.let { route -> grid?.mosaicFor?.takeIf { it.first == route }?.second }
 
   fun reportMosaic(route: Route.Grid, mosaic: QueueMosaic) =
     updateGrid { it.copy(mosaicFor = route to mosaic) }
 
-  val preview: SourcePreview? get() = (top as? Route.Grid)?.let { route -> grid?.previewFor?.takeIf { it.first == route }?.second }
+  val preview: SourcePreview?
+    get() = (top as? Route.Grid)?.let { route -> grid?.previewFor?.takeIf { it.first == route }?.second }
 
   fun reportPreview(route: Route.Grid, preview: SourcePreview) {
     if (top == route) updateGrid { it.copy(previewFor = route to preview) }
@@ -336,7 +339,8 @@ class TabState(
 
   internal val shortTitle: ShortSource? get() = shortTitle(top, tagNames)
 
-  val refinedFrom: String? get() = refines?.takeIf { it.isNotEmpty() && backStackSize == 1 }?.let { sourceTitle(it, tagNames) }
+  val refinedFrom: String?
+    get() = refines?.takeIf { it.isNotEmpty() && backStackSize == 1 }?.let { sourceTitle(it, tagNames) }
 
   val untitled: Boolean get() = tabIsUntitled(top, loadedTitle)
 

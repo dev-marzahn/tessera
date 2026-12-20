@@ -129,10 +129,12 @@ val sharedModule = module {
     SeenStore(get(SEEN_FILE), get(), get(), onClear = ::platformClearExports).also { it.clearOnSignOut(get(), get()) }
   }
   single(createdAtStart = true) {
-    FeedMarksStore(getOrNull(FEED_MARKS_FILE) ?: InMemoryTextFile(), get(), get()).also { it.clearOnSignOut(get(), get()) }
+    FeedMarksStore(getOrNull(FEED_MARKS_FILE) ?: InMemoryTextFile(), get(), get())
+      .also { it.clearOnSignOut(get(), get()) }
   }
   single(createdAtStart = true) {
-    TodayStore(getOrNull(TODAY_FILE) ?: InMemoryTextFile(), get(), scope = get()).also { it.clearLikedOnSignOut(get(), get()) }
+    TodayStore(getOrNull(TODAY_FILE) ?: InMemoryTextFile(), get(), scope = get())
+      .also { it.clearLikedOnSignOut(get(), get()) }
   }
   single<HttpClient>(GITHUB_CLIENT) { createGitHubClient(get()) }
   single(createdAtStart = true) {

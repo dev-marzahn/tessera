@@ -41,7 +41,8 @@ internal fun searchesExactly(shown: Route?, asked: Route): Boolean {
   return exactSearch(searched) == exactSearch(sourceSearch(asked).orEmpty())
 }
 
-private fun exactSearch(tags: List<String>): Set<String> = tags.map { it.trim().lowercase() }.filterTo(mutableSetOf()) { it.isNotEmpty() }
+private fun exactSearch(tags: List<String>): Set<String> =
+  tags.map { it.trim().lowercase() }.filterTo(mutableSetOf()) { it.isNotEmpty() }
 
 internal const val BOOKS_SEARCH = ":books"
 

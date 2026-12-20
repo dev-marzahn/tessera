@@ -121,7 +121,11 @@ fun SortDeckPage(
   val gOnly by privacy.gOnly.collectAsStateWithLifecycle()
   val auth = session.state.collectAsStateWithLifecycle().value
   val searchedFor = { tab: TabState ->
-    if (auth is AuthState.Restoring) null else (tab.top as? Route.Grid)?.let { searchedTags(it.tags, auth is AuthState.SignedIn, gOnly) }
+    if (auth is AuthState.Restoring) {
+      null
+    } else {
+      (tab.top as? Route.Grid)?.let { searchedTags(it.tags, auth is AuthState.SignedIn, gOnly) }
+    }
   }
   val card = deck.card
   val next = deck.nextCard
@@ -177,7 +181,12 @@ fun SortDeckPage(
         if (deck.stopped || card == null) {
           today?.changes?.collectAsStateWithLifecycle()?.value
           SortTally(
-            deck.tally, deck.left, deck.stillNew, today?.counts(), onKeepSorting = deck::keepSorting, onToQueue = { endRun(false) },
+            deck.tally,
+            deck.left,
+            deck.stillNew,
+            today?.counts(),
+            onKeepSorting = deck::keepSorting,
+            onToQueue = { endRun(false) },
             toQueueLabel = toQueueLabel, foundOn = deck.foundOn, modifier = Modifier.weight(1f),
           )
           said?.invoke(Modifier.fillMaxWidth().padding(16.dp))
@@ -193,7 +202,13 @@ fun SortDeckPage(
                     now = clock.now(),
                     newest = null,
                     onFollowInstead = followInstead?.offer(next)?.let { {} },
-                    modifier = (if (wide) Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = PEEK) else Modifier.matchParentSize().padding(horizontal = 12.dp).offset(y = PEEK))
+                    modifier = (
+                      if (wide) {
+                        Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = PEEK)
+                      } else {
+                        Modifier.matchParentSize().padding(horizontal = 12.dp).offset(y = PEEK)
+                      }
+                    )
                       .testTag(SORT_CARD_BEHIND)
                       .graphicsLayer { alpha = 0.6f }
                       .clearAndSetSemantics {},
@@ -202,7 +217,10 @@ fun SortDeckPage(
                   )
                 }
                 key(card.id) {
-                  SwipeLater(onLater = deck::later, modifier = if (wide) Modifier.fillMaxHeight().padding(bottom = PEEK) else Modifier) { offset ->
+                  SwipeLater(
+                    onLater = deck::later,
+                    modifier = if (wide) Modifier.fillMaxHeight().padding(bottom = PEEK) else Modifier,
+                  ) { offset ->
                     val follow = followOf(card)
                     SortCard(
                       card,
@@ -212,7 +230,9 @@ fun SortDeckPage(
                       newest = newest,
                       onFollowInstead = follow,
                       wentIn = deck.wentIn,
-                      modifier = (if (wide) Modifier.fillMaxSize() else Modifier.fillMaxWidth()).offset { IntOffset(offset().roundToInt(), 0) }.semantics {
+                      modifier = (if (wide) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                        .offset { IntOffset(offset().roundToInt(), 0) }
+                        .semantics {
                         customActions = listOfNotNull(
                           CustomAccessibilityAction(goInLabel) { goIn(deck, onGoIn); true },
                           CustomAccessibilityAction(LATER) { deck.later(); true },
@@ -231,13 +251,29 @@ fun SortDeckPage(
             Row(Modifier.weight(1f).fillMaxWidth()) {
               Box(Modifier.weight(1f).fillMaxHeight()) {
                 cards(Modifier.fillMaxSize())
-                said?.invoke(Modifier.align(Alignment.BottomEnd).padding(horizontal = 28.dp, vertical = 16.dp).widthIn(max = SAID_WIDE_MAX))
+                said?.invoke(
+                  Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(horizontal = 28.dp, vertical = 16.dp)
+                    .widthIn(max = SAID_WIDE_MAX),
+                )
               }
-              SortButtonColumn(onDone = deck::done, onLater = deck::later, onGoIn = { goIn(deck, onGoIn) }, goInLabel = goInLabel)
+              SortButtonColumn(
+                onDone = deck::done,
+                onLater = deck::later,
+                onGoIn = { goIn(deck, onGoIn) },
+                goInLabel = goInLabel,
+              )
             }
           } else {
             cards(Modifier.weight(1f).fillMaxWidth())
-            SortButtons(onDone = deck::done, onLater = deck::later, onGoIn = { goIn(deck, onGoIn) }, goInLabel = goInLabel, said = said)
+            SortButtons(
+              onDone = deck::done,
+              onLater = deck::later,
+              onGoIn = { goIn(deck, onGoIn) },
+              goInLabel = goInLabel,
+              said = said,
+            )
           }
         }
       }
@@ -258,7 +294,10 @@ private fun goIn(deck: SortDeck, onGoIn: () -> Unit) {
 @Composable
 private fun SortHeader(counter: String?, progress: Float, onClose: () -> Unit, closeLabel: String) {
   Column {
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+      Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
       IconButton(onClick = onClose) { Icon(close, contentDescription = closeLabel) }
       Text(SORT, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
       if (counter != null) {
@@ -270,12 +309,18 @@ private fun SortHeader(counter: String?, progress: Float, onClose: () -> Unit, c
         )
       }
     }
-    if (counter != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+    if (counter != null) {
+      LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+    }
   }
 }
 
 @Composable
-private fun SwipeLater(onLater: () -> Unit, modifier: Modifier = Modifier, content: @Composable (offset: () -> Float) -> Unit) {
+private fun SwipeLater(
+  onLater: () -> Unit,
+  modifier: Modifier = Modifier,
+  content: @Composable (offset: () -> Float) -> Unit,
+) {
   var offset by remember { mutableFloatStateOf(0f) }
   val spec = spatialSpec<Float>()
   val flingPx = with(LocalDensity.current) { MIN_FLING.toPx() }
@@ -319,7 +364,13 @@ private fun SortCard(
     shadowElevation = if (behind) 0.dp else 2.dp,
   ) {
     val grid = @Composable { gridModifier: Modifier, rows: Int ->
-      ThumbGrid(loaded, failed = posts is CardPosts.Failed, onLook = if (behind) null else onLook, rows = rows, modifier = gridModifier)
+      ThumbGrid(
+        loaded,
+        failed = posts is CardPosts.Failed,
+        onLook = if (behind) null else onLook,
+        rows = rows,
+        modifier = gridModifier,
+      )
     }
     if (wide) {
       BoxWithConstraints(Modifier.padding(12.dp)) {
@@ -327,7 +378,15 @@ private fun SortCard(
         Row(horizontalArrangement = Arrangement.spacedBy(WIDE_GAP)) {
           grid(Modifier.size(side), SQUARE_ROWS)
           Box(Modifier.weight(1f).height(side).verticalScroll(rememberScrollState())) {
-            CardWords(tab, loaded, now, newest, onFollowInstead, wentIn, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp))
+            CardWords(
+              tab,
+              loaded,
+              now,
+              newest,
+              onFollowInstead,
+              wentIn,
+              Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            )
           }
         }
       }
@@ -337,7 +396,15 @@ private fun SortCard(
           val shape = uprightGrid(maxWidth, maxHeight, loaded = if (posts == null) null else loaded.size)
           grid(Modifier.size(shape.width, shape.height), shape.rows)
         }
-        CardWords(tab, loaded, now, newest, onFollowInstead, wentIn, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp))
+        CardWords(
+          tab,
+          loaded,
+          now,
+          newest,
+          onFollowInstead,
+          wentIn,
+          Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+        )
       }
     }
   }
@@ -369,7 +436,8 @@ private fun CardWords(
     }
     tab.foundOn?.let { found ->
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(subdirectory_arrow_right, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(subdirectory_arrow_right, contentDescription = null, modifier = Modifier.size(18.dp),
+          tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
           foundCardText(found, Clock.System.now(), TimeZone.currentSystemDefault(), tab.tagNames),
           style = MaterialTheme.typography.bodyMedium,
@@ -380,19 +448,16 @@ private fun CardWords(
     }
     wentIn?.let { went ->
       Row(
-        Modifier
-          .padding(top = 8.dp)
-          .fillMaxWidth()
-          .clip(RoundedCornerShape(12.dp))
-          .background(MaterialTheme.colorScheme.primaryContainer)
-          .padding(horizontal = 12.dp, vertical = 10.dp)
-          .testTag(SORT_WENT_IN)
-          .semantics(mergeDescendants = true) {},
+        Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+          .background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = 10.dp)
+          .testTag(SORT_WENT_IN).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Icon(history, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-        Text(wentInText(went), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Icon(history, contentDescription = null, modifier = Modifier.size(18.dp),
+          tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        Text(wentInText(went), style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.onPrimaryContainer)
       }
     }
     if (onFollowInstead != null) {
@@ -401,7 +466,8 @@ private fun CardWords(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        OutlineIconButton(FOLLOW_INSTEAD, TagFollow, onFollowInstead, Modifier.semantics { contentDescription = followInsteadName(tab.title) })
+        OutlineIconButton(FOLLOW_INSTEAD, TagFollow, onFollowInstead,
+          Modifier.semantics { contentDescription = followInsteadName(tab.title) })
         Text(
           FOLLOW_INSTEAD_NOTE,
           style = MaterialTheme.typography.bodySmall,
@@ -414,7 +480,13 @@ private fun CardWords(
 }
 
 @Composable
-private fun ThumbGrid(posts: List<PostDto>, failed: Boolean, onLook: ((PostDto) -> Unit)?, rows: Int, modifier: Modifier = Modifier) {
+private fun ThumbGrid(
+  posts: List<PostDto>,
+  failed: Boolean,
+  onLook: ((PostDto) -> Unit)?,
+  rows: Int,
+  modifier: Modifier = Modifier,
+) {
   val context = LocalPlatformContext.current
   Box(modifier) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(THUMB_GAP)) {
@@ -431,7 +503,9 @@ private fun ThumbGrid(posts: List<PostDto>, failed: Boolean, onLook: ((PostDto) 
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                 .then(
                   if (post != null && onLook != null) {
-                    Modifier.clickable(onClickLabel = LOOK) { onLook(post) }.semantics { contentDescription = "Post ${n + 1}" }
+                    Modifier
+                      .clickable(onClickLabel = LOOK) { onLook(post) }
+                      .semantics { contentDescription = "Post ${n + 1}" }
                   } else {
                     Modifier
                   },
@@ -467,9 +541,17 @@ private fun AnswerLine(answer: SortDeck.Answer, onUndo: () -> Unit, modifier: Mo
 
 internal fun answerText(answer: SortDeck.Answer): String = when (answer.kind) {
   SortDeck.Answer.Kind.Later ->
-    if (answer.stillNew) "${answer.title} is last in the queue, still new" else "${answer.title} moved to the end of the queue"
+    if (answer.stillNew) {
+      "${answer.title} is last in the queue, still new"
+    } else {
+      "${answer.title} moved to the end of the queue"
+    }
   SortDeck.Answer.Kind.Done ->
-    if (answer.kept > 0) "${answer.title} closed${keptStaySuffix(answer.kept)}" else "${answer.title} closed · in Recently closed"
+    if (answer.kept > 0) {
+      "${answer.title} closed${keptStaySuffix(answer.kept)}"
+    } else {
+      "${answer.title} closed · in Recently closed"
+    }
   SortDeck.Answer.Kind.Followed -> "Following ${answer.title} · its search closed${keptStaySuffix(answer.kept)}"
 }
 
@@ -487,8 +569,18 @@ internal fun wentInText(went: SortDeck.WentIn): String {
 }
 
 @Composable
-private fun SortButtons(onDone: () -> Unit, onLater: () -> Unit, onGoIn: () -> Unit, goInLabel: String, said: (@Composable (Modifier) -> Unit)?) {
-  Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun SortButtons(
+  onDone: () -> Unit,
+  onLater: () -> Unit,
+  onGoIn: () -> Unit,
+  goInLabel: String,
+  said: (@Composable (Modifier) -> Unit)?,
+) {
+  Column(
+    Modifier.fillMaxWidth().padding(16.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
     said?.invoke(Modifier.fillMaxWidth())
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
       OutlineIconButton(DONE, check, onDone)
@@ -502,7 +594,10 @@ private fun SortButtons(onDone: () -> Unit, onLater: () -> Unit, onGoIn: () -> U
 private fun SortButtonColumn(onDone: () -> Unit, onLater: () -> Unit, onGoIn: () -> Unit, goInLabel: String) {
   BoxWithConstraints(Modifier.fillMaxHeight()) {
     Column(
-      Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(end = 16.dp, top = 8.dp, bottom = 8.dp)
+      Modifier
+        .verticalScroll(rememberScrollState())
+        .heightIn(min = maxHeight)
+        .padding(end = 16.dp, top = 8.dp, bottom = 8.dp)
         .width(IntrinsicSize.Max),
       verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -526,7 +621,13 @@ private fun SortTally(
   foundOn: String? = null,
   modifier: Modifier = Modifier,
 ) {
-  Box(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).testTag(SORT_TALLY)) {
+  Box(
+    modifier
+      .fillMaxSize()
+      .verticalScroll(rememberScrollState())
+      .padding(horizontal = 16.dp, vertical = 8.dp)
+      .testTag(SORT_TALLY),
+  ) {
     Surface(
       Modifier.fillMaxWidth(),
       shape = RoundedCornerShape(28.dp),
@@ -548,7 +649,11 @@ private fun TallyWords(
   foundOn: String?,
 ) {
   Column(Modifier.padding(horizontal = 20.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    Text("${tally.sorted} sorted", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+    Text(
+      "${tally.sorted} sorted",
+      style = MaterialTheme.typography.headlineMedium,
+      modifier = Modifier.semantics { heading() },
+    )
     foundOn?.let {
       Text(
         "found on $it",
@@ -589,8 +694,15 @@ private fun TallyLine(label: String, count: Int?, figure: String? = count?.let {
 @Composable
 private fun TallySubLine(label: String, count: Int?) {
   Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, bottom = 8.dp).semantics(mergeDescendants = true) {}) {
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-    count?.let { Text("$it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    Text(
+      label,
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.weight(1f),
+    )
+    count?.let {
+      Text("$it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
   }
 }
 
@@ -603,7 +715,8 @@ internal fun tallyLabel(kind: SortDeck.Answer.Kind): String = when (kind) {
 }
 
 internal fun undoneText(undone: SortDeck.Undone): String =
-  "undone: ${undone.title}, ${if (undone.kind == SortDeck.Answer.Kind.Later) "back in its place" else "back in the queue"}"
+  "undone: ${undone.title}, " +
+    if (undone.kind == SortDeck.Answer.Kind.Later) "back in its place" else "back in the queue"
 
 internal fun sortMoreLabel(left: Int): String = "Sort $left more"
 
@@ -615,7 +728,12 @@ private fun LookAtPost(post: PostDto, onClose: () -> Unit) {
     Modifier
       .fillMaxSize()
       .background(Color.Black)
-      .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = BACK_TO_CARD, onClick = onClose)
+      .clickable(
+        remember { MutableInteractionSource() },
+        indication = null,
+        onClickLabel = BACK_TO_CARD,
+        onClick = onClose,
+      )
       .testTag(SORT_LOOK),
     contentAlignment = Alignment.Center,
   ) {
@@ -665,14 +783,20 @@ private const val CELL_TALLEST = 4f / 3
 
 internal fun cardTagType(posts: List<PostDto>, tags: List<String>): TagType? {
   val tag = oneTag(tags) ?: return null
-  return posts.firstNotNullOfOrNull { post -> post.tags.firstOrNull { it.searchName.equals(tag, ignoreCase = true) }?.category }
+  return posts.firstNotNullOfOrNull { post ->
+    post.tags.firstOrNull { it.searchName.equals(tag, ignoreCase = true) }?.category
+  }
 }
 
 internal fun cardMeta(tags: List<String>, size: SourceSize?): String {
   val order = filterNotes(tags).lastOrNull()?.replaceFirstChar { it.uppercase() } ?: "Newest"
   val posts = when (size) {
     is SourceSize.About -> "about ${grouped(size.posts)} ${if (size.posts == 1) "post" else "posts"}"
-    is SourceSize.Counted -> if (size.more) "${grouped(size.posts)}+ posts" else "${grouped(size.posts)} ${if (size.posts == 1) "post" else "posts"}"
+    is SourceSize.Counted -> if (size.more) {
+      "${grouped(size.posts)}+ posts"
+    } else {
+      "${grouped(size.posts)} ${if (size.posts == 1) "post" else "posts"}"
+    }
     null -> null
   }
   return listOfNotNull(order, posts).joinToString(" · ")

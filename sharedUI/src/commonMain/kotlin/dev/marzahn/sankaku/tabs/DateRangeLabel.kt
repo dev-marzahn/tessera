@@ -34,7 +34,7 @@ private class DateTime(val year: Int, val month: Int, val dayOfMonth: Int, val t
 
     fun of(text: String): DateTime? {
       val match = FORMAT.matchEntire(text.trim()) ?: return null
-      val (year, month, day, hour, minute) = match.destructured
+      val (year, month, day, hour, _) = match.destructured
       val m = month.toInt()
       if (m !in 1..12 || day.toInt() !in 1..daysIn(year.toInt(), m)) return null
       return DateTime(year.toInt(), m, day.toInt(), if (hour.isEmpty()) null else "$hour:00")

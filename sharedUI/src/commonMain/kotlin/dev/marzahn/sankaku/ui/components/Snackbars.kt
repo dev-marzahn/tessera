@@ -35,7 +35,12 @@ data class AppSnackbarVisuals(
 ) : SnackbarVisuals
 
 @Composable
-fun AppSnackbarHost(state: SnackbarHostState, swipeable: Boolean, modifier: Modifier = Modifier, errorIcons: Boolean = swipeable) {
+fun AppSnackbarHost(
+  state: SnackbarHostState,
+  swipeable: Boolean,
+  modifier: Modifier = Modifier,
+  errorIcons: Boolean = swipeable,
+) {
   SnackbarHost(state, modifier) { data ->
     if (swipeable) {
       key(data) {
@@ -74,7 +79,12 @@ private fun AppSnackbar(data: SnackbarData, errorIcons: Boolean) {
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       val onDark = MaterialTheme.colorScheme.inverseSurface.luminance() < 0.5f
-      Icon(error, contentDescription = null, tint = if (onDark) ErrorOnDark else ErrorOnLight, modifier = Modifier.size(20.dp))
+      Icon(
+        error,
+        contentDescription = null,
+        tint = if (onDark) ErrorOnDark else ErrorOnLight,
+        modifier = Modifier.size(20.dp),
+      )
       Text(visuals.message)
     }
   }

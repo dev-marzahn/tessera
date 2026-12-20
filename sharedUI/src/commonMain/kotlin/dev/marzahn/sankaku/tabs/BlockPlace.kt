@@ -46,7 +46,15 @@ internal fun blockPlace(tabs: List<TabState>, index: Int, dropped: (TabId) -> In
       source == null && closed != null -> {
         val route = searchSource(closed)
         val short = shortTitle(route, tab.tagNames)
-        BlockPlace.Kept(tabTitle(route, names = tab.tagNames), position, members.size, tab.kind, decisions, closed = true, short = short)
+        BlockPlace.Kept(
+          tabTitle(route, names = tab.tagNames),
+          position,
+          members.size,
+          tab.kind,
+          decisions,
+          closed = true,
+          short = short,
+        )
       }
       else -> null
     }
@@ -84,8 +92,14 @@ internal fun pillText(
     val kind = run ?: KeptRunKind.Kept
     return CountPillText(kind.pill, "end", "${kind.spoken}, end")
   }
-  if (card != null) return CountPillText("End", "$count", "Queue, end, after $count ${if (count == 1) "item" else "items"}")
-  val where = if (feed != null) "after $position ${if (position == 1) "item" else "items"}" else "item $position of $count"
+  if (card != null) {
+    return CountPillText("End", "$count", "Queue, end, after $count ${if (count == 1) "item" else "items"}")
+  }
+  val where = if (feed != null) {
+    "after $position ${if (position == 1) "item" else "items"}"
+  } else {
+    "item $position of $count"
+  }
   return when (place) {
     is BlockPlace.Kept -> keptPillText(
       place.source,
@@ -96,7 +110,16 @@ internal fun pillText(
       block = BlockPillDetails(place.closedSuffix, blockEndSpoken(place, next), place.short),
     )
     is BlockPlace.Head ->
-      CountPillText(place.source, "${place.kept} kept", "Queue, ${place.source}, ${place.follow}, $where", short = place.short)
-    null -> if (feed != null) CountPillText(null, feed, "Queue, $feed, $where") else CountPillText(null, "$position / $count", "Queue, $where")
+      CountPillText(
+        place.source,
+        "${place.kept} kept",
+        "Queue, ${place.source}, ${place.follow}, $where",
+        short = place.short,
+      )
+    null -> if (feed != null) {
+      CountPillText(null, feed, "Queue, $feed, $where")
+    } else {
+      CountPillText(null, "$position / $count", "Queue, $where")
+    }
   }
 }

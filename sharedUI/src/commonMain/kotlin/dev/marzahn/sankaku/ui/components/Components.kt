@@ -162,13 +162,24 @@ private fun rememberPop(checked: Boolean): Animatable<Float, AnimationVector1D> 
 }
 
 @Composable
-fun HeartToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, rejected: Int = 0, enabled: Boolean = true) {
+fun HeartToggle(
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+  rejected: Int = 0,
+  enabled: Boolean = true,
+) {
   FavouriteToggle(checked, onCheckedChange, modifier.rejected(rejected, CircleShape), enabled)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FavouriteToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+private fun FavouriteToggle(
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+) {
   val scale = rememberPop(checked)
   IconToggleButton(
     checked = checked,
@@ -204,7 +215,11 @@ fun AppTopBar(
       } else {
         Column {
           Text(title)
-          Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text(
+            subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
       }
     },
@@ -243,7 +258,11 @@ fun ApiErrorState(
   val advice = remember(failure, signedIn) { failure.advice(signedIn) }
   val retryEnabledAt = remember(failure) { advice.retryAfterSeconds?.let { Clock.System.now() + it.seconds } }
   val secondsLeft = countdownTo(retryEnabledAt)
-  val retry = ErrorButton(if (secondsLeft > 0) "Retry in $secondsLeft s" else "Retry", onRetry, enabled = secondsLeft <= 0)
+  val retry = ErrorButton(
+    if (secondsLeft > 0) "Retry in $secondsLeft s" else "Retry",
+    onRetry,
+    enabled = secondsLeft <= 0,
+  )
   val buttons = advice.actions.mapNotNull { action ->
     when (action) {
       ErrorAction.Retry -> retry
@@ -255,9 +274,17 @@ fun ApiErrorState(
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       buttons.forEachIndexed { index, button ->
         if (index == 0) {
-          Button(onClick = button.onClick, enabled = button.enabled, shapes = ButtonDefaults.shapes()) { Text(button.label) }
+          Button(
+            onClick = button.onClick,
+            enabled = button.enabled,
+            shapes = ButtonDefaults.shapes(),
+          ) { Text(button.label) }
         } else {
-          OutlinedButton(onClick = button.onClick, enabled = button.enabled, shapes = ButtonDefaults.shapes()) { Text(button.label) }
+          OutlinedButton(
+            onClick = button.onClick,
+            enabled = button.enabled,
+            shapes = ButtonDefaults.shapes(),
+          ) { Text(button.label) }
         }
       }
     }

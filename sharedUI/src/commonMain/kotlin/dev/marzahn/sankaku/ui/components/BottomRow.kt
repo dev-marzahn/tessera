@@ -48,7 +48,10 @@ fun PillRow(
   undo: @Composable () -> Unit = {},
   pill: @Composable () -> Unit,
 ) {
-  Layout(contents = listOf(start, undo, pill), modifier = modifier.windowInsetsPadding(BottomRowLayout.SideInsets)) { (starts, undos, pills), constraints ->
+  Layout(
+    contents = listOf(start, undo, pill),
+    modifier = modifier.windowInsetsPadding(BottomRowLayout.SideInsets),
+  ) { (starts, undos, pills), constraints ->
     val loose = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
     val placedStarts = starts.map { it.measure(loose) }
     val width = constraints.maxWidth

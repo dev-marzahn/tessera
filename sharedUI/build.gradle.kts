@@ -1,3 +1,6 @@
+import dev.detekt.gradle.Detekt
+import dev.detekt.gradle.DetektCreateBaselineTask
+
 plugins {
   id("conventions.kmp-library")
   alias(conventions.plugins.compose.multiplatform)
@@ -125,4 +128,11 @@ kotlin {
 
 tasks.withType<Test>().configureEach {
   systemProperty("apple.awt.UIElement", "true")
+}
+
+tasks.withType<Detekt>().configureEach {
+  exclude("**/com/google/fonts/**")
+}
+tasks.withType<DetektCreateBaselineTask>().configureEach {
+  exclude("**/com/google/fonts/**")
 }

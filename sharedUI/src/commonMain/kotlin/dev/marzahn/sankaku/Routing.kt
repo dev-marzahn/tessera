@@ -38,7 +38,12 @@ sealed interface Route : NavKey {
   data class BookSeries(val id: String, val title: String, val tags: List<String> = emptyList()) : Route
 
   @Serializable
-  data class Book(val id: String, val title: String? = null, val cover: String? = null, val rating: String? = null) : Route
+  data class Book(
+    val id: String,
+    val title: String? = null,
+    val cover: String? = null,
+    val rating: String? = null,
+  ) : Route
 }
 
 val Route.isBooks: Boolean get() = this is Route.Books || this is Route.BookSeries
@@ -69,9 +74,8 @@ interface Navigator {
 }
 
 class TabsNavigator(private val tabs: TabsController, private val messages: Messages? = null) : Navigator {
-  private val backStack get() = tabs.activeTab.backStack
-
-  private fun openElsewhere(route: Route): TabState? = sourceKeyOf(route)?.let(tabs::sourceFor)?.takeIf { it !== tabs.activeTab }
+  private fun openElsewhere(route: Route): TabState? =
+    sourceKeyOf(route)?.let(tabs::sourceFor)?.takeIf { it !== tabs.activeTab }
 
   private fun alreadySaying(source: TabState, asked: Route): String? {
     val index = tabs.tabs.value.indexOf(source).takeIf { it >= 0 } ?: return null
@@ -91,7 +95,11 @@ class TabsNavigator(private val tabs: TabsController, private val messages: Mess
   override fun goTo(route: Route) = goTo(route, typed = false)
 
   override fun goToTyped(route: Route) {
-    if (route is Route.Grid && sameSearch(tabs.activeTab.top, route)) tabs.changeSetting(route) else goTo(route, typed = true)
+    if (route is Route.Grid && sameSearch(tabs.activeTab.top, route)) {
+      tabs.changeSetting(route)
+    } else {
+      goTo(route, typed = true)
+    }
   }
 
   private fun goTo(route: Route, typed: Boolean) {
@@ -100,7 +108,8 @@ class TabsNavigator(private val tabs: TabsController, private val messages: Mess
         val elsewhere = openElsewhere(route)
         val shown = tabs.activeTab.top
         when (tabs.search(route, typed)) {
-          SearchPlacement.AlreadyThere -> if (shown != route) messages?.show("Already searching ${sourceTitle(route.tags)}")
+          SearchPlacement.AlreadyThere ->
+            if (shown != route) messages?.show("Already searching ${sourceTitle(route.tags)}")
           else -> sayAlready(elsewhere, route)
         }
       }

@@ -15,7 +15,10 @@ data class Message(
 )
 
 class Messages {
-  private val _messages = MutableSharedFlow<Message>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val _messages = MutableSharedFlow<Message>(
+    extraBufferCapacity = 1,
+    onBufferOverflow = BufferOverflow.DROP_OLDEST,
+  )
   val messages: SharedFlow<Message> = _messages.asSharedFlow()
 
   fun show(message: Message) {

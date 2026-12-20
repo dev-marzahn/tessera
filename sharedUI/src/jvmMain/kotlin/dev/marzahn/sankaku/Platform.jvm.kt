@@ -77,7 +77,11 @@ fun desktopPlatformModule(crashReports: CrashReports, openKeyring: () -> Keyring
       expireSession = System.getProperty("sankaku.debug.expireSession").toBoolean(),
       safeOnly = System.getProperty("sankaku.debug.safeOnly").toBoolean(),
       crash = if (isPackaged) null else DebugCrash.parse(System.getProperty("sankaku.debug.crash")),
-      openBook = if (isPackaged) null else System.getProperty("sankaku.debug.openBook")?.trim()?.takeIf { it.isNotEmpty() },
+      openBook = if (isPackaged) {
+        null
+      } else {
+        System.getProperty("sankaku.debug.openBook")?.trim()?.takeIf { it.isNotEmpty() }
+      },
     )
   }
   single { crashReports }
@@ -93,7 +97,10 @@ actual val platformHasTabs: Boolean = true
 
 @Composable
 actual fun platformUses24HourClock(): Boolean = androidx.compose.runtime.remember {
-  (java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) as? java.text.SimpleDateFormat)?.toPattern()?.contains('H') ?: true
+  (java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT) as? java.text.SimpleDateFormat)
+    ?.toPattern()
+    ?.contains('H')
+    ?: true
 }
 
 actual fun platformOpenUrl(url: String): OpenUrlResult = launchUrl(url) { Desktop.getDesktop().browse(it) }
@@ -159,7 +166,12 @@ actual fun PlatformSystemBars(hidden: Boolean, lightIcons: Boolean) = Unit
 actual fun PlatformHideInRecents(hide: Boolean) = Unit
 
 @Composable
-actual fun PlatformPredictiveBackHandler(enabled: Boolean, onProgress: (Float) -> Unit, onCancel: () -> Unit, onBack: () -> Unit) = Unit
+actual fun PlatformPredictiveBackHandler(
+  enabled: Boolean,
+  onProgress: (Float) -> Unit,
+  onCancel: () -> Unit,
+  onBack: () -> Unit,
+) = Unit
 
 actual fun platformEnvironment(): AppEnvironment {
   val osName = System.getProperty("os.name").orEmpty()

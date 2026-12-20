@@ -53,10 +53,18 @@ internal fun endLeftovers(
   )
 }
 
-private fun keptWhere(unseen: List<QueueRow.Item>, tabs: List<TabState>, now: Instant, zone: TimeZone, withTime: Boolean = true): String? {
+private fun keptWhere(
+  unseen: List<QueueRow.Item>,
+  tabs: List<TabState>,
+  now: Instant,
+  zone: TimeZone,
+  withTime: Boolean = true,
+): String? {
   if (unseen.isEmpty()) return null
   val blocks = unseen.groupBy { it.tab.head }
-  val names = blocks.map { (head, rows) -> rows.first().from ?: tabs.firstOrNull { it.id == head }?.title ?: rows.first().tab.title }
+  val names = blocks.map { (head, rows) ->
+    rows.first().from ?: tabs.firstOrNull { it.id == head }?.title ?: rows.first().tab.title
+  }
   if (blocks.size == 1) {
     val newest = blocks.values.single().mapNotNull { it.tab.keptAt }.maxOrNull()?.takeIf { withTime }
     return listOfNotNull(names.single(), newest?.let { keptWords(it, now, zone) }).joinToString(" · ")

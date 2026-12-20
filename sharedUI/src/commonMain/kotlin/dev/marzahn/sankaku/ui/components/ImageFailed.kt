@@ -36,7 +36,13 @@ fun ImageFailed(noImage: Boolean, onRetry: () -> Unit, modifier: Modifier = Modi
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp),
       ) {
-        if (!short) Icon(if (noImage) image else error, contentDescription = null, modifier = Modifier.size(if (compact) 24.dp else 40.dp))
+        if (!short) {
+          Icon(
+            if (noImage) image else error,
+            contentDescription = null,
+            modifier = Modifier.size(if (compact) 24.dp else 40.dp),
+          )
+        }
         if (!short || noImage) Text(
           when {
             noImage -> "No preview"
@@ -82,7 +88,11 @@ fun VideoFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ImageRetryChip(onRetry: () -> Unit, modifier: Modifier = Modifier, description: String = "Retry loading the image") {
+fun ImageRetryChip(
+  onRetry: () -> Unit,
+  modifier: Modifier = Modifier,
+  description: String = "Retry loading the image",
+) {
   val colors = MaterialTheme.colorScheme
   Surface(
     onClick = onRetry,

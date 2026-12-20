@@ -7,33 +7,26 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.core.keyframes
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import com.google.fonts.icons.close
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,9 +78,9 @@ fun Modifier.rejected(count: Int, shape: Shape): Modifier = composed {
         keyframes {
           durationMillis = SHAKE_MS
           6f at 50
-          -6f at 130
+          (-6f) at 130
           4f at 210
-          -2f at 290
+          (-2f) at 290
         },
       )
     }
@@ -113,8 +106,24 @@ fun Modifier.countdownRing(left: () -> Float, inset: Dp = 3.dp): Modifier {
     val radius = minOf(size.width, size.height) / 2 - inset.toPx()
     val topLeft = Offset(size.width / 2 - radius, size.height / 2 - radius)
     val arc = Size(radius * 2, radius * 2)
-    drawArc(color.copy(alpha = 0.18f), 0f, 360f, useCenter = false, topLeft = topLeft, size = arc, style = Stroke(stroke))
-    drawArc(color, -90f, 360f * left(), useCenter = false, topLeft = topLeft, size = arc, style = Stroke(stroke, cap = StrokeCap.Round))
+    drawArc(
+      color.copy(alpha = 0.18f),
+      0f,
+      360f,
+      useCenter = false,
+      topLeft = topLeft,
+      size = arc,
+      style = Stroke(stroke),
+    )
+    drawArc(
+      color,
+      -90f,
+      360f * left(),
+      useCenter = false,
+      topLeft = topLeft,
+      size = arc,
+      style = Stroke(stroke, cap = StrokeCap.Round),
+    )
   }
 }
 
@@ -245,7 +254,12 @@ enum class MenuSaveState {
 
 @Composable
 fun MenuButton(state: MenuSaveState, onClick: () -> Unit, description: String, modifier: Modifier = Modifier) {
-  Surface(onClick = onClick, shape = CircleShape, color = Color.Transparent, modifier = modifier.size(48.dp).semantics { contentDescription = description }) {
+  Surface(
+    onClick = onClick,
+    shape = CircleShape,
+    color = Color.Transparent,
+    modifier = modifier.size(48.dp).semantics { contentDescription = description },
+  ) {
     Box(contentAlignment = Alignment.Center) {
       Icon(more_vert, contentDescription = null)
       if (state == MenuSaveState.Saving) CircularProgressIndicator(Modifier.size(40.dp), strokeWidth = 3.dp)
@@ -256,7 +270,12 @@ fun MenuButton(state: MenuSaveState, onClick: () -> Unit, description: String, m
 
 @Composable
 private fun SavedDot(modifier: Modifier) {
-  Surface(shape = CircleShape, color = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary, modifier = modifier.size(14.dp)) {
+  Surface(
+    shape = CircleShape,
+    color = MaterialTheme.colorScheme.tertiary,
+    contentColor = MaterialTheme.colorScheme.onTertiary,
+    modifier = modifier.size(14.dp),
+  ) {
     Icon(check, contentDescription = null, modifier = Modifier.padding(2.dp))
   }
 }

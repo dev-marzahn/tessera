@@ -40,7 +40,8 @@ internal sealed interface QueueRow {
     val lastKept: Instant? = null,
     val number: Int? = null,
   ) : QueueRow {
-    fun copy(fold: Fold? = this.fold, lastKept: Instant? = this.lastKept) = ClosedBlock(head, title, count, fold, lastKept, number)
+    fun copy(fold: Fold? = this.fold, lastKept: Instant? = this.lastKept) =
+      ClosedBlock(head, title, count, fold, lastKept, number)
   }
 
   class Inline(val closed: ClosedTab) : QueueRow
@@ -50,7 +51,14 @@ internal sealed interface QueueRow {
 
 internal enum class BlockLine { Head, Through, End }
 
-internal class Fold(val head: TabId, val kept: Int, val seen: Int, val pictures: List<Route>, val open: Boolean, val later: Int = 0) {
+internal class Fold(
+  val head: TabId,
+  val kept: Int,
+  val seen: Int,
+  val pictures: List<Route>,
+  val open: Boolean,
+  val later: Int = 0,
+) {
   val notSeen: Int get() = (kept - later - seen).coerceAtLeast(0)
 
   val parts: List<String>
@@ -166,7 +174,11 @@ private class FollowingAccumulator {
 
   fun record(facts: TabFacts) {
     val top = facts.top
-    if (tab == null && facts.kind == QueueKind.Feed && top is Route.Grid && QueueKind.feedOf(top.tags) == Feed.Following) {
+    if (tab == null &&
+      facts.kind == QueueKind.Feed &&
+      top is Route.Grid &&
+      QueueKind.feedOf(top.tags) == Feed.Following
+    ) {
       tab = facts.tab
     }
   }
@@ -351,7 +363,15 @@ private class RowBuilder(
     if (liftsSources && !indented && !kind.isKept) {
       if (inlineRow != null) appendUnder(inlineRow)
       liftedHeads += tab.id
-      liftedSources += QueueRow.Item(tab, position, indented = false, adult = adult, from = from, number = number, headsBlock = !member)
+      liftedSources += QueueRow.Item(
+        tab,
+        position,
+        indented = false,
+        adult = adult,
+        from = from,
+        number = number,
+        headsBlock = !member,
+      )
       return
     }
     val startsBlock = !indented || (closedSource != null && !closedRowListed)
@@ -363,7 +383,15 @@ private class RowBuilder(
         closedRowListed = true
         pending = PendingBlock(header, header.head, open = open == null || header.head in open)
       } else {
-        val item = QueueRow.Item(tab, position, indented = false, adult = adult, from = from, number = number, headsBlock = !member)
+        val item = QueueRow.Item(
+          tab,
+          position,
+          indented = false,
+          adult = adult,
+          from = from,
+          number = number,
+          headsBlock = !member,
+        )
         pending = PendingBlock(item, tab.id, open = open == null || tab.id in open)
         return
       }
@@ -378,10 +406,26 @@ private class RowBuilder(
       }
       if (current.pictures.size < FOLD_PICTURES && top != null) current.pictures += top
       if (open == null || current.open) {
-        current.under += QueueRow.Item(tab, position, indented = true, adult = adult, from = from, number = number, headsBlock = !member)
+        current.under += QueueRow.Item(
+          tab,
+          position,
+          indented = true,
+          adult = adult,
+          from = from,
+          number = number,
+          headsBlock = !member,
+        )
       }
     } else {
-      out += QueueRow.Item(tab, position, indented = true, adult = adult, from = from, number = number, headsBlock = !member)
+      out += QueueRow.Item(
+        tab,
+        position,
+        indented = true,
+        adult = adult,
+        from = from,
+        number = number,
+        headsBlock = !member,
+      )
     }
   }
 
@@ -466,7 +510,11 @@ internal fun queueListing(
   filter = filter,
   open = open,
   seenCheck = if (seen != null) ({ tab, top -> tab.seenSinceKept(top, seen) }) else ({ _, _ -> false }),
-  seenToday = if (seen != null && startOfToday != null) ({ tab, top -> tab.seenSinceKept(top, seen, startOfToday) }) else null,
+  seenToday = if (seen != null && startOfToday != null) {
+    { tab, top -> tab.seenSinceKept(top, seen, startOfToday) }
+  } else {
+    null
+  },
   postLookup = { _, top -> if (known.isEmpty()) null else (top as? Route.Post)?.let { known[it.id] } },
 )
 
@@ -709,7 +757,8 @@ internal fun sourceLine(tab: TabState, progress: SourceProgress?, current: Boole
 }
 
 internal fun originText(tab: TabState): String? =
-  tab.refinedFrom?.let { "from $it" } ?: tab.foundOn?.takeIf { tab.backStack.size == 1 }?.let { foundRowText(it, tab.tagNames) }
+  tab.refinedFrom?.let { "from $it" }
+    ?: tab.foundOn?.takeIf { tab.backStack.size == 1 }?.let { foundRowText(it, tab.tagNames) }
 
 internal fun sizeWords(size: SourceSize, alone: Boolean): String {
   val (count, number) = when (size) {

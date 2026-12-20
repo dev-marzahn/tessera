@@ -57,7 +57,11 @@ fun ModalSideSheet(
   val transition = rememberTransition(visible)
   val scrim by transition.animateFloat(
     transitionSpec = {
-      if (targetState) tween(SHEET_IN_MS, easing = EmphasizedDecelerate) else tween(SHEET_OUT_MS, easing = EmphasizedAccelerate)
+      if (targetState) {
+        tween(SHEET_IN_MS, easing = EmphasizedDecelerate)
+      } else {
+        tween(SHEET_OUT_MS, easing = EmphasizedAccelerate)
+      }
     },
   ) { shown -> if (shown) SCRIM_ALPHA else 0f }
   Popup(

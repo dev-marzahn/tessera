@@ -46,7 +46,12 @@ class BackOverrides {
 }
 
 @Composable
-fun BackOverride(enabled: Boolean, onBack: () -> Unit, alsoKey: Shortcut? = null, overrides: BackOverrides = koinInject()) {
+fun BackOverride(
+  enabled: Boolean,
+  onBack: () -> Unit,
+  alsoKey: Shortcut? = null,
+  overrides: BackOverrides = koinInject(),
+) {
   val latest by rememberUpdatedState(onBack)
   val entry = remember { BackOverrides.Entry { latest() } }
   SideEffect { entry.alsoKey = alsoKey }

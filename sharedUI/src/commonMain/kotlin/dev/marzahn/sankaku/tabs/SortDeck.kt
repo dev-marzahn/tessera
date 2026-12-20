@@ -89,11 +89,23 @@ class SortDeck(
     )
   }
 
-  private class LastDone(val position: Int, val id: TabId, val title: String, val closed: ClosedTab, val kind: Answer.Kind) : AnswerLine
+  private class LastDone(
+    val position: Int,
+    val id: TabId,
+    val title: String,
+    val closed: ClosedTab,
+    val kind: Answer.Kind,
+  ) : AnswerLine
 
   private var lastDone: LastDone? by mutableStateOf(null)
 
-  private class LastLater(val position: Int, val id: TabId, val title: String, val after: List<TabId>, val stillNew: Boolean) : AnswerLine
+  private class LastLater(
+    val position: Int,
+    val id: TabId,
+    val title: String,
+    val after: List<TabId>,
+    val stillNew: Boolean,
+  ) : AnswerLine
 
   private var lastLater: LastLater? by mutableStateOf(null)
 
@@ -217,7 +229,8 @@ class SortDeck(
   suspend fun loadPosts(tab: TabState, searched: List<String>, previews: SourcePreviews) {
     if (postsFor(tab, searched) != null) return
     posts.remove(tab.id)
-    posts[tab.id] = previews.cardPosts(tab, searched)?.let { CardPosts.Loaded(searched, it) } ?: CardPosts.Failed(searched)
+    posts[tab.id] = previews.cardPosts(tab, searched)?.let { CardPosts.Loaded(searched, it) }
+      ?: CardPosts.Failed(searched)
   }
 
   fun goIn() {

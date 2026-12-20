@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -128,16 +127,26 @@ fun TabSwitcher(
   LaunchedEffect(controller) { controller.reopened.collect { selected = controller.active.value } }
   val closed by controller.closed.collectAsStateWithLifecycle()
   val seenRevision = seen?.revision?.collectAsStateWithLifecycle()?.value
-  val seenSince: (TabState) -> Boolean = remember(seen, seenRevision) { { tab -> seen != null && tab.seenSinceKept(seen) } }
+  val seenSince: (TabState) -> Boolean = remember(seen, seenRevision) {
+    { tab -> seen != null && tab.seenSinceKept(seen) }
+  }
   var query by remember { mutableStateOf<String?>(null) }
   var menuOpen by remember { mutableStateOf(false) }
   val known: (TabState) -> TabPost? = { tab -> (tab.top as? Route.Post)?.let { posts[it.id] } }
-  val rows = if (list) queueRows(tabs, closed, inline = null, query?.takeIf { it.isNotBlank() }, gOnly, post = known) else emptyList()
+  val rows = if (list) {
+    queueRows(tabs, closed, inline = null, query?.takeIf { it.isNotBlank() }, gOnly, post = known)
+  } else {
+    emptyList()
+  }
   val selectable = selectableIds(rows)
   var lastSelectable by remember { mutableStateOf(selectable) }
   LaunchedEffect(selectable) {
     if (list && selected !in selectable && selectable.isNotEmpty()) {
-      selected = if (lastSelectable.isEmpty()) selectable.first() else selectionAfter(lastSelectable, selectable, selected)
+      selected = if (lastSelectable.isEmpty()) {
+        selectable.first()
+      } else {
+        selectionAfter(lastSelectable, selectable, selected)
+      }
     }
     lastSelectable = selectable
   }
@@ -148,7 +157,9 @@ fun TabSwitcher(
   LaunchedEffect(keyHeld) { if (!keyHeld) presses.letGo(Shortcuts.TabSwitcher.key) }
   val windowFocused = LocalWindowInfo.current.isWindowFocused
   LaunchedEffect(windowFocused) { if (!windowFocused) presses.forget() }
-  val grid = rememberLazyGridState(initialFirstVisibleItemIndex = tabs.indexOfFirst { it.id == active }.coerceAtLeast(0))
+  val grid = rememberLazyGridState(
+    initialFirstVisibleItemIndex = tabs.indexOfFirst { it.id == active }.coerceAtLeast(0),
+  )
   val focus = remember { FocusRequester() }
   val columns = remember { intArrayOf(1) }
 
@@ -191,7 +202,10 @@ fun TabSwitcher(
   val selectedIndex = tabs.indexOfFirst { it.id == selected }
   LaunchedEffect(selectedIndex) { if (selectedIndex >= 0) grid.bringIntoView(selectedIndex) }
 
-  Dialog(onDismissRequest = onClose, properties = DialogProperties(dismissOnBackPress = false, usePlatformDefaultWidth = false)) {
+  Dialog(
+    onDismissRequest = onClose,
+    properties = DialogProperties(dismissOnBackPress = false, usePlatformDefaultWidth = false),
+  ) {
     BoxWithConstraints(
       Modifier
         .fillMaxSize()
@@ -212,7 +226,9 @@ fun TabSwitcher(
               next?.let { tabs.getOrNull(it) }?.let { selected = it.id }
             },
             onGo = { tabs.firstOrNull { it.id == selected }?.let { go(it.id) } },
-            onCloseTab = { tabs.firstOrNull { it.id == selected }?.takeIf(controller::canClose)?.let { controller.close(it.id) } },
+            onCloseTab = {
+              tabs.firstOrNull { it.id == selected }?.takeIf(controller::canClose)?.let { controller.close(it.id) }
+            },
             onReopen = { controller.reopenClosedSaying(messages) },
             onDismiss = onClose,
             onMode = { onList(true) },
@@ -299,7 +315,12 @@ fun TabSwitcher(
             LazyVerticalGrid(
               columns = GridCells.Fixed(fit),
               state = grid,
-              contentPadding = PaddingValues(start = CardRingReach, end = CardRingReach, top = CardRingReach, bottom = 20.dp),
+              contentPadding = PaddingValues(
+                start = CardRingReach,
+                end = CardRingReach,
+                top = CardRingReach,
+                bottom = 20.dp,
+              ),
               horizontalArrangement = Arrangement.spacedBy(gap),
               verticalArrangement = Arrangement.spacedBy(gap),
             ) {
@@ -330,7 +351,11 @@ fun TabSwitcher(
 
 @Composable
 private fun SwitcherKeyHints(modifier: Modifier = Modifier) {
-  FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+  FlowRow(
+    modifier,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
     KeyHint("W A S D", "move")
     KeyHint("${Shortcuts.OpenHere.label} ${Shortcuts.OpenInTab.label}", "go")
     KeyHint(Shortcuts.CloseTab.label, "close tab")
@@ -419,7 +444,13 @@ private fun TabCard(
       .testTag(switcherCardTag(number - 1)),
   ) {
     Column(Modifier.padding(6.dp)) {
-      Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(10.dp)).background(colors.surfaceVariant)) {
+      Box(
+        Modifier
+          .fillMaxWidth()
+          .aspectRatio(16f / 10f)
+          .clip(RoundedCornerShape(10.dp))
+          .background(colors.surfaceVariant),
+      ) {
         CardPicture(tab, gOnly, hidePicture)
         Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
           NumberBadge(number)
@@ -428,7 +459,10 @@ private fun TabCard(
         if (closable && (hovered || selected)) CloseButton(onCloseTab, Modifier.align(Alignment.TopEnd).padding(6.dp))
         if (favourited) FavouritedMark(Modifier.align(Alignment.BottomEnd).padding(6.dp))
       }
-      Row(Modifier.padding(start = 2.dp, end = 2.dp, top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+      Row(
+        Modifier.padding(start = 2.dp, end = 2.dp, top = 6.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
         TabIcon(tab.top, size = 16.dp, decorative = true, picture = false)
         Spacer(Modifier.width(6.dp))
         TwinTitle(tab.title, twin, tab.untitled, maxLines = 2, Modifier.weight(1f))
@@ -461,7 +495,9 @@ private fun CardPicture(tab: TabState, gOnly: Boolean, hide: Boolean) {
 internal fun switcherPictures(tab: TabState, gOnly: Boolean): List<PostImage> {
   val held = { if (gOnly) emptyList() else tab.topContents()?.preview.orEmpty() }
   return when (val top = tab.top) {
-    is Route.Post -> listOfNotNull(top.md5?.let { PostImage(top.id, it, Variant.Preview, null) } ?: held().firstOrNull())
+    is Route.Post -> listOfNotNull(
+      top.md5?.let { PostImage(top.id, it, Variant.Preview, null) } ?: held().firstOrNull(),
+    )
     is Route.Book -> listOfNotNull(top.cover?.let { PostImage(top.id, it, Variant.Preview, null) })
     is Route.Grid -> tab.mosaic?.thumbs?.takeIf { it.isNotEmpty() }?.filter { !gOnly || it.isG }?.map { it.image }
       ?: held().take(4)
@@ -480,7 +516,12 @@ internal fun switcherKindLabel(tab: TabState): String = when (tab.kind) {
 
 @Composable
 private fun NumberBadge(number: Int, modifier: Modifier = Modifier) {
-  Surface(shape = RoundedCornerShape(6.dp), color = Color.Black.copy(alpha = 0.6f), contentColor = Color.White, modifier = modifier) {
+  Surface(
+    shape = RoundedCornerShape(6.dp),
+    color = Color.Black.copy(alpha = 0.6f),
+    contentColor = Color.White,
+    modifier = modifier,
+  ) {
     Text("$number", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp))
   }
 }

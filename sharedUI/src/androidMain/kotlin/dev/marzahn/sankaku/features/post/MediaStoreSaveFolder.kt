@@ -28,7 +28,11 @@ class MediaStoreSaveFolder(private val context: Context) : SaveFolder {
       arrayOf(name, "$RELATIVE_PATH/"),
       null,
     )?.use { cursor ->
-      if (cursor.moveToFirst()) file(ContentUris.withAppendedId(collection, cursor.getLong(0)), cursor.getString(1)) else null
+      if (cursor.moveToFirst()) {
+        file(ContentUris.withAppendedId(collection, cursor.getLong(0)), cursor.getString(1))
+      } else {
+        null
+      }
     }
   }
 
@@ -57,7 +61,10 @@ class MediaStoreSaveFolder(private val context: Context) : SaveFolder {
 
   private fun dropUnfinished(name: String) {
     val args = Bundle().apply {
-      putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaColumns.DISPLAY_NAME} = ? AND ${MediaColumns.RELATIVE_PATH} = ? AND ${MediaColumns.IS_PENDING} = 1")
+      putString(
+        ContentResolver.QUERY_ARG_SQL_SELECTION,
+        "${MediaColumns.DISPLAY_NAME} = ? AND ${MediaColumns.RELATIVE_PATH} = ? AND ${MediaColumns.IS_PENDING} = 1",
+      )
       putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(name, "$RELATIVE_PATH/"))
       putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
     }

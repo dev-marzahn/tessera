@@ -29,7 +29,9 @@ fun interface ClearedUndo {
 
 class ClearedUndoOnTopLine(private val undo: ClosedTabUndo, private val messages: Messages) : ClearedUndo {
   override fun offer(cleared: ClosedTab) =
-    messages.show(Message("Cleared ${cleared.size}", actionLabel = "Undo", short = true) { undo.undo(cleared, Closing.Cleared) })
+    messages.show(
+      Message("Cleared ${cleared.size}", actionLabel = "Undo", short = true) { undo.undo(cleared, Closing.Cleared) },
+    )
 }
 
 internal fun clearViewedLabel(count: Int) = "Clear viewed, ${keptPosts(count)}"

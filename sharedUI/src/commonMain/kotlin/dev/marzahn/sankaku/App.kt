@@ -303,7 +303,9 @@ private fun Shell(
   val blockOfferSnackbar = remember { SnackbarHostState() }
   val settingsOpen by settings.isOpen.collectAsStateWithLifecycle()
   val settingsPageOpen = platformIsTouch && settingsOpen
-  val sidebarNavigator = remember(navigator, settings, start) { SidebarNavigator(navigator, settings, start::closePage) }
+  val sidebarNavigator = remember(navigator, settings, start) {
+    SidebarNavigator(navigator, settings, start::closePage)
+  }
   val sessionExpiry = rememberSessionExpiry(koinInject<AuthSession>().state)
   val menuBadge = rememberMenuBadge(sessionExpiry.expired)
   val toggleSidebar = {
@@ -435,7 +437,8 @@ private fun Shell(
         }
       }
     },
-    modifier = (if (settingsPageOpen || readerOpen) Modifier.clearAndSetSemantics {} else Modifier).underTagPage(tagPageShown, tagPages)
+    modifier = (if (settingsPageOpen || readerOpen) Modifier.clearAndSetSemantics {} else Modifier)
+      .underTagPage(tagPageShown, tagPages)
       .observeGestures(gestures),
   ) { padding ->
     val content = @Composable { chromePadding: PaddingValues, tabStates: SaveableStateHolder ->
@@ -468,11 +471,16 @@ private fun Shell(
           if (sidebarKeys(event, searchOpen)) return@onKeyEvent true
           if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
           when {
-            event.key == Shortcuts.Help.key && event.isShiftPressed && !event.isCommand && !searchOpen && !platformIsTouch ->
+            event.key == Shortcuts.Help.key &&
+              event.isShiftPressed &&
+              !event.isCommand &&
+              !searchOpen &&
+              !platformIsTouch ->
               true.also { shortcutSheet.open() }
             event.key == Shortcuts.Search.key && !searchOpen -> true.also { searchOpen = true }
             event.key == Shortcuts.Find.key && event.isCommand && !searchOpen -> true.also { searchOpen = true }
-            event.key == Shortcuts.ReopenTab.key && !searchOpen && !event.isCommand -> true.also { tabs.reopenClosedSaying(messages) }
+            event.key == Shortcuts.ReopenTab.key && !searchOpen && !event.isCommand ->
+              true.also { tabs.reopenClosedSaying(messages) }
             event.key == Shortcuts.TabSwitcher.key && event.isPlain && !searchOpen && !platformIsTouch ->
               true.also {
                 switcherKeyHeld = true
@@ -498,9 +506,21 @@ private fun Shell(
         .focusable(),
     ) {
       val barOnTop = platformIsTouch && !covered && !queuePageOpen && !searchOpen && !sortShown
-      Column(Modifier.fillMaxSize().padding(padding).zIndex(if (barOnTop) 1f else 0f).aboveSharedTransitions(enabled = barOnTop)) {
+      Column(
+        Modifier
+          .fillMaxSize()
+          .padding(padding)
+          .zIndex(if (barOnTop) 1f else 0f)
+          .aboveSharedTransitions(enabled = barOnTop),
+      ) {
         if (platformHasTabs && !platformIsTouch) {
-          TabStrip(seen = koinInject(), onNewTab = newTab::open, onShowAll = openQueueList, onShortcuts = shortcutSheet::open, messages = messages)
+          TabStrip(
+            seen = koinInject(),
+            onNewTab = newTab::open,
+            onShowAll = openQueueList,
+            onShortcuts = shortcutSheet::open,
+            messages = messages,
+          )
         }
         Box(Modifier.fillMaxSize()) {
           Column {
@@ -530,14 +550,24 @@ private fun Shell(
             if (!platformIsTouch) TabContent(shown = true, tabList, tabs.evicted) { content(PaddingValues(), it) }
           }
           if (!platformIsTouch) {
-            SearchOverlay(searchOpen, active.top, searchBounds, fullScreen = fullScreenSearch, onClose = { searchOpen = false })
+            SearchOverlay(
+              searchOpen,
+              active.top,
+              searchBounds,
+              fullScreen = fullScreenSearch,
+              onClose = { searchOpen = false },
+            )
           }
         }
       }
       if (platformIsTouch) {
         TabContent(shown = true, tabList, tabs.evicted) { holder ->
           UnderQueuePage(pageTransitions) {
-            Box(Modifier.fillMaxSize().then(if (sortShown || findsShown) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Box(
+              Modifier
+                .fillMaxSize()
+                .then(if (sortShown || findsShown) Modifier.clearAndSetSemantics {} else Modifier),
+            ) {
               content(
                 PaddingValues(
                   top = padding.calculateTopPadding() + chromeHeight,
@@ -548,11 +578,20 @@ private fun Shell(
             }
           }
         }
-        SearchOverlay(searchOpen, shownRoute, searchBounds, fullScreen = fullScreenSearch, onClose = { searchOpen = false })
+        SearchOverlay(
+          searchOpen,
+          shownRoute,
+          searchBounds,
+          fullScreen = fullScreenSearch,
+          onClose = { searchOpen = false },
+        )
         if (findsShown && !queuePageOpen) {
           BlockFindsCard(
             blockFinds,
-            contentPadding = PaddingValues(top = padding.calculateTopPadding() + chromeHeight, bottom = padding.calculateBottomPadding()),
+            contentPadding = PaddingValues(
+              top = padding.calculateTopPadding() + chromeHeight,
+              bottom = padding.calculateBottomPadding(),
+            ),
           )
         }
       }
@@ -581,7 +620,12 @@ private fun Shell(
             catchUp = koinInject(),
           )
         }
-        SortDeckPage(onGoIn = start::closePage, onToQueue = start::openPage, onEnd = upNext::endSort, today = koinInject())
+        SortDeckPage(
+          onGoIn = start::closePage,
+          onToQueue = start::openPage,
+          onEnd = upNext::endSort,
+          today = koinInject(),
+        )
       }
     }
   }
@@ -657,7 +701,11 @@ internal fun BoxScope.QueuePageAndTopLine(
   } else {
     Modifier.windowInsetsPadding(WindowInsets.statusBars)
   }
-  AppSnackbarHost(snackbar, swipeable = true, Modifier.align(Alignment.TopCenter).then(place).zIndex(2f).aboveSharedTransitions())
+  AppSnackbarHost(
+    snackbar,
+    swipeable = true,
+    Modifier.align(Alignment.TopCenter).then(place).zIndex(2f).aboveSharedTransitions(),
+  )
 }
 
 private class RowVisibility(override val transition: Transition<EnterExitState>) : AnimatedVisibilityScope
@@ -699,8 +747,15 @@ private enum class OpeningStage { Shut, Attaching, PageIn, Open }
 
 @Composable
 internal fun UnderQueuePage(transitions: QueuePageTransitions, content: @Composable () -> Unit) {
-  transitions.under.AnimatedVisibility(visible = { hidden -> !hidden }, enter = EnterTransition.None, exit = ExitTransition.None) {
-    CompositionLocalProvider(LocalUnderQueuePage provides this, LocalQueuePageOpening provides transitions.opening) { content() }
+  transitions.under.AnimatedVisibility(
+    visible = { hidden -> !hidden },
+    enter = EnterTransition.None,
+    exit = ExitTransition.None,
+  ) {
+    CompositionLocalProvider(
+      LocalUnderQueuePage provides this,
+      LocalQueuePageOpening provides transitions.opening,
+    ) { content() }
   }
 }
 
@@ -737,7 +792,11 @@ internal fun EndCardOr(
   if (upNext.card == null) {
     val active by upNext.tabs.active.collectAsStateWithLifecycle()
     val open by upNext.tabs.tabs.collectAsStateWithLifecycle()
-    BackOverride(enabled = upNext.tabs.runEndCardBehind(active, open) != null, onBack = upNext::backToRunOrigin, overrides = overrides)
+    BackOverride(
+      enabled = upNext.tabs.runEndCardBehind(active, open) != null,
+      onBack = upNext::backToRunOrigin,
+      overrides = overrides,
+    )
     return tab()
   }
   BackOverride(enabled = true, onBack = upNext::leaveCard, overrides = overrides)
@@ -798,7 +857,10 @@ private fun rememberTabViewModelDecorator(tab: TabState, isActive: () -> Boolean
       decorate = { entry ->
         val owner = remember(entry.contentKey) { tab.entryOwner(entry.contentKey) }
         val tabEntry = remember(entry.contentKey) { TabEntry(tab, entry.contentKey) }
-        CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalTabEntry provides tabEntry) { entry.Content() }
+        CompositionLocalProvider(
+          LocalViewModelStoreOwner provides owner,
+          LocalTabEntry provides tabEntry,
+        ) { entry.Content() }
       },
     )
   }
@@ -821,8 +883,10 @@ internal fun MessagesEffect(
       snackbar.currentSnackbarData?.dismiss()
       launch {
         val visuals = when {
-          message.until != null -> AppSnackbarVisuals(message.text, message.actionLabel, SnackbarDuration.Indefinite, message.isError)
-          message.short -> AppSnackbarVisuals(message.text, message.actionLabel, SnackbarDuration.Short, message.isError)
+          message.until != null ->
+            AppSnackbarVisuals(message.text, message.actionLabel, SnackbarDuration.Indefinite, message.isError)
+          message.short ->
+            AppSnackbarVisuals(message.text, message.actionLabel, SnackbarDuration.Short, message.isError)
           else -> AppSnackbarVisuals(message.text, message.actionLabel, isError = message.isError)
         }
         val ends = message.until?.let { until ->

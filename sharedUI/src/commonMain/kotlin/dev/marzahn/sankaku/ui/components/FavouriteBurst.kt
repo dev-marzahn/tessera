@@ -57,7 +57,12 @@ fun FavouriteBurst(favourited: Boolean, onFinished: () -> Unit, modifier: Modifi
       },
     contentAlignment = Alignment.Center,
   ) {
-    Icon(icon, contentDescription = null, tint = Color.Black.copy(alpha = 0.45f), modifier = Modifier.size(size).blur(6.dp))
+    Icon(
+      icon,
+      contentDescription = null,
+      tint = Color.Black.copy(alpha = 0.45f),
+      modifier = Modifier.size(size).blur(6.dp),
+    )
     Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(size))
   }
 }

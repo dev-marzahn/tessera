@@ -136,6 +136,7 @@
     <ID>LongMethod:Sidebar.kt:@Composable private fun ColumnScope.SidebarEntries</ID>
     <ID>LongMethod:SignInDialog.kt:@Composable fun SignInDialog</ID>
     <ID>LongMethod:SortDeckPage.kt:@Composable fun SortDeckPage</ID>
+    <ID>LongMethod:SwitcherQueueList.kt:@Composable internal fun SwitcherQueueList</ID>
     <ID>LongMethod:TabScrubber.kt:@Composable internal fun TabScrubber</ID>
     <ID>LongMethod:TabStrip.kt:@Composable fun TabStrip</ID>
     <ID>LongMethod:TabStrip.kt:@Composable private fun Tab</ID>
