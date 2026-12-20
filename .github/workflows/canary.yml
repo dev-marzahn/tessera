@@ -39,7 +39,7 @@ jobs:
   version:
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@100.0.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@100.1.1
 
   package:
     needs: version
@@ -62,7 +62,7 @@ jobs:
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@100.0.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@100.1.1
     with:
       channel: canary
       assets-artifact: canary-*
