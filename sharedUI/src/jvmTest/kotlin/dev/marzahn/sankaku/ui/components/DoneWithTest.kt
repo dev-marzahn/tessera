@@ -13,7 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import com.google.fonts.icons.close
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.ui.theme.SankakuTheme

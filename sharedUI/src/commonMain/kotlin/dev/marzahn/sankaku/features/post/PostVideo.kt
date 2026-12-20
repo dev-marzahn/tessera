@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -370,7 +371,13 @@ fun PostVideo(
 @Immutable
 internal data class VideoPlace(val postId: String, val at: Float, val paused: Boolean)
 
-internal fun videoPlaceSaver(keys: VideoKeys): Saver<VideoKeys, Any> = listSaver(
+@Composable
+internal fun SaveVideoPlace(video: VideoKeys) {
+  @Suppress("DEPRECATION")
+  rememberSaveable(video, key = VIEWER_VIDEO_KEY, saver = remember(video) { videoPlaceSaver(video) }) { video }
+}
+
+private fun videoPlaceSaver(keys: VideoKeys): Saver<VideoKeys, Any> = listSaver(
   save = { it.place()?.let { place -> listOf(place.postId, place.at, place.paused) }.orEmpty() },
   restore = { saved ->
     keys.also {
@@ -379,7 +386,7 @@ internal fun videoPlaceSaver(keys: VideoKeys): Saver<VideoKeys, Any> = listSaver
   },
 )
 
-internal const val VIEWER_VIDEO_KEY = "viewer-video"
+private const val VIEWER_VIDEO_KEY = "viewer-video"
 
 @Composable
 private fun VideoTrack(

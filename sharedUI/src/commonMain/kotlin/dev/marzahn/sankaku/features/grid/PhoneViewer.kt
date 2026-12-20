@@ -185,8 +185,7 @@ import dev.marzahn.sankaku.features.post.fittedBox
 import dev.marzahn.sankaku.features.post.decodedInMemory
 import dev.marzahn.sankaku.features.post.isVideo
 import dev.marzahn.sankaku.features.post.videoTaps
-import dev.marzahn.sankaku.features.post.videoPlaceSaver
-import dev.marzahn.sankaku.features.post.VIEWER_VIDEO_KEY
+import dev.marzahn.sankaku.features.post.SaveVideoPlace
 import dev.marzahn.sankaku.features.post.postByline
 import dev.marzahn.sankaku.data.PostTitle
 import dev.marzahn.sankaku.features.post.postPageUrl
@@ -300,8 +299,7 @@ fun SharedTransitionScope.PhoneViewer(
 ) {
   val scope = rememberCoroutineScope()
   val video = remember(playerPreferences) { VideoKeys(playerPreferences).apply { previewsDrag = true } }
-  @Suppress("DEPRECATION")
-  rememberSaveable(video, key = VIEWER_VIDEO_KEY, saver = remember(video) { videoPlaceSaver(video) }) { video }
+  SaveVideoPlace(video)
   BindVideoPlayerPool()
   val density = LocalDensity.current
   val transition = visibilityScope.transition
