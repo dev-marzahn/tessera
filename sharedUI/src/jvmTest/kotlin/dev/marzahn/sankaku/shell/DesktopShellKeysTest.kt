@@ -14,9 +14,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import dev.marzahn.sankaku.App
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.queue.SeenStore
@@ -48,7 +49,7 @@ import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
 @Tag("ui")
 @Tag("shell")
 class DesktopShellKeysTest {

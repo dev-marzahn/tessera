@@ -10,7 +10,7 @@ import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.sankaku.api.dto.UserSummary
 import dev.marzahn.sankaku.auth.AuthState
 import dev.marzahn.sankaku.auth.AuthState.SignedOut.Reason

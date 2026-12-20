@@ -15,6 +15,7 @@ import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.inTheBackgroundOnTheTestThread
 import dev.marzahn.sankaku.testing.TestKoin
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -133,6 +134,7 @@ class NavigatorTest {
   }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TabsControllerTest {
   private val tabs = TabsController()
 
