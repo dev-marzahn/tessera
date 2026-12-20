@@ -5,5 +5,16 @@
     <ID>InjectDispatcher:SignInCancelTest.kt:SignInCancelTest$Default</ID>
     <ID>InjectDispatcher:SignInRejectionTest.kt:SignInRejectionTest$Default</ID>
     <ID>LongMethod:VideoPlayerPoolTest.kt:VideoPlayerPoolTest$@Test fun exoVideoPlaybackReleaseClearsSurfaceRemovesListenerResetsAndReusesPlayer</ID>
+    <ID>RestatedDesignValue:FittedPictureInsetTest.kt:FittedPictureInsetTest$0.dp</ID>
+    <ID>RestatedDesignValue:FittedPictureInsetTest.kt:FittedPictureInsetTest$120.dp</ID>
+    <ID>RestatedDesignValue:FittedPictureInsetTest.kt:FittedPictureInsetTest$60.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$0.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$1000.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$28.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$300.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$310.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$690.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$700.dp</ID>
+    <ID>RestatedDesignValue:PostViewerLayoutTest.kt:PostViewerLayoutTest$8.dp</ID>
   </CurrentIssues>
 </SmellBaseline>

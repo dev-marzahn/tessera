@@ -9,15 +9,6 @@ on:
       version:
         type: string
         required: true
-    secrets:
-      TESSERA_KEYSTORE_BASE64:
-        required: true
-      TESSERA_STORE_PASSWORD:
-        required: true
-      TESSERA_KEY_ALIAS:
-        required: true
-      TESSERA_KEY_PASSWORD:
-        required: true
 
 permissions: {}
 
@@ -52,27 +43,18 @@ jobs:
           java-version: 25
       - &gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
-      - name: Decode the keystore
+      - uses: dev-marzahn/conventions/.github/android-signing@101.0.0
         env:
-          KEYSTORE_BASE64: ${{ secrets.TESSERA_KEYSTORE_BASE64 }}
-        run: |
-          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::The canary environment has no TESSERA_KEYSTORE_BASE64"; exit 1; }
-          umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode >"$RUNNER_TEMP/release.jks"
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - name: Build the release APK
-        env:
-          TESSERA_SIGNING_STORE_FILE: ${{ runner.temp }}/release.jks
-          TESSERA_SIGNING_STORE_PASSWORD: ${{ secrets.TESSERA_STORE_PASSWORD }}
-          TESSERA_SIGNING_KEY_ALIAS: ${{ secrets.TESSERA_KEY_ALIAS }}
-          TESSERA_SIGNING_KEY_PASSWORD: ${{ secrets.TESSERA_KEY_PASSWORD }}
         run: >-
           ./gradlew releaseApk --no-daemon --no-configuration-cache --stacktrace
           -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
           -Pkotlin.compiler.execution.strategy=in-process
           -Ptessera.versionLabel="$VERSION_LABEL"
-      - name: Remove the keystore
-        if: always()
-        run: rm -f "$RUNNER_TEMP/release.jks"
       - name: Stage the signed APK
         run: |
           mkdir -p "$(dirname "$APK")"

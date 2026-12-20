@@ -84,21 +84,24 @@ fun registerReleaseCopy(name: String, files: Map<String, String>, keep: List<Str
     }
   }
 
-val androidSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
-
-fun androidSigningEnv(name: String) = "TESSERA_SIGNING_" + name.replace(Regex("([A-Z])"), "_$1").uppercase()
-
-val checkAndroidReleaseProperties = registerPropertyCheck(
-  "checkAndroidReleaseProperties",
-  providers.provider {
-    androidSigning.filter {
-      providers.gradleProperty("tessera.signing.$it").orNull.isNullOrBlank() &&
-        providers.environmentVariable(androidSigningEnv(it)).orNull.isNullOrBlank()
-    }.let { missing ->
-      if (missing.isEmpty()) "" else "set ${missing.joinToString { "tessera.signing.$it (or ${androidSigningEnv(it)})" }}"
-    }
-  },
+val androidSigningEnv = listOf(
+  "ANDROID_KEYSTORE_FILE",
+  "ANDROID_KEYSTORE_PASSWORD",
+  "ANDROID_KEY_ALIAS",
+  "ANDROID_KEY_PASSWORD",
 )
+
+val checkAndroidReleaseProperties = tasks.register("checkAndroidReleaseProperties") {
+  val missing = providers.provider {
+    androidSigningEnv.filter { providers.environmentVariable(it).orNull.isNullOrBlank() }
+  }
+  doLast {
+    val absent = missing.get()
+    check(absent.isEmpty()) {
+      "release: set ${absent.joinToString()} in the environment (see CONTRIBUTING.md's Releases section)"
+    }
+  }
+}
 
 val macSigning = listOf("tessera.mac.signingIdentity", "tessera.mac.notaryProfile")
 val checkMacReleaseProperties = registerPropertyCheck(

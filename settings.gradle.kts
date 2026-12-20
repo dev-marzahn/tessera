@@ -4,8 +4,9 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
   repositories {
-    maven("https://jitpack.io") {
-      content { includeGroup("com.github.dev-marzahn.conventions") }
+    exclusiveContent {
+      forRepository { maven("https://jitpack.io") }
+      filter { includeGroup("com.github.dev-marzahn.conventions") }
     }
     google {
       mavenContent {
@@ -20,7 +21,7 @@ pluginManagement {
   resolutionStrategy {
     eachPlugin {
       if (requested.id.namespace == "conventions") {
-        useModule("com.github.dev-marzahn.conventions:plugins:100.1.2")
+        useModule("com.github.dev-marzahn.conventions:plugins:101.0.0")
       }
     }
   }
@@ -32,6 +33,10 @@ plugins {
 
 dependencyResolutionManagement {
   repositories {
+    exclusiveContent {
+      forRepository { maven("https://jitpack.io") }
+      filter { includeGroup("com.github.dev-marzahn.conventions") }
+    }
     google {
       mavenContent {
         includeGroupAndSubgroups("androidx")
@@ -40,13 +45,10 @@ dependencyResolutionManagement {
       }
     }
     mavenCentral()
-    maven("https://jitpack.io") {
-      content { includeGroup("com.github.dev-marzahn.conventions") }
-    }
   }
   versionCatalogs {
     create("conventions") {
-      from("com.github.dev-marzahn.conventions:catalog:100.1.2")
+      from("com.github.dev-marzahn.conventions:catalog:101.0.0")
       library("kotlin-test-junit5", "org.jetbrains.kotlin", "kotlin-test-junit5").versionRef("kotlin")
       library("kotlinx-coroutines-android", "org.jetbrains.kotlinx", "kotlinx-coroutines-android")
         .versionRef("kotlinx-coroutines")

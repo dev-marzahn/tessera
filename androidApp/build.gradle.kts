@@ -16,12 +16,6 @@ val appVersionCode = appVersion.split('.').map { it.toIntOrNull() ?: -1 }.let { 
   parts[0] * 10000 + parts[1] * 100 + parts[2]
 }
 
-val releaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword").associateWith { name ->
-  val env = "TESSERA_SIGNING_" + name.replace(Regex("([A-Z])"), "_$1").uppercase()
-  providers.gradleProperty("tessera.signing.$name").orNull?.takeIf { it.isNotBlank() }
-    ?: providers.environmentVariable(env).orNull?.takeIf { it.isNotBlank() }
-}
-
 dependencies {
   implementation(projects.sharedUI)
   debugImplementation(projects.demo)
@@ -42,16 +36,6 @@ android {
     versionCode = appVersionCode
     versionName = providers.gradleProperty("tessera.versionLabel").getOrElse(appVersion)
   }
-  if (releaseSigning.values.all { it != null }) {
-    signingConfigs {
-      create("release") {
-        storeFile = file(releaseSigning.getValue("storeFile")!!)
-        storePassword = releaseSigning["storePassword"]
-        keyAlias = releaseSigning["keyAlias"]
-        keyPassword = releaseSigning["keyPassword"]
-      }
-    }
-  }
   packaging {
     resources {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -59,7 +43,6 @@ android {
   }
   buildTypes {
     release {
-      signingConfig = signingConfigs.findByName("release")
       proguardFiles("proguard-rules.pro")
     }
   }
