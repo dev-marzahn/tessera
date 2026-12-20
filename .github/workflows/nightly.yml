@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/nightly.yml'
+      - '.github/workflows/android-lint.yml'
       - '.github/workflows/package-prerelease.yml'
       - '.github/gh-exists.sh'
       - '.github/nightly-commit.sh'
@@ -57,7 +58,14 @@ jobs:
     if: github.event_name == 'pull_request' || needs.check.outputs.should_run == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/release-workflows/.github/workflows/prerelease-version.yml@v1.0.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@100.0.0
+
+  lint:
+    needs: check
+    if: github.event_name == 'pull_request' || needs.check.outputs.should_run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/android-lint.yml
 
   heavy-test:
     name: Heavy test suites
@@ -116,7 +124,7 @@ jobs:
           [ "$outcome" = "success" ]
 
   package:
-    needs: [version, heavy-test]
+    needs: [version, heavy-test, lint]
     permissions:
       contents: read
     uses: ./.github/workflows/package-prerelease.yml
@@ -130,16 +138,15 @@ jobs:
       TESSERA_KEY_PASSWORD: ${{ secrets.TESSERA_KEY_PASSWORD }}
 
   publish:
-    needs: [check, version, heavy-test, package]
+    needs: [check, version, heavy-test, lint, package]
     if: >-
       needs.check.outputs.should_run == 'true' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: write
-    uses: dev-marzahn/release-workflows/.github/workflows/publish-prerelease.yml@v1.0.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@100.0.0
     with:
       channel: nightly
-      app-name: Tessera
       assets-artifact: nightly-*
       built-version: ${{ needs.version.outputs.version }}

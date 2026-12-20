@@ -49,8 +49,13 @@ jobs:
           path: ${{ runner.temp }}/notes.md
           if-no-files-found: error
 
+  lint:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/android-lint.yml
+
   apk:
-    needs: notes
+    needs: [notes, lint]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: release
@@ -93,7 +98,7 @@ jobs:
           if-no-files-found: error
 
   dmg:
-    needs: notes
+    needs: [notes, lint]
     runs-on: macos-latest
     timeout-minutes: 45
     permissions:
@@ -118,7 +123,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [notes, apk, dmg]
+    needs: [notes, lint, apk, dmg]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
