@@ -16,7 +16,10 @@ internal class FollowingsSteps(private val smoke: SmokeSteps) {
     val token = bearer?.takeIf { smoke.env["SANKAKU_TRY_FOLLOW"] != "false" }
     val reason = "not signed in or SANKAKU_TRY_FOLLOW=false"
     var count = 0
-    smoke.discover("d25 GET /users/followings (tags)", "d25-followings-list", requires = bearer, "not signed in", detail = { "follows any=${yesNo(count > 0)}" }) {
+    smoke.discover(
+      "d25 GET /users/followings (tags)", "d25-followings-list", requires = bearer, "not signed in",
+      detail = { "follows any=${yesNo(count > 0)}" },
+    ) {
       val raw = list(it)
       val tags = raw.tags()
       count = tags.size
@@ -24,18 +27,25 @@ internal class FollowingsSteps(private val smoke: SmokeSteps) {
       val second = list(it, limit = 1, page = 2)
       val first = list(it, limit = 1, page = 1)
       val paged = count < 2 || (first.tags().size == 1 && second.tags().size == 1 && first.ids() != second.ids())
-      raw to "list[]=${yesNo(raw.obj()?.get("list") is JsonArray)}, all is_following=${yesNo(tags.all { t -> t.str("is_following") == "true" })}, " +
+      raw to "list[]=${yesNo(raw.obj()?.get("list") is JsonArray)}, " +
+        "all is_following=${yesNo(tags.all { t -> t.str("is_following") == "true" })}, " +
         "tag keys=${tags.firstOrNull()?.keys?.containsAll(TAG_KEYS)?.let(::yesNo) ?: "none followed"}, " +
         "content_type=tag: ${singular.status} ${singular.json.str("code")}, limit and page page it=${yesNo(paged)}"
     }
     var tag: JsonObject? = null
     smoke.discover("d25 the tag to follow", "d25-follow-target", requires = token, reason) {
-      val raw = smoke.authClient.probe(HttpMethod.Get, API_BASE, "/tag-and-wiki/name/$FOLLOW_TAG", HeaderSet.V2, bearer = it, query = LANG)
-      tag = ((raw.obj()?.get("tag")) as? JsonObject)?.takeIf { t -> t.str("is_following") == "false" && t.str("id") != null }
+      val raw = smoke.authClient.probe(
+        HttpMethod.Get, API_BASE, "/tag-and-wiki/name/$FOLLOW_TAG", HeaderSet.V2, bearer = it, query = LANG,
+      )
+      tag = ((raw.obj()?.get("tag")) as? JsonObject)
+        ?.takeIf { t -> t.str("is_following") == "false" && t.str("id") != null }
       raw to "id=${yesNo((raw.obj()?.get("tag") as? JsonObject).str("id") != null)}"
     }
     var place = "not listed"
-    smoke.discover("d25 follow, listed, unfollow, gone", "d25-follow-listed", requires = tag, "needs $FOLLOW_TAG unfollowed", detail = { "listed right after the follow, placed $place" }) { t ->
+    smoke.discover(
+      "d25 follow, listed, unfollow, gone", "d25-follow-listed", requires = tag, "needs $FOLLOW_TAG unfollowed",
+      detail = { "listed right after the follow, placed $place" },
+    ) { t ->
       val id = t.str("id")!!
       val body = buildJsonObject {
         put("following_id", id)
@@ -43,10 +53,14 @@ internal class FollowingsSteps(private val smoke: SmokeSteps) {
         put("type", "tag")
         put("content_type", "tag")
       }
-      val follow = smoke.authClient.probe(HttpMethod.Post, API_BASE, "/users/followings", HeaderSet.V2, bearer = token, query = LANG, body = body)
+      val follow = smoke.authClient.probe(
+        HttpMethod.Post, API_BASE, "/users/followings", HeaderSet.V2, bearer = token, query = LANG, body = body,
+      )
       var unfollow: RawResponse? = null
       val listed = undoing({
-        unfollow = smoke.authClient.probe(HttpMethod.Delete, API_BASE, "/users/followings", HeaderSet.V2, bearer = token, query = LANG, body = body)
+        unfollow = smoke.authClient.probe(
+          HttpMethod.Delete, API_BASE, "/users/followings", HeaderSet.V2, bearer = token, query = LANG, body = body,
+        )
         if (unfollow.status !in 200..299) fail("unfollow answered ${unfollow.status}: unfollow $FOLLOW_TAG by hand")
       }) {
         val ids = allIds(token!!).toList()
@@ -61,10 +75,16 @@ internal class FollowingsSteps(private val smoke: SmokeSteps) {
       val gone = id !in allIds(token!!)
       unfollow!! to "follow=${follow.status}, listed=${yesNo(listed)}, unfollow=${unfollow.status}, gone=${yesNo(gone)}"
     }
-    smoke.discover("d25 the list agrees with is_following", "d25-list-agrees", requires = bearer?.let { smoke.firstPostId }, "not signed in or no post") { postId ->
+    smoke.discover(
+      "d25 the list agrees with is_following", "d25-list-agrees",
+      requires = bearer?.let { smoke.firstPostId }, "not signed in or no post",
+    ) { postId ->
       val listedIds = allIds(bearer!!)
-      val raw = smoke.authClient.probe(HttpMethod.Get, API_BASE, "/posts/$postId", HeaderSet.POSTS, bearer = bearer, query = LANG)
-      val tags = (raw.obj()?.get("tags") as? JsonArray).orEmpty().filterIsInstance<JsonObject>().filter { it.str("id") != null }
+      val raw = smoke.authClient.probe(
+        HttpMethod.Get, API_BASE, "/posts/$postId", HeaderSet.POSTS, bearer = bearer, query = LANG,
+      )
+      val tags = (raw.obj()?.get("tags") as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        .filter { it.str("id") != null }
       val disagree = tags.count { (it.str("is_following") == "true") != (it.str("id") in listedIds) }
       raw to "tags compared>0: ${yesNo(tags.isNotEmpty())}, all agree: ${yesNo(disagree == 0)}"
     }
@@ -79,7 +99,12 @@ internal class FollowingsSteps(private val smoke: SmokeSteps) {
     return ids
   }
 
-  private suspend fun list(token: String, contentType: String = "tags", limit: Int = PAGE, page: Int = 1) = smoke.authClient.probe(
+  private suspend fun list(
+    token: String,
+    contentType: String = "tags",
+    limit: Int = PAGE,
+    page: Int = 1,
+  ) = smoke.authClient.probe(
     HttpMethod.Get, API_BASE, "/users/followings", HeaderSet.V2, bearer = token,
     query = LANG + mapOf("content_type" to contentType, "limit" to "$limit", "page" to "$page"),
   )

@@ -9,7 +9,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,7 +51,9 @@ class SeenStore(
   val revision: StateFlow<Int> get() = _revision
 
   init {
-    val saved = file.read()?.let { text -> runCatching { json.decodeFromString(SeenFile.serializer(), text) }.getOrNull() }
+    val saved = file.read()?.let { text ->
+      runCatching { json.decodeFromString(SeenFile.serializer(), text) }.getOrNull()
+    }
     saved?.posts.orEmpty().sortedBy { it.at }.forEach { entry ->
       byId.remove(entry.id)
       byId[entry.id] = SeenPost(entry.id, entry.md5, Instant.fromEpochSeconds(entry.at))
@@ -191,7 +192,9 @@ class SeenStore(
 
   private fun write(snapshot: WriteSnapshot): Boolean {
     val entries = snapshot.posts.map { SeenEntry(it.id, it.md5, it.at.epochSeconds) }
-    val pictureEntries = snapshot.pictures.map { PictureEntry(it.id, it.hash.encode(), it.parentId, it.created?.epochSeconds) }
+    val pictureEntries = snapshot.pictures.map {
+      PictureEntry(it.id, it.hash.encode(), it.parentId, it.created?.epochSeconds)
+    }
     val saved = SeenFile(VERSION, snapshot.pruned?.epochSeconds, entries, pictureEntries)
     return runCatching { file.write(json.encodeToString(SeenFile.serializer(), saved)) }.isSuccess
   }
@@ -279,4 +282,8 @@ private data class PictureEntry(
 )
 
 @Serializable
-private data class SeenEntry(@SerialName("i") val id: String, @SerialName("m") val md5: String? = null, @SerialName("t") val at: Long)
+private data class SeenEntry(
+  @SerialName("i") val id: String,
+  @SerialName("m") val md5: String? = null,
+  @SerialName("t") val at: Long,
+)

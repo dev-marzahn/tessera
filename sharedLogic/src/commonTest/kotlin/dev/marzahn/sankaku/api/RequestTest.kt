@@ -111,7 +111,9 @@ class RequestTest {
 
   @Test
   fun apiServerErrorIsSentExactlyOnce() = runTest {
-    val h = Harness(InMemoryTokenStore(storedTokens())) { json("""{"error":"boom"}""", HttpStatusCode.ServiceUnavailable) }
+    val h = Harness(InMemoryTokenStore(storedTokens())) {
+      json("""{"error":"boom"}""", HttpStatusCode.ServiceUnavailable)
+    }
     h.session.restore()
 
     val error = assertFailsWith<ApiError.Http> { h.posts.favourite("p1") }
@@ -174,7 +176,8 @@ class RequestTest {
   @Test
   fun aTagLimit429IsTheTagLimitWithTheLimitFromParam() = runTest {
     val cases = listOf(
-      """{"success":false,"code":"snackbar__account_regular_tags-explicit-limit","param":"member_tag_limit_9_and_rating_R15+_R18+_2"}""" to 9,
+      """{"success":false,"code":"snackbar__account_regular_tags-explicit-limit",""" +
+        """"param":"member_tag_limit_9_and_rating_R15+_R18+_2"}""" to 9,
       """{"success":false,"code":"snackbar__anonymous_tags-limit","param":"4"}""" to 4,
       """{"success":false,"code":"snackbar__anonymous_tags-limit"}""" to null,
     )

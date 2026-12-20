@@ -10,7 +10,9 @@ class DiskTextFile(private val file: File) : TextFile {
     file.parentFile?.mkdirs()
     val temp = File(file.parentFile, "${file.name}.tmp")
     temp.writeText(text)
-    java.nio.file.Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    java.nio.file.Files.move(
+      temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE,
+    )
   }
 
   override fun delete() {

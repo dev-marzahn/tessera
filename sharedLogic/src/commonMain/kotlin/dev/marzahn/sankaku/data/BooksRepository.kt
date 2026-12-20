@@ -87,7 +87,9 @@ object BookSearch {
   private fun isRating(tag: String) = tag.removePrefix("-").startsWith("rating:", ignoreCase = true)
 
   private fun isFeedOrThreshold(tag: String) =
-    tag.removePrefix("-").let { it.startsWith("feed:", ignoreCase = true) || it.startsWith("threshold:", ignoreCase = true) }
+    tag.removePrefix("-").let {
+      it.startsWith("feed:", ignoreCase = true) || it.startsWith("threshold:", ignoreCase = true)
+    }
 }
 
 class BooksRepository(
@@ -99,11 +101,22 @@ class BooksRepository(
   private val favourites: BookFavourites? = null,
 ) {
   fun list(searched: List<String>): Flow<PagingData<BookListItem>> = Pager(
-    PagingConfig(pageSize = BooksApi.PAGE_SIZE, initialLoadSize = BooksApi.PAGE_SIZE, prefetchDistance = PREFETCH_DISTANCE, enablePlaceholders = false),
-  ) { BookListPagingSource { page -> fresh({ api.list(searched, page) }) { it.pools.data + it.series.data.mapNotNull { s -> s.firstPool } } } }.flow
+    PagingConfig(
+      pageSize = BooksApi.PAGE_SIZE,
+      initialLoadSize = BooksApi.PAGE_SIZE,
+      prefetchDistance = PREFETCH_DISTANCE,
+      enablePlaceholders = false,
+    ),
+  ) {
+    BookListPagingSource { page ->
+      fresh({ api.list(searched, page) }) { it.pools.data + it.series.data.mapNotNull { s -> s.firstPool } }
+    }
+  }.flow
 
   suspend fun reading(ratingLocked: Boolean): List<BookDto> =
-    fresh({ api.list(BookSearch.reading(ratingLocked), page = 1, limit = BooksApi.PAGE_SIZE) }) { it.pools.data }.pools.data
+    fresh({ api.list(BookSearch.reading(ratingLocked), page = 1, limit = BooksApi.PAGE_SIZE) }) {
+      it.pools.data
+    }.pools.data
 
   private class CachedPages(val pages: List<PostDto>, val at: Instant)
 
@@ -164,7 +177,8 @@ class BooksRepository(
           api.booksOf(post.id).also { loaded ->
             booksOfPosts.update { cached ->
               if (signOuts.value != since) cached
-              else (cached - key + (key to loaded)).entries.toList().takeLast(BOOKS_OF_POSTS_MAX).associate { it.toPair() }
+              else (cached - key + (key to loaded)).entries.toList()
+                .takeLast(BOOKS_OF_POSTS_MAX).associate { it.toPair() }
             }
           }
         }
@@ -208,7 +222,9 @@ class BooksRepository(
 
 fun String?.isSafe(): Boolean = this.equals("s", ignoreCase = true) || this.equals("safe", ignoreCase = true)
 
-class BookListPagingSource(private val load: suspend (page: Int) -> BookListResponse) : PagingSource<Int, BookListItem>() {
+class BookListPagingSource(
+  private val load: suspend (page: Int) -> BookListResponse,
+) : PagingSource<Int, BookListItem>() {
   private val seen = mutableSetOf<String>()
   private val loading = Mutex()
 

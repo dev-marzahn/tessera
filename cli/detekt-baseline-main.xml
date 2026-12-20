@@ -17,10 +17,12 @@
     <ID>ImplicitDefaultLocale:SmokeSteps.kt:SmokeSteps$query.format(t.postId)</ID>
     <ID>ImplicitDefaultLocale:SmokeSteps.kt:SmokeSteps$tags.format(name)</ID>
     <ID>InjectDispatcher:PreviewHashDiscovery.kt:PreviewHashDiscovery$IO</ID>
+    <ID>LargeClass:BookSteps.kt:BookSteps</ID>
     <ID>LargeClass:SmokeSteps.kt:SmokeSteps</ID>
     <ID>LongMethod:BookSteps.kt:BookSteps$private suspend fun bookToSeries</ID>
     <ID>LongMethod:BookSteps.kt:BookSteps$private suspend fun discovery</ID>
     <ID>LongMethod:BookSteps.kt:BookSteps$suspend fun run</ID>
+    <ID>LongMethod:FollowingsSteps.kt:FollowingsSteps$suspend fun run</ID>
     <ID>LongMethod:SmokeSteps.kt:SmokeSteps$private suspend fun discoveryStep1</ID>
     <ID>LongMethod:SmokeSteps.kt:SmokeSteps$private suspend fun discoveryStep18</ID>
     <ID>LongMethod:SmokeSteps.kt:SmokeSteps$suspend fun run</ID>
@@ -183,6 +185,7 @@
     <ID>NoNameShadowing:BookSteps.kt:BookSteps${ it.redirectToSignup }</ID>
     <ID>NoNameShadowing:BookSteps.kt:BookSteps${ it.status == "active" &amp;&amp; it.postCount &gt; 1 }</ID>
     <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ !it.tagName.startsWith("-") }</ID>
+    <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ capture( "following", "rating:s", "is_following", 40, bearer, cursor = it.cursors.last(), page = it.cursors.size + 1, ) }</ID>
     <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ capture("following", "rating:s", "is_following", 40, bearer, cursor = it.cursors.last(), page = it.cursors.size + 1) }</ID>
     <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ capture("tag", "rating:s ${it.tag}", null, 2, bearer, walk = 1) }</ID>
     <ID>NoNameShadowing:SmokeSteps.kt:SmokeSteps${ it !in setOf("s", "q", "e") }</ID>

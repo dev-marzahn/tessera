@@ -17,7 +17,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 class LikedTodayTest {
-  private var now = Instant.parse("2026-11-14T22:50:00Z")
+  private val now = Instant.parse("2026-11-14T22:50:00Z")
   private val clock = object : Clock {
     override fun now() = now
   }

@@ -13,7 +13,7 @@ class BrowserFingerprintTest {
     )
     assertEquals(
       mapOf(
-        "sec-ch-ua" to "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua" to """"Not-A.Brand";v="99", "Google Chrome";v="157", "Chromium";v="157"""",
         "sec-ch-ua-mobile" to "?1",
         "sec-ch-ua-platform" to "\"Android\"",
       ),
@@ -30,7 +30,7 @@ class BrowserFingerprintTest {
     )
     assertEquals(
       mapOf(
-        "sec-ch-ua" to "\"Not-A.Brand\";v=\"99\", \"Google Chrome\";v=\"157\", \"Chromium\";v=\"157\"",
+        "sec-ch-ua" to """"Not-A.Brand";v="99", "Google Chrome";v="157", "Chromium";v="157"""",
         "sec-ch-ua-mobile" to "?0",
         "sec-ch-ua-platform" to "\"Linux\"",
       ),

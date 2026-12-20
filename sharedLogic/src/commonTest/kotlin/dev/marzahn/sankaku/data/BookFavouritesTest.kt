@@ -45,7 +45,9 @@ class BookFavouritesTest {
 
   @Test
   fun aFailedToggleComesBackAsItWas() = runTest {
-    val h = Harness(InMemoryTokenStore(storedTokens())) { json("""{ "code": "server-error" }""", HttpStatusCode.InternalServerError) }
+    val h = Harness(InMemoryTokenStore(storedTokens())) {
+      json("""{ "code": "server-error" }""", HttpStatusCode.InternalServerError)
+    }
     h.session.restore()
     val favourites = BookFavourites(BooksApi(h.mainClient), h.session, backgroundScope)
 

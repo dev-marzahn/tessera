@@ -15,16 +15,22 @@ import dev.marzahn.sankaku.auth.InMemoryTokenStore
 import dev.marzahn.sankaku.auth.SignInResult
 import dev.marzahn.sankaku.log.RequestLog
 import dev.marzahn.sankaku.net.ConnectivityState
+import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
-class BacklogDiscovery(private val env: Map<String, String>) {
-  private val engine = createEngine()
+class BacklogDiscovery internal constructor(
+  private val env: Map<String, String>,
+  engine: HttpClientEngine,
+  limiter: RateLimiter,
+) {
+  constructor(env: Map<String, String>) : this(env, createEngine(), RateLimiter())
+
   private val log = RequestLog()
-  private val limiter = RateLimiter()
   private val connectivity = ConnectivityState()
   private val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity)), InMemoryTokenStore())
   private val client = createMainClient(engine, log, limiter, connectivity, session)
@@ -70,7 +76,9 @@ class BacklogDiscovery(private val env: Map<String, String>) {
       for (order in listOf(null, "order:popularity")) {
         for (rating in listOf(null, "rating:s")) {
           val page = posts.keyset(listOfNotNull(order, tag, rating)).data.filterNot { it.redirectToSignup }
-          val carrying = page.mapNotNull { post -> post.tags.firstOrNull { it.searchName.equals(tag, ignoreCase = true) } }
+          val carrying = page.mapNotNull { post ->
+            post.tags.firstOrNull { it.searchName.equals(tag, ignoreCase = true) }
+          }
           val counts = carrying.mapNotNull { it.postCount }.distinct()
           val matches = when {
             counts.isEmpty() || wiki == null -> "-"
@@ -91,7 +99,8 @@ class BacklogDiscovery(private val env: Map<String, String>) {
   }
 
   private suspend fun busyTags(): List<Pair<String, TagType>> {
-    val popular = posts.keyset(listOf("order:popularity", "rating:s"), limit = 20).data.filterNot { it.redirectToSignup }
+    val popular = posts.keyset(listOf("order:popularity", "rating:s"), limit = 20).data
+      .filterNot { it.redirectToSignup }
     val found = linkedMapOf<String, TagType>()
     for (post in popular) {
       val full = runCatching { posts.full(post.id) }.getOrNull() ?: continue
@@ -111,7 +120,10 @@ class BacklogDiscovery(private val env: Map<String, String>) {
     val listed = pages(listOf(fav), 3)
     val dates = listed.mapNotNull { it.createdAt }
     val outOfOrder = dates.zipWithNext().count { (a, b) -> b > a }
-    println("  read: posts=${listed.size}, with created_at=${dates.size}, uploaded later than the one before=$outOfOrder")
+    println(
+      "  read: posts=${listed.size}, with created_at=${dates.size}, " +
+        "uploaded later than the one before=$outOfOrder",
+    )
     if (env["SANKAKU_TRY_FAVOURITE"] == "false") {
       println("  write skipped: SANKAKU_TRY_FAVOURITE=false")
       return
@@ -137,7 +149,8 @@ class BacklogDiscovery(private val env: Map<String, String>) {
         }
         println(
           "  ${if (search.size == 1) "fav:<name>" else "fav:<name> rating:s"}: the 2014 post (favourited last) at " +
-            "${where.first?.plus(1) ?: "not in the first pages"}, the new one at ${where.second?.plus(1) ?: "not in the first pages"} " +
+            "${where.first?.plus(1) ?: "not in the first pages"}, " +
+              "the new one at ${where.second?.plus(1) ?: "not in the first pages"} " +
             "(after $tries reads)",
         )
       }
@@ -198,6 +211,7 @@ class BacklogDiscovery(private val env: Map<String, String>) {
       else -> "100k+"
     }
 
-    fun off(count: Int, wiki: Int): String = "%+.2f%%".format((count - wiki) * 100.0 / wiki.coerceAtLeast(1))
+    fun off(count: Int, wiki: Int): String =
+      "%+.2f%%".format(Locale.ROOT, (count - wiki) * 100.0 / wiki.coerceAtLeast(1))
   }
 }

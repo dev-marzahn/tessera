@@ -96,7 +96,9 @@ class DemoLaunchTest {
     val koin = launch()
     val engine = koin.get<HttpClientEngine>()
     assertIs<MockEngine>(engine)
-    for (client in listOf(MAIN_CLIENT, AUTH_CLIENT, GITHUB_CLIENT)) assertSame(engine, koin.get<HttpClient>(client).engine)
+    for (client in listOf(MAIN_CLIENT, AUTH_CLIENT, GITHUB_CLIENT)) {
+      assertSame(engine, koin.get<HttpClient>(client).engine)
+    }
 
     assertEquals(SignInResult.Ok, koin.get<AuthSession>().signIn("demo", "demo"))
     assertEquals("Demo", koin.get<UsersApi>().me().name)
@@ -121,7 +123,11 @@ class DemoLaunchTest {
     }
     koin.get<TextFile>(SEEN_FILE).write("""{"seen":["demo-portrait-image"]}""")
 
-    assertEquals("""{"seen":["demo-portrait-image"]}""", koin.get<TextFiles>().named(SEEN_FILE_NAME).read(), "the queue export reads the demo's files")
+    assertEquals(
+      """{"seen":["demo-portrait-image"]}""",
+      koin.get<TextFiles>().named(SEEN_FILE_NAME).read(),
+      "the queue export reads the demo's files",
+    )
     assertTrue(APP_DATA_DIR.listFiles().isNullOrEmpty(), "the data folder holds ${APP_DATA_DIR.list()?.toList()}")
     assertFalse(keyringOpened)
   }

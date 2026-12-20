@@ -55,8 +55,9 @@ internal object DemoCatalogue {
   )
 
   private val MANY_TAGS = listOf(
-    "sky", "cloud", "sun", "moon", "star", "tree", "leaf", "flower", "river", "lake", "mountain", "hill", "road", "bridge",
-    "house", "window", "door", "lamp", "chair", "table", "book", "cup", "clock", "bicycle", "train", "boat", "kite", "balloon",
+    "sky", "cloud", "sun", "moon", "star", "tree", "leaf", "flower", "river", "lake", "mountain", "hill", "road",
+    "bridge", "house", "window", "door", "lamp", "chair", "table", "book", "cup", "clock", "bicycle", "train", "boat",
+    "kite", "balloon",
     "umbrella", "hat", "scarf", "glove", "shoe", "bag", "map", "key", "letter", "bell", "candle", "ladder",
   )
 
@@ -96,6 +97,12 @@ internal object DemoCatalogue {
 
   private fun tag(name: String): TagDto {
     val type = TYPES[name] ?: if (name in MANY_TAGS) TagType.General else TagType.Character
-    return TagDto(name = name.replace('_', ' '), type = type.id, tagName = name, id = "demo-tag-$name", postCount = COUNTS[name])
+    return TagDto(
+      name = name.replace('_', ' '),
+      type = type.id,
+      tagName = name,
+      id = "demo-tag-$name",
+      postCount = COUNTS[name],
+    )
   }
 }

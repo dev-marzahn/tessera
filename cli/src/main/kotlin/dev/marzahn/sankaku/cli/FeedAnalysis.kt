@@ -70,7 +70,9 @@ fun lateArrivals(head: HeadSnapshot, posts: List<SeenPost>, follows: Set<String>
   val seen = head.seen.toSet()
   val fresh = posts.filter { it.created >= head.oldest && it.id !in seen }
   val below = fresh.filter { it.created < head.newest }
-  val parts = mutableListOf("${fresh.size} new posts in the span it covered, ${below.size} of them below its newest post")
+  val parts = mutableListOf(
+    "${fresh.size} new posts in the span it covered, ${below.size} of them below its newest post",
+  )
   val before = head.follows?.toSet()
   val added = if (before != null && follows != null) follows - before else null
   parts += when {

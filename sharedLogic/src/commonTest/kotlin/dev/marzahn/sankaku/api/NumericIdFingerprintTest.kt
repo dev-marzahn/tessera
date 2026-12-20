@@ -15,11 +15,13 @@ class NumericIdFingerprintTest {
   private val desktopSite = BrowserFingerprint(BrowserPlatform.AndroidDesktopSite)
   private val android = BrowserFingerprint(BrowserPlatform.Android)
 
-  private fun harness(fingerprint: BrowserFingerprint) = Harness(InMemoryTokenStore(storedTokens()), fingerprint = fingerprint) { request ->
+  private fun harness(fingerprint: BrowserFingerprint) =
+    Harness(InMemoryTokenStore(storedTokens()), fingerprint = fingerprint) { request ->
     val path = request.url.encodedPath
     when {
       path.endsWith("/favorite") -> json(Fixtures.FAVOURITE)
-      path.endsWith("/reading") || path.endsWith("/destroy") -> json("""{ "success": true, "code": "x", "message": "x" }""")
+      path.endsWith("/reading") || path.endsWith("/destroy") ->
+        json("""{ "success": true, "code": "x", "message": "x" }""")
       path.startsWith("/post/") -> json("[]")
       path == "/graphql" -> json("""{ "data": { "series": { "id": "s1", "name": "S", "books": [] } } }""")
       path.startsWith("/pools/") -> json("""{ "id": "b1", "posts": [] }""")

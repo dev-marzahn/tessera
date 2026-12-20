@@ -31,7 +31,8 @@ class OriginalFiles(
     }
   }
 
-  private suspend fun freshUrl(postId: String): String = repository.refetch(postId).fileUrl ?: throw NoOriginalFileException()
+  private suspend fun freshUrl(postId: String): String =
+    repository.refetch(postId).fileUrl ?: throw NoOriginalFileException()
 
   private suspend fun fetch(url: String, sink: RawSink) {
     client.prepareGet(url).execute { response ->
@@ -56,7 +57,8 @@ class OriginalFiles(
 fun originalFileName(post: PostDto): String {
   fun String.safe(max: Int) = filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }.take(max).lowercase()
   val ext = post.fileExt?.safe(MAX_EXT)?.ifEmpty { null }
-    ?: post.fileType?.substringAfter('/', "")?.substringBefore('+')?.substringBefore(';')?.safe(MAX_EXT)?.ifEmpty { null }
+    ?: post.fileType?.substringAfter('/', "")?.substringBefore('+')?.substringBefore(';')
+      ?.safe(MAX_EXT)?.ifEmpty { null }
     ?: "bin"
   val base = post.md5.safe(MAX_BASE).ifEmpty { "post" }
   return "$base.$ext"

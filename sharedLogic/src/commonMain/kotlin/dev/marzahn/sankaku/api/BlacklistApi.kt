@@ -23,11 +23,15 @@ class BlacklistApi(private val client: HttpClient) {
       putJsonArray("tags") { add(tagName) }
       put("visibility", "hide")
     }
-    val response = client.apiRequest<BlacklistAddResponse>(HttpMethod.Post, API_BASE, "/users/blacklist", HeaderSet.V2, body = body)
+    val response = client.apiRequest<BlacklistAddResponse>(
+      HttpMethod.Post, API_BASE, "/users/blacklist", HeaderSet.V2, body = body,
+    )
     val id = response.rule?.id ?: throw ApiError.Http(200, "no new_blacklist")
     return BlacklistedTag(id, response.count?.usedRules)
   }
 
   suspend fun remove(ruleId: String): Int? =
-    client.apiRequest<BlacklistResponse>(HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2).count?.usedRules
+    client.apiRequest<BlacklistResponse>(
+      HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2,
+    ).count?.usedRules
 }

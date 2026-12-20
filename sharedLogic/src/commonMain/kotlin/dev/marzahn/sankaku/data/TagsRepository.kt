@@ -72,7 +72,11 @@ class TagsRepository(private val api: TagsApi, private val file: TextFile = InMe
       val added = known + fresh.associate { it.tagName.lowercase().let { key -> key to it.over(known[key]) } }
       _unknown.value -= fresh.map { it.tagName.lowercase() }.toSet()
       if (added == known) return
-      val bounded = if (added.size <= KNOWN_SIZE) added else added.entries.drop(added.size - KNOWN_SIZE).associate { it.toPair() }
+      val bounded = if (added.size <= KNOWN_SIZE) {
+        added
+      } else {
+        added.entries.drop(added.size - KNOWN_SIZE).associate { it.toPair() }
+      }
       _known.value = bounded
       withContext(Dispatchers.Default) { runCatching { file.write(json.encodeToString(bounded.values.toList())) } }
     }

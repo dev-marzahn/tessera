@@ -52,7 +52,9 @@ class OutboxSenderTest {
         }
       }
     }
-    val outbox = Outbox(file) { h.session.state.value.let { (it as? dev.marzahn.sankaku.auth.AuthState.SignedIn)?.user?.id } }
+    val outbox = Outbox(file) {
+      h.session.state.value.let { (it as? dev.marzahn.sankaku.auth.AuthState.SignedIn)?.user?.id }
+    }
     val store = PostStateStore()
     val repository = PostsRepository(h.posts, store, h.session, scope, outbox = outbox)
     val follows = TagFollows(h.tags, outbox)

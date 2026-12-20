@@ -11,7 +11,7 @@ import kotlin.concurrent.thread
 class SingleInstance private constructor(private val lock: FileLock, private val server: ServerSocket) {
   fun listen(onFocus: () -> Unit) {
     thread(isDaemon = true, name = "single-instance") {
-      while (!server.isClosed) {
+      while (!server.isClosed && lock.isValid) {
         runCatching {
           server.accept().use { socket ->
             if (socket.getInputStream().bufferedReader().readLine() == "focus") onFocus()
@@ -29,7 +29,13 @@ class SingleInstance private constructor(private val lock: FileLock, private val
       if (lock == null) {
         val port = file.readLine()?.trim()?.toIntOrNull()
         file.close()
-        port?.let { runCatching { Socket(InetAddress.getLoopbackAddress(), it).use { s -> s.getOutputStream().write("focus\n".toByteArray()) } } }
+        port?.let {
+          runCatching {
+            Socket(InetAddress.getLoopbackAddress(), it).use { s ->
+              s.getOutputStream().write("focus\n".toByteArray())
+            }
+          }
+        }
         return null
       }
       val server = ServerSocket(0, 4, InetAddress.getLoopbackAddress())

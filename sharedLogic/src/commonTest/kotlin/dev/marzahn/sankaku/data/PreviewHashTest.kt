@@ -4,7 +4,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -23,7 +22,10 @@ class PreviewHashTest {
   private fun shapes(seed: Int, count: Int = 14): List<Shape> {
     val random = Random(seed)
     return List(count) {
-      Shape(random.nextInt(300), random.nextInt(400), 20 + random.nextInt(60), random.nextInt(0xFFFFFF), random.nextBoolean())
+      Shape(
+        random.nextInt(300), random.nextInt(400), 20 + random.nextInt(60),
+        random.nextInt(0xFFFFFF), random.nextBoolean(),
+      )
     }
   }
 
@@ -37,7 +39,11 @@ class PreviewHashTest {
         for (shape in shapes) {
           val dx = cx - shape.x
           val dy = cy - shape.y
-          val inside = if (shape.round) dx * dx + dy * dy <= shape.radius * shape.radius else max(abs(dx), abs(dy)) <= shape.radius
+          val inside = if (shape.round) {
+            dx * dx + dy * dy <= shape.radius * shape.radius
+          } else {
+            max(abs(dx), abs(dy)) <= shape.radius
+          }
           if (inside) colour = shape.colour
         }
         argb[y * width + x] = colour or (0xFF shl 24)
@@ -48,7 +54,8 @@ class PreviewHashTest {
 
   private fun abs(value: Int) = if (value < 0) -value else value
 
-  private fun rgb(r: Int, g: Int, b: Int) = (r.coerceIn(0, 255) shl 16) or (g.coerceIn(0, 255) shl 8) or b.coerceIn(0, 255)
+  private fun rgb(r: Int, g: Int, b: Int) =
+    (r.coerceIn(0, 255) shl 16) or (g.coerceIn(0, 255) shl 8) or b.coerceIn(0, 255)
 
   private fun Picture.scaledTo(newWidth: Int, newHeight: Int): Picture {
     val out = IntArray(newWidth * newHeight)
@@ -129,7 +136,11 @@ class PreviewHashTest {
     val first = shapes(2)
     val moved = first.sortedByDescending { it.radius }.take(3).toSet()
     val variant = first.map { shape ->
-      if (shape in moved) Shape(min(299, shape.x + 70), max(0, shape.y - 60), shape.radius, shape.colour xor 0x808080, shape.round) else shape
+      if (shape in moved) {
+        Shape(min(299, shape.x + 70), max(0, shape.y - 60), shape.radius, shape.colour xor 0x808080, shape.round)
+      } else {
+        shape
+      }
     }
 
     val distance = draw(first).hash().distance(draw(variant).hash())
@@ -152,7 +163,8 @@ class PreviewHashTest {
     return assertNotNull(PreviewHash.decode(hex.concatToString()))
   }
 
-  private fun post(id: String, parent: String? = null, created: Instant? = at, bits: Int = 5) = HashedPost(id, hashOff(bits), parent, created)
+  private fun post(id: String, parent: String? = null, created: Instant? = at, bits: Int = 5) =
+    HashedPost(id, hashOff(bits), parent, created)
 
   @Test
   fun aMatchUploadedApartIsAReupload() {

@@ -90,7 +90,8 @@ class UpdateCheck(
   private val current: ReleaseVersion? = ReleaseVersion.installed(APP_VERSION),
 ) {
   private val saved = MutableStateFlow(
-    file.read()?.let { runCatching { json.decodeFromString(SavedUpdates.serializer(), it) }.getOrNull() } ?: SavedUpdates(),
+    file.read()?.let { runCatching { json.decodeFromString(SavedUpdates.serializer(), it) }.getOrNull() }
+      ?: SavedUpdates(),
   )
 
   private val _enabled = MutableStateFlow(saved.value.enabled)

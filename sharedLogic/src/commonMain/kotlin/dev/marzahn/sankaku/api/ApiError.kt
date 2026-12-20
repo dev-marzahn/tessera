@@ -16,7 +16,7 @@ sealed class ApiError(message: String, cause: Throwable? = null) : Exception(mes
 
   class Rejected(val status: Int) : ApiError("Sankaku rejected this client ($status)")
 
-  class TagLimit(val limit: Int?) : ApiError("Search tag limit${limit?.let { " ($it)" } ?: ""}")
+  class TagLimit(val limit: Int?) : ApiError("Search tag limit${limit?.let { " ($it)" }.orEmpty()}")
 
   class SearchTimeout : ApiError("Sankaku took too long to search")
 

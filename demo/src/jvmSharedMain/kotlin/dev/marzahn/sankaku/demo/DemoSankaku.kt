@@ -60,7 +60,12 @@ internal class DemoSankaku(private val media: DemoMedia) {
     is DemoRoute.TagWiki -> DemoCatalogue.tags.firstOrNull { it.searchName == route.name }
       ?.let { json(encode(TagAndWiki.serializer(), TagAndWiki(it.followed(), WikiDto(it.name, WIKI)))) }
       ?: notFound()
-    DemoRoute.FollowedTags -> json(encode(FollowedTags.serializer(), FollowedTags(DemoCatalogue.tags.filter { it.searchName in account.get().follows }.map { it.followed() })))
+    DemoRoute.FollowedTags -> json(
+      encode(
+        FollowedTags.serializer(),
+        FollowedTags(DemoCatalogue.tags.filter { it.searchName in account.get().follows }.map { it.followed() }),
+      ),
+    )
     is DemoRoute.Follow -> {
       update { it.copy(follows = if (route.on) it.follows + route.name else it.follows - route.name) }
       json(DemoReplies.SUCCESS)
@@ -70,10 +75,14 @@ internal class DemoSankaku(private val media: DemoMedia) {
       val ruleId = "demo-rule-${route.name}"
       json(DemoReplies.hidden(ruleId, update { it.copy(hidden = it.hidden + (ruleId to route.name)) }.hidden.size))
     }
-    is DemoRoute.Unhide -> json(DemoReplies.hiddenCount(update { it.copy(hidden = it.hidden - route.ruleId) }.hidden.size))
+    is DemoRoute.Unhide -> json(
+      DemoReplies.hiddenCount(update { it.copy(hidden = it.hidden - route.ruleId) }.hidden.size),
+    )
     DemoRoute.Books -> json("{}")
     DemoRoute.BooksOfPost -> json("[]")
-    is DemoRoute.Media -> media.find(route.name)?.let { respond(it, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, mediaType(route.name))) } ?: notFound()
+    is DemoRoute.Media -> media.find(route.name)?.let {
+      respond(it, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, mediaType(route.name)))
+    } ?: notFound()
     DemoRoute.Unknown -> notFound()
   }
 
@@ -147,7 +156,13 @@ internal class DemoSankaku(private val media: DemoMedia) {
 
   private fun suggestions(prefix: String): List<TagSuggestion> =
     DemoCatalogue.tags.filter { it.searchName.startsWith(prefix) }.take(SUGGESTIONS).map { tag ->
-      TagSuggestion(tagName = tag.searchName, name = tag.name, type = tag.type, postCount = tag.postCount, rating = DemoCatalogue.RATING)
+      TagSuggestion(
+        tagName = tag.searchName,
+        name = tag.name,
+        type = tag.type,
+        postCount = tag.postCount,
+        rating = DemoCatalogue.RATING,
+      )
     }
 
   private fun MockRequestHandleScope.json(body: String, status: HttpStatusCode = HttpStatusCode.OK): HttpResponseData =
@@ -192,7 +207,8 @@ private object DemoReplies {
     put("current_user", DemoJson.encodeToJsonElement(UserSummary.serializer(), user))
   }.toString()
 
-  fun me(user: UserSummary): String = buildJsonObject { put("user", DemoJson.encodeToJsonElement(UserSummary.serializer(), user)) }.toString()
+  fun me(user: UserSummary): String =
+    buildJsonObject { put("user", DemoJson.encodeToJsonElement(UserSummary.serializer(), user)) }.toString()
 
   fun favourite(postId: String): String = buildJsonObject {
     put("success", true)
@@ -209,5 +225,6 @@ private object DemoReplies {
     putJsonObject("count") { put("used_rules", count) }
   }.toString()
 
-  fun hiddenCount(count: Int): String = buildJsonObject { putJsonObject("count") { put("used_rules", count) } }.toString()
+  fun hiddenCount(count: Int): String =
+    buildJsonObject { putJsonObject("count") { put("used_rules", count) } }.toString()
 }

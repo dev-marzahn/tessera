@@ -8,6 +8,7 @@ dependencies {
   implementation(projects.sharedLogic)
   implementation(conventions.ktor.client.okhttp)
   runtimeOnly(libs.slf4j.nop)
+  testImplementation(conventions.ktor.client.mock)
 }
 
 application {

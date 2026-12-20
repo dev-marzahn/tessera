@@ -37,7 +37,8 @@ class BookFavourites(private val api: BooksApi, private val session: AuthSession
   private var generation = 0
   private val calls = mutableMapOf<String, Mutex>()
 
-  val overrides: StateFlow<Map<String, BookFavourite>> = combine(entries, session.state) { all, state -> mine(all, state) }
+  val overrides: StateFlow<Map<String, BookFavourite>> =
+    combine(entries, session.state) { all, state -> mine(all, state) }
     .stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
   private fun mine(all: Map<Key, Entry>, state: AuthState): Map<String, BookFavourite> {
@@ -64,7 +65,9 @@ class BookFavourites(private val api: BooksApi, private val session: AuthSession
     return try {
       val result = call.withLock { api.favourite(book.id, target.on) }
       val done = target.copy(count = result.favCount ?: target.count)
-      settle(key) { entry, now -> if (entry.generation == mine) Entry(done, done, mine, now) else entry.copy(confirmed = done) }
+      settle(key) { entry, now ->
+        if (entry.generation == mine) Entry(done, done, mine, now) else entry.copy(confirmed = done)
+      }
       Result.success(done)
     } catch (e: ApiError) {
       settle(key) { entry, now ->
@@ -87,7 +90,9 @@ class BookFavourites(private val api: BooksApi, private val session: AuthSession
       val ids = books(answer).mapTo(HashSet()) { it.id }
       state.withLock {
         entries.update { all ->
-          all.filterNot { (key, entry) -> key.user == user && key.bookId in ids && (entry.settledAt ?: Int.MAX_VALUE) < sentAt }
+          all.filterNot { (key, entry) ->
+            key.user == user && key.bookId in ids && (entry.settledAt ?: Int.MAX_VALUE) < sentAt
+          }
         }
       }
     }

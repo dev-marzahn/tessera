@@ -27,7 +27,9 @@ data class CacheSizes(val presets: List<Long>, val default: Long) {
 }
 
 class CacheSettings(private val file: TextFile) {
-  private val saved = file.read()?.let { runCatching { json.decodeFromString(SavedCache.serializer(), it) }.getOrNull() }
+  private val saved = file.read()?.let {
+    runCatching { json.decodeFromString(SavedCache.serializer(), it) }.getOrNull()
+  }
     ?: SavedCache()
 
   private var chosenImage = saved.imageBytes?.let(CacheSizes.Images::snap)

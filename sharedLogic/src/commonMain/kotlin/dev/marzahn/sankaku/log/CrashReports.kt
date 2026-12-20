@@ -62,4 +62,5 @@ internal expect fun Throwable.frames(): List<String>
 
 expect fun installUncaughtHandler(closesApp: () -> Boolean = { true }, recordTo: () -> CrashReports)
 
-fun CrashReports.installUncaughtHandler(closesApp: () -> Boolean = { true }) = installUncaughtHandler(closesApp) { this }
+fun CrashReports.installUncaughtHandler(closesApp: () -> Boolean = { true }) =
+  installUncaughtHandler(closesApp) { this }

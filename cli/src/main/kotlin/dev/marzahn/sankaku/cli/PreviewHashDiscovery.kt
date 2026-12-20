@@ -64,7 +64,8 @@ class PreviewHashDiscovery(private val env: Map<String, String>) {
       val signIn = session.signIn(login, password)
       println("Sign-in: ${if (signIn == SignInResult.Ok) "ok" else signIn::class.simpleName}")
     }
-    val artists = env["SANKAKU_PHASH_ARTISTS"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: busyArtists()
+    val artists = env["SANKAKU_PHASH_ARTISTS"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
+      ?: busyArtists()
     println("Artists: ${artists.size}${if (gOnly) ", G only" else ""}")
     lookDir?.mkdirs()
     artists.forEachIndexed { n, artist ->
@@ -76,8 +77,8 @@ class PreviewHashDiscovery(private val env: Map<String, String>) {
     println("$pairCount pairs. Distance ≤ d: family, one batch, apart (of those: one uploader, one size)")
     DISTANCES.forEachIndexed { i, d ->
       println(
-        "  ≤$d: ${table.getValue(Kind.Family)[i]}, ${table.getValue(Kind.OneBatch)[i]}, ${table.getValue(Kind.Apart)[i]} " +
-          "(${apartOneUploader[i]}, ${apartOneSize[i]})",
+        "  ≤$d: ${table.getValue(Kind.Family)[i]}, ${table.getValue(Kind.OneBatch)[i]}, " +
+          "${table.getValue(Kind.Apart)[i]} (${apartOneUploader[i]}, ${apartOneSize[i]})",
       )
     }
     println("G pairs written: $looked")

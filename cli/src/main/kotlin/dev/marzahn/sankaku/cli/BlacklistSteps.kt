@@ -19,17 +19,23 @@ internal class BlacklistSteps(private val smoke: SmokeSteps) {
     val reason = "not signed in or SANKAKU_TRY_BLACKLIST=false"
     val token = bearer?.takeIf { smoke.env["SANKAKU_TRY_BLACKLIST"] != "false" }
     var before: Rules? = null
-    smoke.discover("d22 GET /users/blacklist (tags)", "d22-blacklist-list", requires = token, reason, detail = { before?.detail.orEmpty() }) {
+    smoke.discover(
+      "d22 GET /users/blacklist (tags)", "d22-blacklist-list", requires = token, reason,
+      detail = { before?.detail.orEmpty() },
+    ) {
       val raw = list(it)
       val rules = Rules(raw)
       before = rules
-      raw to "list[]=${yesNo(raw.obj()?.get("list") is JsonArray)}, records[]=${yesNo(raw.obj()?.get("records") is JsonArray)}, " +
+      raw to "list[]=${yesNo(raw.obj()?.get("list") is JsonArray)}, " +
+        "records[]=${yesNo(raw.obj()?.get("records") is JsonArray)}, " +
         "inactive_items[]=${yesNo(raw.obj()?.get("inactive_items") is JsonArray)}, count keys=${rules.countKeys}"
     }
     val start = before?.takeIf { BLACKLIST_TAG !in it.tags }
     val skip = if (before != null) "the account already has a rule on $BLACKLIST_TAG" else "needs d22's list"
     var detail = ""
-    smoke.discover("d22 tag rule: POST, then DELETE", "d22-blacklist-tag-delete", requires = start, skip, detail = { detail }) { was ->
+    smoke.discover(
+      "d22 tag rule: POST, then DELETE", "d22-blacklist-tag-delete", requires = start, skip, detail = { detail },
+    ) { was ->
       val added = smoke.authClient.probe(
         HttpMethod.Post, API_BASE, "/users/blacklist", HeaderSet.V2, bearer = token, query = LANG,
         body = buildJsonObject {
@@ -42,18 +48,26 @@ internal class BlacklistSteps(private val smoke: SmokeSteps) {
       val ruleId = rule.str("id") ?: fail("tag rule not added (${added.status}, ${added.hint})")
       var removed: RawResponse? = null
       val during = undoing({
-        removed = smoke.authClient.probe(HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2, bearer = token, query = LANG)
-        if (removed.status !in 200..299) fail("DELETE answered ${removed.status}: remove the $BLACKLIST_TAG rule by hand")
+        removed = smoke.authClient.probe(
+          HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2, bearer = token, query = LANG,
+        )
+        if (removed.status !in 200..299) {
+          fail("DELETE answered ${removed.status}: remove the $BLACKLIST_TAG rule by hand")
+        }
       }) { Rules(list(token!!)) }
-      val again = smoke.authClient.probe(HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2, bearer = token, query = LANG)
+      val again = smoke.authClient.probe(
+        HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2, bearer = token, query = LANG,
+      )
       val after = Rules(list(token!!))
       if (after.ids != was.ids) fail("the account's rules changed: compare them by hand")
       val delete = removed!!
       detail = "used_rules before=${was.used}, with the rule=${during.used}, after=${after.used}"
-      delete to "POST=${added.status} keys=${added.keys()}, rule type=${rule.str("type")} visibility=${rule.str("visibility")} " +
+      delete to "POST=${added.status} keys=${added.keys()}, " +
+        "rule type=${rule.str("type")} visibility=${rule.str("visibility")} " +
         "tags=${(rule?.get("tags") as? JsonArray)?.size}; listed=${yesNo(ruleId in during.ids)}, " +
         "used_rules +1=${yesNo(during.used != null && was.used != null && during.used == was.used + 1)}; " +
-        "DELETE=${delete.status} keys=${delete.keys()} success=${delete.json.str("success")}; gone=${yesNo(ruleId !in after.ids)}, " +
+        "DELETE=${delete.status} keys=${delete.keys()} success=${delete.json.str("success")}; " +
+        "gone=${yesNo(ruleId !in after.ids)}, " +
         "used_rules back=${yesNo(after.used == was.used)}; DELETE again=${again.status} code=${again.json.str("code")}"
     }
   }
@@ -68,7 +82,9 @@ internal class BlacklistSteps(private val smoke: SmokeSteps) {
     private val rules = (root?.get("list") as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
     private val count = root?.get("count") as? JsonObject
     val ids = rules.mapNotNull { it.str("id") }.toSet()
-    val tags = rules.flatMap { (it["tags"] as? JsonArray).orEmpty().mapNotNull { t -> (t as? JsonPrimitive)?.content } }.toSet()
+    val tags = rules.flatMap {
+      (it["tags"] as? JsonArray).orEmpty().mapNotNull { t -> (t as? JsonPrimitive)?.content }
+    }.toSet()
     val used = count.str("used_rules")?.toIntOrNull()
     val countKeys = count?.keys?.sorted()?.joinToString(",")
     val detail get() = "rules on page 1=${rules.size}, used_rules=$used, count=" +

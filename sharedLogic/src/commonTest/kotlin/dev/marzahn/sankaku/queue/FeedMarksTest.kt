@@ -20,7 +20,8 @@ class FeedMarksTest {
 
   private fun mark(posts: List<FeedPost>, id: String) = posts.first { it.id == id }.mark
 
-  private fun marks(top: FeedMark, gap: FeedGap? = null, at: Instant = now - 1.days) = FeedMarks(top, gap, at.epochSeconds)
+  private fun marks(top: FeedMark, gap: FeedGap? = null, at: Instant = now - 1.days) =
+    FeedMarks(top, gap, at.epochSeconds)
 
   private fun FeedMarks?.plain() = this?.copy(reached = FeedReached())
 
@@ -33,7 +34,10 @@ class FeedMarksTest {
   @Test
   fun nothingNewSaysCaughtUpAtTheTop() {
     val posts = feed(0, 60)
-    assertEquals(listOf(PlacedHeading(0, FeedHeading.UpToDate(gapLeft = null))), headings(posts, marks(mark(posts, "p0"))))
+    assertEquals(
+      listOf(PlacedHeading(0, FeedHeading.UpToDate(gapLeft = null))),
+      headings(posts, marks(mark(posts, "p0"))),
+    )
   }
 
   private fun visited(seen: List<FeedPost>, first: Int, last: Int, start: FeedMarks? = null): FeedMarks =
@@ -51,7 +55,10 @@ class FeedMarksTest {
     val posts = withLate(seen, 5, "late")
 
     assertEquals(setOf("late"), late(posts, atTop = true, marks))
-    assertEquals(listOf(PlacedHeading(0, FeedHeading.New(1, more = false, gapLeft = null, late = 1, firstLate = 5))), headings(posts, marks))
+    assertEquals(
+      listOf(PlacedHeading(0, FeedHeading.New(1, more = false, gapLeft = null, late = 1, firstLate = 5))),
+      headings(posts, marks),
+    )
   }
 
   @Test
@@ -100,7 +107,10 @@ class FeedMarksTest {
     val posts = feed(80, 60).take(80)
     val top = feed(80, 60).first { it.id == "p0" }.mark
 
-    assertEquals(listOf(PlacedHeading(0, FeedHeading.New(80, more = true, gapLeft = null))), headings(posts, marks(top)))
+    assertEquals(
+      listOf(PlacedHeading(0, FeedHeading.New(80, more = true, gapLeft = null))),
+      headings(posts, marks(top)),
+    )
   }
 
   @Test
@@ -131,7 +141,10 @@ class FeedMarksTest {
     val shown = headings(posts, marks(mark(all, "p0"), gap))
 
     assertEquals(
-      listOf(PlacedHeading(0, FeedHeading.New(5, more = false, gapLeft = null)), PlacedHeading(5, FeedHeading.CaughtUp)),
+      listOf(
+        PlacedHeading(0, FeedHeading.New(5, more = false, gapLeft = null)),
+        PlacedHeading(5, FeedHeading.CaughtUp),
+      ),
       shown,
     )
   }
@@ -153,7 +166,9 @@ class FeedMarksTest {
   @Test
   fun aFollowingGapNeverExpiresAndIsOfferedOnceAfterSevenDays() {
     val posts = feed(46, 60)
-    val gap = FeedGap(stop = mark(posts, "n8"), until = mark(posts, "p0"), left = 37, since = (now - 7.days).epochSeconds)
+    val gap = FeedGap(
+      stop = mark(posts, "n8"), until = mark(posts, "p0"), left = 37, since = (now - 7.days).epochSeconds,
+    )
 
     val offered = headings(posts, marks(mark(posts, "n5"), gap, at = now - 30.days))
     val answered = headings(posts, marks(mark(posts, "n5"), gap.copy(offered = true), at = now - 30.days))
@@ -196,13 +211,16 @@ class FeedMarksTest {
   @Test
   fun aSecondGapMergesWithTheFirst() {
     val posts = feed(46, 60)
-    val first = FeedGap(stop = mark(posts, "n8"), until = mark(posts, "p0"), left = 37, since = (now - 2.days).epochSeconds)
+    val first = FeedGap(
+      stop = mark(posts, "n8"), until = mark(posts, "p0"), left = 37, since = (now - 2.days).epochSeconds,
+    )
     val visit = visit(marks(mark(posts, "n5"), first))
 
     visit.reach(posts, atTop = true, first = 0, last = 1)
 
     val merged = FeedGap(
-      stop = mark(posts, "n1"), until = mark(posts, "p0"), left = 3 + 37, since = first.since, read = 4, readEnd = mark(posts, "n8"),
+      stop = mark(posts, "n1"), until = mark(posts, "p0"), left = 3 + 37, since = first.since, read = 4,
+      readEnd = mark(posts, "n8"),
     )
     assertEquals(marks(mark(posts, "n0"), merged, at = now), visit.marks.plain())
   }
@@ -210,7 +228,9 @@ class FeedMarksTest {
   @Test
   fun aMergedGapCountsOnlyItsUnreadPostsOnceBothEndsAreLoaded() {
     val posts = feed(46, 60)
-    val first = FeedGap(stop = mark(posts, "n8"), until = mark(posts, "p0"), left = 37, since = (now - 2.days).epochSeconds)
+    val first = FeedGap(
+      stop = mark(posts, "n8"), until = mark(posts, "p0"), left = 37, since = (now - 2.days).epochSeconds,
+    )
     val visit = visit(marks(mark(posts, "n5"), first))
     visit.reach(posts, atTop = true, first = 0, last = 1)
 
@@ -245,7 +265,9 @@ class FeedMarksTest {
   @Test
   fun anAnsweredOfferIsntOfferedAgainAndLetGoDropsTheGap() {
     val posts = feed(46, 60)
-    val gap = FeedGap(stop = mark(posts, "n8"), until = mark(posts, "p0"), left = 37, since = (now - 8.days).epochSeconds)
+    val gap = FeedGap(
+      stop = mark(posts, "n8"), until = mark(posts, "p0"), left = 37, since = (now - 8.days).epochSeconds,
+    )
     val start = marks(mark(posts, "n5"), gap)
 
     val shown = visit(start).apply { offerShown() }

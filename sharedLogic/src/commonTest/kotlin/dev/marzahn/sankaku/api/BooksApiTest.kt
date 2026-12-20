@@ -18,7 +18,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class BooksApiTest {
-  private var seriesBody = SERIES
+  private val seriesBody = SERIES
   private val harness = Harness(InMemoryTokenStore(storedTokens())) { request ->
     val path = request.url.encodedPath
     when {
@@ -29,7 +29,8 @@ class BooksApiTest {
       path == "/pools/b1/reading" -> json("""{ "success": true, "code": "x", "message": "x" }""")
       path == "/pools/readings/destroy" -> json("""{ "success": true, "deleted": 1, "code": "x", "message": "x" }""")
       path == "/pools/b1/favorite" -> json("""{ "success": true, "pool_id": "b1", "fav_count": 12 }""")
-      path == "/post/aB3dE5gH7jK/pools" -> json("""[{ "id": "bK2mN4pQ6rT", "name": "Title", "rating": "s", "posts": [] }]""")
+      path == "/post/aB3dE5gH7jK/pools" ->
+        json("""[{ "id": "bK2mN4pQ6rT", "name": "Title", "rating": "s", "posts": [] }]""")
       else -> error("unexpected $path")
     }
   }
@@ -92,7 +93,9 @@ class BooksApiTest {
 
   @Test
   fun aFailedWriteThrows() = runTest {
-    val failing = Harness(InMemoryTokenStore(storedTokens())) { json("""{ "success": false }""", HttpStatusCode.OK) }
+    val failing = Harness(InMemoryTokenStore(storedTokens())) {
+      json("""{ "success": false }""", HttpStatusCode.OK)
+    }
     assertFailsWith<ApiError.Http> { BooksApi(failing.mainClient).saveReading("b1", 0) }
     assertFailsWith<ApiError.Http> { BooksApi(failing.mainClient).favourite("b1", on = true) }
   }
@@ -124,7 +127,8 @@ class BooksApiTest {
         { "id": "b8", "name": "Volume 1", "post_count": 15, "rating": "e", "status": "active", "is_favorited": false,
           "fav_count": 0, "sequence": 1, "reading": null,
           "cover_post": { "id": "p8", "md5": "0123456789abcdef0123456789abcdef", "rating": "e", "status": "active",
-            "preview_url": "https://v.sankakucomplex.com/p.avif", "sample_url": "https://v.sankakucomplex.com/s.jpg" } },
+            "preview_url": "https://v.sankakucomplex.com/p.avif",
+            "sample_url": "https://v.sankakucomplex.com/s.jpg" } },
         { "id": "b9", "name": "Volume 2", "post_count": 10, "rating": "s", "status": "active", "is_favorited": false,
           "fav_count": 2, "sequence": 2, "reading": { "current_page": 4 }, "cover_post": null } ] } } }
     """.trimIndent()

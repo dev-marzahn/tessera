@@ -10,7 +10,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class TagsRepositoryTest {
-  private val h = Harness { request -> json(Fixtures.autocomplete(excluded = request.url.parameters["tag"]!!.startsWith("-"))) }
+  private val h = Harness { request ->
+    json(Fixtures.autocomplete(excluded = request.url.parameters["tag"]!!.startsWith("-")))
+  }
   private val repo = TagsRepository(h.tags)
 
   @Test

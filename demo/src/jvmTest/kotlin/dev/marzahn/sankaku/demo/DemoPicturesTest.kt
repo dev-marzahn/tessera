@@ -13,7 +13,8 @@ class DemoPicturesTest {
   private class Picture(val post: DemoPost, val name: String, val hash: PreviewHash)
 
   private fun pictures(post: DemoPost): List<Picture> =
-    listOfNotNull(post.previewName, post.fileName.takeUnless { post.isVideo }).map { name -> Picture(post, name, hashOf(name)) }
+    listOfNotNull(post.previewName, post.fileName.takeUnless { post.isVideo })
+      .map { name -> Picture(post, name, hashOf(name)) }
 
   private fun hashOf(name: String): PreviewHash {
     val bytes = media.find(name) ?: throw MissingDemoMedia(name)
@@ -30,6 +31,9 @@ class DemoPicturesTest {
         .filter { it.post != picture.post && it.hash.matches(picture.hash) }
         .map { "${picture.name} and ${it.name} (${picture.hash.distance(it.hash)} bits apart)" }
     }
-    assertTrue(copies.isEmpty(), "pictures within ${PreviewHash.THRESHOLD} bits of each other:\n" + copies.joinToString("\n"))
+    assertTrue(
+      copies.isEmpty(),
+      "pictures within ${PreviewHash.THRESHOLD} bits of each other:\n" + copies.joinToString("\n"),
+    )
   }
 }

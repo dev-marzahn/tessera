@@ -28,7 +28,8 @@ class OriginalFilesTest {
   private val usable = listed.copy(fileUrl = "https://s.sankakucomplex.com/data/01/23/x.png?e=$future&m=a")
   private val freshUrl = "https://s.sankakucomplex.com/data/01/23/x.png?e=${future + 60}&m=fresh"
 
-  private val refetchPage = Fixtures.page(null, "p1").replace("https://s.sankakucomplex.com/data/01/23/x.png?e=1&m=a", freshUrl)
+  private val refetchPage = Fixtures.page(null, "p1")
+    .replace("https://s.sankakucomplex.com/data/01/23/x.png?e=1&m=a", freshUrl)
 
   @Test
   fun aRefusedUrlIsRefetchedAndRetriedOnce() = runTest {
@@ -40,7 +41,9 @@ class OriginalFilesTest {
       }
     }
     val store = PostStateStore()
-    val files = OriginalFiles(h.mainClient, PostsRepository(h.posts, store, h.session, backgroundScope), store, FixedClock)
+    val files = OriginalFiles(
+      h.mainClient, PostsRepository(h.posts, store, h.session, backgroundScope), store, FixedClock,
+    )
     val sink = Buffer()
 
     files.download(usable, sink)
@@ -53,7 +56,9 @@ class OriginalFilesTest {
   fun aServerErrorFailsWithoutWritingAnything() = runTest {
     val h = Harness(InMemoryTokenStore(storedTokens())) { respond("oops", HttpStatusCode.InternalServerError) }
     val store = PostStateStore()
-    val files = OriginalFiles(h.mainClient, PostsRepository(h.posts, store, h.session, backgroundScope), store, FixedClock)
+    val files = OriginalFiles(
+      h.mainClient, PostsRepository(h.posts, store, h.session, backgroundScope), store, FixedClock,
+    )
     val sink = Buffer()
 
     val error = assertFailsWith<DownloadFailedException> { files.download(usable, sink) }
@@ -66,10 +71,19 @@ class OriginalFilesTest {
   @Test
   fun theFileIsNamedByItsMd5AndExtension() {
     assertEquals("0123456789abcdef0123456789abcdef.png", originalFileName(listed))
-    assertEquals("0123456789abcdef0123456789abcdef.mp4", originalFileName(listed.copy(fileExt = null, fileType = "video/mp4")))
+    assertEquals(
+      "0123456789abcdef0123456789abcdef.mp4",
+      originalFileName(listed.copy(fileExt = null, fileType = "video/mp4")),
+    )
     assertEquals("etcpasswd.png", originalFileName(listed.copy(md5 = "../../etc/passwd", fileExt = "p/n\u0000g")))
-    assertEquals("0123456789abcdef0123456789abcdef.svg", originalFileName(listed.copy(fileExt = null, fileType = "image/svg+xml")))
-    assertEquals("0123456789abcdef0123456789abcdef.mp4", originalFileName(listed.copy(fileExt = null, fileType = "video/mp4; codecs=avc1")))
+    assertEquals(
+      "0123456789abcdef0123456789abcdef.svg",
+      originalFileName(listed.copy(fileExt = null, fileType = "image/svg+xml")),
+    )
+    assertEquals(
+      "0123456789abcdef0123456789abcdef.mp4",
+      originalFileName(listed.copy(fileExt = null, fileType = "video/mp4; codecs=avc1")),
+    )
     assertEquals("post.bin",originalFileName(listed.copy(md5 = "..", fileExt = "/", fileType = null)))
     assertEquals("image/png", originalMimeType(listed))
     assertEquals("video/mp4", originalMimeType(listed.copy(fileType = "video/mp4; codecs=avc1")))

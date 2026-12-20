@@ -55,7 +55,12 @@ private fun empty(folder: File) {
 
 @OptIn(UnstableApi::class)
 private fun androidStorageModule(context: Context, scratch: File, exports: ExportsFolder): Module = module {
-  single { VideoCacheStorage(scratch.resolve("video"), DefaultDatabaseProvider(ScratchDatabase(context, scratch.resolve("video.db")))) }
+  single {
+    VideoCacheStorage(
+      scratch.resolve("video"),
+      DefaultDatabaseProvider(ScratchDatabase(context, scratch.resolve("video.db"))),
+    )
+  }
   single { exports }
 }
 

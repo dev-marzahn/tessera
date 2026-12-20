@@ -10,7 +10,9 @@ import kotlinx.serialization.json.Json
 private data class SavedAccessibility(val showQueueButtons: Boolean = false, val leftHanded: Boolean = false)
 
 class AccessibilitySettings(private val file: TextFile) {
-  private val saved = file.read()?.let { runCatching { json.decodeFromString(SavedAccessibility.serializer(), it) }.getOrNull() }
+  private val saved = file.read()?.let {
+    runCatching { json.decodeFromString(SavedAccessibility.serializer(), it) }.getOrNull()
+  }
     ?: SavedAccessibility()
 
   private val _showQueueButtons = MutableStateFlow(saved.showQueueButtons)

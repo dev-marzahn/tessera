@@ -7,7 +7,13 @@ object LikedToday {
     return tags.any { it.trim().equals(own, ignoreCase = true) }
   }
 
-  fun headings(tags: List<String>, me: String?, postIds: List<String>, liked: Int, isLiked: (String) -> Boolean): List<PlacedHeading> {
+  fun headings(
+    tags: List<String>,
+    me: String?,
+    postIds: List<String>,
+    liked: Int,
+    isLiked: (String) -> Boolean,
+  ): List<PlacedHeading> {
     if (liked == 0 || !applies(tags, me)) return emptyList()
     val last = postIds.indexOfLast(isLiked)
     if (last < 0) return emptyList()

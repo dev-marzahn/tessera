@@ -12,6 +12,8 @@ import dev.marzahn.sankaku.auth.InMemoryTokenStore
 import dev.marzahn.sankaku.auth.SignInResult
 import dev.marzahn.sankaku.log.RequestLog
 import dev.marzahn.sankaku.net.ConnectivityState
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.http.HttpMethod
 import kotlinx.coroutines.CancellationException
@@ -22,29 +24,53 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import okhttp3.Dispatcher
 import java.util.Collections
+import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-class RateProbe(
+class RateProbe private constructor(
   private val env: Map<String, String>,
-  private val levels: List<Double> = LEVELS,
-  private val burst: Int = 0,
-  private val levelSeconds: Int = LEVEL_SECONDS,
-  private val bucket: RateLimiter.Limit? = null,
+  private val levels: List<Double>,
+  private val burst: Int,
+  private val levelSeconds: Int,
+  private val client: HttpClient,
+  timeSource: TimeSource,
 ) {
+  constructor(
+    env: Map<String, String>,
+    levels: List<Double> = LEVELS,
+    burst: Int = 0,
+    levelSeconds: Int = LEVEL_SECONDS,
+    bucket: RateLimiter.Limit? = null,
+  ) : this(
+    env = env,
+    levels = levels,
+    burst = burst,
+    levelSeconds = levelSeconds,
+    client = createClient(defaultEngine(), bucket),
+    timeSource = TimeSource.Monotonic,
+  )
+
+  internal constructor(
+    env: Map<String, String>,
+    levels: List<Double>,
+    levelSeconds: Int,
+    engine: HttpClientEngine,
+    timeSource: TimeSource,
+  ) : this(
+    env = env,
+    levels = levels,
+    burst = 0,
+    levelSeconds = levelSeconds,
+    client = createClient(engine, bucket = null),
+    timeSource = timeSource,
+  )
+
   private data class Sample(val level: Int, val startMs: Long, val latencyMs: Long, val status: String)
 
-  private val engine = OkHttp.create {
-    config { dispatcher(Dispatcher().apply { maxRequests = 128; maxRequestsPerHost = 64 }) }
-  }
-
-  private val client = createAuthClient(
-    engine, RequestLog(), RateLimiter(limits = listOfNotNull(bucket?.let { API_HOST to it }).toMap(), defaultPause = 0.seconds),
-    ConnectivityState(),
-  )
   private val store = InMemoryTokenStore()
   private val session = AuthSession(AuthApi(client), store)
-  private val start = TimeSource.Monotonic.markNow()
+  private val start = timeSource.markNow()
   private val samples = Collections.synchronizedList(mutableListOf<Sample>())
   private var request = 0
 
@@ -133,14 +159,21 @@ class RateProbe(
     return try {
       val raw = client.probe(
         HttpMethod.Get, API_BASE, "/v2/posts/keyset", HeaderSet.POSTS, bearer = token,
-        query = mapOf("limit" to "40", "page" to "1", "hide_posts_in_books" to "in-larger-tags", "tags" to "rating:s $tag"),
+        query = mapOf(
+          "limit" to "40", "page" to "1", "hide_posts_in_books" to "in-larger-tags", "tags" to "rating:s $tag",
+        ),
       )
       samples += Sample(level, startMs, nowMs() - startMs, raw.status.toString())
       if (raw.status == 429 && !firstLimitedPrinted) {
         firstLimitedPrinted = true
         val headers = rateHeaders(raw.headers.filterKeys { !it.startsWith("browsing-limit") }).ifEmpty { "none" }
-        println("429: hint '${raw.hint}'; headers: $headers; date=${raw.headers["date"]}, local epoch ${System.currentTimeMillis() / 1000}")
-        val trailing = listOf(1, 2, 3, 5, 10).joinToString(", ") { s -> "${samples.count { it.startMs in (startMs - s * 1000)..startMs }} in $s s" }
+        println(
+          "429: hint '${raw.hint}'; headers: $headers; date=${raw.headers["date"]}, " +
+            "local epoch ${System.currentTimeMillis() / 1000}",
+        )
+        val trailing = listOf(1, 2, 3, 5, 10).joinToString(", ") { s ->
+          "${samples.count { it.startMs in (startMs - s * 1000)..startMs }} in $s s"
+        }
         println("Sent before it: $trailing")
       }
       Sent(raw.status, raw.headers)
@@ -156,12 +189,15 @@ class RateProbe(
     val latencies = level.map { it.latencyMs }.sorted()
     fun pct(p: Double) = latencies.getOrElse(((latencies.size - 1) * p).toInt()) { 0 }
     val statuses = level.groupingBy { it.status }.eachCount().entries.joinToString(" ") { "${it.key}×${it.value}" }
-    val achieved = "%.1f".format(level.size * 1000.0 / elapsedMs.coerceAtLeast(1))
+    val achieved = "%.1f".format(Locale.ROOT, level.size * 1000.0 / elapsedMs.coerceAtLeast(1))
     println("$rate · ${level.size} · $achieved · $statuses · ${pct(0.5)}/${pct(0.95)}/${latencies.lastOrNull() ?: 0}")
   }
 
-  private fun rateHeaders(headers: Map<String, String>): String =
-    headers.filterKeys { RATE_HEADER.containsMatchIn(it) }.toSortedMap().entries.joinToString(", ") { "${it.key}=${it.value}" }
+  private fun rateHeaders(headers: Map<String, String>): String = headers
+    .filterKeys { RATE_HEADER.containsMatchIn(it) }
+    .toSortedMap()
+    .entries
+    .joinToString(", ") { "${it.key}=${it.value}" }
 
   private fun nowMs() = start.elapsedNow().inWholeMilliseconds
 
@@ -169,12 +205,27 @@ class RateProbe(
 
   private companion object {
     const val LEVEL_SECONDS = 15
+    const val MAX_REQUESTS = 128
+    const val MAX_REQUESTS_PER_HOST = 64
     val LEVELS = listOf(2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0)
     val RATE_HEADER = Regex("rate|limit|retry|cf-cache")
 
     val TAGS = listOf(
       "blue_hair", "long_hair", "short_hair", "blonde_hair", "black_hair", "red_eyes", "blue_eyes", "green_eyes",
       "smile", "looking_at_viewer", "outdoors", "sky", "flower", "hat", "school_uniform", "twintails",
+    )
+
+    fun defaultEngine(): HttpClientEngine = OkHttp.create {
+      config {
+        dispatcher(Dispatcher().apply { maxRequests = MAX_REQUESTS; maxRequestsPerHost = MAX_REQUESTS_PER_HOST })
+      }
+    }
+
+    fun createClient(engine: HttpClientEngine, bucket: RateLimiter.Limit?): HttpClient = createAuthClient(
+      engine,
+      RequestLog(),
+      RateLimiter(limits = listOfNotNull(bucket?.let { API_HOST to it }).toMap(), defaultPause = 0.seconds),
+      ConnectivityState(),
     )
   }
 }

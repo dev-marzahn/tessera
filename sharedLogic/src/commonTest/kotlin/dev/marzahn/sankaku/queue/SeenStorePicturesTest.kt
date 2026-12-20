@@ -32,7 +32,8 @@ class SeenStorePicturesTest {
     return PreviewHash.decode(hex.concatToString())!!
   }
 
-  private fun picture(id: String, bit: Int = 0) = HashedPost(id, hash(bit), parentId = "parent-$id", created = Instant.parse("2024-01-01T00:00:00Z"))
+  private fun picture(id: String, bit: Int = 0) =
+    HashedPost(id, hash(bit), parentId = "parent-$id", created = Instant.parse("2024-01-01T00:00:00Z"))
 
   @Test
   fun aRecordedPictureIsKeptAndSurvivesARestart() {

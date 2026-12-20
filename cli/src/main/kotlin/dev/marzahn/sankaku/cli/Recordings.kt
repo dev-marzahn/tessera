@@ -19,9 +19,9 @@ class Recordings(private val file: File, private val rerecord: Boolean) {
       stored == null || rerecord -> {
         entries[id] = observed
         dirty = true
-        true to "recorded${observed.marker?.let { ": $it" } ?: ""}"
+        true to "recorded${observed.marker?.let { ": $it" }.orEmpty()}"
       }
-      stored == observed -> true to "matches${observed.marker?.let { ": $it" } ?: ""}"
+      stored == observed -> true to "matches${observed.marker?.let { ": $it" }.orEmpty()}"
       else -> false to "changed: ${diff(stored, observed)}"
     }
   }

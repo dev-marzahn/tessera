@@ -56,7 +56,11 @@ class GridPlaceTest {
   @Test
   fun newPostsAboveAFirstPagePlaceAreSkippedByDate() = runTest {
     val h = harness { request ->
-      if (request.tags == "artist_a $dated") json(Fixtures.page("d2", "p3")) else json(Fixtures.page("c2", "new1", "new2"))
+      if (request.tags == "artist_a $dated") {
+        json(Fixtures.page("d2", "p3"))
+      } else {
+        json(Fixtures.page("c2", "new1", "new2"))
+      }
     }
     val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
 
