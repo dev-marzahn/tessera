@@ -26,11 +26,17 @@ class BookActions(
   private val messages: Messages,
   private val scope: CoroutineScope,
 ) {
-  private val _rejections = MutableSharedFlow<String>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val _rejections = MutableSharedFlow<String>(
+    extraBufferCapacity = 16,
+    onBufferOverflow = BufferOverflow.DROP_OLDEST,
+  )
 
   val rejections: SharedFlow<String> = _rejections.asSharedFlow()
 
-  private val _hearts = MutableSharedFlow<BookHeart>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val _hearts = MutableSharedFlow<BookHeart>(
+    extraBufferCapacity = 16,
+    onBufferOverflow = BufferOverflow.DROP_OLDEST,
+  )
 
   val hearts: SharedFlow<BookHeart> = _hearts.asSharedFlow()
 

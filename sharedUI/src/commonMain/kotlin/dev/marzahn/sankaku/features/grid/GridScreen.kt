@@ -196,7 +196,9 @@ fun GridScreen(
   val marks by viewModel.marks.collectAsStateWithLifecycle()
   val feedContext by viewModel.feedContext.collectAsStateWithLifecycle()
   val feedPosts by remember(viewModel) {
-    derivedStateOf { if (viewModel.feed == null) emptyList() else feedPostsOf(items.itemSnapshotList.items, viewModel::cursorOf) }
+    derivedStateOf {
+      if (viewModel.feed == null) emptyList() else feedPostsOf(items.itemSnapshotList.items, viewModel::cursorOf)
+    }
   }
   val me = session.signedInName()
   val todayChanges = today.changes.collectAsStateWithLifecycle()
@@ -213,10 +215,14 @@ fun GridScreen(
     }
   }
   val latePosts by remember(viewModel) {
-    derivedStateOf { viewModel.feed?.let { FeedReading.late(it, feedPosts, atTop = !midway, marks, feedContext) }.orEmpty() }
+    derivedStateOf {
+      viewModel.feed?.let { FeedReading.late(it, feedPosts, atTop = !midway, marks, feedContext) }.orEmpty()
+    }
   }
   var showingFollowed by rememberSaveable { mutableStateOf(false) }
-  if (showingFollowed) FollowedTagsPage(onDismiss = { showingFollowed = false }, onOpenTag = { showingFollowed = false })
+  if (showingFollowed) {
+    FollowedTagsPage(onDismiss = { showingFollowed = false }, onOpenTag = { showingFollowed = false })
+  }
   FeedHeadingEffects(viewModel, items, gridState, { gridItems }, { feedPosts })
   DescribeTab(route) { TabDescription.grid(items.itemSnapshotList.items, gridState.firstPostIndex(gridItems)) }
   LaunchedEffect(gridState, items, route) {
@@ -257,14 +263,22 @@ fun GridScreen(
   LaunchedEffect(viewModel) {
     viewModel.lookup.collect {
       if (it != PlaceLookup.GivenUp || !viewModel.sayGivenUp()) return@collect
-      messages.show(Message(PLACE_GIVEN_UP, actionLabel = "Try again", isError = true, onAction = viewModel::retryPlace))
+      messages.show(
+        Message(PLACE_GIVEN_UP, actionLabel = "Try again", isError = true, onAction = viewModel::retryPlace),
+      )
     }
   }
   LaunchedEffect(viewModel, gridState) {
     val tab = tabEntry?.tab ?: return@LaunchedEffect
     viewModel.lookup.map { it == null || it == PlaceLookup.GivenUp }.distinctUntilChanged().collectLatest { settled ->
       if (!settled) return@collectLatest
-      gridState.placeReports(items, midway, viewModel::cursorOf, postOf = { gridItems.postOf(it) }, start = viewModel.startPlace)
+      gridState.placeReports(
+        items,
+        midway,
+        viewModel::cursorOf,
+        postOf = { gridItems.postOf(it) },
+        start = viewModel.startPlace,
+      )
         .drop(1)
         .collect {
           tab.reportPlace(route, it)
@@ -295,9 +309,20 @@ fun GridScreen(
         }
       }
       if (sorting) {
-        EndOfSource(tab.title, keptStay, onClose = sort::closeAndNext, sortLater = sort::laterFromGrid, followAndClose = followAndClose)
+        EndOfSource(
+          tab.title,
+          keptStay,
+          onClose = sort::closeAndNext,
+          sortLater = sort::laterFromGrid,
+          followAndClose = followAndClose,
+        )
       } else {
-        EndOfSource(tab.title, keptStay, onClose = { if (platformIsTouch) closeUndo.close(tab.id) else tabs.close(tab.id) }, followAndClose = followAndClose)
+        EndOfSource(
+          tab.title,
+          keptStay,
+          onClose = { if (platformIsTouch) closeUndo.close(tab.id) else tabs.close(tab.id) },
+          followAndClose = followAndClose,
+        )
       }
     }
   }
@@ -310,7 +335,9 @@ fun GridScreen(
     tabEntry?.tab?.reportPlace(route, null)
     if (pastCache) viewModel.forgetPages()
     items.refresh()
-    withTimeoutOrNull(REFRESH_START_TIMEOUT_MS) { snapshotFlow { items.loadState.refresh }.first { it is LoadState.Loading } }
+    withTimeoutOrNull(REFRESH_START_TIMEOUT_MS) {
+      snapshotFlow { items.loadState.refresh }.first { it is LoadState.Loading }
+    }
     snapshotFlow { items.loadState.refresh }.first { it !is LoadState.Loading }
     gridState.scrollToItem(0)
   }
@@ -348,7 +375,9 @@ fun GridScreen(
       }
     }
   }
-  val followed = viewerIndex?.let { index -> followedIndex(index, sharedId, items.itemCount) { items.peekOrNull(it)?.id } }
+  val followed = viewerIndex?.let { index ->
+    followedIndex(index, sharedId, items.itemCount) { items.peekOrNull(it)?.id }
+  }
   val listShown = items.itemCount > 0 || items.loadState.refresh !is LoadState.Loading
   SideEffect {
     val index = viewerIndex
@@ -383,7 +412,9 @@ fun GridScreen(
   val keyReturns = LocalKeyFocus.current.returns
   LaunchedEffect(keyReturns) {
     val at = cursor ?: return@LaunchedEffect
-    if (viewerIndex == null && gridState.layoutInfo.visibleItemsInfo.any { it.index == gridItems.itemOf(at) }) pendingFocus = at
+    if (viewerIndex == null && gridState.layoutInfo.visibleItemsInfo.any { it.index == gridItems.itemOf(at) }) {
+      pendingFocus = at
+    }
   }
   LaunchedEffect(Unit) {
     if (cursorRequest.take(route.tags)) putCursor(0)
@@ -391,7 +422,9 @@ fun GridScreen(
   LaunchedEffect(Unit) {
     snapshotFlow {
       val load = items.loadState
-      cursor?.takeIf { load.refresh is LoadState.NotLoading && load.append.endOfPaginationReached && it >= items.itemCount }
+      cursor?.takeIf {
+        load.refresh is LoadState.NotLoading && load.append.endOfPaginationReached && it >= items.itemCount
+      }
     }.filterNotNull().collect { putCursor(null) }
   }
   var cursorStep by remember { mutableStateOf<Job?>(null) }
@@ -486,7 +519,9 @@ fun GridScreen(
 
   val underPage = LocalUnderQueuePage.current
   val pageMoving = underQueuePageMoving()
-  val coming = underPage?.transition?.let { it.targetState == EnterExitState.Visible && it.currentState != EnterExitState.Visible } == true
+  val coming = underPage?.transition?.let {
+    it.targetState == EnterExitState.Visible && it.currentState != EnterExitState.Visible
+  } == true
   val cellsWhenItCame = remember(coming) { items.itemCount > 0 }
   val cellsShown = if (coming) cellsWhenItCame else items.itemCount > 0
   val mosaicThumbs = underPage?.let {
@@ -501,7 +536,13 @@ fun GridScreen(
   val atTop by remember(gridState) { derivedStateOf { gridState.firstVisibleItemIndex == 0 } }
 
   SharedTransitions(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize().then(heldKeys.modifier).onKeyEvent(::onGridKey).queueSwipe(enabled = viewerIndex == null, from = tabEntry?.tab?.id)) {
+    Box(
+      Modifier
+        .fillMaxSize()
+        .then(heldKeys.modifier)
+        .onKeyEvent(::onGridKey)
+        .queueSwipe(enabled = viewerIndex == null, from = tabEntry?.tab?.id),
+    ) {
       if (viewerIndex == null) KeyFocusHolder()
       val load = items.loadState.refresh
       val refreshing by refresh.running.collectAsStateWithLifecycle()
@@ -527,7 +568,12 @@ fun GridScreen(
                 when (val error = load.error) {
                   is ApiError.Network -> GridOfflineState(onRetry = items::retry)
                   is ApiError.TagLimit -> EmptySearch(route, title = error.advice().sentence)
-                  else -> ApiErrorState(error, onRetry = items::retry, onEditSearch = openSearch, onSignIn = signIn::open)
+                  else -> ApiErrorState(
+                    error,
+                    onRetry = items::retry,
+                    onEditSearch = openSearch,
+                    onSignIn = signIn::open,
+                  )
                 }
               }
             load is LoadState.NotLoading && items.itemCount == 0 ->
@@ -570,7 +616,11 @@ fun GridScreen(
                     placed,
                     onContinue = {
                       val at = gridItems.itemOfHeading { it is FeedHeading.Continue }
-                      if (at != null) scope.launch { gridState.animateScrollToItem(at) } else viewModel.continueFromGap()
+                      if (at != null) {
+                        scope.launch { gridState.animateScrollToItem(at) }
+                      } else {
+                        viewModel.continueFromGap()
+                      }
                     },
                     onOfferShown = viewModel::offerShown,
                     onKeep = viewModel::keepGap,
@@ -583,7 +633,11 @@ fun GridScreen(
                   .fillMaxSize()
                   .then(if (viewerIndex != null) Modifier.semantics { hideFromAccessibility() } else Modifier),
               )
-              GridScrollbar(gridState, gridItems.count(items.itemCount), Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp))
+              GridScrollbar(
+                gridState,
+                gridItems.count(items.itemCount),
+                Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp),
+              )
               FoundHereChip(
                 tabEntry?.tab,
                 route,
@@ -594,7 +648,8 @@ fun GridScreen(
               ScrollToTopButton(
                 visible = scrollUp.backUp || (midway && atTop),
                 replaced = platformIsTouch && viewerIndex != null,
-                fade = platformIsTouch && (viewerIndex != null || viewerTransition.value?.let { it.currentState || it.targetState } == true),
+                fade = platformIsTouch &&
+                  (viewerIndex != null || viewerTransition.value?.let { it.currentState || it.targetState } == true),
                 onClick = { if (midway) refresh.request() else scope.launch { gridState.animateScrollToItem(0) } },
                 compact = platformIsTouch,
                 modifier = Modifier
@@ -604,7 +659,8 @@ fun GridScreen(
                     if (platformIsTouch) {
                       Modifier.windowInsetsPadding(BottomRowLayout.SideInsets).padding(
                         BottomRowLayout.topButtonPadding(
-                          room = (BottomRowLayout.WindowRoom - LocalChromePadding.current.calculateBottomPadding()).coerceAtLeast(0.dp),
+                          room = (BottomRowLayout.WindowRoom - LocalChromePadding.current.calculateBottomPadding())
+                            .coerceAtLeast(0.dp),
                         ),
                       )
                     } else {
@@ -677,7 +733,10 @@ fun GridScreen(
         )
       }
 
-      val cover = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(LocalChromePadding.current)
+      val cover = Modifier
+        .fillMaxSize()
+        .background(MaterialTheme.colorScheme.surface)
+        .padding(LocalChromePadding.current)
       when (val pending = lookup) {
         PlaceLookup.Looking, is PlaceLookup.Found -> if (load !is LoadState.Error) {
           Column(
@@ -693,7 +752,12 @@ fun GridScreen(
           if (pending.error is ApiError.Network) {
             GridOfflineState(onRetry = viewModel::retryPlace)
           } else {
-            ApiErrorState(pending.error, onRetry = viewModel::retryPlace, onEditSearch = openSearch, onSignIn = signIn::open)
+            ApiErrorState(
+              pending.error,
+              onRetry = viewModel::retryPlace,
+              onEditSearch = openSearch,
+              onSignIn = signIn::open,
+            )
           }
         }
         PlaceLookup.GivenUp, null -> Unit
@@ -714,11 +778,20 @@ internal class ViewerOnScreen(startOpen: Boolean) {
 }
 
 @Composable
-internal fun ViewerVisibility(onScreen: ViewerOnScreen, visible: Boolean, content: @Composable AnimatedVisibilityScope.() -> Unit) {
+internal fun ViewerVisibility(
+  onScreen: ViewerOnScreen,
+  visible: Boolean,
+  content: @Composable AnimatedVisibilityScope.() -> Unit,
+) {
   val state = onScreen.state
   state.targetState = visible
   key(state) {
-    AnimatedVisibility(visibleState = state, enter = EnterTransition.None, exit = ExitTransition.None, content = content)
+    AnimatedVisibility(
+      visibleState = state,
+      enter = EnterTransition.None,
+      exit = ExitTransition.None,
+      content = content,
+    )
   }
 }
 
@@ -767,7 +840,9 @@ private const val START_LOOK = 2 * PostsApi.PAGE_SIZE
 
 private fun resultIndex(first: Int, items: LazyPagingItems<PostDto>, start: GridPlace?): Int? {
   val startIndex = start?.index ?: return null
-  val at = (0 until minOf(items.itemCount, START_LOOK)).firstOrNull { items.peekOrNull(it)?.id == start.post } ?: return null
+  val at = (0 until minOf(items.itemCount, START_LOOK))
+    .firstOrNull { items.peekOrNull(it)?.id == start.post }
+    ?: return null
   return (startIndex - at + first).takeIf { it >= 0 }
 }
 

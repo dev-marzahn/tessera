@@ -21,7 +21,12 @@ internal enum class GOnlyReason(val text: String, val action: String?, val dropp
     "Signed out, searches show G only. Sign in to choose other ratings.",
   ),
 
-  Switch("G only is on", "Turn off", "Ratings stay G while G only is on", "G only is on. Turn it off to choose other ratings."),
+  Switch(
+    "G only is on",
+    "Turn off",
+    "Ratings stay G while G only is on",
+    "G only is on. Turn it off to choose other ratings.",
+  ),
 
   Held("G only is on", null, "Ratings stay G while G only is on", "G only is on for this run."),
 }

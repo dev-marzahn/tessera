@@ -42,7 +42,11 @@ class BookReaderViewModel(
     _state.value = BookUiState.Loading
     loading = viewModelScope.launch {
       _state.value = try {
-        val book = if (favourites == null) books.pages(bookId) else favourites.fresh({ books.pages(bookId) }) { listOf(it) }
+        val book = if (favourites == null) {
+          books.pages(bookId)
+        } else {
+          favourites.fresh({ books.pages(bookId) }) { listOf(it) }
+        }
         BookUiState.Loaded(book, readingOrder(book.posts))
       } catch (e: ApiError) {
         BookUiState.Failed(e)

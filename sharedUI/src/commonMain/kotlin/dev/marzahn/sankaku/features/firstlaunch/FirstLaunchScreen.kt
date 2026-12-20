@@ -61,8 +61,14 @@ internal fun FirstLaunchScreen(onContinue: () -> Unit, onQuit: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
           ) {
-            TextButton(onClick = onQuit, modifier = Modifier.focusRing(ButtonDefaults.textShape).testTag(FirstLaunchQuitTag)) { Text("Quit") }
-            Button(onClick = onContinue, modifier = Modifier.focusRing(ButtonDefaults.shape).testTag(FirstLaunchContinueTag)) { Text("Continue") }
+            TextButton(
+              onClick = onQuit,
+              modifier = Modifier.focusRing(ButtonDefaults.textShape).testTag(FirstLaunchQuitTag),
+            ) { Text("Quit") }
+            Button(
+              onClick = onContinue,
+              modifier = Modifier.focusRing(ButtonDefaults.shape).testTag(FirstLaunchContinueTag),
+            ) { Text("Continue") }
           }
         }
       }

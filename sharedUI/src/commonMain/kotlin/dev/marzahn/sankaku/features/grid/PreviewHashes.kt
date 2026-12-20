@@ -67,7 +67,8 @@ class PreviewHashes(
     held(postId)?.let(seen::recordPicture)
   }
 
-  fun keptCopyOf(post: HashedPost, kept: List<KeptHash>): TabState? = kept.firstOrNull { isReupload(post, it.hash) }?.tab
+  fun keptCopyOf(post: HashedPost, kept: List<KeptHash>): TabState? =
+    kept.firstOrNull { isReupload(post, it.hash) }?.tab
 
   fun keptHashes(items: List<TabState>): List<KeptHash> = items.mapNotNull { tab ->
     val id = (tab.top as? Route.Post)?.id ?: return@mapNotNull null

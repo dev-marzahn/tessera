@@ -99,6 +99,7 @@
     <ID>LongMethod:App.kt:@Composable private fun Shell</ID>
     <ID>LongMethod:BookListScreen.kt:@Composable fun BookListScreen</ID>
     <ID>LongMethod:BookListScreen.kt:@Composable fun BookSeriesScreen</ID>
+    <ID>LongMethod:BookListScreen.kt:@Composable private fun BookListBody</ID>
     <ID>LongMethod:BookReaderPage.kt:@Composable private fun BookReaderFrame</ID>
     <ID>LongMethod:BookReaderScreen.kt:@Composable internal fun BookReaderScreen</ID>
     <ID>LongMethod:BookReaderScreen.kt:@Composable private fun StripPage</ID>
@@ -112,8 +113,10 @@
     <ID>LongMethod:PhoneViewer.kt:@Composable internal fun PostMenu</ID>
     <ID>LongMethod:PhoneViewer.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun SharedTransitionScope.PhoneViewer</ID>
     <ID>LongMethod:PostDetails.kt:@Composable fun PostDetails</ID>
+    <ID>LongMethod:PostDetails.kt:@Composable private fun TagChipItem</ID>
     <ID>LongMethod:PostGrid.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun SharedTransitionScope.PostGrid</ID>
     <ID>LongMethod:PostHeader.kt:@Composable fun PostStats</ID>
+    <ID>LongMethod:PostHeader.kt:@Composable private fun VoteStars</ID>
     <ID>LongMethod:PostImageView.kt:@Composable fun PostImageView</ID>
     <ID>LongMethod:PostImageView.kt:@Composable private fun ZoomableSample</ID>
     <ID>LongMethod:PostScreen.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun PostScreen</ID>
@@ -143,10 +146,12 @@
     <ID>LongMethod:TabSwitcher.kt:@Composable fun TabSwitcher</ID>
     <ID>LongMethod:TabsController.kt:TabsController$private fun bringBack: Reopened?</ID>
     <ID>LongMethod:TagChip.kt:@Composable fun TagChip</ID>
+    <ID>LongMethod:TagMenu.kt:@Composable internal fun TagMenu</ID>
     <ID>LongMethod:TagPage.kt:@Composable fun TagPageHost</ID>
     <ID>LongMethod:TagPage.kt:@Composable internal fun TagPage</ID>
     <ID>LongMethod:TagPage.kt:@Composable private fun About</ID>
     <ID>LongMethod:TagSearchBar.kt:@Composable fun SearchPanel</ID>
+    <ID>LongMethod:TagSearchBar.kt:@Composable private fun SuggestionList</ID>
     <ID>LongMethod:UpNextCardView.kt:@OptIn(ExperimentalLayoutApi::class) @Composable private fun CardContent</ID>
     <ID>LongParameterList:AccountSection.kt:@Composable internal fun AccountRow</ID>
     <ID>LongParameterList:App.kt:@Composable internal fun MessagesEffect</ID>

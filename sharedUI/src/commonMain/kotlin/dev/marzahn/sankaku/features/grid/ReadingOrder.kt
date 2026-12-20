@@ -31,7 +31,9 @@ internal class LaidOutCells private constructor(val cells: Map<String, GridCell>
 }
 
 internal fun LazyStaggeredGridLayoutInfo.visibleCells(): Map<String, GridCell> =
-  visibleItemsInfo.mapNotNull { item -> (item.key as? String)?.let { it to GridCell(item.lane, item.offset.y) } }.toMap()
+  visibleItemsInfo.mapNotNull { item ->
+    (item.key as? String)?.let { it to GridCell(item.lane, item.offset.y) }
+  }.toMap()
 
 internal fun readingOrder(count: Int, idAt: (Int) -> String?, laidOut: LaidOutCells): ReadingOrder {
   val drawn = (0 until count).mapNotNull { index -> idAt(index)?.let(laidOut.cells::get)?.let { index to it } }
@@ -40,18 +42,20 @@ internal fun readingOrder(count: Int, idAt: (Int) -> String?, laidOut: LaidOutCe
   val last = drawn.last().first
   val isDrawn = BooleanArray(count).also { array -> drawn.forEach { array[it.first] = true } }
   val order = ArrayList<Int>(count)
-  (0 until first).forEach(order::add)
+  for (index in 0 until first) order.add(index)
   drawn.sortedWith(compareBy({ it.second.top }, { it.second.lane }, { it.first })).forEach { (index) ->
     order.add(index)
     var next = index + 1
     while (next < last && !isDrawn[next]) order.add(next++)
   }
-  (last + 1 until count).forEach(order::add)
+  for (index in last + 1 until count) order.add(index)
   return ReadingOrder(order.toIntArray())
 }
 
 internal class ReadingOrder(private val indices: IntArray) {
-  private val positions = IntArray(indices.size).also { for (position in indices.indices) it[indices[position]] = position }
+  private val positions = IntArray(indices.size).also {
+    for (position in indices.indices) it[indices[position]] = position
+  }
 
   fun indexAt(position: Int): Int = indices.getOrElse(position) { position }
 
@@ -63,7 +67,10 @@ internal class ReadingOrder(private val indices: IntArray) {
 }
 
 @Composable
-internal fun rememberLaidOutCells(state: LazyStaggeredGridState, paused: () -> Boolean = { false }): State<LaidOutCells> {
+internal fun rememberLaidOutCells(
+  state: LazyStaggeredGridState,
+  paused: () -> Boolean = { false },
+): State<LaidOutCells> {
   val laidOut = remember(state) { mutableStateOf(LaidOutCells.None) }
   LaunchedEffect(state) {
     snapshotFlow {

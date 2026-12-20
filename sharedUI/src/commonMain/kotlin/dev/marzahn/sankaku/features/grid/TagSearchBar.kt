@@ -33,12 +33,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.IconButton
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -103,7 +100,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -190,7 +186,11 @@ fun SearchSummary(
 private fun SummaryChip(text: String, muted: Boolean = false) {
   Surface(
     shape = CircleShape,
-    color = if (muted) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.secondaryContainer,
+    color = if (muted) {
+      MaterialTheme.colorScheme.surfaceContainerHighest
+    } else {
+      MaterialTheme.colorScheme.secondaryContainer
+    },
   ) {
     Text(
       text,
@@ -234,7 +234,10 @@ private fun SearchToken(
 
 @Composable
 internal fun TouchRemovable(removeLabel: String, onRemove: () -> Unit, pill: @Composable () -> Unit) {
-  Box(Modifier.heightIn(min = RemoveTarget).padding(end = RemoveTarget - CrossZone), contentAlignment = Alignment.CenterStart) {
+  Box(
+    Modifier.heightIn(min = RemoveTarget).padding(end = RemoveTarget - CrossZone),
+    contentAlignment = Alignment.CenterStart,
+  ) {
     pill()
     Box(
       Modifier
@@ -280,7 +283,9 @@ private fun SearchTokenPill(
   Surface(
     shape = CircleShape,
     color = MaterialTheme.colorScheme.secondaryContainer,
-    modifier = Modifier.heightIn(min = TagBadgeHeight).then(if (onRemove != null) Modifier.clickable(onClick = onRemove) else Modifier),
+    modifier = Modifier
+      .heightIn(min = TagBadgeHeight)
+      .then(if (onRemove != null) Modifier.clickable(onClick = onRemove) else Modifier),
   ) {
     Row(
       Modifier.padding(start = 12.dp, end = if (remove == null) 12.dp else 4.dp, top = 2.dp, bottom = 2.dp),
@@ -309,7 +314,9 @@ private fun Stars(option: FilterOption) {
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
     Text("≥", style = MaterialTheme.typography.labelLarge.centredOnLine())
     Row {
-      repeat(minimum) { Icon(star_filled, contentDescription = null, tint = StarColor, modifier = Modifier.size(16.dp)) }
+      repeat(minimum) {
+        Icon(star_filled, contentDescription = null, tint = StarColor, modifier = Modifier.size(16.dp))
+      }
     }
   }
 }
@@ -323,7 +330,14 @@ private fun KnownTagBadge(
   flagged: Boolean = false,
 ) {
   val found = known[tag.removePrefix("-").lowercase()]
-  TagBadge(AnnotatedString(knownLabel(tag, known)), found?.category, found?.hint(), onClick = onClick, flagged = flagged, trailing = trailing)
+  TagBadge(
+    AnnotatedString(knownLabel(tag, known)),
+    found?.category,
+    found?.hint(),
+    onClick = onClick,
+    flagged = flagged,
+    trailing = trailing,
+  )
 }
 
 private fun TagSuggestion.hint(): String {
@@ -476,7 +490,9 @@ fun SearchPanel(
           },
           onSearch = editor::submit,
           loading = editor.loading,
-          modifier = Modifier.onFocusChanged { inputFocused = it.hasFocus }.padding(horizontal = 16.dp, vertical = 12.dp),
+          modifier = Modifier
+            .onFocusChanged { inputFocused = it.hasFocus }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         )
         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
         SuggestionList(
@@ -597,7 +613,11 @@ private fun TouchSearchInput(
     ) {
       editor.draft.chips.forEach { chip ->
         TouchRemovable("Remove $chip", onRemove = { editor.remove(chip) }) {
-          KnownTagBadge(chip, known, trailing = { Icon(close, contentDescription = null, modifier = Modifier.size(16.dp)) })
+          KnownTagBadge(
+            chip,
+            known,
+            trailing = { Icon(close, contentDescription = null, modifier = Modifier.size(16.dp)) },
+          )
         }
       }
       BasicTextField(
@@ -721,7 +741,9 @@ private class SearchEditor(
 
   private fun unlocked(draft: SearchDraft, typed: Boolean = false): SearchDraft {
     val why = reason() ?: return draft
-    if (typed && (draft.ratings.any { it != Rating.G } || draft.chips.any(Rating::isRatingTag))) notice = why.droppedRating
+    if (typed && (draft.ratings.any { it != Rating.G } || draft.chips.any(Rating::isRatingTag))) {
+      notice = why.droppedRating
+    }
     return draft.withRatings(emptySet())
   }
 
@@ -1012,7 +1034,12 @@ private fun FilterChips(
 }
 
 @Composable
-private fun RatingMenu(ratings: Set<Rating>, onRatings: (Set<Rating>) -> Unit, onOpen: () -> Unit, onClosed: () -> Unit) {
+private fun RatingMenu(
+  ratings: Set<Rating>,
+  onRatings: (Set<Rating>) -> Unit,
+  onOpen: () -> Unit,
+  onClosed: () -> Unit,
+) {
   var open by remember { mutableStateOf(false) }
   fun close() {
     open = false
@@ -1239,7 +1266,11 @@ private fun SuggestionList(
 ) {
   val hint = when {
     status == SuggestStatus.Failed ->
-      if (platformIsTouch) "Suggestions didn't load. Search still works." else "Suggestions didn't load. Enter still searches."
+      if (platformIsTouch) {
+        "Suggestions didn't load. Search still works."
+      } else {
+        "Suggestions didn't load. Enter still searches."
+      }
     status == SuggestStatus.NoMatch -> "No tags match “$typed”."
     status == SuggestStatus.HiddenByGOnly -> "Some tags are hidden while G only is on."
     entries.isNotEmpty() -> null
@@ -1253,7 +1284,9 @@ private fun SuggestionList(
         it,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = Modifier
+          .padding(horizontal = 12.dp, vertical = 8.dp)
+          .semantics { liveRegion = LiveRegionMode.Polite },
       )
     }
     if (entries.firstOrNull() is Entry.Recent) {
@@ -1280,7 +1313,15 @@ private fun SuggestionList(
     }
     entries.forEachIndexed { index, entry ->
       val queued = (entry as? Entry.Tag)?.suggestion?.tagName?.takeUnless { it.startsWith("-") }?.let(inQueue)
-      EntryRow(entry, typed, known, highlighted = index == highlighted, me = me, inQueue = queued, onClick = { onPick(entry) })
+      EntryRow(
+        entry,
+        typed,
+        known,
+        highlighted = index == highlighted,
+        me = me,
+        inQueue = queued,
+        onClick = { onPick(entry) },
+      )
     }
     hint?.let {
       Text(

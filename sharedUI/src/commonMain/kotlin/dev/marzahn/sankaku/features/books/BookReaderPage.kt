@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -28,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
@@ -351,7 +349,8 @@ private fun FlyingCover(post: PostDto, locked: Boolean, rect: () -> Rect, alpha:
   )
 }
 
-internal fun stripAlpha(progress: Float): Float = ((progress - STRIP_FADE_FROM) / (1f - STRIP_FADE_FROM)).coerceIn(0f, 1f)
+internal fun stripAlpha(progress: Float): Float =
+  ((progress - STRIP_FADE_FROM) / (1f - STRIP_FADE_FROM)).coerceIn(0f, 1f)
 
 internal fun frameAlpha(progress: Float): Float = (progress / FRAME_FADE_TO).coerceIn(0f, 1f)
 

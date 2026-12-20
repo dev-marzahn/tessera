@@ -104,7 +104,9 @@ class PostSaver(
       if (onControl) _fresh.update { it + (post.id to outcome) }
       when (outcome) {
         is SaveOutcome.Saved -> if (!onControl) messages.show(savedMessage(outcome.file))
-        is SaveOutcome.Failed -> messages.showError(if (outcome.noFile) "Couldn't save: this post has no file" else "Couldn't save the file")
+        is SaveOutcome.Failed -> messages.showError(
+          if (outcome.noFile) "Couldn't save: this post has no file" else "Couldn't save the file",
+        )
       }
     }
   }

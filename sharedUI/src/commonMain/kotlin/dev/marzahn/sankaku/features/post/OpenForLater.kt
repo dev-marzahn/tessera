@@ -14,11 +14,19 @@ internal const val OPEN_NOW = "Open now"
 internal fun openedForLaterText(name: String, position: Int, from: String?): String =
   listOfNotNull(name, "later, item $position", from?.let { "from $it" }).joinToString(" · ")
 
-internal fun openTagForLater(tag: TagDto, route: Route.Grid, navigator: Navigator, tabs: TabsController, messages: Messages) {
+internal fun openTagForLater(
+  tag: TagDto,
+  route: Route.Grid,
+  navigator: Navigator,
+  tabs: TabsController,
+  messages: Messages,
+) {
   if (navigator.openInNewTab(route) != null) return
   val all = tabs.tabs.value
   val opened = tabs.exactSourceFor(route) ?: return
   val position = existingPosition(all, all.indexOf(opened))
   val from = opened.foundOn?.let { sourceTitle(it.search, tabs.tagNames) }
-  messages.show(Message(openedForLaterText(tag.displayName, position, from), actionLabel = OPEN_NOW) { tabs.search(route) })
+  messages.show(
+    Message(openedForLaterText(tag.displayName, position, from), actionLabel = OPEN_NOW) { tabs.search(route) },
+  )
 }

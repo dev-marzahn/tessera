@@ -23,7 +23,10 @@ internal fun gridMoveFor(key: Key): GridMove? = when {
 
 internal fun gridCellTag(index: Int) = "grid-cell-$index"
 
-class GridCursorRequest(private val time: TimeSource = TimeSource.Monotonic, private val lifetime: Duration = 1.seconds) {
+class GridCursorRequest(
+  private val time: TimeSource = TimeSource.Monotonic,
+  private val lifetime: Duration = 1.seconds,
+) {
   private var until: TimeMark? = null
   private var tags: List<String>? = null
 
@@ -42,7 +45,10 @@ class GridCursorRequest(private val time: TimeSource = TimeSource.Monotonic, pri
   }
 }
 
-internal fun LazyStaggeredGridState.cellBounds(postCount: Int, gridItems: GridItems = GridItems.None): Map<Int, IntRect> =
+internal fun LazyStaggeredGridState.cellBounds(
+  postCount: Int,
+  gridItems: GridItems = GridItems.None,
+): Map<Int, IntRect> =
   layoutInfo.visibleItemsInfo
     .mapNotNull { info -> gridItems.postOf(info.index)?.let { it to info } }
     .filter { (post) -> post < postCount }
@@ -69,9 +75,15 @@ private fun overlap(a: IntRect, b: IntRect) = min(a.bottom, b.bottom) - max(a.to
 
 private fun besideColumn(cells: Map<Int, IntRect>, from: Int, move: GridMove): Map<Int, IntRect> {
   val at = cells[from] ?: return emptyMap()
-  val side = cells.filter { (i, r) -> i != from && if (move == GridMove.Right) r.left >= at.right else r.right <= at.left }
-  val columns = side.values.map { it.left }.distinct().let { if (move == GridMove.Right) it.sorted() else it.sortedDescending() }
-  val column = columns.firstOrNull { left -> side.values.any { it.left == left && overlap(it, at) > 0 } } ?: columns.firstOrNull()
+  val side = cells.filter { (i, r) ->
+    i != from && if (move == GridMove.Right) r.left >= at.right else r.right <= at.left
+  }
+  val columns = side.values.map { it.left }.distinct().let {
+    if (move == GridMove.Right) it.sorted() else it.sortedDescending()
+  }
+  val column = columns.firstOrNull { left ->
+    side.values.any { it.left == left && overlap(it, at) > 0 }
+  } ?: columns.firstOrNull()
   return side.filter { it.value.left == column }
 }
 
@@ -84,7 +96,10 @@ internal fun nextCell(cells: Map<Int, IntRect>, from: Int, move: GridMove): Int?
     GridMove.Down -> others.filter { (_, r) -> r.top >= at.bottom && horizontal(r) > 0 }
       .minWithOrNull(compareBy<Map.Entry<Int, IntRect>> { it.value.top }.thenByDescending { horizontal(it.value) })?.key
     GridMove.Up -> others.filter { (_, r) -> r.bottom <= at.top && horizontal(r) > 0 }
-      .minWithOrNull(compareByDescending<Map.Entry<Int, IntRect>> { it.value.bottom }.thenByDescending { horizontal(it.value) })?.key
+      .minWithOrNull(
+        compareByDescending<Map.Entry<Int, IntRect>> { it.value.bottom }
+          .thenByDescending { horizontal(it.value) },
+      )?.key
     GridMove.Left, GridMove.Right -> besideColumn(cells, from, move).minWithOrNull(
       compareByDescending<Map.Entry<Int, IntRect>> { vertical(it.value) }.thenBy { it.value.top },
     )?.key

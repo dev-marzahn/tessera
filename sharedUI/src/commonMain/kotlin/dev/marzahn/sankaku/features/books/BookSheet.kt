@@ -124,11 +124,25 @@ internal fun BookSheet(
       book.shownDescription?.let { description ->
         Text(plainDescription(description), Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
       }
-      TagGroup(ARTISTS, book.artistTags, onOpen = { choose { onOpenTag(it) } }, onOpenInNewTab = { onOpenInNewTab(booksSearchFor(it)) })
-      TagGroup(GENRES, book.genreTags, onOpen = { choose { onOpenTag(it) } }, onOpenInNewTab = { onOpenInNewTab(booksSearchFor(it)) })
+      TagGroup(
+        ARTISTS,
+        book.artistTags,
+        onOpen = { choose { onOpenTag(it) } },
+        onOpenInNewTab = { onOpenInNewTab(booksSearchFor(it)) },
+      )
+      TagGroup(
+        GENRES,
+        book.genreTags,
+        onOpen = { choose { onOpenTag(it) } },
+        onOpenInNewTab = { onOpenInNewTab(booksSearchFor(it)) },
+      )
       if (series != null) {
         HorizontalDivider(color = colors.outlineVariant)
-        SeriesRow(series, onOpen = { choose { onOpen(series.route) } }, onOpenInNewTab = { onOpenInNewTab(series.route) })
+        SeriesRow(
+          series,
+          onOpen = { choose { onOpen(series.route) } },
+          onOpenInNewTab = { onOpenInNewTab(series.route) },
+        )
       }
     }
   }
@@ -156,7 +170,11 @@ private fun TagGroup(label: String, tags: List<TagDto>, onOpen: (TagDto) -> Unit
           selected = false,
           interactionSource = interactions,
           modifier = Modifier
-            .openOnClick(onOpen = { onOpen(tag) }, onOpenInNewTab = { onOpenInNewTab(tag) }, interactionSource = interactions)
+            .openOnClick(
+              onOpen = { onOpen(tag) },
+              onOpenInNewTab = { onOpenInNewTab(tag) },
+              interactionSource = interactions,
+            )
             .semantics { role = Role.Button },
         )
       }
@@ -176,10 +194,24 @@ private fun SeriesRow(series: InSeries, onOpen: () -> Unit, onOpenInNewTab: () -
   ) {
     Column(Modifier.weight(1f).widthIn(min = 0.dp)) {
       Text(SERIES, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      Text(series.title.ifBlank { UNTITLED }, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-      Text(seriesPlace(series), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(
+        series.title.ifBlank { UNTITLED },
+        style = MaterialTheme.typography.titleSmall,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Text(
+        seriesPlace(series),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
     }
-    Icon(chevron_right, contentDescription = null, Modifier.padding(horizontal = 12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Icon(
+      chevron_right,
+      contentDescription = null,
+      Modifier.padding(horizontal = 12.dp),
+      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
   }
 }
 

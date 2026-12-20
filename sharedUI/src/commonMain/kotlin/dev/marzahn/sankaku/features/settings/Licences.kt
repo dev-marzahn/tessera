@@ -3,7 +3,12 @@ package dev.marzahn.sankaku.features.settings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-internal data class OpenSourceLibrary(val name: String, val id: String, val version: String?, val licences: List<Licence>)
+internal data class OpenSourceLibrary(
+  val name: String,
+  val id: String,
+  val version: String?,
+  val licences: List<Licence>,
+)
 
 internal data class Licence(val name: String, val text: String?)
 
@@ -38,7 +43,10 @@ private val SpdxVar = Regex("""<<var;[^>]*?original=(.*?);match=.*?>>""")
 private val LicencesJson = Json { ignoreUnknownKeys = true }
 
 @Serializable
-private data class Export(val libraries: List<ExportLibrary> = emptyList(), val licenses: Map<String, ExportLicence> = emptyMap())
+private data class Export(
+  val libraries: List<ExportLibrary> = emptyList(),
+  val licenses: Map<String, ExportLicence> = emptyMap(),
+)
 
 @Serializable
 private data class ExportLibrary(

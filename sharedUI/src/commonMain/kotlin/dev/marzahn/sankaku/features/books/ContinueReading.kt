@@ -105,7 +105,11 @@ class ContinueReadingViewModel(
     viewModelScope.launch {
       val locked = session.booksRatingLocked(privacy, viewModelScope)
       shown.flatMapLatest { on ->
-        if (!on) emptyFlow() else combine(locked, session.isSignedIn, progress.landed, asks) { l, signedIn, _, _ -> l to signedIn }
+        if (!on) {
+          emptyFlow()
+        } else {
+          combine(locked, session.isSignedIn, progress.landed, asks) { l, signedIn, _, _ -> l to signedIn }
+        }
       }.collectLatest { (l, signedIn) ->
         if (!signedIn) {
           _books.value = emptyList()
@@ -173,9 +177,16 @@ internal fun ContinueReadingShelf(
 ) {
   val books = results.books
   Column(modifier.fillMaxWidth().semantics { testTag = SHELF_TAG }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = SHELF_EDGE + 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+      Modifier.fillMaxWidth().padding(horizontal = SHELF_EDGE + 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
       Text(CONTINUE_READING, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
-      Text("${books.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(
+        "${books.size}",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
     }
     LazyRow(
       state = results.row,
@@ -225,7 +236,11 @@ private fun ShelfBook(
     }
     Text(title, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
     reading?.let {
-      Text(readingLabel(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(
+        readingLabel(it),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
     }
   }
 }

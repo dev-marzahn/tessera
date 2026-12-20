@@ -59,7 +59,6 @@ import dev.marzahn.sankaku.images.PostImage
 import dev.marzahn.sankaku.images.postImageRequest
 import dev.marzahn.sankaku.shell.LocalItemVisibility
 import dev.marzahn.sankaku.shell.LocalPostHandoff
-import dev.marzahn.sankaku.shell.PostHandoff
 import dev.marzahn.sankaku.shell.sharedPicture
 import dev.marzahn.sankaku.tabs.LocalTabEntry
 import dev.marzahn.sankaku.tabs.TabsController
@@ -147,9 +146,17 @@ internal fun PostStrip(
         )
         TextButton(onClick = { attempt++ }) { Text("Retry") }
       }
-      StripState.Loading -> LazyRow(horizontalArrangement = Arrangement.spacedBy(THUMB_GAP), userScrollEnabled = false) {
+      StripState.Loading -> LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(THUMB_GAP),
+        userScrollEnabled = false,
+      ) {
         items(strip.placeholders) {
-          Box(Modifier.size(THUMB_WIDTH, THUMB_HEIGHT).clip(THUMB_SHAPE).background(MaterialTheme.colorScheme.surfaceContainerHighest))
+          Box(
+            Modifier
+              .size(THUMB_WIDTH, THUMB_HEIGHT)
+              .clip(THUMB_SHAPE)
+              .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+          )
         }
       }
       is StripState.Loaded -> LazyRow(

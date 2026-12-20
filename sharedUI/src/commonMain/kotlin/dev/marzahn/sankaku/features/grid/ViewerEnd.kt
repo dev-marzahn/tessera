@@ -43,12 +43,22 @@ internal const val ViewerEndTag = "viewer-end"
 
 @Composable
 fun ViewerEndPage(end: ViewerEnd, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-  CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { EndPageContent(end, onRetry, modifier) }
+  CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+    EndPageContent(end, onRetry, modifier)
+  }
 }
 
 @Composable
-private fun EndPageContent(end: ViewerEnd, onRetry: () -> Unit, modifier: Modifier, signIn: SignInController = koinInject()) {
-  Box(modifier.fillMaxSize().testTag(ViewerEndTag).semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
+private fun EndPageContent(
+  end: ViewerEnd,
+  onRetry: () -> Unit,
+  modifier: Modifier,
+  signIn: SignInController = koinInject(),
+) {
+  Box(
+    modifier.fillMaxSize().testTag(ViewerEndTag).semantics { liveRegion = LiveRegionMode.Polite },
+    contentAlignment = Alignment.Center,
+  ) {
     when (end) {
       ViewerEnd.Loading -> Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -57,8 +67,17 @@ private fun EndPageContent(end: ViewerEnd, onRetry: () -> Unit, modifier: Modifi
         AppLoadingIndicator()
         Text(LoadingMorePosts, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
       }
-      is ViewerEnd.Failed -> ApiErrorState(end.error, onRetry = onRetry, onEditSearch = LocalOpenSearch.current, onSignIn = signIn::open)
-      ViewerEnd.NoMore -> Text(NoMorePosts, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+      is ViewerEnd.Failed -> ApiErrorState(
+        end.error,
+        onRetry = onRetry,
+        onEditSearch = LocalOpenSearch.current,
+        onSignIn = signIn::open,
+      )
+      ViewerEnd.NoMore -> Text(
+        NoMorePosts,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
     }
   }
 }

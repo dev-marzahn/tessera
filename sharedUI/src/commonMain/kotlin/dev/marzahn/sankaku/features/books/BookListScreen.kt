@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -84,7 +83,6 @@ import dev.marzahn.sankaku.ui.components.GridOfflineState
 import dev.marzahn.sankaku.ui.components.KeyFocusHolder
 import dev.marzahn.sankaku.ui.components.LargeIndicatorSize
 import dev.marzahn.sankaku.ui.components.PullToRefresh
-import dev.marzahn.sankaku.ui.components.Shortcuts
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -133,7 +131,9 @@ fun BookListScreen(
       try {
         reading.refresh()
         items.refresh()
-        withTimeoutOrNull(REFRESH_START_TIMEOUT_MS) { snapshotFlow { items.loadState.refresh }.first { it is LoadState.Loading } }
+        withTimeoutOrNull(REFRESH_START_TIMEOUT_MS) {
+          snapshotFlow { items.loadState.refresh }.first { it is LoadState.Loading }
+        }
         snapshotFlow { items.loadState.refresh }.first { it !is LoadState.Loading }
         listState.scrollToItem(0)
         shelfScroll.show()
@@ -186,7 +186,11 @@ fun BookListScreen(
           )
         }
       },
-      body = { BookListBody(load, items, route, listState, results, locked, signedIn, readingOf, keeping, cursor, listKey, ::open) },
+      body = {
+        BookListBody(
+          load, items, route, listState, results, locked, signedIn, readingOf, keeping, cursor, listKey, ::open,
+        )
+      },
       state = shelfScroll,
     )
   }
@@ -255,8 +259,14 @@ private fun BookListBody(
         }
         item(span = { GridItemSpan(maxLineSpan) }, key = "footer", contentType = "footer") {
           when (val append = items.loadState.append) {
-            is LoadState.Loading -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { AppLoadingIndicator() }
-            is LoadState.Error -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LoadFailed(append.error, items::retry) }
+            is LoadState.Loading -> Box(
+              Modifier.fillMaxWidth().padding(16.dp),
+              contentAlignment = Alignment.Center,
+            ) { AppLoadingIndicator() }
+            is LoadState.Error -> Box(
+              Modifier.fillMaxWidth(),
+              contentAlignment = Alignment.Center,
+            ) { LoadFailed(append.error, items::retry) }
             is LoadState.NotLoading -> Unit
           }
         }
@@ -282,7 +292,9 @@ fun BookSeriesScreen(
   val loaded = (state as? SeriesState.Loaded)?.series
   val listState = rememberLazyGridState()
   val lockedNow by rememberUpdatedState(locked)
-  val results = remember(loaded, listState) { loaded?.let { SeriesBookResults(it.books, it.id, listState) { lockedNow } } }
+  val results = remember(loaded, listState) {
+    loaded?.let { SeriesBookResults(it.books, it.id, listState) { lockedNow } }
+  }
   val cursor = rememberBookCursor(listState, results, reader)
   val open = { index: Int, inNewTab: Boolean ->
     loaded?.books?.getOrNull(index)?.let { book ->
@@ -300,7 +312,13 @@ fun BookSeriesScreen(
       book != null
     }
   }
-  BooksFrame(refreshing = false, onRefresh = viewModel::retry, onKey = seriesKey, onFocusLost = cursor::letGo, reader = reader) {
+  BooksFrame(
+    refreshing = false,
+    onRefresh = viewModel::retry,
+    onKey = seriesKey,
+    onFocusLost = cursor::letGo,
+    reader = reader,
+  ) {
     SeriesHeading(
       loaded?.title?.ifBlank { null } ?: route.title,
       loaded?.let { seriesCount(it.books.size, maxOf(it.poolCount, it.books.size)) },
@@ -483,7 +501,11 @@ private fun EmptyBooks(
 
 @Composable
 private fun NoBooksInSeries(locked: Boolean) {
-  Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(24.dp)) {
+  Column(
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+    modifier = Modifier.padding(24.dp),
+  ) {
     Icon(menu_book, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(
       if (locked) "No G books in this series" else "No books in this series",

@@ -105,7 +105,11 @@ internal fun FollowedTagsPage(
   val changed by follows.changed.collectAsStateWithLifecycle()
   val shown = remember { mutableStateSetOf<String>() }
   Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-    val size = if (touch) Modifier.fillMaxSize() else Modifier.widthIn(max = 720.dp).fillMaxWidth(0.9f).fillMaxHeight(0.9f)
+    val size = if (touch) {
+      Modifier.fillMaxSize()
+    } else {
+      Modifier.widthIn(max = 720.dp).fillMaxWidth(0.9f).fillMaxHeight(0.9f)
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(focus) { focus.requestFocus() }
     Surface(
@@ -119,7 +123,11 @@ internal fun FollowedTagsPage(
             navigationIcon = {
               ButtonHint("Close (${Shortcuts.Back.label})") {
                 IconButton(onClick = onDismiss) {
-                  if (touch) Icon(arrow_back, contentDescription = "Back") else Icon(close, contentDescription = "Close")
+                  if (touch) {
+                    Icon(arrow_back, contentDescription = "Back")
+                  } else {
+                    Icon(close, contentDescription = "Close")
+                  }
                 }
               }
             },
@@ -143,7 +151,10 @@ internal fun FollowedTagsPage(
             } else {
               LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+                contentPadding = PaddingValues(
+                  top = padding.calculateTopPadding() + 8.dp,
+                  bottom = padding.calculateBottomPadding() + 16.dp,
+                ),
               ) {
                 items(tags, key = { it.id ?: it.searchName }) { tag ->
                   FollowedTagRow(
@@ -168,11 +179,18 @@ internal fun FollowedTagsPage(
 @Composable
 private fun FollowedTagRow(tag: TagDto, following: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
   Row(
-    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 4.dp).testTag(followedTagRowTag(tag)),
+    Modifier
+      .fillMaxWidth()
+      .heightIn(min = 56.dp)
+      .padding(horizontal = 16.dp, vertical = 4.dp)
+      .testTag(followedTagRowTag(tag)),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Row(Modifier.weight(1f).alpha(if (following) 1f else UNFOLLOWED_ALPHA), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+      Modifier.weight(1f).alpha(if (following) 1f else UNFOLLOWED_ALPHA),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
       val interaction = remember { MutableInteractionSource() }
       Column(Modifier.weight(1f)) {
         TagChip(
@@ -182,7 +200,13 @@ private fun FollowedTagRow(tag: TagDto, following: Boolean, onToggle: () -> Unit
           state = TagChipState.Plain,
           selected = false,
           interactionSource = interaction,
-          modifier = Modifier.clickable(interaction, indication = null, role = Role.Button, onClickLabel = "Open the tag's page", onClick = onOpen),
+          modifier = Modifier.clickable(
+            interaction,
+            indication = null,
+            role = Role.Button,
+            onClickLabel = "Open the tag's page",
+            onClick = onOpen,
+          ),
         )
         Text(
           tag.category.name,

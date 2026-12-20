@@ -151,7 +151,8 @@ const val OVERLAY_SCRIM_ALPHA = 0.6f
 
 val CELL_CORNER: Dp = 8.dp
 
-internal fun openInBackgroundLabel(touch: Boolean = platformIsTouch): String = if (touch) "Keep" else "Open in background tab"
+internal fun openInBackgroundLabel(touch: Boolean = platformIsTouch): String =
+  if (touch) "Keep" else "Open in background tab"
 
 internal fun keepTip(touch: Boolean = platformIsTouch): Tip = if (touch) Tip.GridGestures else Tip.KeepLoop
 
@@ -285,7 +286,9 @@ fun SharedTransitionScope.PostGrid(
         .then(
           when (val at = mosaicThumbs.indexOf(post.md5)) {
             -1 -> Modifier
-            else -> Modifier.sharedMosaicThumb(post.md5, underPage, enabled = true, clip = CELL_SHAPE, cell = true).testTag(mosaicCellTag(at))
+            else -> Modifier
+              .sharedMosaicThumb(post.md5, underPage, enabled = true, clip = CELL_SHAPE, cell = true)
+              .testTag(mosaicCellTag(at))
           },
         )
         .hoverable(hover)
@@ -307,7 +310,9 @@ fun SharedTransitionScope.PostGrid(
         .drawWithContent { clipAbove(state.clipLine(item)) { this@drawWithContent.drawContent() } },
     ) {
       AnimatedVisibility(visible = !inViewer, enter = EnterTransition.None, exit = ExitTransition.None) {
-        val corner by transition.animateDp({ cornerSpec }) { if (it == EnterExitState.Visible) CELL_CORNER else VIEWER_CORNER }
+        val corner by transition.animateDp({ cornerSpec }) {
+          if (it == EnterExitState.Visible) CELL_CORNER else VIEWER_CORNER
+        }
         val sharing = sharingConfig(post.id == sharedId)
         Surface(
           shape = RoundedCornerShape(cellCorner),
@@ -366,7 +371,11 @@ fun SharedTransitionScope.PostGrid(
           }
           var attempt by remember(post.id) { mutableIntStateOf(0) }
           var failure by remember(post.id) { mutableStateOf<ImageFailure?>(null) }
-          Box(Modifier.fillMaxSize().sharedElement(rememberSharedContentState(imageKey(post.id), sharing), this@AnimatedVisibility, bounds)) {
+          Box(
+            Modifier
+              .fillMaxSize()
+              .sharedElement(rememberSharedContentState(imageKey(post.id), sharing), this@AnimatedVisibility, bounds),
+          ) {
             if (sample != null) {
               Image(
                 sample.asPainter(context),
@@ -440,7 +449,9 @@ fun SharedTransitionScope.PostGrid(
             }
           }
           burst?.let {
-            key(it.id) { FavouriteBurst(it.favourited, onFinished = { burst = null }, Modifier.align(Alignment.Center)) }
+            key(it.id) {
+              FavouriteBurst(it.favourited, onFinished = { burst = null }, Modifier.align(Alignment.Center))
+            }
           }
         }
       }
@@ -476,9 +487,13 @@ fun SharedTransitionScope.PostGrid(
     val postKey = items.itemKey { it.id }
     items(
       count = gridItems.count(items.itemCount),
-      key = { item -> gridItems.postOf(item)?.let(postKey) ?: gridItems.headingAt(item)?.let(::headingKey) ?: headingKeyOf(item) },
+      key = { item ->
+        gridItems.postOf(item)?.let(postKey) ?: gridItems.headingAt(item)?.let(::headingKey) ?: headingKeyOf(item)
+      },
       contentType = { item -> if (gridItems.postOf(item) == null) HEADING_CONTENT else POST_CONTENT },
-      span = { item -> if (gridItems.postOf(item) == null) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane },
+      span = { item ->
+        if (gridItems.postOf(item) == null) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane
+      },
     ) { item ->
       if (gridItems.postOf(item) == null) gridItems.headingAt(item)?.let { heading(it) } else postCell(item)
     }
@@ -544,11 +559,20 @@ class EndOfSource(
 }
 
 @Composable
-private fun Footer(items: LazyPagingItems<PostDto>, endOfSource: EndOfSource?, signIn: SignInController = koinInject()) {
+private fun Footer(
+  items: LazyPagingItems<PostDto>,
+  endOfSource: EndOfSource?,
+  signIn: SignInController = koinInject(),
+) {
   Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
     when (val append = items.loadState.append) {
       is LoadState.Loading -> AppLoadingIndicator(size = 64.dp)
-      is LoadState.Error -> ApiErrorState(append.error, onRetry = items::retry, onEditSearch = LocalOpenSearch.current, onSignIn = signIn::open)
+      is LoadState.Error -> ApiErrorState(
+        append.error,
+        onRetry = items::retry,
+        onEditSearch = LocalOpenSearch.current,
+        onSignIn = signIn::open,
+      )
       is LoadState.NotLoading ->
         if (endOfSource != null && append.endOfPaginationReached && items.itemCount > 0) {
           DoneWith(

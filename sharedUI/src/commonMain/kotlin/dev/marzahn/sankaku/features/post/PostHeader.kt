@@ -68,7 +68,11 @@ val POST_TITLE_HEIGHT: Dp = 64.dp
 @Composable
 fun PostTitle(post: PostDto, endInset: Dp, modifier: Modifier = Modifier, scrolled: Boolean = false) {
   val container by animateColorAsState(
-    if (scrolled) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0f),
+    if (scrolled) {
+      MaterialTheme.colorScheme.surfaceContainer
+    } else {
+      MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0f)
+    },
     effectsSpec(),
   )
   Column(
@@ -131,7 +135,10 @@ fun PostStats(
             iconOnly = countsApart,
             modifier = Modifier.semantics {
               contentDescription =
-                favouriteDescription(compactCount(post.favCount), Shortcuts.Favourite.label.takeUnless { platformIsTouch })
+                favouriteDescription(
+                  compactCount(post.favCount),
+                  Shortcuts.Favourite.label.takeUnless { platformIsTouch },
+                )
             },
           ) {
             Icon(
@@ -207,7 +214,11 @@ fun PostStats(
 }
 
 @Composable
-internal fun StarsAndCounts(stars: @Composable () -> Unit, counts: @Composable () -> Unit, modifier: Modifier = Modifier) {
+internal fun StarsAndCounts(
+  stars: @Composable () -> Unit,
+  counts: @Composable () -> Unit,
+  modifier: Modifier = Modifier,
+) {
   Layout(listOf(stars, counts), modifier) { (starsMeasurables, countsMeasurables), constraints ->
     val countsPlaceable = countsMeasurables.single().measure(Constraints())
     val room = (constraints.maxWidth - countsPlaceable.width).coerceAtLeast(0)
@@ -257,7 +268,11 @@ private fun VoteStars(
           val event = awaitPointerEvent()
           val change = event.changes.firstOrNull()?.takeIf { it.type == PointerType.Mouse } ?: continue
           val width = minOf(cell.toPx(), size.width / 5f)
-          hovered = if (event.type == PointerEventType.Exit) 0 else (change.position.x / width).toInt().coerceIn(0, 4) + 1
+          hovered = if (event.type == PointerEventType.Exit) {
+            0
+          } else {
+            (change.position.x / width).toInt().coerceIn(0, 4) + 1
+          }
         }
       }
     },
@@ -306,7 +321,11 @@ internal fun PostCounts(post: PostDto, modifier: Modifier = Modifier) {
     horizontalArrangement = Arrangement.spacedBy(6.dp),
     itemVerticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(averageLabel(average), style = MaterialTheme.typography.labelLarge, color = if (average == null) muted else Color.Unspecified)
+    Text(
+      averageLabel(average),
+      style = MaterialTheme.typography.labelLarge,
+      color = if (average == null) muted else Color.Unspecified,
+    )
     votesLabel(post.voteCount)?.let {
       Text("·", style = MaterialTheme.typography.labelLarge, color = muted)
       Text(it, style = MaterialTheme.typography.labelLarge, color = muted)

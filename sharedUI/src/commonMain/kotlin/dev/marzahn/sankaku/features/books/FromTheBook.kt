@@ -102,9 +102,18 @@ private fun FromTheBookRow(book: BookDto, modifier: Modifier, open: () -> Unit, 
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Icon(menu_book, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+      Icon(
+        menu_book,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(20.dp),
+      )
       Column {
-        Text("From the book", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+          "From the book",
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(
           book.title,
           style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),

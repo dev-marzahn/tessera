@@ -329,7 +329,10 @@ fun SharedTransitionScope.PhoneViewer(
   val aboveImage = Modifier.renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f) {
     mode != ViewerMode.Tab && isTransitionActive && !handoffLeaving
   }
-  val touchesPass = mode != ViewerMode.Tab && transition.targetState != EnterExitState.Visible && sharedId != null && attachShared
+  val touchesPass = mode != ViewerMode.Tab &&
+    transition.targetState != EnterExitState.Visible &&
+    sharedId != null &&
+    attachShared
 
   val openSpec = spatialSpec<Float>(slow = true)
   val openFadeSpec = effectsSpec<Float>(slow = true)
@@ -356,7 +359,9 @@ fun SharedTransitionScope.PhoneViewer(
   val floatingBar = mode != ViewerMode.Tab
   val dockedState = animateFloatAsState(if (controlsShown) 1f else 0f, closeSpec)
   var windowHeight by remember { mutableFloatStateOf(0f) }
-  val docked: () -> Float = remember(dockedState, dismiss) { { dockedState.value * dragFade(dismiss.fraction(windowHeight / 2f)) } }
+  val docked: () -> Float = remember(dockedState, dismiss) {
+    { dockedState.value * dragFade(dismiss.fraction(windowHeight / 2f)) }
+  }
   val floated by remember(docked) { derivedStateOf { docked() == 0f } }
   val handBack = closing && floatingBar && floated
   var handedBack by remember(opening) { mutableStateOf(false) }
@@ -384,7 +389,10 @@ fun SharedTransitionScope.PhoneViewer(
   val chromeLayout by animateFloatAsState(if (chromeShown && !handoffLeaving) 1f else 0f, spatialSpec())
   var zoomRoom by remember { mutableStateOf(false) }
   LaunchedEffect(zoom.zoomed, zoom.settled) { zoomRoom = zoom.zoomed && (zoomRoom || zoom.settled) }
-  val imageSpring = animateFloatAsState(if (tapHidden || zoomRoom) 0f else 1f, if (zoom.zoomed) snap() else spatialSpec())
+  val imageSpring = animateFloatAsState(
+    if (tapHidden || zoomRoom) 0f else 1f,
+    if (zoom.zoomed) snap() else spatialSpec(),
+  )
   val imageLayout by remember { derivedStateOf { imageSpring.value.coerceIn(0f, 1f) } }
   val chromeAlpha by animateFloatAsState(if (chromeShown && controlsShown) 1f else 0f, fadeSpec)
 
@@ -401,7 +409,9 @@ fun SharedTransitionScope.PhoneViewer(
         }
       }
     }
-    LaunchedEffect(index, opening) { if (!pager.isScrollInProgress && pager.settledPage != index) pager.scrollToPage(index) }
+    LaunchedEffect(index, opening) {
+      if (!pager.isScrollInProgress && pager.settledPage != index) pager.scrollToPage(index)
+    }
   }
   val post = sameWhileEqual(postAt(shownAt))
   val viewing = rememberViewing(post)
@@ -474,14 +484,25 @@ fun SharedTransitionScope.PhoneViewer(
       sheet = sheetDrag,
       dismiss = dismiss,
       closes = { dy, fromSeekRow ->
-        dragDownCloses(dy, sheet.headedForPeek, zoom.zoomed, mode, closable = mode == ViewerMode.Overlay || currentDragClose != null, fromSeekRow)
+        dragDownCloses(
+          dy,
+          sheet.headedForPeek,
+          zoom.zoomed,
+          mode,
+          closable = mode == ViewerMode.Overlay || currentDragClose != null,
+          fromSeekRow,
+        )
       },
       onSeekRow = { at -> inViewer(seekRow)?.contains(at) == true },
       onLifting = { tapHidden = false },
       letGo = { velocity ->
         when {
           mode == ViewerMode.Tab ->
-            if (loneDragCloses(dismiss.offset, windowHeight, velocity, minFling)) currentDragClose?.invoke() else dismiss.springBack()
+            if (loneDragCloses(dismiss.offset, windowHeight, velocity, minFling)) {
+              currentDragClose?.invoke()
+            } else {
+              dismiss.springBack()
+            }
           dismiss.offset > with(density) { DISMISS_DISTANCE.toPx() } || velocity > DISMISS_VELOCITY -> currentClose()
           else -> dismiss.springBack()
         }
@@ -572,7 +593,10 @@ fun SharedTransitionScope.PhoneViewer(
           val cardHeight = (constraints.maxHeight * scale).roundToInt()
           val placeable = measurable.measure(Constraints.fixed(width, cardHeight))
           layout(constraints.maxWidth, constraints.maxHeight) {
-            placeable.place((constraints.maxWidth - width) / 2, ((constraints.maxHeight - cardHeight) / 2 + dismiss.offset * 0.6f).roundToInt())
+            placeable.place(
+              (constraints.maxWidth - width) / 2,
+              ((constraints.maxHeight - cardHeight) / 2 + dismiss.offset * 0.6f).roundToInt(),
+            )
           }
         }
         .passTouchesThrough(touchesPass)
@@ -587,7 +611,9 @@ fun SharedTransitionScope.PhoneViewer(
               exit = fadeOut(cardFadeSpec),
               boundsTransform = bounds,
               resizeMode = RemeasureToBounds,
-              clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(max(cardCorner, lerp(0.dp, VIEWER_CORNER, dismissFraction())))),
+              clipInOverlayDuringTransition = OverlayClip(
+                RoundedCornerShape(max(cardCorner, lerp(0.dp, VIEWER_CORNER, dismissFraction()))),
+              ),
               zIndexInOverlay = CARD_Z,
             )
           },
@@ -621,19 +647,28 @@ fun SharedTransitionScope.PhoneViewer(
         val loneActions = if (mode != ViewerMode.Tab) {
           emptyList()
         } else {
-          queueActions + listOfNotNull(onDragClose?.let { close -> CustomAccessibilityAction(CLOSE_ACTION) { close(); true } })
+          queueActions + listOfNotNull(
+            onDragClose?.let { close -> CustomAccessibilityAction(CLOSE_ACTION) { close(); true } },
+          )
         }
         val pictureSwipe = LocalQueuePictureSwipe.current.takeIf { mode == ViewerMode.Tab }
         if (pictureSwipe != null) {
           DisposableEffect(pictureSwipe) { onDispose(pictureSwipe.drawing()) }
           for ((peek, side) in listOf(pictureSwipe.previous to -1f, pictureSwipe.next to 1f)) {
             if (peek == null) continue
-            val peekInset = with(density) { fittedPictureInset(seekRoom = if (peek.picture?.let { isVideo(it.post) } == true) SEEK_ROOM else 0.dp, compactHeight).toPx() }
+            val peekInset = with(density) {
+              fittedPictureInset(
+                seekRoom = if (peek.picture?.let { isVideo(it.post) } == true) SEEK_ROOM else 0.dp,
+                compactHeight,
+              ).toPx()
+            }
             NeighbourPicture(
               peek,
               forward = side > 0f,
               insetPx = { peekInset * imageLayout * cardShare[0] },
-              modifier = Modifier.graphicsLayer { translationX = (pictureSwipe.offset() + side * size.width) * pictureSwipe.direction },
+              modifier = Modifier.graphicsLayer {
+                translationX = (pictureSwipe.offset() + side * size.width) * pictureSwipe.direction
+              },
             )
           }
         }
@@ -644,12 +679,22 @@ fun SharedTransitionScope.PhoneViewer(
           beyondViewportPageCount = 1,
           modifier = Modifier
             .fillMaxSize()
-            .then(if (pictureSwipe == null) Modifier else Modifier.graphicsLayer { translationX = pictureSwipe.offset() * pictureSwipe.direction })
+            .then(
+              if (pictureSwipe == null) {
+                Modifier
+              } else {
+                Modifier.graphicsLayer { translationX = pictureSwipe.offset() * pictureSwipe.direction }
+              },
+            )
             .then(
               if (mode.steps) {
                 Modifier
               } else {
-                Modifier.queueSwipe(enabled = !closing && !zoom.zoomed && dismiss.atRest, from = queueFrom, claimSideways = true)
+                Modifier.queueSwipe(
+                  enabled = !closing && !zoom.zoomed && dismiss.atRest,
+                  from = queueFrom,
+                  claimSideways = true,
+                )
               },
             ),
         ) { page ->
@@ -659,7 +704,11 @@ fun SharedTransitionScope.PhoneViewer(
                 end,
                 onRetry = onRetryEnd,
                 modifier = Modifier
-                  .queueSwipe(enabled = end == ViewerEnd.NoMore && !closing && dismiss.atRest, from = queueFrom, ways = SwipeWays.OnlyOn)
+                  .queueSwipe(
+                    enabled = end == ViewerEnd.NoMore && !closing && dismiss.atRest,
+                    from = queueFrom,
+                    ways = SwipeWays.OnlyOn,
+                  )
                   .pointerInput(Unit) { detectTapGestures { } },
               )
             }
@@ -690,18 +739,23 @@ fun SharedTransitionScope.PhoneViewer(
                 ),
             )
             val pictureState = rememberSharedContentState(imageKey(shown.id))
-            val leavingForRow = mode == ViewerMode.Tab && shown.id == sharedId && transition.targetState != EnterExitState.Visible &&
+            val leavingForRow = mode == ViewerMode.Tab &&
+              shown.id == sharedId &&
+              transition.targetState != EnterExitState.Visible &&
               pictureState.isMatchFound
             CompositionLocalProvider(LocalVideoKeys provides video.takeIf { page == pager.settledPage }) {
               PostImageView(
                 shown,
                 modifier = Modifier
                   .layout { measurable, constraints ->
-                    val pictureHeight = (constraints.maxHeight - insetPx().roundToInt()).coerceIn(1, constraints.maxHeight)
+                    val pictureHeight = (constraints.maxHeight - insetPx().roundToInt())
+                      .coerceIn(1, constraints.maxHeight)
                     val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, pictureHeight))
                     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
                   }
-                  .graphicsLayer { alpha = if (leavingForRow) 0f else (size.height / IMAGE_FADE_HEIGHT.toPx()).coerceIn(0f, 1f) },
+                  .graphicsLayer {
+                    alpha = if (leavingForRow) 0f else (size.height / IMAGE_FADE_HEIGHT.toPx()).coerceIn(0f, 1f)
+                  },
                 imageBox = if (shown.id == sharedId && (attachShared || queuePageOpening)) {
                   Modifier.sharedElement(pictureState, visibilityScope, bounds)
                 } else {
@@ -741,7 +795,11 @@ fun SharedTransitionScope.PhoneViewer(
 
     if (post == null) return@BoxWithConstraints
     val chromeFade = { chromeAlpha * dragFade(dismissFraction()) }
-    val chromeHidden = if (chromeShown && !closing && dismiss.atRest) Modifier else Modifier.semantics { hideFromAccessibility() }
+    val chromeHidden = if (chromeShown && !closing && dismiss.atRest) {
+      Modifier
+    } else {
+      Modifier.semantics { hideFromAccessibility() }
+    }
     val chrome = Modifier
       .passTouchesThrough(touchesPass)
       .then(aboveImage)
@@ -793,13 +851,19 @@ fun SharedTransitionScope.PhoneViewer(
           .padding(top = with(density) { statusTop.toDp() } + 16.dp)
           .graphicsLayer { alpha = levelAlpha },
       ) {
-        Text(zoomLevelLabel(zoom.level), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+        Text(
+          zoomLevelLabel(zoom.level),
+          style = MaterialTheme.typography.labelMedium,
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
       }
     }
 
     val seekShown = remember(post.id) { Animatable(if (isVideo(post) && !stepped) 1f else 0f) }
     LaunchedEffect(seekShown) { if (isVideo(post)) seekShown.animateTo(1f, fadeSpec) }
-    val seekStaying = { (1f - 2f * abs(pager.currentPage - pager.settledPage + pager.currentPageOffsetFraction)).coerceIn(0f, 1f) }
+    val seekStaying = {
+      (1f - 2f * abs(pager.currentPage - pager.settledPage + pager.currentPageOffsetFraction)).coerceIn(0f, 1f)
+    }
     if (isVideo(post)) {
       if (chromeAlpha > 0f) VideoSeekRow(
         video,
@@ -814,7 +878,9 @@ fun SharedTransitionScope.PhoneViewer(
           }
           .then(chrome)
           .graphicsLayer {
-            val room = sheetTop().coerceAtMost(height) - pictureTop - fittedPictureInset(SEEK_ROOM, compactHeight).toPx()
+            val room = sheetTop().coerceAtMost(height) -
+              pictureTop -
+              fittedPictureInset(SEEK_ROOM, compactHeight).toPx()
             alpha = (room / IMAGE_FADE_HEIGHT.toPx()).coerceIn(0f, 1f) * seekShown.value * seekStaying()
           }
           .padding(horizontal = SEEK_ROW_SIDE * (1f - videoLandscape))
@@ -839,7 +905,8 @@ fun SharedTransitionScope.PhoneViewer(
               val bounds = origin.localBoundingBoxOf(track)
               val inset = SLIDER_THUMB_INSET.toPx()
               val x = bounds.left + inset + (bounds.width - 2 * inset) * (video.draggedTo ?: 0f)
-              val left = (x - placeable.width / 2f).coerceIn(0f, (constraints.maxWidth - placeable.width).toFloat().coerceAtLeast(0f))
+              val left = (x - placeable.width / 2f)
+                .coerceIn(0f, (constraints.maxWidth - placeable.width).toFloat().coerceAtLeast(0f))
               val top = bounds.top - PREVIEW_GAP.toPx() - placeable.height
               placeable.place(left.roundToInt(), top.roundToInt())
             }
@@ -858,7 +925,9 @@ fun SharedTransitionScope.PhoneViewer(
     }
 
     @Suppress("DEPRECATION")
-    val scroll = rememberSaveable(post.id, saver = ScrollState.Saver, key = viewerDetailsKey(post.id)) { ScrollState(0) }
+    val scroll = rememberSaveable(post.id, saver = ScrollState.Saver, key = viewerDetailsKey(post.id)) {
+      ScrollState(0)
+    }
     var detailsFor by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(post.id, settled) {
       if (!settled) return@LaunchedEffect
@@ -874,7 +943,12 @@ fun SharedTransitionScope.PhoneViewer(
         .then(if (videoLandscape == 1f && sheet.atPeek) Modifier.semantics { hideFromAccessibility() } else Modifier)
         .fillMaxWidth()
         .height(with(density) { height.toDp() })
-        .clip(RoundedCornerShape(topStart = lerp(SHEET_CORNER, 0.dp, fullFraction), topEnd = lerp(SHEET_CORNER, 0.dp, fullFraction)))
+        .clip(
+          RoundedCornerShape(
+            topStart = lerp(SHEET_CORNER, 0.dp, fullFraction),
+            topEnd = lerp(SHEET_CORNER, 0.dp, fullFraction),
+          ),
+        )
         .background(MaterialTheme.colorScheme.surfaceContainerLow)
         .viewerSheet(sheet),
     ) {
@@ -886,7 +960,9 @@ fun SharedTransitionScope.PhoneViewer(
         statusTop = with(density) { statusTop.toDp() },
         onThumbnail = { sheet.animateTo(0f) },
         onToggleFavourite = {
-          haptics.performHapticFeedback(if (post.isFavorited) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+          haptics.performHapticFeedback(
+            if (post.isFavorited) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+          )
           if (tips.offerLongPressTip(wasFavourited = post.isFavorited, ran = actions.toggleFavourite(post))) {
             messages.show(Tip.LongPressFavourite.text)
           }
@@ -965,7 +1041,9 @@ fun SharedTransitionScope.PhoneViewer(
 
     val currentId by rememberUpdatedState(post.id)
     val hearts = remember(actions) { actions.hearts.forShown { currentId } }
-    val burstInset = with(density) { fittedPictureInset(seekRoom = if (isVideo(post)) SEEK_ROOM else 0.dp, compactHeight).toPx() }
+    val burstInset = with(density) {
+      fittedPictureInset(seekRoom = if (isVideo(post)) SEEK_ROOM else 0.dp, compactHeight).toPx()
+    }
     val overPictureCentre = Modifier
       .align(Alignment.TopCenter)
       .offset {
@@ -1005,7 +1083,14 @@ internal fun favouriteWithHaptic(haptics: HapticFeedback, favourite: () -> Unit)
 internal fun phoneBurstCentre(pictureTop: Float, sheetTop: Float, inset: Float, minCentre: Float): Float =
   maxOf(pictureTop + (sheetTop - inset - pictureTop) / 2f, minCentre)
 
-internal fun dragDownCloses(dy: Float, atPeek: Boolean, zoomed: Boolean, mode: ViewerMode, closable: Boolean, fromSeekRow: Boolean): Boolean =
+internal fun dragDownCloses(
+  dy: Float,
+  atPeek: Boolean,
+  zoomed: Boolean,
+  mode: ViewerMode,
+  closable: Boolean,
+  fromSeekRow: Boolean,
+): Boolean =
   dy > 0f && atPeek && !zoomed && closable && (mode == ViewerMode.Overlay || !fromSeekRow)
 
 internal const val LONE_CLOSE_SHARE = 0.2f
@@ -1039,7 +1124,12 @@ private fun OriginChip(origin: PostOrigin, wrap: Boolean = false) {
       horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
       Icon(bookmark, contentDescription = null, modifier = Modifier.size(14.dp))
-      Text(origin.label, style = MaterialTheme.typography.labelMedium, maxLines = if (wrap) 3 else 1, overflow = TextOverflow.Ellipsis)
+      Text(
+        origin.label,
+        style = MaterialTheme.typography.labelMedium,
+        maxLines = if (wrap) 3 else 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
   }
 }
@@ -1053,7 +1143,8 @@ private const val CONTROLS_SHOWN_AT = 0.9f
 internal fun controlsShown(progress: Float, sheetDragged: Boolean, closing: Boolean, leaving: Boolean): Boolean =
   !leaving && (progress > CONTROLS_SHOWN_AT || sheetDragged && !closing)
 
-internal fun sheetStops(peekTop: Float, height: Float): SheetStops = SheetStops(half = peekTop - height * HALF_TOP, full = peekTop)
+internal fun sheetStops(peekTop: Float, height: Float): SheetStops =
+  SheetStops(half = peekTop - height * HALF_TOP, full = peekTop)
 
 private val SEEK_ROW_GAP = 12.dp
 
@@ -1118,7 +1209,10 @@ private fun TopRow(
         Modifier.padding(top = statusTop, start = 16.dp, end = 16.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
       ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { pills() }
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) { pills() }
         titleText(Modifier)
       }
     } else {
@@ -1158,7 +1252,11 @@ private fun SheetHeader(
   Column(modifier.fillMaxWidth()) {
     val barColor = MaterialTheme.colorScheme.surfaceContainer
     Column(Modifier.drawBehind { drawRect(barColor.copy(alpha = fullFraction())) }) {
-      Spacer(Modifier.layout { _, constraints -> layout(constraints.maxWidth, (statusTop.roundToPx() * fullFraction()).roundToInt()) {} })
+      Spacer(
+        Modifier.layout { _, constraints ->
+          layout(constraints.maxWidth, (statusTop.roundToPx() * fullFraction()).roundToInt()) {}
+        },
+      )
       SheetHandle(sheet, fullFraction)
       Box(
         Modifier
@@ -1172,7 +1270,11 @@ private fun SheetHeader(
         TitleRow(post, fullFraction, onThumbnail)
       }
     }
-    Spacer(Modifier.layout { _, constraints -> layout(constraints.maxWidth, (STATS_GAP.roundToPx() * fullFraction()).roundToInt()) {} })
+    Spacer(
+      Modifier.layout { _, constraints ->
+        layout(constraints.maxWidth, (STATS_GAP.roundToPx() * fullFraction()).roundToInt()) {}
+      },
+    )
     PostStats(
       post,
       onToggleFavourite = onToggleFavourite,
@@ -1188,7 +1290,10 @@ private fun SheetHeader(
         .takingPresses(statsTakeTaps)
         .padding(start = if (leftHanded) 4.dp else 16.dp, end = if (leftHanded) 16.dp else 4.dp, bottom = 16.dp),
     )
-    PostCounts(post, Modifier.graphicsLayer { alpha = halfFraction() }.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+    PostCounts(
+      post,
+      Modifier.graphicsLayer { alpha = halfFraction() }.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+    )
   }
 }
 
@@ -1198,7 +1303,10 @@ internal fun TitleRow(post: PostDto, fullFraction: () -> Float, onThumbnail: () 
   val title = named ?: PostTitle.UNTITLED
   val titleColor = if (named == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified
   val byline = postByline(post)
-  Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(
+    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
     Box(
       Modifier
         .layout { measurable, constraints ->
@@ -1207,11 +1315,21 @@ internal fun TitleRow(post: PostDto, fullFraction: () -> Float, onThumbnail: () 
         }
         .graphicsLayer { alpha = fullFraction() },
     ) {
-      PostThumbnail(post, Modifier.padding(end = 12.dp).size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onThumbnail))
+      PostThumbnail(
+        post,
+        Modifier.padding(end = 12.dp).size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onThumbnail),
+      )
     }
     Box(Modifier.weight(1f).heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
       Row(Modifier.graphicsLayer { alpha = 1f - fullFraction() }, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = titleColor, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(
+          title,
+          color = titleColor,
+          style = MaterialTheme.typography.titleSmall,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f),
+        )
         Spacer(Modifier.width(8.dp))
         Text(
           byline,
@@ -1223,8 +1341,19 @@ internal fun TitleRow(post: PostDto, fullFraction: () -> Float, onThumbnail: () 
         )
       }
       Column(Modifier.graphicsLayer { alpha = fullFraction() }) {
-        Text(title, color = titleColor, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(byline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(
+          title,
+          color = titleColor,
+          style = MaterialTheme.typography.titleMedium,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          byline,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+        )
       }
     }
   }
@@ -1235,7 +1364,12 @@ private fun PostThumbnail(post: PostDto, modifier: Modifier, imageLoader: ImageL
   val context = LocalPlatformContext.current
   val decoded = remember(post.md5) { decodedInMemory(imageLoader, post.md5) }
   if (decoded != null) {
-    Image(decoded.asPainter(context), contentDescription = "Back to the image", contentScale = ContentScale.Crop, modifier = modifier)
+    Image(
+      decoded.asPainter(context),
+      contentDescription = "Back to the image",
+      contentScale = ContentScale.Crop,
+      modifier = modifier,
+    )
   } else {
     AsyncImage(
       model = postImageRequest(context, PostImage.of(post, Variant.Preview)),
@@ -1267,7 +1401,9 @@ internal fun PostMenu(
   val outcome = fresh[post.id]?.takeUnless { it is SaveOutcome.Failed && it.noFile }
   LaunchedEffect(fresh[post.id]) { if (fresh[post.id] != outcome) saver.settle(post.id) }
   val haptics = LocalHapticFeedback.current
-  LaunchedEffect(outcome) { if (outcome is SaveOutcome.Saved) haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+  LaunchedEffect(outcome) {
+    if (outcome is SaveOutcome.Saved) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+  }
   val window = rememberActionWindowMillis()
   val chipInteractions = remember { MutableInteractionSource() }
   val chipPressed by chipInteractions.collectIsPressedAsState()
@@ -1311,7 +1447,9 @@ internal fun PostMenu(
         onClick = { open = true },
         description = if (post.id in saving) "More, saving" else "More",
         modifier = if (openFile != null) {
-          Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Open saved file") { openFile(); true }) }
+          Modifier.semantics {
+            customActions = listOf(CustomAccessibilityAction("Open saved file") { openFile(); true })
+          }
         } else {
           Modifier
         },
@@ -1380,7 +1518,8 @@ private fun Modifier.passTouchesThrough(enabled: Boolean): Modifier =
   }
 
 private val NoArea = object : Shape {
-  override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rectangle(Rect.Zero)
+  override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
+    Outline.Rectangle(Rect.Zero)
 }
 
 @Composable
@@ -1423,7 +1562,12 @@ private fun NeighbourPicture(peek: PicturePeek, forward: Boolean, insetPx: () ->
       if (loaded != null) {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
           val (width, height) = fittedBox(maxWidth, maxHeight, aspectRatio(loaded.post))
-          Image(loaded.picture.asPainter(context), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.size(width, height))
+          Image(
+            loaded.picture.asPainter(context),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.size(width, height),
+          )
         }
       } else {
         Column(
@@ -1482,14 +1626,21 @@ internal fun LonePostPeek(
       val pictureTop = pictureTop(statusTop, compactHeight)
       val peekTop = height - PEEK_HEADER.toPx() - navBottom
       val roomHeight = (peekTop.coerceAtMost(height) - pictureTop).roundToInt().coerceAtLeast(1)
-      val inset = fittedPictureInset(seekRoom = if (isVideo(post)) SEEK_ROOM else 0.dp, compactHeight).toPx().roundToInt()
+      val inset = fittedPictureInset(seekRoom = if (isVideo(post)) SEEK_ROOM else 0.dp, compactHeight)
+        .toPx()
+        .roundToInt()
       val pictureHeight = (roomHeight - inset).coerceIn(1, roomHeight)
       BoxWithConstraints(
         Modifier.offset { IntOffset(0, pictureTop.roundToInt()) }.fillMaxWidth().height(pictureHeight.toDp()),
         contentAlignment = Alignment.Center,
       ) {
         val (width, boxHeight) = fittedBox(maxWidth, maxHeight, aspectRatio(post))
-        Image(picture.asPainter(context), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.size(width, boxHeight))
+        Image(
+          picture.asPainter(context),
+          contentDescription = null,
+          contentScale = ContentScale.FillBounds,
+          modifier = Modifier.size(width, boxHeight),
+        )
       }
       Box(
         Modifier
@@ -1540,6 +1691,11 @@ private fun LaterHint(modifier: Modifier) {
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(Tip.LaterHint.text, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
-    Icon(chevron_right, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+    Icon(
+      chevron_right,
+      contentDescription = null,
+      tint = Color.White.copy(alpha = 0.85f),
+      modifier = Modifier.size(18.dp),
+    )
   }
 }

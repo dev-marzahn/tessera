@@ -95,7 +95,9 @@ internal fun FeedHeadingRow(
       is FeedHeading.New -> {
         Label(newText(heading))
         Rule()
-        heading.firstLate?.let { late -> TextButton(onClick = { onFurtherDown(late) }) { Text(furtherDownText(heading)) } }
+        heading.firstLate?.let { late ->
+          TextButton(onClick = { onFurtherDown(late) }) { Text(furtherDownText(heading)) }
+        }
         if (heading.hasGap) TonalButton(continueButtonText(heading.gapLeft), expand_more, onContinue)
       }
       FeedHeading.CaughtUp -> {
@@ -112,9 +114,16 @@ internal fun FeedHeadingRow(
         }
       }
       is FeedHeading.Continue -> {
-        Row(Modifier.semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+          Modifier.semantics(mergeDescendants = true) { heading() },
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
           Label("Continue", semantics = false)
-          Text(continueText(heading.left), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text(
+            continueText(heading.left),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
         Rule()
         if (heading.offer) {
@@ -129,9 +138,19 @@ internal fun FeedHeadingRow(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Icon(favorite_filled, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+          Icon(
+            favorite_filled,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+          )
           Text(likedTodayText(heading), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-          Text(SINCE_MIDNIGHT, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+          Text(
+            SINCE_MIDNIGHT,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+          )
         }
       }
       FeedHeading.Earlier -> {
@@ -170,7 +189,9 @@ internal fun FeedHeadingEffects(
         if (!settled) return@collectLatest
         snapshotFlow {
           val posts = feedPosts()
-          val shown = gridState.layoutInfo.visibleItemsInfo.mapNotNull { gridItems().postOf(it.index) }.filter { it < posts.size }
+          val shown = gridState.layoutInfo.visibleItemsInfo
+            .mapNotNull { gridItems().postOf(it.index) }
+            .filter { it < posts.size }
           if (shown.isEmpty()) null else shown.min() to shown.max()
         }
           .filterNotNull()
@@ -182,7 +203,10 @@ internal fun FeedHeadingEffects(
       val counting = (gridItems().headingAt(0)?.heading as? FeedHeading.New)?.more == true
       val append = items.loadState.append
       items.itemCount.takeIf {
-        counting && it in 1 until FeedReading.NEW_COUNT_LIMIT && append is LoadState.NotLoading && !append.endOfPaginationReached
+        counting &&
+          it in 1 until FeedReading.NEW_COUNT_LIMIT &&
+          append is LoadState.NotLoading &&
+          !append.endOfPaginationReached
       }
     }
       .filterNotNull()

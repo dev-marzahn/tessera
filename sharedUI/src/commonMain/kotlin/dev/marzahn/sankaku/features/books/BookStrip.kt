@@ -22,7 +22,8 @@ import kotlin.math.roundToInt
 
 internal const val PRELOAD_PAGES = 3
 
-internal fun preloadedPages(current: Int, count: Int): IntRange = (current + 1)..minOf(current + PRELOAD_PAGES, count - 1)
+internal fun preloadedPages(current: Int, count: Int): IntRange =
+  (current + 1)..minOf(current + PRELOAD_PAGES, count - 1)
 
 internal data class PageSpan(val index: Int, val top: Int, val height: Int)
 

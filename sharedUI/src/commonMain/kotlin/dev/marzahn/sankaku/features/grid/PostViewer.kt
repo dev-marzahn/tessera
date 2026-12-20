@@ -151,7 +151,8 @@ enum class ViewerMode {
   Tab,
   ;
 
-  val inset: PaddingValues get() = if (this == Overlay) PaddingValues(horizontal = 48.dp, vertical = 24.dp) else PaddingValues(TAB_INSET)
+  val inset: PaddingValues
+    get() = if (this == Overlay) PaddingValues(horizontal = 48.dp, vertical = 24.dp) else PaddingValues(TAB_INSET)
 
   val steps: Boolean get() = this == Overlay
 
@@ -222,7 +223,11 @@ fun SharedTransitionScope.PostViewer(
     if (it == EnterExitState.Visible) 1f else 0f
   }
   val panelColor by transition.animateColor({ effectsSpec() }) {
-    if (it == EnterExitState.Visible) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHighest
+    if (it == EnterExitState.Visible) {
+      MaterialTheme.colorScheme.surfaceContainer
+    } else {
+      MaterialTheme.colorScheme.surfaceContainerHighest
+    }
   }
   val openDp = spatialSpec<Dp>(slow = true)
   val closeDp = spatialSpec<Dp>()
@@ -263,7 +268,9 @@ fun SharedTransitionScope.PostViewer(
     val closing = currentOpening
     scope.launch {
       repeat(2) { withFrameNanos {} }
-      snapshotFlow { split.value < MERGED && !slider.isRunning && slider.currentState == slider.targetState }.first { it }
+      snapshotFlow {
+        split.value < MERGED && !slider.isRunning && slider.currentState == slider.targetState
+      }.first { it }
       if (currentOpening == closing) onClose()
     }
   }
@@ -285,7 +292,8 @@ fun SharedTransitionScope.PostViewer(
           }
           Shortcuts.CloseViewer.matches(event.key) ->
             (spaceCloses && !isRepeat(event.key)).also { if (it) close() }
-          Shortcuts.Previous.matches(event.key) -> (mode.steps && canStep && (position > 0 || atEnd)).also { if (it) previous() }
+          Shortcuts.Previous.matches(event.key) ->
+            (mode.steps && canStep && (position > 0 || atEnd)).also { if (it) previous() }
           Shortcuts.Next.matches(event.key) -> (mode.steps && canStep && !atEnd).also { if (it) next() }
           event.key == Shortcuts.Details.key -> true.also { preferences.infoCollapsed = !preferences.infoCollapsed }
           event.key == Shortcuts.OpenInTab.key && event.isPlain && keep != null ->
@@ -316,7 +324,13 @@ fun SharedTransitionScope.PostViewer(
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(mode.inset)) {
       val region = IntSize(constraints.maxWidth, constraints.maxHeight)
-      val layout = cardLayout(maxWidth, split.value, parting = !toggling, collapsed = preferences.infoCollapsed, corner = corner)
+      val layout = cardLayout(
+        maxWidth,
+        split.value,
+        parting = !toggling,
+        collapsed = preferences.infoCollapsed,
+        corner = corner,
+      )
       val shape = PanelShape(start = corner, end = layout.panelEndCorner, endInset = layout.panelEndInset)
       val post = postAt(index)
 
@@ -324,7 +338,11 @@ fun SharedTransitionScope.PostViewer(
         InfoPanel(
           post = post,
           split = splitAt,
-          color = if (toggling) MaterialTheme.colorScheme.surfaceContainerLowest else lerp(panelColor, MaterialTheme.colorScheme.surfaceContainerLowest, splitAt),
+          color = if (toggling) {
+            MaterialTheme.colorScheme.surfaceContainerLowest
+          } else {
+            lerp(panelColor, MaterialTheme.colorScheme.surfaceContainerLowest, splitAt)
+          },
           alpha = if (toggling) infoPanelAlpha(splitAt) else 1f,
           innerCorner = layout.infoInnerCorner,
           regionHeight = region.height,
@@ -334,7 +352,10 @@ fun SharedTransitionScope.PostViewer(
           elevation = if (mode == ViewerMode.Overlay) INFO_PANEL_ELEVATION else 0.dp,
           searchTags = searchTags,
           origin = origin,
-          modifier = Modifier.offset(x = layout.infoX).width(layout.infoWidth).onFocusChanged { infoHasKeys = it.hasFocus },
+          modifier = Modifier
+            .offset(x = layout.infoX)
+            .width(layout.infoWidth)
+            .onFocusChanged { infoHasKeys = it.hasFocus },
         )
       }
 
@@ -417,12 +438,28 @@ fun SharedTransitionScope.PostViewer(
             }
           }
           if (mode.steps && (position > 0 || atEnd)) {
-            StepButton(chevron_left, "Previous post", Shortcuts.Previous, Alignment.CenterStart, controlsShown, towards = -1, aboveImage) {
+            StepButton(
+              chevron_left,
+              "Previous post",
+              Shortcuts.Previous,
+              Alignment.CenterStart,
+              controlsShown,
+              towards = -1,
+              aboveImage,
+            ) {
               if (canStep) previous()
             }
           }
           if (mode.steps && !atEnd) {
-            StepButton(chevron_right, "Next post", Shortcuts.Next, Alignment.CenterEnd, controlsShown, towards = 1, aboveImage) {
+            StepButton(
+              chevron_right,
+              "Next post",
+              Shortcuts.Next,
+              Alignment.CenterEnd,
+              controlsShown,
+              towards = 1,
+              aboveImage,
+            ) {
               if (canStep) next()
             }
           }
@@ -460,7 +497,12 @@ private fun InfoPanel(
   modifier: Modifier,
 ) {
   Surface(
-    shape = RoundedCornerShape(topStart = innerCorner, topEnd = VIEWER_CORNER, bottomEnd = VIEWER_CORNER, bottomStart = innerCorner),
+    shape = RoundedCornerShape(
+      topStart = innerCorner,
+      topEnd = VIEWER_CORNER,
+      bottomEnd = VIEWER_CORNER,
+      bottomStart = innerCorner,
+    ),
     color = color,
     shadowElevation = elevation * split,
     modifier = modifier.graphicsLayer { this.alpha = alpha }.layout { measurable, constraints ->
@@ -517,7 +559,9 @@ internal fun cardLayout(width: Dp, split: Float, parting: Boolean, collapsed: Bo
     val at = splitFraction(split)
     val image = lerp(width, width - beside, at)
     val infoX = image + PANEL_GAP * at
-    return CardLayout(image, 0.dp, lerp(corner, INNER_CORNER, at), image, at > 0.001f, infoX, width - infoX, INNER_CORNER)
+    return CardLayout(
+      image, 0.dp, lerp(corner, INNER_CORNER, at), image, at > 0.001f, infoX, width - infoX, INNER_CORNER,
+    )
   }
   val content = if (collapsed) width else width - beside
   if (split < MERGED) return CardLayout(width, 0.dp, corner, content, false, width, 0.dp, 0.dp)

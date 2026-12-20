@@ -112,8 +112,18 @@ fun PostImageView(
   val pressHandler: (() -> Unit)? = if (onLongPress == null) null else ({ longPress?.invoke() })
   val tapModifier = when {
     (onTap == null && onLongPress == null) || zoomable -> Modifier
-    seeks -> Modifier.videoTaps({ currentKeys }, key =listOf(post.id, onLongPress != null), onTap = { tap?.invoke() }, onLongPress = pressHandler)
-    else -> Modifier.pictureTaps(key = listOf(post.id, onLongPress != null), onTap = { tap?.invoke() }, onLongPress = pressHandler, onDoubleTap = null)
+    seeks -> Modifier.videoTaps(
+      { currentKeys },
+      key = listOf(post.id, onLongPress != null),
+      onTap = { tap?.invoke() },
+      onLongPress = pressHandler,
+    )
+    else -> Modifier.pictureTaps(
+      key = listOf(post.id, onLongPress != null),
+      onTap = { tap?.invoke() },
+      onLongPress = pressHandler,
+      onDoubleTap = null,
+    )
   }
   if (post.redirectToSignup) {
     Box(modifier.then(tapModifier), contentAlignment = Alignment.Center) { Text("Sign in to view this post.") }
@@ -149,7 +159,12 @@ fun PostImageView(
     key(attempt) {
       Box(Modifier.size(width, height).graphicsLayer { alpha = if (covered) 0f else 1f }.then(imageBox)) {
         if (inMemory != null) {
-          Image(inMemory.asPainter(context), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+          Image(
+            inMemory.asPainter(context),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+          )
         } else {
           AsyncImage(
             model = previewRequest(context, post, requestSize),
@@ -209,7 +224,8 @@ fun PostImageView(
     val nothingShown = inMemory == null && !previewShown && !sampleLoaded
     val failure = when {
       sampleLoaded -> null
-      sampleFailure != null -> (if (previewFailure?.retryable == true) previewFailure else sampleFailure).takeIf { nothingShown }
+      sampleFailure != null ->
+        (if (previewFailure?.retryable == true) previewFailure else sampleFailure).takeIf { nothingShown }
       isFlash(post) || unplayable -> previewFailure
       else -> null
     }
@@ -261,11 +277,20 @@ internal fun fittedBox(maxWidth: Dp, maxHeight: Dp, ratio: Float): Pair<Dp, Dp> 
 internal fun sampleVariant(post: PostDto): Variant =
   if (post.sampleUrl != null || post.url(Variant.File) == null) Variant.Sample else Variant.File
 
-internal fun firstShownRequests(context: PlatformContext, post: PostDto, windowWidth: Int, windowHeight: Int): List<ImageRequest> {
+internal fun firstShownRequests(
+  context: PlatformContext,
+  post: PostDto,
+  windowWidth: Int,
+  windowHeight: Int,
+): List<ImageRequest> {
   if (post.redirectToSignup) return emptyList()
   val size = fittedRequestSize(aspectRatio(post), windowWidth, windowHeight)
   val preview = previewRequest(context, post, size)
-  return if (isVideo(post) || isAnimated(post) || isFlash(post)) listOf(preview) else listOf(preview, sampleRequest(context, post, size))
+  return if (isVideo(post) || isAnimated(post) || isFlash(post)) {
+    listOf(preview)
+  } else {
+    listOf(preview, sampleRequest(context, post, size))
+  }
 }
 
 internal fun keptSampleRequest(context: PlatformContext, post: PostDto): ImageRequest? {
@@ -423,7 +448,12 @@ internal fun Modifier.pictureTaps(
   )
 }
 
-internal fun Modifier.videoTaps(keys: () -> VideoKeys?, key: Any?, onTap: () -> Unit, onLongPress: (() -> Unit)?): Modifier =
+internal fun Modifier.videoTaps(
+  keys: () -> VideoKeys?,
+  key: Any?,
+  onTap: () -> Unit,
+  onLongPress: (() -> Unit)?,
+): Modifier =
   pictureTaps(
     key = key,
     onTap = onTap,
@@ -438,7 +468,10 @@ private const val ZOOMED_FROM = 1.01f
 
 @Composable
 private fun UnplayableFallback(post: PostDto, note: String, messages: Messages = koinInject()) {
-  Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f)) {
+  Surface(
+    shape = MaterialTheme.shapes.large,
+    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
+  ) {
     Column(
       Modifier.padding(16.dp),
       horizontalAlignment = Alignment.CenterHorizontally,

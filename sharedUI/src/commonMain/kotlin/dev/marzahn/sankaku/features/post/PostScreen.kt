@@ -38,9 +38,6 @@ import dev.marzahn.sankaku.features.grid.PhoneViewer
 import dev.marzahn.sankaku.platformIsTouch
 import dev.marzahn.sankaku.tabs.QueueBar
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.features.grid.PostOrigin
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.LocalTabEntry
@@ -113,7 +110,9 @@ class PostViewModel(
 internal fun postOrigin(tab: TabState, route: Route.Post, tabs: TabsController, navigator: Navigator): PostOrigin? {
   val label = postOriginLabel(tab, route, tabs) ?: return null
   val source = tabs.sourceOf(tab)
-  return PostOrigin(label, route.originTags) { if (source != null) tabs.jumpTo(source.id) else navigator.goTo(Route.Grid(route.originTags)) }
+  return PostOrigin(label, route.originTags) {
+    if (source != null) tabs.jumpTo(source.id) else navigator.goTo(Route.Grid(route.originTags))
+  }
 }
 
 internal fun postOriginLabel(tab: TabState, route: Route.Post, tabs: TabsController): String? {
@@ -183,7 +182,11 @@ fun PostScreen(
           }
           return@SharedTransitions
         }
-        AnimatedVisibility(remember { MutableTransitionState(true) }, enter = EnterTransition.None, exit = ExitTransition.None) {
+        AnimatedVisibility(
+          remember { MutableTransitionState(true) },
+          enter = EnterTransition.None,
+          exit = ExitTransition.None,
+        ) {
           PostViewer(
             index = 0,
             postAt = { s.post },

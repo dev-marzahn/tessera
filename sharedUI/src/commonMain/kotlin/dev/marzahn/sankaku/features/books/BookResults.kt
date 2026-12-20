@@ -103,7 +103,8 @@ private suspend fun LazyGridState.reveal(index: Int) {
   val bottom = top + item.size.height
   when {
     top < info.viewportStartOffset -> scrollToItem(index)
-    bottom > info.viewportEndOffset - info.afterContentPadding -> scrollBy((bottom - info.viewportEndOffset + info.afterContentPadding).toFloat())
+    bottom > info.viewportEndOffset - info.afterContentPadding ->
+      scrollBy((bottom - info.viewportEndOffset + info.afterContentPadding).toFloat())
   }
 }
 

@@ -125,7 +125,9 @@ class GridViewModel(
 
   private val locked = MutableStateFlow(false)
 
-  val signedOutNotice: StateFlow<Boolean> = combine(session.isSignedIn, locked) { signedIn, hidden -> !signedIn && hidden }
+  val signedOutNotice: StateFlow<Boolean> = combine(session.isSignedIn, locked) { signedIn, hidden ->
+    !signedIn && hidden
+  }
     .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
   private val _lookup = MutableStateFlow<PlaceLookup?>(if (place != null) PlaceLookup.Looking else null)
@@ -188,7 +190,11 @@ class GridViewModel(
     var found = (_lookup.value as? PlaceLookup.Found)?.takeIf { from != null }
     val pager = synchronized(topLock) { ++pagers }
     return repository.posts(
-      searched, from, onPage = ::onPage, onLocked = { locked.value = true }, onTopPage = { onTopPage(searched, pager, it) },
+      searched,
+      from,
+      onPage = ::onPage,
+      onLocked = { locked.value = true },
+      onTopPage = { onTopPage(searched, pager, it) },
     ) { cursor, posts ->
       onLoaded(cursor, posts)
       found?.let { place ->
@@ -302,7 +308,9 @@ class GridViewModel(
     viewModelScope.launch {
       session.state.first { it !is AuthState.Restoring }
       var last: List<String>? = null
-      combine(session.isSignedIn, privacy.gOnly, contextReads) { signedIn, gOnly, _ -> searchedTags(tags, signedIn, gOnly) }
+      combine(session.isSignedIn, privacy.gOnly, contextReads) { signedIn, gOnly, _ ->
+        searchedTags(tags, signedIn, gOnly)
+      }
         .collectLatest { searched ->
           if (searched != last) {
             _context.value = null
@@ -323,7 +331,13 @@ class GridViewModel(
     val page = repository.gridStart(searched)
     val first = page.firstOrNull() ?: return false
     if (first.id != marks.top.post && (first.createdAt?.epochSeconds ?: 0) > marks.top.time) return true
-    return FeedReading.late(Feed.Following, feedPostsOf(page) { null }, atTop = true, marks, withTimeoutOrNull(CONTEXT_WAIT) { firstContext.await() }).isNotEmpty()
+    return FeedReading.late(
+      Feed.Following,
+      feedPostsOf(page) { null },
+      atTop = true,
+      marks,
+      withTimeoutOrNull(CONTEXT_WAIT) { firstContext.await() },
+    ).isNotEmpty()
   }
 
   private suspend fun jumpStart(searched: List<String>, to: GridPlace): GridStart? {
@@ -338,7 +352,8 @@ class GridViewModel(
     return located
   }
 
-  fun reach(posts: List<FeedPost>, first: Int, last: Int) = save { it.reach(posts, atTop = !_midway.value, first, last) }
+  fun reach(posts: List<FeedPost>, first: Int, last: Int) =
+    save { it.reach(posts, atTop = !_midway.value, first, last) }
 
   fun continueFromGap() {
     val stop = _marks.value?.gap?.stop ?: return

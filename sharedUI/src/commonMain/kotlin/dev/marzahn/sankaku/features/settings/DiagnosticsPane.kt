@@ -29,7 +29,6 @@ import dev.marzahn.sankaku.data.TextFiles
 import dev.marzahn.sankaku.log.Diagnostics
 import dev.marzahn.sankaku.log.RequestLogEntry
 import dev.marzahn.sankaku.plainTextClip
-import dev.marzahn.sankaku.NoAppForLink
 import dev.marzahn.sankaku.OpenUrlResult
 import dev.marzahn.sankaku.openUrl
 import dev.marzahn.sankaku.platformIsTouch
@@ -65,7 +64,11 @@ internal fun ColumnScope.DiagnosticsSection(
   messages: Messages = koinInject(),
   files: TextFiles = koinInject(),
   open: (String) -> OpenUrlResult = ::platformOpenUrl,
-  exportQueue: (suspend () -> Unit)? = if (platformIsTouch) ({ shareQueue(messages, read = { files.named(it).read() }) }) else null,
+  exportQueue: (suspend () -> Unit)? = if (platformIsTouch) {
+    { shareQueue(messages, read = { files.named(it).read() }) }
+  } else {
+    null
+  },
 ) {
   val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()

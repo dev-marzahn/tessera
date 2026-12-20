@@ -134,7 +134,12 @@ internal fun EmptyFeedContent(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(48.dp))
+    Icon(
+      icon,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.size(48.dp),
+    )
     Text(
       title,
       style = MaterialTheme.typography.titleMedium,
@@ -170,7 +175,12 @@ internal fun EmptySearchContent(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Icon(search_off, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(48.dp))
+    Icon(
+      search_off,
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.size(48.dp),
+    )
     Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     unknownTagsLine(tokens.unknown)?.let {
       Text(

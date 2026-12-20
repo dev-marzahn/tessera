@@ -110,7 +110,11 @@ internal fun OpenSourceLicences(
       .fold(onSuccess = { LicencesState.Loaded(it) }, onFailure = { LicencesState.Failed })
   }
   Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-    val size = if (touch) Modifier.fillMaxSize() else Modifier.widthIn(max = 720.dp).fillMaxWidth(0.9f).fillMaxHeight(0.9f)
+    val size = if (touch) {
+      Modifier.fillMaxSize()
+    } else {
+      Modifier.widthIn(max = 720.dp).fillMaxWidth(0.9f).fillMaxHeight(0.9f)
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(focus) { focus.requestFocus() }
     Surface(
@@ -128,7 +132,11 @@ internal fun OpenSourceLicences(
             navigationIcon = {
               ButtonHint("Close (${Shortcuts.Back.label})") {
                 IconButton(onClick = onDismiss) {
-                  if (touch) Icon(arrow_back, contentDescription = "Back") else Icon(close, contentDescription = "Close")
+                  if (touch) {
+                    Icon(arrow_back, contentDescription = "Back")
+                  } else {
+                    Icon(close, contentDescription = "Close")
+                  }
                 }
               }
             },
