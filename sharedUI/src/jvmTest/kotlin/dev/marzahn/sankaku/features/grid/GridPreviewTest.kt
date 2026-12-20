@@ -2,7 +2,7 @@ package dev.marzahn.sankaku.features.grid
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import dev.marzahn.sankaku.api.dto.UserSummary
 import dev.marzahn.sankaku.auth.StoredTokens
 import dev.marzahn.sankaku.data.PrivacySettings

@@ -27,6 +27,7 @@ import androidx.navigation3.runtime.NavKey
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import coil3.asImage
 import coil3.decode.DataSource
 import coil3.intercept.Interceptor
@@ -66,7 +67,7 @@ import kotlin.time.Duration.Companion.hours
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
 internal class GridScreenFixture(
   private val types: Map<Int, String> = emptyMap(),
   private val playback: @Composable () -> VideoPlayback = { rememberPlatformVideoPlayback() },
