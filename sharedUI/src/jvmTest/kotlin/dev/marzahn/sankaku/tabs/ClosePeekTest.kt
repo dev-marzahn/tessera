@@ -33,12 +33,19 @@ class ClosePeekTest {
       val tabList by tabs.tabs.collectAsState()
       val active = tabList.first { it.id == activeId }
       Box(Modifier.size(400.dp)) {
-        QueueSwipeHost(active, tabs = tabs, upNext = noUpNext(tabs), undo = ClosedTabUndo(tabs), preload = { _, _ -> emptyMap() }, content = {
-          LocalQueueClosePeek.current?.let { peek ->
-            peek.behind()
-            peek.Line()
-          }
-        })
+        QueueSwipeHost(
+          active,
+          tabs = tabs,
+          upNext = noUpNext(tabs),
+          undo = ClosedTabUndo(tabs),
+          preload = { _, _ -> emptyMap() },
+          content = {
+            LocalQueueClosePeek.current?.let { peek ->
+              peek.behind()
+              peek.Line()
+            }
+          },
+        )
       }
     }
     assertions()

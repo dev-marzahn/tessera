@@ -33,7 +33,10 @@ class SearchDraftTest {
 
     assertEquals(listOf("order:score", "threshold:2", "blue_hair", "smile"), draft.with(Filter.Order, score).tags)
     assertEquals(listOf("threshold:2", "blue_hair", "smile"), draft.with(Filter.Order, null).tags)
-    assertEquals(listOf("rating:s", "order:popularity", "threshold:2", "blue_hair", "smile"), draft.withRatings(setOf(Rating.G)).tags)
+    assertEquals(
+      listOf("rating:s", "order:popularity", "threshold:2", "blue_hair", "smile"),
+      draft.withRatings(setOf(Rating.G)).tags,
+    )
   }
 
   @Test

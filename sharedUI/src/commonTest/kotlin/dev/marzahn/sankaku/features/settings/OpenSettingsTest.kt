@@ -7,7 +7,18 @@ class OpenSettingsTest {
   @Test
   fun theSectionsAreInTheSpecsOrderAndTheSlotsShowOnceFilled() {
     assertEquals(
-      listOf("Account", "Privacy", "Queue", "Grid", "Videos", "Accessibility", "Storage", "Updates", "Diagnostics", "About"),
+      listOf(
+        "Account",
+        "Privacy",
+        "Queue",
+        "Grid",
+        "Videos",
+        "Accessibility",
+        "Storage",
+        "Updates",
+        "Diagnostics",
+        "About",
+      ),
       shownSections(touch = true).map { it.title },
     )
     assertEquals(

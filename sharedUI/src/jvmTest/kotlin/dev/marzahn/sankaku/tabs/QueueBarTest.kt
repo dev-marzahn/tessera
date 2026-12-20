@@ -78,7 +78,8 @@ class QueueBarTest {
   private val undo = ClosedTabUndo(tabs, gestures = gestures)
   private val settings = AccessibilitySettings(InMemoryTextFile())
 
-  private fun ComposeUiTest.pill(): SemanticsNodeInteraction = onNodeWithContentDescription("Queue, item", substring = true)
+  private fun ComposeUiTest.pill(): SemanticsNodeInteraction =
+    onNodeWithContentDescription("Queue, item", substring = true)
 
   private fun ComposeUiTest.actions(): List<String> =
     pill().fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
@@ -285,7 +286,10 @@ class QueueBarTest {
       SankakuTheme {
         Column {
           val bar = @Composable {
-            QueueBar(onOpenQueue = {}, controller = tabs, undo = undo, settings = settings, tips = noTips(), upNext = noUpNext(tabs))
+            QueueBar(
+              onOpenQueue = {}, controller = tabs, undo = undo,
+              settings = settings, tips = noTips(), upNext = noUpNext(tabs),
+            )
           }
           bar()
           if (second()) bar()
@@ -398,7 +402,10 @@ class QueueBarTest {
     setContent {
       SankakuTheme {
         EndUndoAtNextAction(tipped, tabs)
-        QueueBar(onOpenQueue = {}, controller = tabs, undo = tipped, settings = settings, tips = tips, upNext = noUpNext(tabs))
+        QueueBar(
+          onOpenQueue = {}, controller = tabs, undo = tipped,
+          settings = settings, tips = tips, upNext = noUpNext(tabs),
+        )
         TipLayer(tips)
       }
     }
@@ -435,7 +442,10 @@ class QueueBarTest {
     assertTrue(tips.offer(Tip.ReopenHold))
     setContent {
       SankakuTheme {
-        QueueBar(onOpenQueue = {}, controller = tabs, undo = tipped, settings = settings, tips = tips, upNext = noUpNext(tabs))
+        QueueBar(
+          onOpenQueue = {}, controller = tabs, undo = tipped,
+          settings = settings, tips = tips, upNext = noUpNext(tabs),
+        )
       }
     }
     waitForIdle()
@@ -450,7 +460,10 @@ class QueueBarTest {
     tipped.close(tabs.activeTab.id)
     setContent {
       SankakuTheme {
-        QueueBar(onOpenQueue = {}, controller = tabs, undo = tipped, settings = settings, tips = tips, upNext = noUpNext(tabs), openOnly = true)
+        QueueBar(
+          onOpenQueue = {}, controller = tabs, undo = tipped, settings = settings,
+          tips = tips, upNext = noUpNext(tabs), openOnly = true,
+        )
       }
     }
     mainClock.advanceTimeBy(1_000)
@@ -468,7 +481,10 @@ class QueueBarTest {
     settings.setShowQueueButtons(true)
     setContent {
       SankakuTheme {
-        QueueBar(onOpenQueue = {}, controller = tabs, undo = undo, settings = settings, tips = tips, upNext = noUpNext(tabs))
+        QueueBar(
+          onOpenQueue = {}, controller = tabs, undo = undo,
+          settings = settings, tips = tips, upNext = noUpNext(tabs),
+        )
       }
     }
     assertTrue(tips.pending(Tip.QueueSwipe))
@@ -489,7 +505,10 @@ class QueueBarTest {
     var queuePage = false
     setContent {
       SankakuTheme {
-        QueueBar(onOpenQueue = { queuePage = true }, controller = queue, undo = ClosedTabUndo(queue), settings = settings, tips = tips, upNext = noUpNext(queue))
+        QueueBar(
+          onOpenQueue = { queuePage = true }, controller = queue, undo = ClosedTabUndo(queue),
+          settings = settings, tips = tips, upNext = noUpNext(queue),
+        )
         TipLayer(tips)
       }
     }
@@ -512,7 +531,10 @@ class QueueBarTest {
     val tips = Tips(InMemoryTextFile(), touch = true)
     setContent {
       SankakuTheme {
-        QueueBar(onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue), settings = settings, tips = tips, upNext = noUpNext(queue))
+        QueueBar(
+          onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue),
+          settings = settings, tips = tips, upNext = noUpNext(queue),
+        )
         TipLayer(tips)
       }
     }
@@ -577,7 +599,10 @@ class QueueBarTest {
     queue.show("Cat")
     setContent {
       SankakuTheme {
-        QueueBar(onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue), settings = settings, tips = noTips(), upNext = upNext)
+        QueueBar(
+          onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue),
+          settings = settings, tips = noTips(), upNext = upNext,
+        )
       }
     }
     runOnIdle { upNext.forward() }
@@ -596,7 +621,10 @@ class QueueBarTest {
     queue.show("Cat")
     setContent {
       SankakuTheme {
-        QueueBar(onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue), settings = settings, tips = tips, upNext = noUpNext(queue))
+        QueueBar(
+          onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue),
+          settings = settings, tips = tips, upNext = noUpNext(queue),
+        )
         TipLayer(tips)
       }
     }
@@ -652,7 +680,10 @@ class QueueBarTest {
     tips.counted(1)
     setContent {
       SankakuTheme {
-        QueueBar(onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue), settings = settings, tips = tips, upNext = noUpNext(queue))
+        QueueBar(
+          onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue),
+          settings = settings, tips = tips, upNext = noUpNext(queue),
+        )
         TipLayer(tips)
       }
     }
@@ -686,7 +717,10 @@ class QueueBarTest {
     tips.counted(2)
     setContent {
       SankakuTheme {
-        QueueBar(onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue), settings = settings, tips = tips, upNext = noUpNext(queue), overPicture = true)
+        QueueBar(
+          onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue), settings = settings,
+          tips = tips, upNext = noUpNext(queue), overPicture = true,
+        )
         TipLayer(tips)
       }
     }
@@ -725,7 +759,10 @@ class QueueBarTest {
     assertEquals(listOf("B", "C"), tabs.tabs.value.map { it.title })
     pill().assert(hasAction(REOPEN_LABEL))
     assertEquals(REOPEN_LABEL, pill().fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
-    assertEquals("Queue, item 1 of 2, closed items to reopen", pill().fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single())
+    assertEquals(
+      "Queue, item 1 of 2, closed items to reopen",
+      pill().fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single(),
+    )
 
     pill().performTouchInput { longClick() }
     assertEquals(listOf("A", "B", "C"), tabs.tabs.value.map { it.title })
@@ -824,7 +861,10 @@ class QueueBarTest {
   fun theRowsLineStays32DpAboveTheNavigationBar() {
     assertEquals(28.dp, BottomRowLayout.roomAbove(navigationBar = 24.dp))
     assertEquals(52.dp, BottomRowLayout.roomAbove(navigationBar = 48.dp))
-    assertEquals(BottomRowLayout.CentreLine, BottomRowLayout.roomAbove(navigationBar = 0.dp) + BottomRowLayout.Height / 2)
+    assertEquals(
+      BottomRowLayout.CentreLine,
+      BottomRowLayout.roomAbove(navigationBar = 0.dp) + BottomRowLayout.Height / 2,
+    )
   }
 
   @Test
@@ -834,7 +874,10 @@ class QueueBarTest {
     val tabs = TabsController().apply { activeTab.backStack.add(Route.Grid(listOf("a"))) }
     setContent {
       SankakuTheme {
-        QueueBar(onOpenQueue = {}, controller = tabs, undo = ClosedTabUndo(tabs), settings = settings, tips = tips, upNext = noUpNext(tabs))
+        QueueBar(
+          onOpenQueue = {}, controller = tabs, undo = ClosedTabUndo(tabs),
+          settings = settings, tips = tips, upNext = noUpNext(tabs),
+        )
         TipLayer(tips)
       }
     }
@@ -860,7 +903,14 @@ class QueueBarTest {
       counted(2)
     }
     val tabs = TabsController().apply { open(Route.Grid(listOf("a")), background = true) }
-    setContent { SankakuTheme { QueueBar(onOpenQueue = {}, controller = tabs, undo = ClosedTabUndo(tabs), settings = settings, tips = tips, upNext = noUpNext(tabs)) } }
+    setContent {
+      SankakuTheme {
+        QueueBar(
+          onOpenQueue = {}, controller = tabs, undo = ClosedTabUndo(tabs),
+          settings = settings, tips = tips, upNext = noUpNext(tabs),
+        )
+      }
+    }
     mainClock.advanceTimeBy(1_000)
     onNodeWithText(Tip.TabList.text).assertDoesNotExist()
   }

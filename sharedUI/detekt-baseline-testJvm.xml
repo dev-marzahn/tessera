@@ -26,7 +26,13 @@
     <ID>InjectDispatcher:SortDeckPageTest.kt:SortDeckPageTest$Unconfined</ID>
     <ID>InjectDispatcher:TestCoroutines.kt:Unconfined</ID>
     <ID>LargeClass:QueueBarTest.kt:QueueBarTest</ID>
+    <ID>LargeClass:QueuePageTest.kt:QueuePageTest</ID>
+    <ID>LargeClass:SortDeckPageTest.kt:SortDeckPageTest</ID>
+    <ID>LargeClass:SortDeckTest.kt:SortDeckTest</ID>
+    <ID>LongMethod:FeedBlocksRenderTest.kt:FeedBlocksRenderTest$@Test fun postsKeptFromAFeedAreNestedUnderIt</ID>
     <ID>LongMethod:KeptPostEvictionTest.kt:KeptPostEvictionTest$@Test fun steppingBackOntoAnEvictedKeptPostLoadsItAgainWhileSourcesKeepState</ID>
+    <ID>LongMethod:QueuePageBlurRenderTest.kt:QueuePageBlurRenderTest$@Test fun theBlurLastsUntilTheFirstUseInTheProcess</ID>
+    <ID>LongMethod:QueuePageTest.kt:QueuePageTest$@Test fun rowsAndKeptListRecomputeWhenPostIsSeenMarkedLaterKeptAndClosed</ID>
     <ID>LongMethod:QueueRowsTest.kt:QueueRowsTest$@Test fun keptRowSecondLinesAndSpokenTextMatchScreens</ID>
     <ID>LongMethod:QueueSaveTest.kt:QueueSaveTest$@Test fun eachKindOfQueueChangeIsSavedAfterDebounceAndABurstWritesOnce</ID>
     <ID>LongMethod:QueueSaveTest.kt:QueueSaveTest$@Test fun everyPublicMutatorThatChangesSavedStateReachesTheStore</ID>

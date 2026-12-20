@@ -84,7 +84,9 @@ class IncludedTagTapTest {
         PostDetails(post, searchTags = grid.tags, navigator = navigator, tabs = tabs)
       }
     }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Couldn't load recommendations").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithText("Couldn't load recommendations").fetchSemanticsNodes().isNotEmpty()
+    }
     waitForIdle()
   }
 

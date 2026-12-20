@@ -54,7 +54,8 @@ class SortGoneInTest {
     deck.goIn()
   }
 
-  private fun place(): BlockPlace? = blockPlace(tabs.tabs.value, tabs.tabs.value.indexOfFirst { it.id == tabs.active.value })
+  private fun place(): BlockPlace? =
+    blockPlace(tabs.tabs.value, tabs.tabs.value.indexOfFirst { it.id == tabs.active.value })
 
   @Test
   fun aSourceWithNothingKeptSaysNextSortAndMovingOnReturnsToTheSortPage() {

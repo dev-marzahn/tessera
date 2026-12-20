@@ -69,7 +69,10 @@ class BarPlaceTapTest {
       val moved = firstMove
       if (moved == null) {
         if (travel <= slop) return@repeat
-        assertTrue(frame.handleTop < peekHandle, "move $move: the finger is past the touch slop and the sheet hasn't moved")
+        assertTrue(
+          frame.handleTop < peekHandle,
+          "move $move: the finger is past the touch slop and the sheet hasn't moved",
+        )
         assertTrue(stillOpening(), "the open had settled before the sheet moved")
         firstMove = frame
       } else {

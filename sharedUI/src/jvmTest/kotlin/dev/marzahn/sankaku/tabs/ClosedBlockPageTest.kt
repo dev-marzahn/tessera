@@ -80,7 +80,8 @@ class ClosedBlockPageTest {
     tabs.close(tabs.tabs.value.single { it.title == "A" }.id)
     show()
 
-    val closedActions = closedRow("from A (closed)").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+    val closedActions =
+      closedRow("from A (closed)").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
     assertEquals(emptyList(), closedActions.map { it.label })
     assertEquals(listOf("Close"), actions("p1").map { it.label })
   }
@@ -110,7 +111,11 @@ class ClosedBlockPageTest {
     onNodeWithText("2 kept stay").assertExists()
     assertEquals(
       "Closed “A” · 2 kept stay",
-      onNodeWithText("Closed “A”").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)?.single(),
+      onNodeWithText("Closed “A”")
+        .fetchSemanticsNode()
+        .config
+        .getOrNull(SemanticsProperties.ContentDescription)
+        ?.single(),
     )
     closedRow("from A (closed)").assertExists()
 

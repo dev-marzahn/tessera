@@ -101,7 +101,10 @@ class UsedSourceTest {
     assertSame(source, tabs.activeTab)
     assertEquals(count, tabs.tabs.value.size)
     assertEquals(listOf<Route>(catHidingMine), source.backStack.toList())
-    assertEquals("${alreadySpoken(tabs.tabs.value.indexOf(source) + 1)} · newest · hiding my favourites", said.await().text)
+    assertEquals(
+      "${alreadySpoken(tabs.tabs.value.indexOf(source) + 1)} · newest · hiding my favourites",
+      said.await().text,
+    )
   }
 
   @Test
@@ -159,7 +162,10 @@ class UsedSourceTest {
     assertEquals(cat.tags, r.closedSource)
     assertEquals(item(post("p1")).head, r.head)
     val rows = queueRows(tabs.tabs.value, tabs.closed.value, inline = null, query = null, gOnly = false) { null }
-    assertEquals(listOf("from Cat (closed)" to 2), rows.filterIsInstance<QueueRow.ClosedBlock>().map { it.title to it.count })
+    assertEquals(
+      listOf("from Cat (closed)" to 2),
+      rows.filterIsInstance<QueueRow.ClosedBlock>().map { it.title to it.count },
+    )
   }
 
   @Test

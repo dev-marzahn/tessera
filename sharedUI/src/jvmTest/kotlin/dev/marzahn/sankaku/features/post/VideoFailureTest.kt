@@ -21,7 +21,8 @@ class VideoFailureTest {
     id = "1", md5 = "abc", rating = "g", status = "active", fileType = "video/webm",
     fileUrl = "https://s.example.test/data/ab/abc.webm?token=t",
   )
-  private val mp4 = webm.copy(fileType = "video/mp4", sampleUrl = "https://v.example.test/data/sample/ab/sample-abc.mp4?token=t")
+  private val mp4 =
+    webm.copy(fileType = "video/mp4", sampleUrl = "https://v.example.test/data/sample/ab/sample-abc.mp4?token=t")
 
   private class FailingPlayback : VideoPlayback {
     var failNext = true
@@ -43,16 +44,16 @@ class VideoFailureTest {
       duration = if (failNext) 0.0 else 10.0
     }
 
-    override fun play() {}
+    override fun play() = Unit
 
-    override fun pause() {}
+    override fun pause() = Unit
 
     override fun seekTo(fraction: Float) {
       seeks += fraction
       position = fraction
     }
 
-    override fun release() {}
+    override fun release() = Unit
   }
 
   @Test

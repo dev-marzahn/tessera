@@ -54,7 +54,10 @@ class ViewerSpringsTest {
   @Test
   fun aSheetSettlingTowardsHalfIsNotHeadedForPeek() = runComposeUiTest {
     val sheet = letGo(velocity = -5000f)
-    assertTrue(frames(count = 10) { sheet.headedForPeek }.none { it }, "a sheet springing up was taken as headed for peek")
+    assertTrue(
+      frames(count = 10) { sheet.headedForPeek }.none { it },
+      "a sheet springing up was taken as headed for peek",
+    )
   }
 
   @Test

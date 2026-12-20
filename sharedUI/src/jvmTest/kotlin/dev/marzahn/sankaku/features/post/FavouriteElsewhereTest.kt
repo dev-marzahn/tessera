@@ -62,8 +62,19 @@ class FavouriteElsewhereTest {
   private val limiter = RateLimiter(limits = emptyMap())
   private val connectivity = ConnectivityState()
   private val tokens =
-    StoredTokens("access", "refresh", now + 7.days, now + 90.days, UserSummary(id = "42", name = "tester", avatarUrl = null))
-  private val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity), clock), InMemoryTokenStore(tokens), clock)
+    StoredTokens(
+      "access",
+      "refresh",
+      now + 7.days,
+      now + 90.days,
+      UserSummary(id = "42", name = "tester", avatarUrl = null),
+    )
+  private val session =
+    AuthSession(
+      AuthApi(createAuthClient(engine, log, limiter, connectivity), clock),
+      InMemoryTokenStore(tokens),
+      clock,
+    )
   private val client = createMainClient(engine, log, limiter, connectivity, session)
 
   init {

@@ -28,5 +28,6 @@ private inline fun <reified T : Any> Any.read(field: String): T {
     .firstNotNullOfOrNull { type -> type.declaredFields.firstOrNull { it.name == field } }
     ?: error("Compose moved ${javaClass.name}.$field, which the touch trace reads to find the hit path")
   declared.isAccessible = true
-  return declared.get(this) as? T ?: error("Compose changed ${javaClass.name}.$field: no longer a ${T::class.simpleName}")
+  return declared.get(this) as? T
+    ?: error("Compose changed ${javaClass.name}.$field: no longer a ${T::class.simpleName}")
 }

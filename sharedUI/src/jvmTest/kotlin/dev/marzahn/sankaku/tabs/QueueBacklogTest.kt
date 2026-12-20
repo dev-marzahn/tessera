@@ -5,7 +5,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
@@ -78,7 +77,9 @@ class QueueBacklogTest {
     val tags = request.url.parameters["tags"].orEmpty()
     pageRequests += tags
     val search = tags.split(' ').first { !it.startsWith("rating:") }
-    val posts = (1..30).joinToString(",") { n -> """{"id":"$search-$n","md5":"m$search-$n","rating":"s","status":"active","tags":[]}""" }
+    val posts = (1..30).joinToString(",") { n ->
+      """{"id":"$search-$n","md5":"m$search-$n","rating":"s","status":"active","tags":[]}"""
+    }
     respond(
       """{"meta":{"next":"c2","prev":null},"data":[$posts]}""",
       HttpStatusCode.OK,
@@ -98,7 +99,12 @@ class QueueBacklogTest {
     val connectivity = ConnectivityState()
     val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity)), InMemoryTokenStore())
     runBlocking { session.restore() }
-    val repository = PostsRepository(PostsApi(createMainClient(engine, log, limiter, connectivity, session)), PostStateStore(), session, scope)
+    val repository = PostsRepository(
+      PostsApi(createMainClient(engine, log, limiter, connectivity, session)),
+      PostStateStore(),
+      session,
+      scope,
+    )
     return SourcePreviews(repository, session, privacy)
   }
 
@@ -126,7 +132,8 @@ class QueueBacklogTest {
     return tab
   }
 
-  private fun keep(id: String) = tabs.openInBlock(listOf(Route.Post(id, md5 = "m$id", originTags = emptyList(), label = "Post $id", rating = "s")))
+  private fun keep(id: String) =
+    tabs.openInBlock(listOf(Route.Post(id, md5 = "m$id", originTags = emptyList(), label = "Post $id", rating = "s")))
 
   @Test
   fun aNewSourcesRowHasNewAndItsFirstFivePosts() = runComposeUiTest {
@@ -148,7 +155,7 @@ class QueueBacklogTest {
       reportPreview(shown, SourcePreview(thumbs(9), about = 1900, loaded = 30))
       reportMosaic(shown, QueueMosaic(thumbs(4), posts = 30))
     }
-    val other = source("artist_y", SourcePreview(thumbs(9), about = 1900, loaded = 30))
+    source("artist_y", SourcePreview(thumbs(9), about = 1900, loaded = 30))
     show()
 
     val current = tabs.tabs.value.last { it.top == shown }
@@ -185,7 +192,8 @@ class QueueBacklogTest {
     onNodeWithText("Newest · 38 of about 240", useUnmergedTree = true).assertExists()
     onNodeWithTag(NEW_LABEL_TAG, useUnmergedTree = true).assertDoesNotExist()
     onNodeWithTag(STRIP_TAG, useUnmergedTree = true).assertDoesNotExist()
-    val bar = onNodeWithTag(PROGRESS_TAG, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+    val bar = onNodeWithTag(PROGRESS_TAG, useUnmergedTree = true)
+      .fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
     assertEquals(38f / 240, bar.current, 0.001f)
   }
 
@@ -345,7 +353,8 @@ class QueueBacklogTest {
   @Test
   fun aQueueOfThreeHundredSourcesAsksOnlyForTheRowsOnScreen() = runComposeUiTest {
     val saved = """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" + (1..300).joinToString(",") { n ->
-      """{"id":"t$n","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_$n"]}],"kind":"source","touched":1000,"addedIn":"s1"}"""
+      """{"id":"t$n","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_$n"]}],""" +
+        """"kind":"source","touched":1000,"addedIn":"s1"}"""
     } + "]}"
     tabs = TabsController(FileTabStateStore(InMemoryTextFile(saved)), clock = clock, today = today)
     val previews = previews()

@@ -27,14 +27,21 @@ class ConnectedButtonLineTest {
 
   @Test
   fun noChosenSlotIsNarrowerThanAWordOfItsLabels() {
-    for (labels in labelSets) for (fontScale in listOf(1f, 1.15f, LARGE_FONT_SCALE, 1.5f, 2f)) for (width in 240..1000 step 4) {
-      val density = Density(1f, fontScale)
-      val chosen = layout(labels, width, fontScale)
-      val style = chosen.spec.labelStyle(typography)
-      val slot = with(density) { chosen.spec.labelWidth(width.dp, chosen.buttonsPerRow(labels.size), direction).toPx() }
-      labels.flatMap { it.split(' ') }.forEach { word ->
-        val wordWidth = measurer.measure(word, style, layoutDirection = direction, density = density).size.width
-        assertTrue(wordWidth <= slot, "\"$word\" ($wordWidth px) fits $chosen's slot ($slot px) at $width dp, $fontScale×")
+    for (labels in labelSets) for (fontScale in listOf(1f, 1.15f, LARGE_FONT_SCALE, 1.5f, 2f)) {
+      for (width in 240..1000 step 4) {
+        val density = Density(1f, fontScale)
+        val chosen = layout(labels, width, fontScale)
+        val style = chosen.spec.labelStyle(typography)
+        val slot = with(density) {
+          chosen.spec.labelWidth(width.dp, chosen.buttonsPerRow(labels.size), direction).toPx()
+        }
+        labels.flatMap { it.split(' ') }.forEach { word ->
+          val wordWidth = measurer.measure(word, style, layoutDirection = direction, density = density).size.width
+          assertTrue(
+            wordWidth <= slot,
+            "\"$word\" ($wordWidth px) fits $chosen's slot ($slot px) at $width dp, $fontScale×",
+          )
+        }
       }
     }
   }

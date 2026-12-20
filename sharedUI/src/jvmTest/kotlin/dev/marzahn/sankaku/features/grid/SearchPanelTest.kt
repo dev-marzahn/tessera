@@ -33,7 +33,8 @@ class SearchPanelTest {
     initial: List<String> = emptyList(),
     signedIn: Boolean = true,
     safeOnly: Boolean = false,
-    suggestions: List<TagSuggestion> = listOf(TagSuggestion("blue_hair", postCount = 1234), TagSuggestion("blue_hat", type = 10)),
+    suggestions: List<TagSuggestion> =
+      listOf(TagSuggestion("blue_hair", postCount = 1234), TagSuggestion("blue_hat", type = 10)),
   ) = setContent {
     SearchPanel(
       initial = initial,

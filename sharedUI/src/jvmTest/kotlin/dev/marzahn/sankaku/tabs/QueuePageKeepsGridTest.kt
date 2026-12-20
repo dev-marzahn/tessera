@@ -59,7 +59,9 @@ class QueuePageKeepsGridTest {
   fun closingTheQueuePageBringsTheGridBackWhereItWas() = runComposeUiTest {
     var queuePageOpen by mutableStateOf(false)
     setContent {
-      TabContent(shown = !queuePageOpen, tabs.tabs.collectAsState().value) { ActiveTab(tabs.activeTab, tabs, navigator, it, entryProvider) }
+      TabContent(shown = !queuePageOpen, tabs.tabs.collectAsState().value) {
+        ActiveTab(tabs.activeTab, tabs, navigator, it, entryProvider)
+      }
     }
     runOnIdle { openViewer(VIEWER) }
     runOnIdle { runBlocking { gridState!!.scrollToItem(120, 30) } }

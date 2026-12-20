@@ -2,8 +2,6 @@ package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.Feed
-import dev.marzahn.sankaku.data.InMemoryTextFile
-import dev.marzahn.sankaku.data.PrivacySettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

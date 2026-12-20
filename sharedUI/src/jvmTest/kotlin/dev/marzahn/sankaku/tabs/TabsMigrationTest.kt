@@ -37,11 +37,17 @@ class TabsMigrationTest {
     val tabs = (0 until count).map { i ->
       val id = "t$i"
       when (i % 5) {
-        0 -> """{"id":"$id","routes":[${route(Route.Grid(listOf("tag_$i")))}],"place":{"post":"p$i","cursor":"c$i","page":${i % 7 + 2},"time":${1_700_000_000 + i}}}"""
-        1 -> """{"id":"$id","routes":[${route(Route.Grid(listOf("tag_${i - 1}"), at = "p$i"))},${route(Route.Post("p$i", "m$i", listOf("tag_${i - 1}"), "Post $i"))}],"block":"t${i - 1}"}"""
+        0 ->
+          """{"id":"$id","routes":[${route(Route.Grid(listOf("tag_$i")))}],"place":{"post":"p$i","cursor":"c$i",""" +
+            """"page":${i % 7 + 2},"time":${1_700_000_000 + i}}}"""
+        1 ->
+          """{"id":"$id","routes":[${route(Route.Grid(listOf("tag_${i - 1}"), at = "p$i"))},""" +
+            """${route(Route.Post("p$i", "m$i", listOf("tag_${i - 1}"), "Post $i"))}],"block":"t${i - 1}"}"""
         2 -> """{"id":"$id","routes":[${route(Route.Post("q$i", null, listOf("tag_${i - 2}")))}],"block":"t${i - 2}"}"""
         3 -> """{"id":"$id","routes":[${route(Route.Grid(listOf("feed:following")))}]}"""
-        else -> """{"id":"$id","routes":[${route(Route.Grid(emptyList()))},${route(Route.Grid(listOf("order:popularity", "tag_$i")))}],"place":{"post":"p$i"}}"""
+        else ->
+          """{"id":"$id","routes":[${route(Route.Grid(emptyList()))},""" +
+            """${route(Route.Grid(listOf("order:popularity", "tag_$i")))}],"place":{"post":"p$i"}}"""
       }
     }
     return """{"activeIndex":$active,"tabs":[${tabs.joinToString(",")}]}"""
@@ -74,10 +80,16 @@ class TabsMigrationTest {
     assertTrue(migrated.tabs.count { it.block != null } > 60)
     assertTrue(migrated.tabs.count { it.place?.cursor != null } > 30)
     assertEquals(queued.map { it.routes.last().kindName }, migrated.tabs.map { it.kind })
-    assertEquals(setOf(QueueKind.Source, QueueKind.KeptPost, QueueKind.Feed), migrated.tabs.mapNotNull { it.kind }.toSet())
+    assertEquals(
+      setOf(QueueKind.Source, QueueKind.KeptPost, QueueKind.Feed),
+      migrated.tabs.mapNotNull { it.kind }.toSet(),
+    )
     assertTrue(migrated.tabs.all { it.touched == now.epochSeconds })
     assertTrue(migrated.tabs.all { it.addedIn == SessionId.EARLIER.value })
-    assertEquals(migrated.tabs.map { if (it.kind == QueueKind.KeptPost) now.epochSeconds else null }, migrated.tabs.map { it.keptAt })
+    assertEquals(
+      migrated.tabs.map { if (it.kind == QueueKind.KeptPost) now.epochSeconds else null },
+      migrated.tabs.map { it.keptAt },
+    )
     assertEquals(SavedTabs.VERSION, migrated.version)
     assertEquals(v1, file.read())
     assertNull(backup.read())
@@ -135,7 +147,9 @@ class TabsMigrationTest {
     }
 
     val controller = TabsController(FileTabStateStore(file, broken = broken, clock = clock), clock = clock)
-    assertFailsWith<java.io.IOException> { FileTabStateStore(file, broken = broken).also { it.load() }.save(controller.saved()) }
+    assertFailsWith<java.io.IOException> {
+      FileTabStateStore(file, broken = broken).also { it.load() }.save(controller.saved())
+    }
 
     assertEquals(1, controller.tabs.value.size)
     assertEquals(text, file.read())
@@ -158,7 +172,11 @@ class TabsMigrationTest {
 
       override fun delete() = Unit
     }
-    val controller = TabsController(FileTabStateStore(file, backup, clock = clock), inTheBackgroundOnTheTestThread(), clock)
+    val controller = TabsController(
+      FileTabStateStore(file, backup, clock = clock),
+      inTheBackgroundOnTheTestThread(),
+      clock,
+    )
     runCurrent()
 
     controller.open(Route.Grid(listOf("first")), background = true)
@@ -219,7 +237,10 @@ class TabsMigrationTest {
 
   @Test
   fun laterTabsGoRightAfterTheCurrentMigratedOneInOpeningOrder() {
-    val controller = TabsController(FileTabStateStore(InMemoryTextFile(v1File(10, active = 4)), clock = clock), clock = clock)
+    val controller = TabsController(
+      FileTabStateStore(InMemoryTextFile(v1File(10, active = 4)), clock = clock),
+      clock = clock,
+    )
     val current = controller.tabs.value.indexOf(controller.activeTab)
 
     controller.open(Route.Grid(listOf("new_search")), background = true)
@@ -251,7 +272,19 @@ class TabsMigrationTest {
 
   @Test
   fun saveWritesTheExactSameBytesAsTodaysV2FixtureAndLoadReadsIt() {
-    val fixture = """{"activeIndex":1,"tabs":[{"id":"s1","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],"place":{"post":"p10","cursor":"cur10","page":2,"time":1700000100},"kind":"source","touched":1762000000,"addedIn":"sess-1","mosaic":[{"md5":"m10","rating":"s"}],"posts":42,"refines":["landscape"]},{"id":"k1","routes":[{"type":"dev.marzahn.sankaku.Route.Post","id":"p10","md5":"m10","originTags":["artist_a"],"label":"Post 10","rating":"s"}],"block":"s1","kind":"post","touched":1762000005,"addedIn":"sess-1","keptAt":1762000001,"title":"Monochrome","openedFrom":"s1","later":true}],"version":2,"session":"sess-1","returns":{"s1":"k1"},"jumps":[{"to":"k1","from":"s1","moved":true}],"closed":[{"at":1762000002,"members":[{"index":2,"routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_b"]}],"id":"c1","addedIn":"sess-1","place":{"post":"p20"},"gridTouched":true,"wayBack":"s1"}],"active":0,"keptStay":1,"handedOver":{"to":"s1","from":"c1"}}]}"""
+    val fixture =
+      """{"activeIndex":1,"tabs":[{"id":"s1","routes":[{"type":"dev.marzahn.sankaku.Route.Grid",""" +
+        """"tags":["artist_a"]}],""" +
+        """"place":{"post":"p10","cursor":"cur10","page":2,"time":1700000100},"kind":"source",""" +
+        """"touched":1762000000,"addedIn":"sess-1","mosaic":[{"md5":"m10","rating":"s"}],"posts":42,""" +
+        """"refines":["landscape"]},{"id":"k1","routes":[{"type":"dev.marzahn.sankaku.Route.Post",""" +
+        """"id":"p10","md5":"m10","originTags":["artist_a"],"label":"Post 10","rating":"s"}],""" +
+        """"block":"s1","kind":"post","touched":1762000005,"addedIn":"sess-1","keptAt":1762000001,""" +
+        """"title":"Monochrome","openedFrom":"s1","later":true}],"version":2,"session":"sess-1",""" +
+        """"returns":{"s1":"k1"},"jumps":[{"to":"k1","from":"s1","moved":true}],"closed":[{"at":1762000002,""" +
+        """"members":[{"index":2,"routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_b"]}],""" +
+        """"id":"c1","addedIn":"sess-1","place":{"post":"p20"},"gridTouched":true,"wayBack":"s1"}],""" +
+        """"active":0,"keptStay":1,"handedOver":{"to":"s1","from":"c1"}}]}"""
     val file = InMemoryTextFile(fixture)
     val backup = InMemoryTextFile()
     val broken = InMemoryTextFile()

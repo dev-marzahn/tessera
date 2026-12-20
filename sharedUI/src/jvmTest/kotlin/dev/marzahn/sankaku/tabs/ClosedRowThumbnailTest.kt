@@ -19,18 +19,24 @@ class ClosedRowThumbnailTest {
     override fun now() = now
   }
 
-  private val mosaicJson = """"mosaic":[{"md5":"m0","rating":"s"},{"md5":"m1","rating":"q"},{"md5":"m2","rating":"s"},{"md5":"m3","rating":"s"}],"posts":60"""
+  private val mosaicJson =
+    """"mosaic":[{"md5":"m0","rating":"s"},{"md5":"m1","rating":"q"},{"md5":"m2","rating":"s"},""" +
+      """{"md5":"m3","rating":"s"}],"posts":60"""
 
   private val saved = """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" +
-    """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],"kind":"source","touched":1000,"addedIn":"s1",$mosaicJson},""" +
+    """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],""" +
+    """"kind":"source","touched":1000,"addedIn":"s1",$mosaicJson},""" +
     """{"id":"p","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]},""" +
-    """{"type":"dev.marzahn.sankaku.Route.Post","id":"p1","md5":"k1","originTags":["artist_a"],"label":"Kept one","rating":"s"}],""" +
+    """{"type":"dev.marzahn.sankaku.Route.Post","id":"p1","md5":"k1","originTags":["artist_a"],""" +
+    """"label":"Kept one","rating":"s"}],""" +
     """"block":"a","kind":"post","touched":1000,"addedIn":"s1","keptAt":1000}""" +
     """]}"""
 
-  private fun relaunched(text: String = saved) = TabsController(FileTabStateStore(InMemoryTextFile(text)), clock = clock)
+  private fun relaunched(text: String = saved) =
+    TabsController(FileTabStateStore(InMemoryTextFile(text)), clock = clock)
 
-  private fun post(id: String, rating: String?) = Route.Post(id, "md5$id", listOf("a"), label = "Post $id", rating = rating)
+  private fun post(id: String, rating: String?) =
+    Route.Post(id, "md5$id", listOf("a"), label = "Post $id", rating = rating)
 
   private fun rows(tabs: TabsController, gOnly: Boolean = false) = closedRows(tabs.closed.value, gOnly) { null }
 
@@ -53,8 +59,9 @@ class ClosedRowThumbnailTest {
     tabs.close(tabs.tabs.value.single { it.top == Route.Grid(listOf("artist_a")) }.id)
 
     val row = rows(tabs).rows.single()
-    assertEquals(listOf("m0", "m1", "m2", "m3"), row.shown.mosaic!!.thumbs.map { it.md5 })
-    assertEquals(listOf(false, true, false, false), row.shown.mosaic!!.thumbs.map { it.isAdult })
+    val mosaic = row.shown.mosaic!!
+    assertEquals(listOf("m0", "m1", "m2", "m3"), mosaic.thumbs.map { it.md5 })
+    assertEquals(listOf(false, true, false, false), mosaic.thumbs.map { it.isAdult })
   }
 
   @Test
@@ -95,7 +102,8 @@ class ClosedRowThumbnailTest {
     tabs.open(post("p", rating = null), background = true)
     tabs.close(tabs.tabs.value.last().id)
 
-    val (listed, hidden) = closedRows(tabs.closed.value, gOnly = true) { TabPost(favourited = false, tags = emptyList(), rating = "s") }
+    val (listed, hidden) =
+      closedRows(tabs.closed.value, gOnly = true) { TabPost(favourited = false, tags = emptyList(), rating = "s") }
 
     assertEquals(1, listed.size)
     assertFalse(listed.single().adult)
@@ -139,13 +147,23 @@ class ClosedRowThumbnailTest {
       at = 1000,
       tabs = listOf(
         SavedTab(
-          id = "a", routes = listOf(Route.Grid(listOf("artist_a"))), kind = QueueKind.Source, touched = 1000, addedIn = "s1",
+          id = "a",
+          routes = listOf(Route.Grid(listOf("artist_a"))),
+          kind = QueueKind.Source,
+          touched = 1000,
+          addedIn = "s1",
           mosaic = listOf(QueueThumb("m0", "s")), posts = 60,
         ),
       ),
     )
     val store = FileTabStateStore(InMemoryTextFile(null))
-    store.save(SavedTabs(activeIndex = 0, tabs = listOf(SavedTab("b", listOf(Route.Grid(emptyList())))), faded = listOf(faded)))
+    store.save(
+      SavedTabs(
+        activeIndex = 0,
+        tabs = listOf(SavedTab("b", listOf(Route.Grid(emptyList())))),
+        faded = listOf(faded),
+      ),
+    )
 
     val tabs = TabsController(store, clock = clock)
 
@@ -157,8 +175,10 @@ class ClosedRowThumbnailTest {
   @Test
   fun aFileWithAFadedSourceAndNoMosaicLoadsItAsAnItemAndSavesWithoutTheFadedList() {
     val text = """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" +
-      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":[]}],"kind":"source","touched":1000,"addedIn":"s1"}],""" +
-      """"faded":[{"at":1000,"tabs":[{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],""" +
+      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":[]}],""" +
+      """"kind":"source","touched":1000,"addedIn":"s1"}],""" +
+      """"faded":[{"at":1000,"tabs":[{"id":"a",""" +
+      """"routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],""" +
       """"kind":"source","touched":900,"addedIn":"s1"}]}]}"""
     val file = InMemoryTextFile(text)
     val store = FileTabStateStore(file)

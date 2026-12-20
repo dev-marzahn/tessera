@@ -89,7 +89,17 @@ class QueuePageTest {
       CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
         SankakuTheme {
           Box(Modifier.width(size.width).height(size.height)) {
-            PhoneQueuePage(controller = tabs, onDismiss = onDismiss, onMenu = onMenu, menuBadge = menuBadge, seen = seen, undo = pill, clearViewed = clearViewed, folding = folding, onSort = onSort)
+            PhoneQueuePage(
+              controller = tabs,
+              onDismiss = onDismiss,
+              onMenu = onMenu,
+              menuBadge = menuBadge,
+              seen = seen,
+              undo = pill,
+              clearViewed = clearViewed,
+              folding = folding,
+              onSort = onSort,
+            )
           }
         }
       }
@@ -309,9 +319,24 @@ class QueuePageTest {
   @Test
   fun laterRowShowsTheLaterMarkAndEachRowHasItsTalkBackText() = runComposeUiTest {
     tabs.activate(tabs.tabs.value[1].id)
-    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p-later"), Route.Post("p-later", null, listOf("a"), label = "Maid, Original", rating = "s")))
-    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p-seen"), Route.Post("p-seen", null, listOf("a"), label = "Cat girl", rating = "s")))
-    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p-unseen"), Route.Post("p-unseen", null, listOf("a"), label = "Blue hair · smile", rating = "s")))
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("a"), at = "p-later"),
+        Route.Post("p-later", null, listOf("a"), label = "Maid, Original", rating = "s"),
+      ),
+    )
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("a"), at = "p-seen"),
+        Route.Post("p-seen", null, listOf("a"), label = "Cat girl", rating = "s"),
+      ),
+    )
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("a"), at = "p-unseen"),
+        Route.Post("p-unseen", null, listOf("a"), label = "Blue hair · smile", rating = "s"),
+      ),
+    )
     tabs.tabs.value.single { it.title == "Maid, Original" }.markLater()
     now += 5.minutes
     seen.record("p-later", null)
@@ -322,14 +347,29 @@ class QueuePageTest {
       onNodeWithText(title).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
 
     onAllNodesWithTag(LATER_MARK_TAG, useUnmergedTree = true).assertCountEquals(1)
-    onNode(hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasContentDescription("Later, kept from A")), useUnmergedTree = true).assertExists()
-    onNode(hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasContentDescription("kept from A, seen")), useUnmergedTree = true).assertDoesNotExist()
-    onNode(hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasContentDescription("kept from A")), useUnmergedTree = true).assertDoesNotExist()
+    onNode(
+      hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasContentDescription("Later, kept from A")),
+      useUnmergedTree = true,
+    ).assertExists()
+    onNode(
+      hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasContentDescription("kept from A, seen")),
+      useUnmergedTree = true,
+    ).assertDoesNotExist()
+    onNode(
+      hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasContentDescription("kept from A")),
+      useUnmergedTree = true,
+    ).assertDoesNotExist()
 
     assertEquals(listOf("Later, kept from A"), spoken("Maid, Original"))
     assertEquals(listOf("kept from A, seen"), spoken("Cat girl"))
     assertEquals(listOf("kept from A"), spoken("Blue hair · smile"))
-    val seenActions = onNodeWithText("Cat girl").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
+    val seenActions =
+      onNodeWithText("Cat girl")
+        .fetchSemanticsNode()
+        .config
+        .getOrNull(SemanticsActions.CustomActions)
+        .orEmpty()
+        .map { it.label }
     assertTrue("Mark unseen" in seenActions, "$seenActions")
   }
 
@@ -521,7 +561,9 @@ class QueuePageTest {
       assertTrue(end.left >= start.right, "$end after $start")
       assertTrue((start.bottom - start.top).value >= 48f, "$start is at least 48 dp")
     }
-    rows.zipWithNext().forEach { (above, below) -> assertTrue(below.first().top >= above.first().bottom, "$below under $above") }
+    rows.zipWithNext().forEach { (above, below) ->
+      assertTrue(below.first().top >= above.first().bottom, "$below under $above")
+    }
   }
 
   @Test
@@ -644,8 +686,18 @@ class QueuePageTest {
 
   @Test
   fun derivedListsRecomputeAndShowAtOnceWhenInputsChange() = runComposeUiTest {
-    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p1"), Route.Post("p1", "m1", listOf("a"), label = "Rosehip", rating = "s")))
-    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p2"), Route.Post("p2", "m2", listOf("a"), label = "Yarrow", rating = "s")))
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("a"), at = "p1"),
+        Route.Post("p1", "m1", listOf("a"), label = "Rosehip", rating = "s"),
+      ),
+    )
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("a"), at = "p2"),
+        Route.Post("p2", "m2", listOf("a"), label = "Yarrow", rating = "s"),
+      ),
+    )
     show(onSort = {})
 
     onNodeWithContentDescription("3 items").assertExists()
@@ -680,8 +732,18 @@ class QueuePageTest {
     val a = tabs.tabs.value.single { it.title == "A" }.id
     val b = tabs.tabs.value.single { it.title == "B" }.id
     tabs.activate(a)
-    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p1"), Route.Post("p1", "m1", listOf("a"), label = "Rosehip", rating = "s")))
-    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = "p2"), Route.Post("p2", "m2", listOf("a"), label = "Yarrow", rating = "s")))
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("a"), at = "p1"),
+        Route.Post("p1", "m1", listOf("a"), label = "Rosehip", rating = "s"),
+      ),
+    )
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("a"), at = "p2"),
+        Route.Post("p2", "m2", listOf("a"), label = "Yarrow", rating = "s"),
+      ),
+    )
     show(folding = true)
 
     onNodeWithText("2 not seen", useUnmergedTree = true).assertExists()
@@ -706,7 +768,12 @@ class QueuePageTest {
 
     now += 1.minutes
     tabs.activate(b)
-    tabs.openInBlock(listOf(Route.Grid(listOf("b"), at = "p3"), Route.Post("p3", "m3", listOf("b"), label = "Nettle", rating = "s")))
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("b"), at = "p3"),
+        Route.Post("p3", "m3", listOf("b"), label = "Nettle", rating = "s"),
+      ),
+    )
     waitForIdle()
 
     onNodeWithText("1 not seen", useUnmergedTree = true).assertExists()
@@ -745,10 +812,20 @@ class QueuePageTest {
         knownTags = knownTags,
       )
       controller.open(Route.Grid(listOf("artist_raw")), background = false)
-      controller.openInBlock(listOf(Route.Grid(listOf("artist_raw"), at = "p1"), Route.Post("p1", "m1", emptyList(), label = "One", rating = "s")))
+      controller.openInBlock(
+        listOf(
+          Route.Grid(listOf("artist_raw"), at = "p1"),
+          Route.Post("p1", "m1", emptyList(), label = "One", rating = "s"),
+        ),
+      )
       controller.close(controller.tabs.value.single { it.top == Route.Grid(listOf("artist_raw")) }.id)
       controller.open(Route.Grid(listOf("tag_raw")), background = false)
-      controller.openInBlock(listOf(Route.Grid(listOf("tag_raw"), at = "p2"), Route.Post("p2", "m2", emptyList(), label = "Two", rating = "s")))
+      controller.openInBlock(
+        listOf(
+          Route.Grid(listOf("tag_raw"), at = "p2"),
+          Route.Post("p2", "m2", emptyList(), label = "Two", rating = "s"),
+        ),
+      )
 
       setContent {
         SankakuTheme {

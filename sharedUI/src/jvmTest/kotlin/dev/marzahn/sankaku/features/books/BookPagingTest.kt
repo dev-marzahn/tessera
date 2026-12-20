@@ -3,8 +3,6 @@ package dev.marzahn.sankaku.features.books
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.test.centerLeft
-import androidx.compose.ui.test.centerRight
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
 import org.junit.jupiter.api.Tag
@@ -27,7 +25,6 @@ import androidx.compose.ui.test.swipeRight
 import com.github.panpf.zoomimage.util.setMainThreadChecker
 import dev.marzahn.sankaku.api.dto.BookDto
 import dev.marzahn.sankaku.testing.TestKoin
-import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -72,7 +69,10 @@ class BookPagingTest {
   @AfterTest
   fun stop() = fixture.stop()
 
-  private class FixtureResults(private val books: List<ResultBook>, override val seriesId: String? = null) : BookResults() {
+  private class FixtureResults(
+    private val books: List<ResultBook>,
+    override val seriesId: String? = null,
+  ) : BookResults() {
     override val count get() = books.size
     override val locked get() = false
 
@@ -92,7 +92,9 @@ class BookPagingTest {
 
   private fun ComposeUiTest.waitForPages(id: String) {
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
-      id in booksAsked && onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes().isNotEmpty() && reader.shown.value?.id == id
+      id in booksAsked &&
+        onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes().isNotEmpty() &&
+        reader.shown.value?.id == id
     }
     mainClock.advanceTimeBy(1_000, ignoreFrameDuration = true)
     waitForIdle()
@@ -111,9 +113,11 @@ class BookPagingTest {
     }
   }
 
-  private fun ComposeUiTest.nextVolumes() = onAllNodesWithContentDescription("$NEXT_VOLUME:", substring = true).fetchSemanticsNodes().size
+  private fun ComposeUiTest.nextVolumes() =
+    onAllNodesWithContentDescription("$NEXT_VOLUME:", substring = true).fetchSemanticsNodes().size
 
-  private fun ComposeUiTest.nextResults() = onAllNodesWithContentDescription("$NEXT_RESULT:", substring = true).fetchSemanticsNodes().size
+  private fun ComposeUiTest.nextResults() =
+    onAllNodesWithContentDescription("$NEXT_RESULT:", substring = true).fetchSemanticsNodes().size
 
   private val where get() = reader.session.value!!.let { it.book.id to it.index }
 
@@ -167,7 +171,9 @@ class BookPagingTest {
   fun aSeriesRowsBookContinuesIntoTheNextVolumeInPlace() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     open(FixtureResults(listOf(ResultBook(THREE[0], "s1"), ResultBook(THREE[2]))))
     toEnd()
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription(nextVolumeLabel("Book two")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription(nextVolumeLabel("Book two")).fetchSemanticsNodes().isNotEmpty()
+    }
     onNodeWithContentDescription(nextResultLabel("Book three")).assertExists()
     onNodeWithContentDescription(nextVolumeLabel("Book two")).performClick()
     mainClock.advanceTimeBy(1_000)
@@ -176,7 +182,9 @@ class BookPagingTest {
     assertEquals("b2" to 0, where, "the reader shows the next book, still at the series row")
     toEnd()
     assertEquals(0, nextVolumes())
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription(nextResultLabel("Book three")).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription(nextResultLabel("Book three")).fetchSemanticsNodes().isNotEmpty()
+    }
     onNodeWithContentDescription(nextResultLabel("Book three")).performClick()
     mainClock.advanceTimeBy(1_000)
     waitForPages("b3")
@@ -212,7 +220,10 @@ class BookPagingTest {
     onAllNodesWithContentDescription(description).fetchSemanticsNodes().map { node ->
       val coordinates = node.layoutInfo.coordinates
       val size = coordinates.size
-      Rect(coordinates.localToRoot(Offset.Zero), coordinates.localToRoot(Offset(size.width.toFloat(), size.height.toFloat())))
+      Rect(
+        coordinates.localToRoot(Offset.Zero),
+        coordinates.localToRoot(Offset(size.width.toFloat(), size.height.toFloat())),
+      )
     }.minBy { abs(it.center.x - WIDTH / 2f) }
 
   @Test
@@ -245,7 +256,9 @@ class BookPagingTest {
     assertEquals("b2" to 1, where, "panned, not paged")
     assertTrue(shownPage("Page 1 of 2").left < zoomed.left - 100f, "panned left")
     repeat(4) {
-      onRoot().performTouchInput { swipe(centerRight - Offset(20f, 0f), centerLeft + Offset(20f, 0f), durationMillis = 200) }
+      onRoot().performTouchInput {
+        swipe(centerRight - Offset(20f, 0f), centerLeft + Offset(20f, 0f), durationMillis = 200)
+      }
       mainClock.advanceTimeBy(1_000)
       waitForIdle()
     }

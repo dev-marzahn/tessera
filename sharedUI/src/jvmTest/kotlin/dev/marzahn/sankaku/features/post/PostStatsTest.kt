@@ -39,7 +39,15 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class PostStatsTest {
-  private val post = PostDto(id = "1", md5 = "m", rating = "s", status = "active", favCount = 1284, voteCount = 1234, totalScore = 5000)
+  private val post = PostDto(
+    id = "1",
+    md5 = "m",
+    rating = "s",
+    status = "active",
+    favCount = 1284,
+    voteCount = 1234,
+    totalScore = 5000,
+  )
 
   @Test
   fun theVoteCountsStayOnOneLineWhenTheRowIsNarrow() = runComposeUiTest {
@@ -71,7 +79,10 @@ class PostStatsTest {
       val counts = onNodeWithTag("counts").getUnclippedBoundsInRoot()
       val cell = minOf(24.dp, stars.width / 5)
       val starInset = maxOf(0.dp, (cell - 20.dp) / 2)
-      assertTrue(abs((pane - counts.right - starInset).value) <= 1f, "at $pane: end ${pane - counts.right}, start $starInset")
+      assertTrue(
+        abs((pane - counts.right - starInset).value) <= 1f,
+        "at $pane: end ${pane - counts.right}, start $starInset",
+      )
     }
   }
 
@@ -97,7 +108,10 @@ class PostStatsTest {
       val toggle = onNodeWithContentDescription("Favourite, 1.2k (F)").getUnclippedBoundsInRoot()
       assertTrue(toggle.right <= 340.dp - 52.dp, "at $scale: $toggle")
       for (text in listOf("4.1", "1.2k votes", "1.2k")) onNodeWithText(text, useUnmergedTree = true).assertExists()
-      assertTrue(onNodeWithText("1.2k", useUnmergedTree = true).getUnclippedBoundsInRoot().top >= pane.bottom, "at $scale")
+      assertTrue(
+        onNodeWithText("1.2k", useUnmergedTree = true).getUnclippedBoundsInRoot().top >= pane.bottom,
+        "at $scale",
+      )
     }
   }
 
@@ -145,7 +159,8 @@ class PostStatsTest {
     assertEquals(320.dp, stars.right)
 
     onNodeWithContentDescription("Favourite, 1.2k (F)").performClick()
-    onNodeWithContentDescription("Average 4.1 from 1234 votes").performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
+    onNodeWithContentDescription("Average 4.1 from 1234 votes")
+      .performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
     assertEquals(1, toggled)
     assertEquals(4, voted)
   }

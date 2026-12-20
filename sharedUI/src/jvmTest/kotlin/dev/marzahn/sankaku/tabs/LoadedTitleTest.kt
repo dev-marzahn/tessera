@@ -52,7 +52,13 @@ class LoadedTitleTest {
         SavedTab("kept", listOf(parent), block = "a", keptAt = 0, title = "Monochrome · 1boy"),
       ),
     )
-    oldStore.save(SavedTabs(activeIndex = 0, tabs = listOf(SavedTab("browse", listOf(Route.Grid(emptyList())))), faded = listOf(faded)))
+    oldStore.save(
+      SavedTabs(
+        activeIndex = 0,
+        tabs = listOf(SavedTab("browse", listOf(Route.Grid(emptyList())))),
+        faded = listOf(faded),
+      ),
+    )
 
     val after = TabsController(oldStore)
 
@@ -138,8 +144,10 @@ class LoadedTitleTest {
   @Test
   fun aFileWithoutTitlesLoadsAndSavesBackUnchanged() {
     val saved = """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" +
-      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],"kind":"source","touched":1000,"addedIn":"s1"},""" +
-      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Post","id":"p1","md5":null,"originTags":[]}],"block":"a","kind":"post","touched":1000,"addedIn":"s1","keptAt":1000}""" +
+      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],""" +
+      """"kind":"source","touched":1000,"addedIn":"s1"},""" +
+      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Post","id":"p1","md5":null,"originTags":[]}],""" +
+      """"block":"a","kind":"post","touched":1000,"addedIn":"s1","keptAt":1000}""" +
       """]}"""
     val existing = InMemoryTextFile(saved)
     val existingStore = FileTabStateStore(existing)

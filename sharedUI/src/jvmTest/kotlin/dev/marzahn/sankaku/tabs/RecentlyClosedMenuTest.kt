@@ -27,7 +27,16 @@ class RecentlyClosedMenuTest {
     val privacy = PrivacySettings(InMemoryTextFile()).apply { setGOnly(gOnly) }
     setContent {
       SankakuTheme {
-        PhoneQueuePage(onDismiss = {}, controller = tabs, posts = TabPosts.None, privacy = privacy, seen = seen, interacted = { false }, onInteract = {}, folding = false)
+        PhoneQueuePage(
+          onDismiss = {},
+          controller = tabs,
+          posts = TabPosts.None,
+          privacy = privacy,
+          seen = seen,
+          interacted = { false },
+          onInteract = {},
+          folding = false,
+        )
       }
     }
     waitForIdle()

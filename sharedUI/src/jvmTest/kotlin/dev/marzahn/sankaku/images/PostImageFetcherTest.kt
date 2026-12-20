@@ -1,6 +1,5 @@
 package dev.marzahn.sankaku.images
 
-import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.request.ErrorResult
 import coil3.request.SuccessResult
@@ -55,7 +54,9 @@ class PostImageFetcherTest {
   }
   private val scope = CoroutineScope(SupervisorJob())
   private fun png(side: Int) =
-    ByteArrayOutputStream().also { ImageIO.write(BufferedImage(side, side, BufferedImage.TYPE_INT_RGB), "png", it) }.toByteArray()
+    ByteArrayOutputStream().also {
+      ImageIO.write(BufferedImage(side, side, BufferedImage.TYPE_INT_RGB), "png", it)
+    }.toByteArray()
 
   private fun previewUrl(expiresAt: Instant, version: String = "old") =
     "https://v.sankakucomplex.com/data/preview/x.png?e=${expiresAt.epochSeconds}&m=$version"
@@ -76,10 +77,11 @@ class PostImageFetcherTest {
     private val engine = MockEngine { request ->
       requests += request
       if (request.url.host == "sankakuapi.com") {
-        val preview = refetched?.let { ""","preview_url":"$it"""" } ?: ""
-        val sample = refetchedSample?.let { ""","sample_url":"$it"""" } ?: ""
+        val preview = refetched?.let { ""","preview_url":"$it"""" }.orEmpty()
+        val sample = refetchedSample?.let { ""","sample_url":"$it"""" }.orEmpty()
         respond(
-          """{"meta":{"next":null},"data":[{"id":"p1","md5":"m1","rating":"s","status":"active","file_type":"$fileType"$preview$sample}]}""",
+          """{"meta":{"next":null},"data":[{"id":"p1","md5":"m1","rating":"s","status":"active",""" +
+            """"file_type":"$fileType"$preview$sample}]}""",
           HttpStatusCode.OK,
           headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
         )
@@ -92,12 +94,24 @@ class PostImageFetcherTest {
     private val log = RequestLog(clock)
     private val limiter = RateLimiter(limits = emptyMap(), defaultPause = Duration.ZERO)
     private val connectivity = ConnectivityState()
-    private val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity), clock), InMemoryTokenStore(), clock)
+    private val session = AuthSession(
+      AuthApi(createAuthClient(engine, log, limiter, connectivity), clock),
+      InMemoryTokenStore(),
+      clock,
+    )
     private val client = createMainClient(engine, log, limiter, connectivity, session)
     val store = PostStateStore()
     private val repository = PostsRepository(PostsApi(client), store, session, scope)
     val cacheDir = Files.createTempDirectory("images").toOkioPath()
-    val loader = createImageLoader(PlatformContext.INSTANCE, client, repository, store, clock, cacheDir, maxAvifBitDepth)
+    val loader = createImageLoader(
+      PlatformContext.INSTANCE,
+      client,
+      repository,
+      store,
+      clock,
+      cacheDir,
+      maxAvifBitDepth,
+    )
 
     fun load(url: String?, size: Int? = null) = runBlocking {
       loader.execute(
@@ -235,7 +249,9 @@ class PostImageFetcherTest {
   ) { if ("preview" in it.url.encodedPath) HttpStatusCode.OK else sampleStatus() }
 
   private fun Rig.cachedPreview() =
-    loader.diskCache?.openSnapshot("m1-Preview")?.use { loader.diskCache!!.fileSystem.read(it.data) { readByteArray() } }
+    loader.diskCache?.openSnapshot("m1-Preview")?.use {
+      loader.diskCache!!.fileSystem.read(it.data) { readByteArray() }
+    }
 
   @Test
   fun aCacheOnlyRequestLeavesAnUndecodablePreviewOnDiskAndMisses() {
@@ -246,7 +262,9 @@ class PostImageFetcherTest {
     rig.cacheDir.toFile().copyRecursively(android.cacheDir.toFile(), overwrite = true)
 
     val result = runBlocking {
-      android.loader.execute(cachedPostImageRequest(PlatformContext.INSTANCE, PostImage("p1", "m1", Variant.Preview, fresh)))
+      android.loader.execute(
+        cachedPostImageRequest(PlatformContext.INSTANCE, PostImage("p1", "m1", Variant.Preview, fresh)),
+      )
     }
 
     assertIs<ErrorResult>(result)

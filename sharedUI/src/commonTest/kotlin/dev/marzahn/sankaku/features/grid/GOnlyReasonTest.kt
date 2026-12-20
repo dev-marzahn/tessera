@@ -39,7 +39,10 @@ class GOnlyReasonTest {
   @Test
   fun theOwnEmptyStatesAreOnlyForTheBareFeedAndFavourites() {
     assertEquals(EmptyFeed.Following, EmptyFeed.of(listOf("feed:following"), me = "me", ratingLocked = false))
-    assertEquals(EmptyFeed.Following, EmptyFeed.of(listOf("rating:s", "feed:following"), me = "me", ratingLocked = true))
+    assertEquals(
+      EmptyFeed.Following,
+      EmptyFeed.of(listOf("rating:s", "feed:following"), me = "me", ratingLocked = true),
+    )
     assertEquals(EmptyFeed.Favourites, EmptyFeed.of(listOf("fav:me"), me = "me", ratingLocked = false))
     assertEquals(EmptyFeed.Favourites, EmptyFeed.of(listOf("fav:me", "rating:s"), me = "me", ratingLocked = true))
     assertNull(EmptyFeed.of(listOf("fav:someone"), me = "me", ratingLocked = false))

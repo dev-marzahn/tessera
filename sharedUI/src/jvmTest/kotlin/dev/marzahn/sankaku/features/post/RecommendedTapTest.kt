@@ -47,7 +47,11 @@ class RecommendedTapTest {
     val recommendations = Json.encodeToString(listOf(recommended))
     MockEngine { request ->
       if (request.url.parameters["tags"].orEmpty().startsWith("recommended_for_post:p1")) {
-        respond(recommendations, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+        respond(
+          recommendations,
+          HttpStatusCode.OK,
+          headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+        )
       } else {
         respondError(HttpStatusCode.NotFound)
       }
@@ -70,7 +74,9 @@ class RecommendedTapTest {
     tabs.close(item(cat).id)
     tabs.activate(item(kept).id)
     setContent { SankakuTheme { RecommendedPosts("p1", navigator = navigator, tabs = tabs) } }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription(SheetStrip.Recommended.label).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription(SheetStrip.Recommended.label).fetchSemanticsNodes().isNotEmpty()
+    }
 
     onNodeWithContentDescription(SheetStrip.Recommended.label).performClick()
     waitForIdle()

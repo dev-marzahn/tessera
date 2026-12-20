@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -18,7 +17,6 @@ import coil3.annotation.DelicateCoilApi
 import coil3.asImage
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
-import coil3.request.ImageResult
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.queue.SeenStore
@@ -45,9 +43,12 @@ class QueuePageMosaicTest {
 
   private fun restored(): TabsController {
     val saved = """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" +
-      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":[]}],"kind":"source","touched":1000,"addedIn":"s1"},""" +
-      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],"kind":"source","touched":1000,"addedIn":"s1","gridTouched":true,""" +
-      """"mosaic":[{"md5":"m0","rating":"s"},{"md5":"m1","rating":"q"},{"md5":"m2","rating":"e"},{"md5":"m3"}],"posts":60}""" +
+      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":[]}],"kind":"source",""" +
+      """"touched":1000,"addedIn":"s1"},""" +
+      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],"kind":"source",""" +
+      """"touched":1000,"addedIn":"s1","gridTouched":true,""" +
+      """"mosaic":[{"md5":"m0","rating":"s"},{"md5":"m1","rating":"q"},{"md5":"m2","rating":"e"},""" +
+      """{"md5":"m3"}],"posts":60}""" +
       """]}"""
     return TabsController(FileTabStateStore(InMemoryTextFile(saved)), clock = object : Clock {
       override fun now() = Instant.fromEpochSeconds(1000)
@@ -57,7 +58,9 @@ class QueuePageMosaicTest {
   private fun fixture(first: Int, second: Int): Bitmap {
     val bitmap = Bitmap().apply { allocN32Pixels(256, 256) }
     Canvas(bitmap).apply {
-      for (i in 0 until 8) drawRect(Rect.makeXYWH(i * 32f, 0f, 32f, 256f), Paint().apply { color = if (i % 2 == 0) first else second })
+      for (i in 0 until 8) {
+        drawRect(Rect.makeXYWH(i * 32f, 0f, 32f, 256f), Paint().apply { color = if (i % 2 == 0) first else second })
+      }
       drawRect(Rect.makeXYWH(80f, 80f, 96f, 96f), Paint().apply { color = 0xFFFFFFFF.toInt() })
     }
     return bitmap
@@ -67,16 +70,17 @@ class QueuePageMosaicTest {
     val loader = ImageLoader.Builder(PlatformContext.INSTANCE)
       .memoryCache { MemoryCache.Builder().maxSizeBytes(16L * 1024 * 1024).build() }
       .components {
-        add(object : Interceptor {
-          override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+        add(
+          Interceptor { chain ->
             synchronized(requests) { requests += chain.request.networkCachePolicy.readEnabled }
-            return chain.proceed()
-          }
-        })
+            chain.proceed()
+          },
+        )
       }
       .build()
     listOf(0xFF2E7D32, 0xFF1565C0, 0xFF6A1B9A, 0xFFEF6C00).forEachIndexed { i, colour ->
-      loader.memoryCache!![MemoryCache.Key("m$i-Preview")] = MemoryCache.Value(fixture(colour.toInt(), 0xFFFFC107.toInt()).asImage())
+      loader.memoryCache!![MemoryCache.Key("m$i-Preview")] =
+        MemoryCache.Value(fixture(colour.toInt(), 0xFFFFC107.toInt()).asImage())
     }
     SingletonImageLoader.setUnsafe(loader)
     val seen = SeenStore(InMemoryTextFile())
@@ -99,7 +103,10 @@ class QueuePageMosaicTest {
   }
 
   @Test
-  fun aRestoredSourceShowsItsSavedMosaicCacheOnlyWithAdultTilesBlurred() = runDesktopComposeUiTest(width = 1080, height = 1300) {
+  fun aRestoredSourceShowsItsSavedMosaicCacheOnlyWithAdultTilesBlurred() = runDesktopComposeUiTest(
+    width = 1080,
+    height = 1300,
+  ) {
     show(restored())
 
     onNodeWithText("Newest · 60 posts", useUnmergedTree = true).assertExists()

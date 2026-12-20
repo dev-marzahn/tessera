@@ -108,7 +108,11 @@ class TagPageTest {
     MockEngine { request ->
       if (hanging) awaitCancellation()
       if (unreachable) throw IOException("unreachable")
-      if (failing) return@MockEngine respond("""{ "code": "oops" }""", HttpStatusCode.InternalServerError, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+      if (failing) return@MockEngine respond(
+        """{ "code": "oops" }""",
+        HttpStatusCode.InternalServerError,
+        headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+      )
       val body = when (request.url.encodedPath) {
         "/tag-and-wiki/name/fixture_artist" -> pageJson.also { pageRequests++ }
         "/tag-and-wiki/name/other_tag" -> OTHER_JSON
@@ -127,7 +131,8 @@ class TagPageTest {
     startFixtureKoin(signedIn)
     setContent { TagPage(SEED, onClose = { closed++ }, navigator = navigator, onOpenTag = { linked += it.searchName }) }
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
-      onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithText("Retry", substring = true).fetchSemanticsNodes().isNotEmpty()
+      onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() ||
+        onAllNodesWithText("Retry", substring = true).fetchSemanticsNodes().isNotEmpty()
     }
     waitForIdle()
   }
@@ -210,7 +215,10 @@ class TagPageTest {
     onNodeWithText(POSTS).performClick()
     onNodeWithText(BOOKS).performClick()
     waitForIdle()
-    assertEquals(listOf(Route.Grid(listOf("order:popularity", "fixture_artist")), Route.Books(listOf("fixture_artist"))), opened)
+    assertEquals(
+      listOf(Route.Grid(listOf("order:popularity", "fixture_artist")), Route.Books(listOf("fixture_artist"))),
+      opened,
+    )
   }
 
   @Test
@@ -364,7 +372,9 @@ class TagPageTest {
   fun itsMessagesShowOverIt() = runDesktopComposeUiTest {
     showOverShell()
     shellScope.launch { snackbar.showSnackbar("Blacklisted fixture_artist", actionLabel = "Undo") }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Blacklisted fixture_artist").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithText("Blacklisted fixture_artist").fetchSemanticsNodes().isNotEmpty()
+    }
     onNodeWithText("Blacklisted fixture_artist").assertIsDisplayed()
     onNodeWithText("Undo").assertIsDisplayed()
   }
@@ -423,9 +433,23 @@ class TagPageTest {
 
   @Test
   fun theWikiReadsAsDTextNeverRaw() = runDesktopComposeUiTest {
-    pageJson = pageWith("h4. Characters\n[i]Some umamusume[/i]\n* [[other_tag|another]]\n* Last")
+    pageJson = pageWith(
+      """
+      |h4. Characters
+      |[i]Some umamusume[/i]
+      |* [[other_tag|another]]
+      |* Last
+      """.trimMargin(),
+    )
     showPage()
-    wiki("Characters\nSome umamusume\n• another\n• Last").assertExists()
+    wiki(
+      """
+      Characters
+      Some umamusume
+      • another
+      • Last
+      """.trimIndent(),
+    ).assertExists()
     assertTrue(onAllNodesWithText("h4.", substring = true).fetchSemanticsNodes().isEmpty())
     assertTrue(onAllNodesWithText("[i]", substring = true).fetchSemanticsNodes().isEmpty())
     val layouts = mutableListOf<TextLayoutResult>()
@@ -466,18 +490,26 @@ class TagPageTest {
     waitForIdle()
     assertEquals(listOf<Route>(Route.Grid(listOf("order:popularity", "other_tag"))), later)
     assertTrue(opened.isEmpty(), "nothing opened here")
-    assertEquals(listOf<String>(), linked, "nor the tag's page")
+    assertEquals(emptyList(), linked, "nor the tag's page")
   }
 
   @Test
   fun onTouchALongPressOnAWikiLinkOpensASearchForItForLaterNotItsPage() = runDesktopComposeUiTest {
     startFixtureKoin(signedIn = false)
-    setContent { TagPage(SEED, onClose = { closed++ }, navigator = navigator, onOpenTag = { linked += it.searchName }, touch = true) }
+    setContent {
+      TagPage(
+        SEED,
+        onClose = { closed++ },
+        navigator = navigator,
+        onOpenTag = { linked += it.searchName },
+        touch = true,
+      )
+    }
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
     wiki("Draws fixtures.").let { node -> node.performTouchInput { longClick(at(node, "another")) } }
     waitForIdle()
     assertEquals(listOf<Route>(Route.Grid(listOf("order:popularity", "other_tag"))), later)
-    assertEquals(listOf<String>(), linked, "not the tag's page")
+    assertEquals(emptyList(), linked, "not the tag's page")
 
     wiki("Draws fixtures.").let { node -> node.performTouchInput { click(at(node, "another")) } }
     waitForIdle()
@@ -496,7 +528,8 @@ class TagPageTest {
   fun onTheDesktopItIsASideSheetOverAScrimThatClosesIt() = runDesktopComposeUiTest {
     val pages = showOverShell(sheet = true)
     val window = onRoot().getUnclippedBoundsInRoot()
-    val page = onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Fixture Artist")).getUnclippedBoundsInRoot()
+    val page = onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Fixture Artist"))
+      .getUnclippedBoundsInRoot()
     assertEquals(480.dp, page.width)
     assertEquals(window.right, page.right, "at the window's right edge")
     assertEquals(window.height, page.height)
@@ -513,7 +546,8 @@ class TagPageTest {
   fun onTouchItCoversTheWindow() = runDesktopComposeUiTest {
     showOverShell(sheet = false)
     val window = onRoot().getUnclippedBoundsInRoot()
-    val page = onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Fixture Artist")).getUnclippedBoundsInRoot()
+    val page = onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Fixture Artist"))
+      .getUnclippedBoundsInRoot()
     assertEquals(window.width, page.width)
     assertTrue(onAllNodesWithTag(TAG_PAGE_SCRIM).fetchSemanticsNodes().isEmpty(), "no scrim")
   }
@@ -564,6 +598,7 @@ class TagPageTest {
       { "tag": { "id": "t2", "name": "other_tag", "tagName": "other_tag", "type": 4, "post_count": 7, "pool_count": 0 } }
     """.trimIndent()
 
-    fun pageWith(wiki: String) = PAGE_JSON.replace("Draws fixtures. See [[other_tag|another]].", wiki.replace("\n", "\\n"))
+    fun pageWith(wiki: String) =
+      PAGE_JSON.replace("Draws fixtures. See [[other_tag|another]].", wiki.replace("\n", "\\n"))
   }
 }

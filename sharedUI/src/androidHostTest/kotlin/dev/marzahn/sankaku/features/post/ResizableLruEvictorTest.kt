@@ -13,7 +13,10 @@ class ResizableLruEvictorTest {
   private val evictor = ResizableLruEvictor(maxBytes = 300)
   private val removed = mutableListOf<String>()
 
-  private val cache = Proxy.newProxyInstance(Cache::class.java.classLoader, arrayOf(Cache::class.java)) { proxy, method, args ->
+  private val cache = Proxy.newProxyInstance(
+    Cache::class.java.classLoader,
+    arrayOf(Cache::class.java),
+  ) { proxy, method, args ->
     check(method.name == "removeSpan") { "the evictor only removes spans, not ${method.name}" }
     val span = args!![0] as CacheSpan
     removed += span.key

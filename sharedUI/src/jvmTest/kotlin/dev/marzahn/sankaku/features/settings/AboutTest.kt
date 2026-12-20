@@ -42,7 +42,8 @@ import dev.marzahn.sankaku.testing.awaitUntil
 @Tag("settings")
 class AboutTest {
   private val export = """
-    {"libraries": [{"uniqueId": "a:lib", "name": "Some Library", "artifactVersion": "1.2", "licenses": ["MIT"], "targets": ["jvm"]}],
+    {"libraries": [{"uniqueId": "a:lib", "name": "Some Library", "artifactVersion": "1.2",
+      "licenses": ["MIT"], "targets": ["jvm"]}],
      "licenses": {"MIT": {"name": "MIT License", "content": "Permission is hereby granted"}}}
   """.trimIndent()
 
@@ -61,7 +62,9 @@ class AboutTest {
   @Test
   fun theLicencesPageListsEachLibraryAndOpensItsLicenceText() = runComposeUiTest {
     var dismissed = false
-    setContent { SankakuTheme { OpenSourceLicences(onDismiss = { dismissed = true }, touch = false, load = { export }) } }
+    setContent {
+      SankakuTheme { OpenSourceLicences(onDismiss = { dismissed = true }, touch = false, load = { export }) }
+    }
 
     onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, OpenSourceLicencesTitle)).assertExists()
     onNodeWithText("Some Library").assertIsDisplayed()
@@ -109,7 +112,8 @@ class AboutTest {
     val read = CompletableDeferred<String>()
     setContent { SankakuTheme { OpenSourceLicences(onDismiss = {}, touch = false, load = { read.await() }) } }
 
-    val loading = SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
+    val loading =
+      SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate)
     onNode(loading).assertExists()
 
     read.complete(export)
@@ -141,9 +145,11 @@ class AboutTest {
     listOf("io.ktor:ktor-client-core", "io.coil-kt.coil3:coil", "org.jetbrains.kotlin:kotlin-stdlib").forEach {
       assertTrue(it in desktopIds && it in phoneIds, it)
     }
-    assertTrue(listOf("app.cash.turbine:turbine", "io.ktor:ktor-client-mock").none { it in desktopIds || it in phoneIds })
+    assertTrue(
+      listOf("app.cash.turbine:turbine", "io.ktor:ktor-client-mock").none { it in desktopIds || it in phoneIds },
+    )
     val keyring = desktop.single { it.id == "com.github.javakeyring:java-keyring" }
-    assertEquals(listOf("BSD 3-Clause \"New\" or \"Revised\" License"), keyring.licences.map { it.name })
+    assertEquals(listOf("""BSD 3-Clause "New" or "Revised" License"""), keyring.licences.map { it.name })
     val textless = (desktop + phone).filter { library -> library.licences.none { it.text != null } }.map { it.id }
     assertEquals(emptyList(), textless)
   }

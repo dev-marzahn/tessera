@@ -36,7 +36,8 @@ class UnkeepPostTest {
 
   private fun keep(id: String) = keepPost(post(id), grid.tags, navigator, tabs, seen)
 
-  private fun tops() = tabs.tabs.value.map { (it.top as? Route.Post)?.id ?: (it.top as Route.Grid).tags.joinToString(" ") }
+  private fun tops() =
+    tabs.tabs.value.map { (it.top as? Route.Post)?.id ?: (it.top as Route.Grid).tags.joinToString(" ") }
 
   @Test
   fun unkeepingAKeptPostRemovesItsItemAndUndoPutsItBackInPlace() {
@@ -92,7 +93,9 @@ class UnkeepPostTest {
     navigator.goTo(grid)
     keep("a")
     keep("b")
-    val copyOfA = { p: PostDto -> tabs.tabs.value.takeIf { p.id == "a-again" }?.first { (it.top as? Route.Post)?.id == "a" } }
+    val copyOfA = { p: PostDto ->
+      tabs.tabs.value.takeIf { p.id == "a-again" }?.first { (it.top as? Route.Post)?.id == "a" }
+    }
 
     assertNotNull(keptItemOf(post("a-again"), tabs.tabs.value, copyOfA))
     assertTrue(unkeepPost(post("a-again"), tabs, pill, copyOfA))
@@ -103,7 +106,10 @@ class UnkeepPostTest {
   fun aPostNotKeptOnItsOwnHasNothingToUnkeep() {
     navigator.goTo(grid)
     keep("a")
-    tabs.open(listOf(Route.Grid(listOf("other_tag")), Route.Post("over", "md5-over", listOf("other_tag"))), background = true)
+    tabs.open(
+      listOf(Route.Grid(listOf("other_tag")), Route.Post("over", "md5-over", listOf("other_tag"))),
+      background = true,
+    )
     val before = tops()
     assertEquals(listOf("fixture_tag", "a", "over"), before)
 

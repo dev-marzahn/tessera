@@ -8,7 +8,6 @@ import dev.marzahn.sankaku.queue.FeedItems
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -143,10 +142,14 @@ class FeedIsASourceTest {
   fun anOldFileWithAFeedInTheMiddleLoadsAsItWasAndIsNotRewritten() {
     val t = Clock.System.now().epochSeconds
     val text = """{"version":2,"session":"s","activeIndex":0,"tabs":[""" +
-      """{"id":"x","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["x"]}],"kind":"source","touched":$t,"addedIn":"s"},""" +
-      """{"id":"f","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["${Feed.Following.tag}"]}],"kind":"feed","touched":$t,"addedIn":"s"},""" +
-      """{"id":"k","routes":[{"type":"dev.marzahn.sankaku.Route.Post","id":"k","md5":"mk","originTags":["a"],"label":"Post k"}],"block":"f","kind":"post","touched":$t,"addedIn":"s","keptAt":$t},""" +
-      """{"id":"y","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["y"]}],"kind":"source","touched":$t,"addedIn":"s"}]}"""
+      """{"id":"x","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["x"]}],""" +
+        """"kind":"source","touched":$t,"addedIn":"s"},""" +
+      """{"id":"f","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["${Feed.Following.tag}"]}],""" +
+        """"kind":"feed","touched":$t,"addedIn":"s"},""" +
+      """{"id":"k","routes":[{"type":"dev.marzahn.sankaku.Route.Post","id":"k","md5":"mk","originTags":["a"],""" +
+        """"label":"Post k"}],"block":"f","kind":"post","touched":$t,"addedIn":"s","keptAt":$t},""" +
+      """{"id":"y","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["y"]}],""" +
+        """"kind":"source","touched":$t,"addedIn":"s"}]}"""
     val old = InMemoryTextFile(text)
     val store = FileTabStateStore(old)
     val loaded = store.load()!!

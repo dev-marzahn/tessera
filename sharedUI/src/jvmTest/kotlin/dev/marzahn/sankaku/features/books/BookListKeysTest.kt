@@ -107,8 +107,17 @@ class BookListKeysTest {
     startFixtureKoin()
     setContent {
       CompositionLocalProvider(LocalKeyFocus provides keyFocus) {
-        Box(Modifier.onKeyEvent { if (it.type == KeyEventType.KeyDown) shellKeys += it.key; false }) {
-          if (series) BookSeriesScreen(Route.BookSeries("s1", "Fixture series"), reader = reader) else BookListScreen(Route.Books(), reader = reader)
+        Box(
+          Modifier.onKeyEvent {
+            if (it.type == KeyEventType.KeyDown) shellKeys += it.key
+            false
+          },
+        ) {
+          if (series) {
+            BookSeriesScreen(Route.BookSeries("s1", "Fixture series"), reader = reader)
+          } else {
+            BookListScreen(Route.Books(), reader = reader)
+          }
           BookReaderPage(reader)
         }
       }
@@ -256,7 +265,10 @@ class BookListKeysTest {
   }
 
   @Test
-  fun spaceOpensTheReaderAndEscGivesTheKeysBackOnTheBookItClosedOn() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+  fun spaceOpensTheReaderAndEscGivesTheKeysBackOnTheBookItClosedOn() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
     showList()
     key(Key.S)
     key(Key.S)
@@ -333,7 +345,9 @@ class BookListKeysTest {
     assertEquals(0, reader.session.value?.index)
     val top = shownPageTop()
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
-      onAllNodes(isFocused() and SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).fetchSemanticsNodes().isNotEmpty()
+      onAllNodes(isFocused() and SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
+        .fetchSemanticsNodes()
+        .isNotEmpty()
     }
     key(Key.Spacebar)
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shownPageTopOrNull().let { it == null || it < top - 100f } }
@@ -416,9 +430,12 @@ class BookListKeysTest {
     const val HEIGHT = 800
     const val BOOKS = 12
 
-    fun bookItem(n: Int) = """{ "id": "b$n", "name_en": "Book $n", "rating": "s", "status": "active", "post_count": 2 }"""
+    fun bookItem(n: Int) =
+      """{ "id": "b$n", "name_en": "Book $n", "rating": "s", "status": "active", "post_count": 2 }"""
 
-    val LIST_JSON = """{ "series": { "data": [] }, "pools": { "meta": {}, "data": [ ${(1..BOOKS).joinToString { bookItem(it) }} ] } }"""
+    val LIST_JSON =
+      """{ "series": { "data": [] }, "pools": { "meta": {}, "data": [ """ +
+        """${(1..BOOKS).joinToString { bookItem(it) }} ] } }"""
     const val EMPTY_LIST_JSON = """{ "series": { "data": [] }, "pools": { "meta": {}, "data": [] } }"""
 
     val SERIES_JSON = """

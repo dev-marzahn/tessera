@@ -11,13 +11,21 @@ import kotlin.test.assertEquals
 class OncePerPressTest {
   private val presses = OncePerPress()
 
-  private fun news(vararg events: Pair<Key, KeyEventType>) = events.map { (key, type) -> presses.isNewPress(KeyEvent(key, type)) }
+  private fun news(vararg events: Pair<Key, KeyEventType>) =
+    events.map { (key, type) -> presses.isNewPress(KeyEvent(key, type)) }
 
   @Test
   fun aHeldKeyIsOnePress() {
     assertEquals(
       listOf(true, false, false, false, true, false),
-      news(Key.F to KeyEventType.KeyDown, Key.F to KeyEventType.KeyDown, Key.F to KeyEventType.KeyDown, Key.F to KeyEventType.KeyUp, Key.F to KeyEventType.KeyDown, Key.F to KeyEventType.KeyUp),
+      news(
+        Key.F to KeyEventType.KeyDown,
+        Key.F to KeyEventType.KeyDown,
+        Key.F to KeyEventType.KeyDown,
+        Key.F to KeyEventType.KeyUp,
+        Key.F to KeyEventType.KeyDown,
+        Key.F to KeyEventType.KeyUp,
+      ),
     )
   }
 

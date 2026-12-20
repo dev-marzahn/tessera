@@ -58,7 +58,13 @@ class TabStripAccessTest {
     setContent {
       SankakuTheme {
         Box(Modifier.width(this@TabStripAccessTest.width.dp)) {
-          TabStrip(controller = tabs, clearViewed = clearViewed, tabPosts = TabPosts.None, seen = seen, onShowAll = { shownAll++ })
+          TabStrip(
+            controller = tabs,
+            clearViewed = clearViewed,
+            tabPosts = TabPosts.None,
+            seen = seen,
+            onShowAll = { shownAll++ },
+          )
         }
       }
     }
@@ -77,7 +83,9 @@ class TabStripAccessTest {
     val titles = tabs.tabs.value.map { it.title }
     onAllNodes(isTab).assertCountEquals(titles.size)
     titles.forEach { title ->
-      tab(title).assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, title == tabs.tabs.value.last().title))
+      tab(title).assert(
+        SemanticsMatcher.expectValue(SemanticsProperties.Selected, title == tabs.tabs.value.last().title),
+      )
     }
     onAllNodesWithContentDescription("Grid").assertCountEquals(0)
     onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).assertCountEquals(1)
@@ -147,7 +155,9 @@ class TabStripAccessTest {
       onAllNodesWithText(label).assertCountEquals(0)
       onNodeWithContentDescription(label).performMouseInput { moveTo(center) }
       awaitUntil { onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
-      onNodeWithContentDescription(label).performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(-200f, -200f)) }
+      onNodeWithContentDescription(label).performMouseInput {
+        moveTo(androidx.compose.ui.geometry.Offset(-200f, -200f))
+      }
     }
   }
 
@@ -203,8 +213,14 @@ class TabStripAccessTest {
 
   @Test
   fun theTopBarsButtonsHintTheirKeys() {
-    assertEquals("Menu (G)", dev.marzahn.sankaku.shell.menuHint(open = false, badge = dev.marzahn.sankaku.shell.MenuBadge.None))
-    assertEquals("Close menu (G)", dev.marzahn.sankaku.shell.menuHint(open = true, badge = dev.marzahn.sankaku.shell.MenuBadge.None))
+    assertEquals(
+      "Menu (G)",
+      dev.marzahn.sankaku.shell.menuHint(open = false, badge = dev.marzahn.sankaku.shell.MenuBadge.None),
+    )
+    assertEquals(
+      "Close menu (G)",
+      dev.marzahn.sankaku.shell.menuHint(open = true, badge = dev.marzahn.sankaku.shell.MenuBadge.None),
+    )
     assertEquals("Refresh (⌘R)", dev.marzahn.sankaku.shell.REFRESH_LABEL)
     assertEquals("Show all tabs (C)", SHOW_ALL_TABS_HINT)
     assertEquals("3 more tabs before", hiddenCountLabel(3, before = true))

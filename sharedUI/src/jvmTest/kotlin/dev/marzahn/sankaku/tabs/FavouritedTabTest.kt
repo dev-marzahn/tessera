@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
 class FavouritedTabTest {
   private val tabs = TabsController()
 
-  private val favourited = MutableStateFlow(setOf<String>())
+  private val favourited = MutableStateFlow(emptySet<String>())
   private val posts = TabPosts { ids ->
     favourited.map { fav -> ids.associateWith { TabPost(it in fav, emptyList()) } }
   }
@@ -38,7 +38,15 @@ class FavouritedTabTest {
 
   private fun ComposeUiTest.show() {
     val seen = SeenStore(InMemoryTextFile())
-    setContent { SankakuTheme { TabStrip(controller = tabs, clearViewed = ClearViewed(tabs, seen, ClearedUndoOnTopLine(ClosedTabUndo(tabs), Messages())), tabPosts = posts) } }
+    setContent {
+      SankakuTheme {
+        TabStrip(
+          controller = tabs,
+          clearViewed = ClearViewed(tabs, seen, ClearedUndoOnTopLine(ClosedTabUndo(tabs), Messages())),
+          tabPosts = posts,
+        )
+      }
+    }
     waitForIdle()
   }
 
@@ -59,7 +67,9 @@ class FavouritedTabTest {
     show()
 
     assertEquals(setOf(title("p2")), heartedTabs())
-    val tab = onNode(hasContentDescription(title("p2")) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+    val tab = onNode(
+      hasContentDescription(title("p2")) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab),
+    )
       .fetchSemanticsNode()
     assertEquals(listOf(title("p2")), tab.config[SemanticsProperties.ContentDescription])
     assertEquals(FAVOURITED_TAB, tab.config[SemanticsProperties.StateDescription])

@@ -64,7 +64,8 @@ class SheetHandleTest {
 
   private fun ComposeUiTest.handle(): SemanticsNodeInteraction = onNodeWithContentDescription("Details")
 
-  private fun SemanticsNodeInteraction.state(): String? = fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+  private fun SemanticsNodeInteraction.state(): String? =
+    fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
 
   private fun SemanticsNodeInteraction.actionLabels(): List<String> =
     fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
@@ -82,7 +83,10 @@ class SheetHandleTest {
   @Test
   fun theHandleTakesItsRowAcrossTheSheet() = runComposeUiTest {
     start()
-    assertEquals(onNodeWithTag("sheet").fetchSemanticsNode().boundsInRoot.width, handle().fetchSemanticsNode().boundsInRoot.width)
+    assertEquals(
+      onNodeWithTag("sheet").fetchSemanticsNode().boundsInRoot.width,
+      handle().fetchSemanticsNode().boundsInRoot.width,
+    )
     handle().assertHeightIsEqualTo(16.dp)
   }
 

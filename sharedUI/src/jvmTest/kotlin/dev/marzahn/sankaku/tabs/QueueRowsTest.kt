@@ -64,8 +64,14 @@ class QueueRowsTest {
     assertEquals("Following", kept.from)
     assertEquals(BlockLine.End, kept.line)
     assertEquals(BlockLine.Head, rows.filterIsInstance<QueueRow.Item>().single { it.tab.title == "Following" }.line)
-    assertEquals("from Following", queueRowSubtitle(kept.tab, current = false, seen = false, rating = null, from = kept.from).text)
-    assertEquals("kept from Following", queueRowSubtitle(kept.tab, current = false, seen = false, rating = null, from = kept.from).spoken)
+    assertEquals(
+      "from Following",
+      queueRowSubtitle(kept.tab, current = false, seen = false, rating = null, from = kept.from).text,
+    )
+    assertEquals(
+      "kept from Following",
+      queueRowSubtitle(kept.tab, current = false, seen = false, rating = null, from = kept.from).spoken,
+    )
   }
 
   @Test
@@ -132,7 +138,10 @@ class QueueRowsTest {
     val closedPost = tabs.close(tabs.tabs.value.single { it.title == "p2" }.id)!!
 
     val rows = queueRows(tabs.tabs.value, tabs.closed.value, inline = closedPost, query = null, gOnly = false) { null }
-    assertEquals(listOf("Browse", "A", "  p1", "Closed", "  p3"), rows.described().map { it.replace(Regex("\\d+ "), "") })
+    assertEquals(
+      listOf("Browse", "A", "  p1", "Closed", "  p3"),
+      rows.described().map { it.replace(Regex("\\d+ "), "") },
+    )
     assertEquals(listOf("Browse null null", "A Head null", "p1 Through A", "p3 End A"), rows.lines())
   }
 
@@ -157,7 +166,13 @@ class QueueRowsTest {
       ),
       Case(
         book = false, later = true, seen = true, from = "artist_x", current = true, rating = Rating.R15,
-        expected = QueueSubtitle.Kept(later = true, book = false, from = "artist_x", seen = false, tail = listOf("R15", "current")),
+        expected = QueueSubtitle.Kept(
+          later = true,
+          book = false,
+          from = "artist_x",
+          seen = false,
+          tail = listOf("R15", "current"),
+        ),
         text = "Later · from artist_x · R15 · current", spoken = "Later, kept from artist_x, R15, current",
       ),
       Case(
@@ -187,7 +202,13 @@ class QueueRowsTest {
       ),
       Case(
         book = false, later = false, seen = false, from = "artist_x (closed)", current = true,
-        expected = QueueSubtitle.Kept(later = false, book = false, from = "artist_x (closed)", seen = false, tail = listOf("current")),
+        expected = QueueSubtitle.Kept(
+          later = false,
+          book = false,
+          from = "artist_x (closed)",
+          seen = false,
+          tail = listOf("current"),
+        ),
         text = "from artist_x (closed) · current", spoken = "kept from artist_x (closed), current",
       ),
       Case(
@@ -234,7 +255,8 @@ class QueueRowsTest {
     checkAll(cases) { case ->
       val route = if (case.book) Route.Book("1") else post("p1", "s")
       val tab = TabState(TabId("t"), listOf(route), later = case.later)
-      val subtitle = queueRowSubtitle(tab, current = case.current, seen = case.seen, rating = case.rating, from = case.from)
+      val subtitle =
+        queueRowSubtitle(tab, current = case.current, seen = case.seen, rating = case.rating, from = case.from)
       assertEquals(case.expected, subtitle, "$case")
       assertEquals(case.text, subtitle.text, "$case")
       assertEquals(case.spoken, subtitle.spoken, "$case")
@@ -253,7 +275,10 @@ class QueueRowsTest {
   fun theSubtitleSaysTheKindPlaceSeenRatingAndCurrentInWords() {
     val kept = TabState(TabId("k"), listOf(post("p1", "q")))
 
-    assertEquals("Kept · seen · R15 · current", queueRowSubtitle(kept, current = true, seen = true, rating = Rating.R15).text)
+    assertEquals(
+      "Kept · seen · R15 · current",
+      queueRowSubtitle(kept, current = true, seen = true, rating = Rating.R15).text,
+    )
     assertEquals("Kept", queueRowSubtitle(kept, current = false, seen = false, rating = Rating.G).text)
     val source = TabState(TabId("s"), listOf(Route.Grid(listOf("a"))))
     assertEquals("Grid", queueRowSubtitle(source, current = false, seen = false, rating = null).text)
@@ -295,8 +320,13 @@ class QueueRowsTest {
     val snapshot = { rows: List<QueueRow> ->
       rows.map { row ->
         when (row) {
-          is QueueRow.Item -> "I:${row.tab.id.value}:${row.position}:${row.indented}:${row.adult}:${row.from}:${row.line}:${row.number}:${row.headsBlock}:${row.fold?.let { "${it.head.value}/${it.kept}/${it.seen}/${it.later}/${it.open}/${it.pictures.size}" }}"
-          is QueueRow.ClosedBlock -> "C:${row.head.value}:${row.title}:${row.count}:${row.number}:${row.fold?.let { "${it.head.value}/${it.kept}/${it.seen}/${it.later}/${it.open}/${it.pictures.size}" }}"
+          is QueueRow.Item ->
+            "I:${row.tab.id.value}:${row.position}:${row.indented}:${row.adult}:${row.from}:" +
+              "${row.line}:${row.number}:${row.headsBlock}:" +
+              "${row.fold?.let { "${it.head.value}/${it.kept}/${it.seen}/${it.later}/${it.open}/${it.pictures.size}" }}"
+          is QueueRow.ClosedBlock ->
+            "C:${row.head.value}:${row.title}:${row.count}:${row.number}:" +
+              "${row.fold?.let { "${it.head.value}/${it.kept}/${it.seen}/${it.later}/${it.open}/${it.pictures.size}" }}"
           is QueueRow.Inline -> "U:${row.closed.key}"
           is QueueRow.HiddenByGOnly -> "H:${row.count}"
         }

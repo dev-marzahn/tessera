@@ -116,7 +116,12 @@ class SortDeckPageTest {
   private val limiter = RateLimiter(limits = emptyMap())
   private val connectivity = ConnectivityState()
   private val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity)), InMemoryTokenStore())
-  private val repository = PostsRepository(PostsApi(createMainClient(engine, log, limiter, connectivity, session)), PostStateStore(), session, scope)
+  private val repository = PostsRepository(
+    PostsApi(createMainClient(engine, log, limiter, connectivity, session)),
+    PostStateStore(),
+    session,
+    scope,
+  )
   private val privacy = PrivacySettings(InMemoryTextFile())
   private val previews = SourcePreviews(repository, session, privacy)
 
@@ -145,7 +150,11 @@ class SortDeckPageTest {
     closed(SourceKey.of(listOf("artist_x"))!!)
   }
 
-  private fun ComposeUiTest.show(followInstead: FollowInstead? = null, window: DpSize = UPRIGHT, fontScale: Float = 1f) {
+  private fun ComposeUiTest.show(
+    followInstead: FollowInstead? = null,
+    window: DpSize = UPRIGHT,
+    fontScale: Float = 1f,
+  ) {
     runOnIdle { deck.start() }
     setContent {
       CompositionLocalProvider(LocalDensity provides Density(1f, fontScale = fontScale)) {
@@ -241,7 +250,14 @@ class SortDeckPageTest {
       tabs,
       CoroutineScope(Dispatchers.Unconfined),
       account = { "a1" },
-      lookUp = { TagDto(name = it, tagName = it, type = (if (it == "artist_b") TagType.Artist else TagType.General).id, id = "id-$it") },
+      lookUp = {
+        TagDto(
+          name = it,
+          tagName = it,
+          type = (if (it == "artist_b") TagType.Artist else TagType.General).id,
+          id = "id-$it",
+        )
+      },
       isFollowing = { false },
       follow = { dev.marzahn.sankaku.features.post.FollowOutcome.Followed },
       unfollow = {},
@@ -346,7 +362,10 @@ class SortDeckPageTest {
     onNodeWithText(dev.marzahn.sankaku.ui.components.UNDO).performClick()
     runOnIdle {
       assertEquals(tag(0), deck.card?.top)
-      assertEquals(listOf(tag(0), tag(1), tag(2)), tabs.tabs.value.map { it.top }.filter { it in listOf(tag(0), tag(1), tag(2)) })
+      assertEquals(
+        listOf(tag(0), tag(1), tag(2)),
+        tabs.tabs.value.map { it.top }.filter { it in listOf(tag(0), tag(1), tag(2)) },
+      )
       assertEquals(0, deck.tally.later)
     }
     onNodeWithText("Artist A is last in the queue, still new").assertDoesNotExist()
@@ -622,7 +641,16 @@ class SortDeckPageTest {
     runOnIdle { deck.start() }
     setContent {
       SankakuTheme {
-        SortDeckPage(onGoIn = {}, onToQueue = {}, onEnd = upNext::endSort, deck = deck, previews = previews, undo = undo, privacy = privacy, session = restoring)
+        SortDeckPage(
+          onGoIn = {},
+          onToQueue = {},
+          onEnd = upNext::endSort,
+          deck = deck,
+          previews = previews,
+          undo = undo,
+          privacy = privacy,
+          session = restoring,
+        )
       }
     }
 
@@ -658,7 +686,10 @@ class SortDeckPageTest {
       val card = onNodeWithTag(SORT_CARD).getUnclippedBoundsInRoot()
       for (label in labels) {
         val button = onNodeWithText(label).assertIsDisplayed().assertHasClickAction().getUnclippedBoundsInRoot()
-        assertTrue(button.top >= 0.dp && button.bottom <= landscape.height && button.right <= landscape.width, "$label at ${scale}x: $button")
+        assertTrue(
+          button.top >= 0.dp && button.bottom <= landscape.height && button.right <= landscape.width,
+          "$label at ${scale}x: $button",
+        )
         assertTrue(button.height >= 40.dp, "$label at ${scale}x is ${button.height} tall")
         assertTrue(button.left >= card.right, "$label at ${scale}x: $button, card $card")
       }
@@ -666,8 +697,14 @@ class SortDeckPageTest {
     assertButtonsReachable(listOf(GO_IN, LATER, DONE))
     onNodeWithText(DONE).performClick()
     fun assertUndoOnThePage() {
-      val undo = onNodeWithText(dev.marzahn.sankaku.ui.components.UNDO).assertIsDisplayed().assertHasClickAction().getUnclippedBoundsInRoot()
-      assertTrue(undo.top >= 0.dp && undo.bottom <= landscape.height && undo.right <= landscape.width, "Undo at ${scale}x: $undo")
+      val undo = onNodeWithText(dev.marzahn.sankaku.ui.components.UNDO)
+        .assertIsDisplayed()
+        .assertHasClickAction()
+        .getUnclippedBoundsInRoot()
+      assertTrue(
+        undo.top >= 0.dp && undo.bottom <= landscape.height && undo.right <= landscape.width,
+        "Undo at ${scale}x: $undo",
+      )
       assertTrue(undo.height >= 40.dp, "Undo at ${scale}x is ${undo.height} tall")
     }
     assertButtonsReachable(listOf(GO_IN, LATER, DONE))
@@ -681,7 +718,9 @@ class SortDeckPageTest {
   fun inLandscapeThePostsStayLargeAndTheButtonsReachable() = runComposeUiTest { assertLandscapeLayout(1f) }
 
   @Test
-  fun inLandscapeAtTwiceTheTextThePostsStayLargeAndTheButtonsReachable() = runComposeUiTest { assertLandscapeLayout(2f) }
+  fun inLandscapeAtTwiceTheTextThePostsStayLargeAndTheButtonsReachable() = runComposeUiTest {
+    assertLandscapeLayout(2f)
+  }
 
   @Test
   fun inLandscapeASwipeLeftIsStillLater() = runComposeUiTest {
@@ -712,7 +751,10 @@ class SortDeckPageTest {
   }
 
   @Test
-  fun onATallPhoneMoreRowsOfPostsFillTheCard() = runDesktopComposeUiTest(width = TALL.width.value.toInt(), height = TALL.height.value.toInt()) {
+  fun onATallPhoneMoreRowsOfPostsFillTheCard() = runDesktopComposeUiTest(
+    width = TALL.width.value.toInt(),
+    height = TALL.height.value.toInt(),
+  ) {
     pagePosts = 15
     show(window = TALL)
     awaitPost(12)
@@ -728,7 +770,10 @@ class SortDeckPageTest {
     val title = onNodeWithText(runOnIdle { deck.card!!.title }).getUnclippedBoundsInRoot()
     for (n in 1..shown) {
       val post = onNodeWithContentDescription("Post $n").getUnclippedBoundsInRoot()
-      assertTrue(post.width >= 115.dp && post.height >= post.width - 1.dp && post.height <= post.width * 4 / 3 + 1.dp, "post $n: $post")
+      assertTrue(
+        post.width >= 115.dp && post.height >= post.width - 1.dp && post.height <= post.width * 4 / 3 + 1.dp,
+        "post $n: $post",
+      )
       assertTrue(post.bottom <= title.top, "post $n: $post, title $title")
     }
   }
@@ -750,9 +795,12 @@ class SortDeckPageTest {
   }
 
   private fun ComposeUiTest.awaitPost(n: Int) =
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Post $n").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription("Post $n").fetchSemanticsNodes().isNotEmpty()
+    }
 
-  private fun assertNear(expected: Dp, actual: Dp) = assertTrue(abs((expected - actual).value) <= 1f, "$actual, not $expected")
+  private fun assertNear(expected: Dp, actual: Dp) =
+    assertTrue(abs((expected - actual).value) <= 1f, "$actual, not $expected")
 
   @Test
   fun anUprightGridTakesTheRowsThatFit() {
@@ -772,7 +820,10 @@ class SortDeckPageTest {
   }
 
   @Test
-  fun onATallPhoneNinePostsGrowTaller() = runDesktopComposeUiTest(width = TALL.width.value.toInt(), height = TALL.height.value.toInt()) {
+  fun onATallPhoneNinePostsGrowTaller() = runDesktopComposeUiTest(
+    width = TALL.width.value.toInt(),
+    height = TALL.height.value.toInt(),
+  ) {
     show(window = TALL)
     awaitPost(9)
     onNodeWithContentDescription("Post 9").assertIsDisplayed()

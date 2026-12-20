@@ -212,7 +212,10 @@ class LaterOrderTest {
     later("artist_cat")
 
     assertEquals(listOf("Browse", "Artist A", "a1", "Artist Cat", "c1", "c2", "Artist B"), titles())
-    assertTrue(tabs.tabs.value.filter { it.title in setOf("c1", "c2") }.all { it.block == tab("Artist Cat").id && it.closedSource == null })
+    assertTrue(
+      tabs.tabs.value.filter { it.title in setOf("c1", "c2") }
+        .all { it.block == tab("Artist Cat").id && it.closedSource == null },
+    )
     show("a1")
     tabs.next()
     assertEquals("Artist Cat", tabs.activeTab.title)
@@ -238,7 +241,13 @@ class LaterOrderTest {
     closedCatPostsBeforeAWithA1ThenB()
     val route = Route.Grid(listOf("artist_cat"))
 
-    openTagForLater(TagDto(name = "Artist Cat", tagName = "artist_cat"), route, TabsNavigator(tabs, messages), tabs, messages)
+    openTagForLater(
+      TagDto(name = "Artist Cat", tagName = "artist_cat"),
+      route,
+      TabsNavigator(tabs, messages),
+      tabs,
+      messages,
+    )
 
     val all = tabs.tabs.value
     val position = existingPosition(all, all.indexOf(tab("Artist Cat")))

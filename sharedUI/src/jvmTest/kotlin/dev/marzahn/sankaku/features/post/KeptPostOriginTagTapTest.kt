@@ -100,13 +100,15 @@ private fun ComposeUiTest.setContentCollectingMessages(shown: MutableList<String
 
 @OptIn(ExperimentalTestApi::class)
 class KeptPostOriginTagTapTest {
-  private val postRoute = Route.Post(SAMPLE_POST.id, SAMPLE_POST.md5, SOURCE_ROUTE.tags, label = "Scenery", rating = SAMPLE_POST.rating)
+  private val postRoute =
+    Route.Post(SAMPLE_POST.id, SAMPLE_POST.md5, SOURCE_ROUTE.tags, label = "Scenery", rating = SAMPLE_POST.rating)
   private val shown = mutableListOf<String>()
   private val fixture = TestKoin()
   private val tabs get() = fixture.get<TabsController>()
   private val navigator get() = fixture.get<Navigator>()
 
-  private val detailsHandle = hasContentDescription("Details") and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)
+  private val detailsHandle =
+    hasContentDescription("Details") and SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)
   private val sceneryChip = hasText("Scenery") and !hasAnyAncestor(hasTestTag(COUNT_PILL))
 
   @BeforeTest
@@ -275,7 +277,11 @@ class GridViewerIncludedTagTapTest {
     val pageJson = Json.encodeToString(Page(listOf(SAMPLE_POST), Meta()))
     MockEngine { request ->
       if (request.url.encodedPath.endsWith("/posts/keyset")) {
-        respond(pageJson, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+        respond(
+          pageJson,
+          HttpStatusCode.OK,
+          headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+        )
       } else {
         respondError(HttpStatusCode.NotFound)
       }

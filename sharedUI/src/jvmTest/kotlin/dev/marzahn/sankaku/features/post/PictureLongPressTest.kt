@@ -188,7 +188,12 @@ class PictureLongPressTest {
           .size(400.dp, 800.dp)
           .queueSwipe(enabled = true, from = null, claimSideways = true)
           .testTag("lone")
-          .pictureTaps(key = Unit, onTap = { taps++ }, onLongPress = { longPresses++ }, onDoubleTap = { _, _ -> seeks++ }),
+          .pictureTaps(
+            key = Unit,
+            onTap = { taps++ },
+            onLongPress = { longPresses++ },
+            onDoubleTap = { _, _ -> seeks++ },
+          ),
       )
     }
     onNodeWithTag("lone").performTouchInput { swipeLeft(durationMillis = 1_000) }

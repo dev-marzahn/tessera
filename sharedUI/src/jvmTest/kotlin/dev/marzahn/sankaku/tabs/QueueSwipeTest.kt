@@ -76,13 +76,23 @@ class QueueSwipeTest {
     val end = Ahead.End(END_PANE)
     for (ahead in listOf(item, Ahead.Sort, end, Ahead.Nothing)) {
       for (previous in listOf(true, false)) {
-        assertEquals(SwipeWays(back = true, forward = false), swipeWays(cardUp = true, previous = previous, ahead = ahead), "card, $ahead")
+        assertEquals(
+          SwipeWays(back = true, forward = false),
+          swipeWays(cardUp = true, previous = previous, ahead = ahead),
+          "card, $ahead",
+        )
       }
     }
     assertEquals(SwipeWays(back = true, forward = true), swipeWays(cardUp = false, previous = true, ahead = item))
-    assertEquals(SwipeWays(back = false, forward = true), swipeWays(cardUp = false, previous = false, ahead = Ahead.Sort))
+    assertEquals(
+      SwipeWays(back = false, forward = true),
+      swipeWays(cardUp = false, previous = false, ahead = Ahead.Sort),
+    )
     assertEquals(SwipeWays(back = false, forward = true), swipeWays(cardUp = false, previous = false, ahead = end))
-    assertEquals(SwipeWays(back = true, forward = false), swipeWays(cardUp = false, previous = true, ahead = Ahead.Nothing))
+    assertEquals(
+      SwipeWays(back = true, forward = false),
+      swipeWays(cardUp = false, previous = true, ahead = Ahead.Nothing),
+    )
 
     val card = swipeWays(cardUp = true, previous = false, ahead = end)
     assertEquals(QueueMove.Stay, swipeTarget(-399f, -1000f, 400f, 400f, card.back, card.forward))
@@ -131,11 +141,20 @@ class QueueSwipeTest {
         val tabList by tabs.tabs.collectAsState()
         val active = tabList.first { it.id == activeId }
         Box(Modifier.size(400.dp)) {
-          QueueSwipeHost(active, tabs = tabs, upNext = noUpNext(tabs), undo = ClosedTabUndo(tabs), preload = { _, _ -> emptyMap() }, content = {
-            Box(Modifier.size(400.dp).testTag("grid").queueSwipe(enabled = true, from = active.id)) {
-              Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { Box(Modifier.height(4000.dp)) }
-            }
-          })
+          QueueSwipeHost(
+            active,
+            tabs = tabs,
+            upNext = noUpNext(tabs),
+            undo = ClosedTabUndo(tabs),
+            preload = { _, _ -> emptyMap() },
+            content = {
+              Box(Modifier.size(400.dp).testTag("grid").queueSwipe(enabled = true, from = active.id)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                  Box(Modifier.height(4000.dp))
+                }
+              }
+            },
+          )
         }
       }
       onNodeWithTag("grid").performTouchInput(gesture)
@@ -191,7 +210,11 @@ class QueueSwipeTest {
     repeat(20) { i ->
       val sideways = (if (i % 2 == 0) 1f else -1f) * (120f + 4f * i)
       val down = if (i % 4 < 2) -160f - 2f * i else 160f + 2f * i
-      assertEquals(1, landsOn { swipe(Offset(centerX, centerY), Offset(centerX + sideways, centerY + down), 250) }, "scroll $i")
+      assertEquals(
+        1,
+        landsOn { swipe(Offset(centerX, centerY), Offset(centerX + sideways, centerY + down), 250) },
+        "scroll $i",
+      )
     }
   }
 
@@ -202,7 +225,10 @@ class QueueSwipeTest {
 
   @Test
   fun aSidewaysDragShortOfTwiceTheSlopMovesNothing() {
-    assertEquals(1, landsOn { swipe(Offset(centerX, centerY), Offset(centerX - 1.5f * viewConfiguration.touchSlop, centerY), 200) })
+    assertEquals(
+      1,
+      landsOn { swipe(Offset(centerX, centerY), Offset(centerX - 1.5f * viewConfiguration.touchSlop, centerY), 200) },
+    )
   }
 
   @Test
@@ -256,6 +282,9 @@ class QueueSwipeTest {
     assertEquals("Queue, feed Following, after 1 item", description)
     tabs.showAtStart(feed.id)
     val moved = tabs.tabs.value
-    assertEquals("Queue, feed Following, first", queueItemDescription(countedPosition(moved, 0), countedItems(moved), feed, null))
+    assertEquals(
+      "Queue, feed Following, first",
+      queueItemDescription(countedPosition(moved, 0), countedItems(moved), feed, null),
+    )
   }
 }

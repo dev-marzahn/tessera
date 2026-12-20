@@ -73,8 +73,16 @@ class QueuePageFollowingTest {
 
   private val engine = MockEngine { request ->
     if (request.url.encodedPath != "/v2/posts/keyset") error("unexpected request")
-    val posts = listOf("n3" to "2026-11-15T16:00:00Z", "n2" to "2026-11-15T15:00:00Z", "n1" to "2026-11-15T14:00:00Z", "f3" to "2026-11-14T10:00:00Z")
-      .joinToString(",") { (id, at) -> """{"id":"$id","md5":"m$id","rating":"s","status":"active","created_at":{"s":${Instant.parse(at).epochSeconds}},"tags":[]}""" }
+    val posts = listOf(
+      "n3" to "2026-11-15T16:00:00Z",
+      "n2" to "2026-11-15T15:00:00Z",
+      "n1" to "2026-11-15T14:00:00Z",
+      "f3" to "2026-11-14T10:00:00Z",
+    )
+      .joinToString(",") { (id, at) ->
+        """{"id":"$id","md5":"m$id","rating":"s","status":"active",""" +
+          """"created_at":{"s":${Instant.parse(at).epochSeconds}},"tags":[]}"""
+      }
     respond(
       """{"meta":{"next":"c2","prev":null},"data":[$posts]}""",
       HttpStatusCode.OK,
@@ -94,7 +102,12 @@ class QueuePageFollowingTest {
     val connectivity = ConnectivityState()
     val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity)), InMemoryTokenStore())
     runBlocking { session.restore() }
-    val repository = PostsRepository(PostsApi(createMainClient(engine, log, limiter, connectivity, session)), PostStateStore(), session, scope)
+    val repository = PostsRepository(
+      PostsApi(createMainClient(engine, log, limiter, connectivity, session)),
+      PostStateStore(),
+      session,
+      scope,
+    )
     return FollowingNewsSource(repository, marks, session, privacy, clock)
   }
 
@@ -140,7 +153,9 @@ class QueuePageFollowingTest {
     show(news())
 
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
-      runCatching { onNodeWithContentDescription("Following, 3 new, 30 left from last time, 2 kept").assertExists() }.isSuccess
+      runCatching {
+        onNodeWithContentDescription("Following, 3 new, 30 left from last time, 2 kept").assertExists()
+      }.isSuccess
     }
     onNodeWithText("3 new · 30 left from last time · 2 kept", useUnmergedTree = true).assertExists()
 
@@ -187,7 +202,10 @@ class QueuePageFollowingTest {
   fun sortClearViewedAndContinueSitOnOneLineAtTheBottom() = runComposeUiTest {
     val route = Route.Grid(listOf("artist_new"))
     tabs.open(route, background = true)
-    tabs.tabs.value.last().reportPreview(route, SourcePreview((1..9).map { QueueThumb("mn$it", "s") }, about = 80, loaded = 30))
+    tabs.tabs.value.last().reportPreview(
+      route,
+      SourcePreview((1..9).map { QueueThumb("mn$it", "s") }, about = 80, loaded = 30),
+    )
     tabs.openInBlock(listOf(Route.Post("p1", md5 = "mp1", originTags = emptyList(), label = "Post p1", rating = "s")))
     now += 1.minutes
     seen.record("p1", "mp1")
@@ -220,7 +238,10 @@ class QueuePageFollowingTest {
     val current = Route.Grid(listOf("artist_shown"))
     listOf(fresh, current).forEach { route ->
       tabs.open(route, background = true)
-      tabs.tabs.value.last().reportPreview(route, SourcePreview((1..9).map { QueueThumb("m${route.tags[0]}$it", "s") }, about = 80, loaded = 30))
+      tabs.tabs.value.last().reportPreview(
+        route,
+        SourcePreview((1..9).map { QueueThumb("m${route.tags[0]}$it", "s") }, about = 80, loaded = 30),
+      )
     }
     tabs.activate(tabs.tabs.value.last().id)
     show()

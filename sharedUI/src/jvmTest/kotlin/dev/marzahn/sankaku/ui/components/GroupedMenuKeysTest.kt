@@ -155,7 +155,7 @@ class GroupedMenuKeysTest {
 
   @Test
   fun tabTicksAFocusedCheckAndTheMenuStaysOpen() = runComposeUiTest {
-    var ticked by mutableStateOf(setOf<String>())
+    var ticked by mutableStateOf(emptySet<String>())
     showMenu {
       listOf("G", "R15").forEach { name ->
         MenuCheck(checked = name in ticked, onCheckedChange = { ticked = if (it) ticked + name else ticked - name }) {

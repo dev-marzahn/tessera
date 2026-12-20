@@ -55,7 +55,7 @@ class VideoBufferingTest {
       position = fraction
     }
 
-    override fun release() {}
+    override fun release() = Unit
   }
 
   @Test

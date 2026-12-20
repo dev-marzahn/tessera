@@ -53,7 +53,9 @@ class ViewerOnScreenTest {
       setContent {
         ViewerVisibility(onScreen, visible = openId != null) {
           val remembered = remember { Any() }
-          val progress by transition.animateFloat({ tween(SPRING_MS, easing = LinearEasing) }) { if (it == EnterExitState.Visible) 1f else 0f }
+          val progress by transition.animateFloat({ tween(SPRING_MS, easing = LinearEasing) }) {
+            if (it == EnterExitState.Visible) 1f else 0f
+          }
           shown = Shown(remembered, progress)
         }
       }
@@ -65,7 +67,7 @@ class ViewerOnScreenTest {
       assertTrue(before.progress in 0.1f..0.9f, "not mid-close at the tap: ${before.progress}")
       runOnIdle { open(next) }
       mainClock.advanceTimeByFrame()
-      result = before to shown!!
+      result = before to shown
     }
     return result!!
   }
@@ -81,7 +83,10 @@ class ViewerOnScreenTest {
   fun theSamePostMidCloseTurnsRound() {
     val (before, after) = reopenMidClose("a")
     assertSame(before.remembered, after.remembered)
-    assertTrue(after.progress > before.progress - 0.05f, "the opening restarted from ${before.progress} to ${after.progress}")
+    assertTrue(
+      after.progress > before.progress - 0.05f,
+      "the opening restarted from ${before.progress} to ${after.progress}",
+    )
   }
 
   private companion object {

@@ -25,7 +25,12 @@ class ShorterReloadTest {
   @Composable
   private fun Viewer(items: LazyPagingItems<PostDto>, loadedCount: Int, page: Int) {
     val pager = rememberPagerState(initialPage = page) { loadedCount }
-    HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { items.viewerPageKey(it, ReadingOrder.ListOrder) }) {
+    HorizontalPager(
+      pager,
+      Modifier.fillMaxSize(),
+      beyondViewportPageCount = 1,
+      key = { items.viewerPageKey(it, ReadingOrder.ListOrder) },
+    ) {
       Box(Modifier.fillMaxSize())
     }
   }

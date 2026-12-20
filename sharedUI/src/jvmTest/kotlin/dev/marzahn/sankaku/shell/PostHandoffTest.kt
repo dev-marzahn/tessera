@@ -53,7 +53,12 @@ class PostHandoffTest {
   private fun Item(item: TabState) {
     val id = (item.top as Route.Post).id
     val identity = remember { Any() }
-    seen[id] = ItemSeen(identity, LocalHandoffEntering.current != null, LocalHandoffLeaving.current, LocalItemVisibility.current != null)
+    seen[id] = ItemSeen(
+      identity,
+      LocalHandoffEntering.current != null,
+      LocalHandoffLeaving.current,
+      LocalItemVisibility.current != null,
+    )
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize().testTag("item-$id")) {
       Box(
@@ -90,13 +95,21 @@ class PostHandoffTest {
     repeat(4) { mainClock.advanceTimeByFrame() }
     val list = tabs.tabs.value
     val to = tabs.active.value
-    assertEquals(list.indexOfFirst { it.id == from } + 1, list.indexOfFirst { it.id == to }, "the post is right after the one it came from, as openLone puts it")
+    assertEquals(
+      list.indexOfFirst { it.id == from } + 1,
+      list.indexOfFirst { it.id == to },
+      "the post is right after the one it came from, as openLone puts it",
+    )
     assertEquals(PostOpening(from, NEXT.id, to), handoff.current)
     assertTrue(handoff.sharing(from, NEXT.id), "still the one moving")
 
     onNodeWithTag("item-${FIRST.id}").assertExists()
     onNodeWithTag("item-${NEXT.id}").assertExists()
-    assertSame(before, assertNotNull(seen[FIRST.id]).identity, "the post tapped on keeps its composition, and its thumbnail its bounds")
+    assertSame(
+      before,
+      assertNotNull(seen[FIRST.id]).identity,
+      "the post tapped on keeps its composition, and its thumbnail its bounds",
+    )
     assertTrue(assertNotNull(seen[FIRST.id]).leaving)
     assertFalse(assertNotNull(seen[FIRST.id]).entering)
     assertTrue(assertNotNull(seen[NEXT.id]).entering, "the new post's picture grows on its own coming in")
@@ -148,7 +161,10 @@ class PostHandoffTest {
     withContext(InstantFrames) {
       handoff.open(from, NEXT.id, active = { tabs.active.value }) {
         kotlinx.coroutines.yield()
-        assertTrue(handoff.sharing(from, NEXT.id), "switched off while the post was held, the move would start from nowhere")
+        assertTrue(
+          handoff.sharing(from, NEXT.id),
+          "switched off while the post was held, the move would start from nowhere",
+        )
         navigator.goTo(NEXT)
       }
     }

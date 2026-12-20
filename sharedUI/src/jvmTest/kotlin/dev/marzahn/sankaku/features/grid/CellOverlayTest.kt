@@ -100,17 +100,28 @@ class CellOverlayTest {
       assertTrue(undo.top >= cell.top && undo.bottom <= cell.bottom, "Undo sticks out of $what: $undo")
       val target = onNodeWithText("Undo").fetchSemanticsNode().touchBoundsInRoot
       assertTrue(target.height >= 48f && target.width >= 48f, "Undo's touch target is $target in $what")
-      assertTrue(target.top >= cell.top.value && target.bottom <= cell.bottom.value, "Undo's touch target leaves $what: $target")
+      assertTrue(
+        target.top >= cell.top.value && target.bottom <= cell.bottom.value,
+        "Undo's touch target leaves $what: $target",
+      )
 
       val layouts = mutableListOf<TextLayoutResult>()
-      onNodeWithText("Undo", useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+      onNodeWithText("Undo", useUnmergedTree = true)
+        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
       assertEquals(1, layouts.single().lineCount, "Undo wraps in $what")
       val text = onNodeWithText("Undo", useUnmergedTree = true).getUnclippedBoundsInRoot()
       assertTrue(text.left >= cell.left && text.right <= cell.right, "Undo's text leaves $what: $text")
       val line = layouts.single()
-      assertTrue(line.getLineRight(0) <= line.size.width + 0.5f, "Undo is cut in $what: ${line.getLineRight(0)} > ${line.size}")
+      assertTrue(
+        line.getLineRight(0) <= line.size.width + 0.5f,
+        "Undo is cut in $what: ${line.getLineRight(0)} > ${line.size}",
+      )
 
-      if (case.label) onNodeWithText("Unfavourited").assertIsDisplayed() else onNodeWithText("Unfavourited").assertIsNotDisplayed()
+      if (case.label) {
+        onNodeWithText("Unfavourited").assertIsDisplayed()
+      } else {
+        onNodeWithText("Unfavourited").assertIsNotDisplayed()
+      }
     }
   }
 
@@ -121,7 +132,10 @@ class CellOverlayTest {
     setContent {
       val hover = remember { MutableInteractionSource() }
       val hovered by hover.collectIsHoveredAsState()
-      Box(Modifier.size(200.dp).testTag("cell").hoverable(hover).openOnClick(onOpen = { opened++ }, onOpenInNewTab = {})) {
+      Box(
+        Modifier.size(200.dp).testTag("cell").hoverable(hover)
+          .openOnClick(onOpen = { opened++ }, onOpenInNewTab = {}),
+      ) {
         CellOverlay(favourited = true, unfavourited = false, hovered = hovered, onToggleFavourite = { toggles++ })
       }
     }

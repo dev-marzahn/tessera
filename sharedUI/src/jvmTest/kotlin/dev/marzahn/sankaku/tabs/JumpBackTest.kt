@@ -30,7 +30,10 @@ class JumpBackTest {
     navigator.openInNewTab(cloud)
     navigator.openInNewTab(sky)
     navigator.goTo(post("p"))
-    assertEquals(listOf(Route.Grid(emptyList()), artist, post("p"), post("k1"), cloud, sky), tabs.tabs.value.map { it.top })
+    assertEquals(
+      listOf(Route.Grid(emptyList()), artist, post("p"), post("k1"), cloud, sky),
+      tabs.tabs.value.map { it.top },
+    )
     return tabs.activeTab
   }
 
@@ -275,10 +278,19 @@ class JumpBackTest {
   @Test
   fun backOnAJumpedToItemReturnsOnAPhone() {
     assertEquals(QueueBack.Return, queueBack(cardUp = false, lonePost = false, previous = true, jumped = true))
-    assertEquals(QueueBack.Return, queueBack(cardUp = false, lonePost = true, previous = true, opened = true, jumped = true))
+    assertEquals(
+      QueueBack.Return,
+      queueBack(cardUp = false, lonePost = true, previous = true, opened = true, jumped = true),
+    )
     assertEquals(QueueBack.Previous, queueBack(cardUp = true, lonePost = false, previous = true, jumped = true))
-    assertEquals(QueueBack.Deck, queueBack(cardUp = false, lonePost = false, previous = true, sorting = true, jumped = true))
-    assertEquals(QueueBack.Return, queueBack(cardUp = false, lonePost = false, previous = true, deckWaiting = true, jumped = true))
+    assertEquals(
+      QueueBack.Deck,
+      queueBack(cardUp = false, lonePost = false, previous = true, sorting = true, jumped = true),
+    )
+    assertEquals(
+      QueueBack.Return,
+      queueBack(cardUp = false, lonePost = false, previous = true, deckWaiting = true, jumped = true),
+    )
   }
 
   @Test
@@ -293,7 +305,14 @@ class JumpBackTest {
   fun theQueuePositionsFoundOnceAnswerAsEachLookUp() {
     onALonePost()
     val positions = tabs.queuePositions()
-    for (route in listOf(Route.Grid(listOf("cloud", "order:popularity")), artist, Route.Grid(listOf("rain")), Route.Grid(emptyList()))) {
+    for (
+      route in listOf(
+        Route.Grid(listOf("cloud", "order:popularity")),
+        artist,
+        Route.Grid(listOf("rain")),
+        Route.Grid(emptyList()),
+      )
+    ) {
       assertEquals(tabs.queuePositionOf(route), positions(route), "$route")
     }
   }

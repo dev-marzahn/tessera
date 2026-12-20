@@ -66,7 +66,8 @@ class SheetStripsTest {
   private val asked: MutableList<String> = Collections.synchronizedList(mutableListOf())
   private var childCount = 2
 
-  private val post = PostDto(id = POST, md5 = "fixture-md5", rating = "s", status = "active", parentId = PARENT, hasChildren = true)
+  private val post =
+    PostDto(id = POST, md5 = "fixture-md5", rating = "s", status = "active", parentId = PARENT, hasChildren = true)
 
   private val fixture = TestKoin {
     MockEngine { request ->
@@ -107,7 +108,9 @@ class SheetStripsTest {
   }
 
   private fun ComposeUiTest.awaitLabel(label: String) =
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
+    }
 
   @Test
   fun aPostWithAParentAndChildrenShowsThemAsThumbnailsInOneRequestEach() = runDesktopComposeUiTest {
@@ -119,7 +122,11 @@ class SheetStripsTest {
     onNodeWithText("Children").assertExists()
     assertEquals(2, onAllNodesWithContentDescription("Child post").fetchSemanticsNodes().size)
     assertEquals(
-      listOf("/v2/posts recommended_for_post:$POST rating:s", "/v2/posts/keyset id:$PARENT rating:s", "/v2/posts/keyset parent:$POST rating:s"),
+      listOf(
+        "/v2/posts recommended_for_post:$POST rating:s",
+        "/v2/posts/keyset id:$PARENT rating:s",
+        "/v2/posts/keyset parent:$POST rating:s",
+      ),
       asked.sorted(),
       "one request per strip, none per thumbnail",
     )
@@ -163,7 +170,11 @@ class SheetStripsTest {
     awaitLabel("Parent post, favourited")
     awaitLabel("Child post")
     awaitLabel("Recommended post, favourited")
-    assertEquals(2, onAllNodesWithContentDescription("Child post").fetchSemanticsNodes().size, "not favourited, no heart")
+    assertEquals(
+      2,
+      onAllNodesWithContentDescription("Child post").fetchSemanticsNodes().size,
+      "not favourited, no heart",
+    )
 
     store.beginToggle("${CHILD}1", true, 1)
     store.beginToggle(PARENT, false, 0)
@@ -235,9 +246,10 @@ class SheetStripsTest {
     fun postJson(id: String, favourited: Boolean, parent: String? = null) = """
       { "id": "$id", "md5": "$MD5", "rating": "s", "status": "active",
         "preview_url": "https://fixture.invalid/preview.jpg", "file_url": "https://fixture.invalid/file.png",
-        "file_type": "image/png", "is_favorited": $favourited${parent?.let { ", \"parent_id\": \"$it\"" } ?: ""} }
+        "file_type": "image/png", "is_favorited": $favourited${parent?.let { """, "parent_id": "$it"""" }.orEmpty()} }
     """.trimIndent()
 
-    fun page(vararg posts: String) = """{ "meta": { "next": null, "prev": null }, "data": [${posts.joinToString(",")}] }"""
+    fun page(vararg posts: String) =
+      """{ "meta": { "next": null, "prev": null }, "data": [${posts.joinToString(",")}] }"""
   }
 }

@@ -5,7 +5,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ControlsShownTest {
-  private fun shown(progress: Float = 0.5f, sheetDragged: Boolean = false, closing: Boolean = false, leaving: Boolean = false) =
+  private fun shown(
+    progress: Float = 0.5f,
+    sheetDragged: Boolean = false,
+    closing: Boolean = false,
+    leaving: Boolean = false,
+  ) =
     controlsShown(progress, sheetDragged, closing, leaving)
 
   @Test

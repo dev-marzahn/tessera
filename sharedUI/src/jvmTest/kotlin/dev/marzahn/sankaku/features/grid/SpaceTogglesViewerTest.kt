@@ -30,7 +30,10 @@ class SpaceTogglesViewerTest {
   private val overrides get() = GlobalContext.get().get<BackOverrides>()
 
   @Test
-  fun spaceOpensAndClosesTheViewerOnAnImageAndAGifOntoThePostItClosedOn() = runDesktopComposeUiTest(width = 1280, height = 832) {
+  fun spaceOpensAndClosesTheViewerOnAnImageAndAGifOntoThePostItClosedOn() = runDesktopComposeUiTest(
+    width = 1280,
+    height = 832,
+  ) {
     with(fixture) {
       showGrid()
       cursorTo(1)

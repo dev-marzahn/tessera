@@ -144,7 +144,10 @@ class TabsQueueTest {
     navigator.goTo(following)
     assertEquals(count, tabs.tabs.value.size)
     assertEquals(tabOf(following).id, tabs.active.value)
-    assertEquals(listOf<Route>(Route.Grid(emptyList())), tabs.tabs.value.first { it.top != following }.backStack.toList())
+    assertEquals(
+      listOf<Route>(Route.Grid(emptyList())),
+      tabs.tabs.value.first { it.top != following }.backStack.toList(),
+    )
   }
 
   @Test

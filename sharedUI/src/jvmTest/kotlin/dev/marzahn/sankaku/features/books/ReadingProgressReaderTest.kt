@@ -86,7 +86,12 @@ class ReadingProgressReaderTest {
       val body = when {
         request.method == HttpMethod.Put && path.endsWith("/reading") -> {
           val bookId = path.removePrefix("/pools/").removeSuffix("/reading")
-          val sequence = Json.parseToJsonElement((request.body as TextContent).text).jsonObject["sequence"]!!.jsonPrimitive.content.toInt()
+          val sequence =
+            Json.parseToJsonElement((request.body as TextContent).text)
+              .jsonObject["sequence"]!!
+              .jsonPrimitive
+              .content
+              .toInt()
           if (bookId == SENTINEL) sentinels.incrementAndGet() else puts += bookId to sequence
           """{ "success": true }"""
         }
@@ -113,14 +118,21 @@ class ReadingProgressReaderTest {
 
   private fun reader(): BookReader = KoinPlatform.getKoin().get()
 
-  private fun ComposeUiTest.openBook(json: String = BookReaderTest.BOOK_JSON, signedIn: Boolean = true, readings: String? = null, page: Int = 1) {
+  private fun ComposeUiTest.openBook(
+    json: String = BookReaderTest.BOOK_JSON,
+    signedIn: Boolean = true,
+    readings: String? = null,
+    page: Int = 1,
+  ) {
     bookJson = json
     startFixtureKoin(signedIn, readings)
     setContent {
       CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) { BookReaderPage() }
     }
     runOnIdle { reader().open(BookReaderTest.BOOK, "Fixture") }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Page $page of 4").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription("Page $page of 4").fetchSemanticsNodes().isNotEmpty()
+    }
     waitForIdle()
   }
 
@@ -141,7 +153,9 @@ class ReadingProgressReaderTest {
     val progress = KoinPlatform.getKoin().get<ReadingProgress>()
     val expected = ++barriers
     progress.save(SENTINEL, BookPlace(sequence = 0, page = 1, pages = 1))
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { sentinels.get() >= expected && progress.landed.value >= puts.size + expected }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      sentinels.get() >= expected && progress.landed.value >= puts.size + expected
+    }
     waitForIdle()
     return puts.toList()
   }
@@ -165,7 +179,10 @@ class ReadingProgressReaderTest {
   }
 
   @Test
-  fun aKeptBooksTabSendsItsProgressInTheBackgroundAndWhenLeft() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+  fun aKeptBooksTabSendsItsProgressInTheBackgroundAndWhenLeft() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
     bookJson = BookReaderTest.BOOK_JSON
     startFixtureKoin()
     var shown by mutableStateOf(true)
@@ -183,7 +200,9 @@ class ReadingProgressReaderTest {
         }
       }
     }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Page 1 of 4").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription("Page 1 of 4").fetchSemanticsNodes().isNotEmpty()
+    }
     waitForIdle()
     onRoot().performClick()
     press(Key.Spacebar, times = 6)
@@ -264,7 +283,10 @@ class ReadingProgressReaderTest {
   }
 
   private fun savedSequence(signedIn: Boolean): Int? =
-    KoinPlatform.getKoin().get<ReadingProgress>().savedOf(BookDto(id = BookReaderTest.BOOK, postCount = 5), signedIn)?.sequence
+    KoinPlatform.getKoin()
+      .get<ReadingProgress>()
+      .savedOf(BookDto(id = BookReaderTest.BOOK, postCount = 5), signedIn)
+      ?.sequence
 
   @Test
   fun signedInAfterStartOverThePlaceFollowsTheReader() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
@@ -301,7 +323,15 @@ class ReadingProgressReaderTest {
     val book = BookDto(id = "b1", nameEn = "A book", postCount = 10)
     var reading: SavedReading? by mutableStateOf(SavedReading(sequence = 3, page = 4, pages = 10, finished = false))
     setContent {
-      BookRow(book, book.rowText(reading), locked = true, signedIn = true, onOpen = {}, onOpenInNewTab = {}, modifier = Modifier.width(400.dp))
+      BookRow(
+        book,
+        book.rowText(reading),
+        locked = true,
+        signedIn = true,
+        onOpen = {},
+        onOpenInNewTab = {},
+        modifier = Modifier.width(400.dp),
+      )
     }
     waitForIdle()
     assertEquals(1, onAllNodesWithTag(COVER_PROGRESS_TAG, useUnmergedTree = true).fetchSemanticsNodes().size)
@@ -326,12 +356,12 @@ class ReadingProgressReaderTest {
 
     val SAVED_BOOK_JSON = BookReaderTest.BOOK_JSON.replaceFirst(
       "\"post_count\": 5,",
-      "\"post_count\": 5, \"reading\": { \"current_page\": 3, \"sequence\": 2, \"percent\": 60 },",
+      """"post_count": 5, "reading": { "current_page": 3, "sequence": 2, "percent": 60 },""",
     )
 
     val FINISHED_BOOK_JSON = BookReaderTest.BOOK_JSON.replaceFirst(
       "\"post_count\": 5,",
-      "\"post_count\": 5, \"reading\": { \"current_page\": 5, \"sequence\": 4, \"percent\": 100 },",
+      """"post_count": 5, "reading": { "current_page": 5, "sequence": 4, "percent": 100 },""",
     )
 
     val SAVED_READINGS = """{ "version": 1, "books": [{ "i": "${BookReaderTest.BOOK}", "s": 2, "p": 3, "n": 4 }] }"""

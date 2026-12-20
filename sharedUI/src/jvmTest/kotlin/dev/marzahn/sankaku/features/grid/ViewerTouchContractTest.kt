@@ -62,17 +62,25 @@ class ViewerTouchContractTest {
   fun everyTouchDoesWhatTheContractSays() {
     val broken = CONTRACT.groupBy { it.scene }.flatMap { (scene, touches) ->
       phoneViewerWindow(scene.window) {
-        touches.mapNotNull { touch -> runCatching { touch.checkIn(this) }.exceptionOrNull()?.let { "$touch: ${it.message}" } }
+        touches.mapNotNull { touch ->
+          runCatching { touch.checkIn(this) }.exceptionOrNull()?.let { "$touch: ${it.message}" }
+        }
       }
     }
-    assertTrue(broken.isEmpty(), "${broken.size} of ${CONTRACT.size} touches broke the contract:\n" + broken.joinToString("\n"))
+    assertTrue(
+      broken.isEmpty(),
+      "${broken.size} of ${CONTRACT.size} touches broke the contract:\n" + broken.joinToString("\n"),
+    )
   }
 
   @Test
   fun everyPlaceOnScreenIsTouchedInEveryPhase() {
     for (place in Place.entries) for (phase in Phase.entries) {
       if (place.absenceIn(phase) != null) continue
-      assertTrue(CONTRACT.any { it.place == place && it.phase == phase }, "$place while $phase has no touch in the contract")
+      assertTrue(
+        CONTRACT.any { it.place == place && it.phase == phase },
+        "$place while $phase has no touch in the contract",
+      )
     }
   }
 
@@ -81,12 +89,30 @@ class ViewerTouchContractTest {
     val (fromPicture, fromHandle) = phoneViewerWindow(Scene.Portrait.window) {
       glideAfterAFlickUpFrom(Picture) to glideAfterAFlickUpFrom(Handle)
     }
-    assertEquals(SheetStop.Peek, fromPicture.stopAtRelease, "the picture's flick let go nearer ${fromPicture.stopAtRelease}, so landing on Half proves no fling")
-    assertEquals(SheetStop.Half, fromPicture.landedOn, "the picture's flick didn't fling the sheet to Half, so it can't stand for a correct flick")
-    assertEquals(fromPicture.liftAtRelease, fromHandle.liftAtRelease, SAME_PATH_ROUNDING, "the two flicks let go at different lifts, so their glides can't be compared")
+    assertEquals(
+      SheetStop.Peek,
+      fromPicture.stopAtRelease,
+      "the picture's flick let go nearer ${fromPicture.stopAtRelease}, so landing on Half proves no fling",
+    )
+    assertEquals(
+      SheetStop.Half,
+      fromPicture.landedOn,
+      "the picture's flick didn't fling the sheet to Half, so it can't stand for a correct flick",
+    )
+    assertEquals(
+      fromPicture.liftAtRelease,
+      fromHandle.liftAtRelease,
+      SAME_PATH_ROUNDING,
+      "the two flicks let go at different lifts, so their glides can't be compared",
+    )
     for ((index, moved) in fromPicture.movedSinceRelease.zip(fromHandle.movedSinceRelease).withIndex()) {
       val (picture, handle) = moved
-      assertEquals(picture, handle, SAME_PATH_ROUNDING,"frame ${index + 1} after the lift: the handle's flick moved the sheet $handle px, the picture's $picture px")
+      assertEquals(
+        picture,
+        handle,
+        SAME_PATH_ROUNDING,
+        "frame ${index + 1} after the lift: the handle's flick moved the sheet $handle px, the picture's $picture px",
+      )
     }
   }
 
@@ -103,7 +129,8 @@ class ViewerTouchContractTest {
   }
 }
 
-private fun sourceWithOneAfterIt() = TabsController().apply { open(Route.Grid(listOf("artist_next")), background = true) }
+private fun sourceWithOneAfterIt() =
+  TabsController().apply { open(Route.Grid(listOf("artist_next")), background = true) }
 
 private fun PhoneViewerScreen.swipePastTheLastPost() {
   repeat(lastPostIndex + 1) { step ->
@@ -114,7 +141,12 @@ private fun PhoneViewerScreen.swipePastTheLastPost() {
   }
 }
 
-private class Glide(val liftAtRelease: Float, val stopAtRelease: SheetStop, val movedSinceRelease: List<Float>, val landedOn: SheetStop)
+private class Glide(
+  val liftAtRelease: Float,
+  val stopAtRelease: SheetStop,
+  val movedSinceRelease: List<Float>,
+  val landedOn: SheetStop,
+)
 
 private fun PhoneViewerScreen.glideAfterAFlickUpFrom(place: Place): Glide {
   showViewer(*Scene.Portrait.posts.toTypedArray())
@@ -221,22 +253,37 @@ private val CONTRACT = listOf(
   closing(SheetContent, ClosingAtHalf),
 )
 
-private fun tap(place: Place, phase: Phase, outcome: TapOutcome, scene: Scene = Scene.Portrait): Touch = TapTouch(scene, place, phase, outcome)
+private fun tap(place: Place, phase: Phase, outcome: TapOutcome, scene: Scene = Scene.Portrait): Touch =
+  TapTouch(scene, place, phase, outcome)
 
 private fun drag(place: Place, phase: Phase, drag: Drag, outcome: DragOutcome, scene: Scene = Scene.Portrait): Touch =
   DragTouch(scene, place, phase, drag, outcome)
 
-private fun closing(place: Place, phase: Phase, scene: Scene = Scene.Portrait): Touch = ClosingTouch(scene, place, phase)
+private fun closing(place: Place, phase: Phase, scene: Scene = Scene.Portrait): Touch =
+  ClosingTouch(scene, place, phase)
 
-private enum class Scene(val window: PhoneWindow, val posts: List<PostDto>, val label: String, val queue: () -> TabsController? = { null }) {
+private enum class Scene(
+  val window: PhoneWindow,
+  val posts: List<PostDto>,
+  val label: String,
+  val queue: () -> TabsController? = { null },
+) {
   Portrait(PhoneWindow.Portrait, TWO_PICTURES, ""),
-  LandscapeVideo(PhoneWindow.Landscape, listOf(ViewerPosts.landscapeVideo, ViewerPosts.nextPicture), " (landscape video)"),
+  LandscapeVideo(
+    PhoneWindow.Landscape,
+    listOf(ViewerPosts.landscapeVideo, ViewerPosts.nextPicture),
+    " (landscape video)",
+  ),
   EndOfSource(PhoneWindow.Portrait, TWO_PICTURES, " (a queue item after the source)", ::sourceWithOneAfterIt),
 }
 
 private val TWO_PICTURES get() = listOf(ViewerPosts.unzoomablePicture, ViewerPosts.nextPicture)
 
-private enum class Phase(val stop: SheetStop, val reach: PhoneViewerScreen.() -> Unit, val closesMidGesture: Boolean = false) {
+private enum class Phase(
+  val stop: SheetStop,
+  val reach: PhoneViewerScreen.() -> Unit,
+  val closesMidGesture: Boolean = false,
+) {
   Opening(SheetStop.Peek, PhoneViewerScreen::atTheOpensFirstFrame),
   OpeningDocked(SheetStop.Peek, PhoneViewerScreen::dockedWhileOpening),
   OpeningAtHalf(SheetStop.Half, PhoneViewerScreen::atHalfWhileOpening),
@@ -292,7 +339,13 @@ private const val THE_END_PAGE_HAS_NO_SHEET = "the end page has no sheet to rais
 private enum class Place(private val absences: Map<Phase, String>, val find: PhoneViewerScreen.() -> Offset) {
   Picture(emptyMap(), { pictureClearOfItsRetryButton() }),
   FlyingBar(
-    mapOf(OpeningDocked to THE_BAR_HAS_DOCKED, OpeningAtHalf to THE_BAR_HAS_DOCKED, Peek to THE_BAR_HAS_DOCKED, Half to THE_BAR_HAS_DOCKED, ClosingAtHalf to THE_BAR_HAS_DOCKED),
+    mapOf(
+      OpeningDocked to THE_BAR_HAS_DOCKED,
+      OpeningAtHalf to THE_BAR_HAS_DOCKED,
+      Peek to THE_BAR_HAS_DOCKED,
+      Half to THE_BAR_HAS_DOCKED,
+      ClosingAtHalf to THE_BAR_HAS_DOCKED,
+    ),
     {
       assertTrue(barAtTheGridsPlace(), "place not reached: the bar has left the grid's place")
       bar().center
@@ -315,7 +368,12 @@ private enum class Place(private val absences: Map<Phase, String>, val find: Pho
   ),
   Handle(emptyMap(), { handle().center }),
   SheetContent(
-    mapOf(Opening to ONLY_THE_HEADER_SHOWS, OpeningDocked to ONLY_THE_HEADER_SHOWS, Peek to ONLY_THE_HEADER_SHOWS, ClosingWhileOpening to ONLY_THE_HEADER_SHOWS),
+    mapOf(
+      Opening to ONLY_THE_HEADER_SHOWS,
+      OpeningDocked to ONLY_THE_HEADER_SHOWS,
+      Peek to ONLY_THE_HEADER_SHOWS,
+      ClosingWhileOpening to ONLY_THE_HEADER_SHOWS,
+    ),
     { Offset(centreX(), handleTop() + SHEET_CONTENT_BELOW_HANDLE) },
   ),
   EndPage(
@@ -354,7 +412,12 @@ private sealed class Touch(val scene: Scene, val place: Place, val phase: Phase)
   protected abstract fun PhoneViewerScreen.run(at: Offset, before: Before)
 }
 
-private class TapTouch(scene: Scene, place: Place, phase: Phase, private val outcome: TapOutcome) : Touch(scene, place, phase) {
+private class TapTouch(
+  scene: Scene,
+  place: Place,
+  phase: Phase,
+  private val outcome: TapOutcome,
+) : Touch(scene, place, phase) {
   init {
     require(!phase.closesMidGesture) { "a tap is over before closing could start: use closing($place, $phase)" }
   }
@@ -367,8 +430,13 @@ private class TapTouch(scene: Scene, place: Place, phase: Phase, private val out
   override fun toString() = "$place, $phase, Tap -> $outcome${scene.label}"
 }
 
-private class DragTouch(scene: Scene, place: Place, phase: Phase, private val drag: Drag, private val outcome: DragOutcome) :
-  Touch(scene, place, phase) {
+private class DragTouch(
+  scene: Scene,
+  place: Place,
+  phase: Phase,
+  private val drag: Drag,
+  private val outcome: DragOutcome,
+) : Touch(scene, place, phase) {
   init {
     require(!phase.closesMidGesture) { "a drag into closing only stops: use closing($place, $phase)" }
     require(outcome.fits(drag, phase)) { "$outcome can't follow $drag while $phase" }
@@ -455,11 +523,17 @@ private sealed interface Ending {
   }
 
   data class HoldThenLift(val frames: Int) : Ending {
-    override fun finish(finger: PhoneViewerScreen.Finger): List<ScreenFrame> = List(frames) { finger.hold() }.also { finger.lift() }
+    override fun finish(finger: PhoneViewerScreen.Finger): List<ScreenFrame> =
+      List(frames) { finger.hold() }.also { finger.lift() }
   }
 }
 
-private enum class Drag(val direction: Direction, val moves: List<Offset>, val ending: Ending, val flick: Boolean = false) {
+private enum class Drag(
+  val direction: Direction,
+  val moves: List<Offset>,
+  val ending: Ending,
+  val flick: Boolean = false,
+) {
   DragUp(Vertical.Up, Vertical.Up.steps(60, SLOW_STEP), Ending.Lift),
   SlowDragPastHalf(Vertical.Up, Vertical.Up.steps(90, SLOW_STEP), Ending.Lift),
   DragDown(Vertical.Down, Vertical.Down.steps(20, 2 * SLOW_STEP), Ending.Lift),
@@ -469,7 +543,11 @@ private enum class Drag(val direction: Direction, val moves: List<Offset>, val e
   FlickDown(Vertical.Down, Vertical.Down.steps(4, FAST_STEP), Ending.Lift, flick = true),
   CancelledFlickUp(Vertical.Up, Vertical.Up.steps(3, FAST_STEP), Ending.Cancel, flick = true),
   CancelledFlickDown(Vertical.Down, Vertical.Down.steps(3, FAST_STEP), Ending.Cancel, flick = true),
-  LiftAndDropBack(Vertical.Up, Vertical.Up.steps(2, FAST_STEP / 2) + Vertical.Down.steps(1, FAST_STEP), Ending.HoldThenLift(6)),
+  LiftAndDropBack(
+    Vertical.Up,
+    Vertical.Up.steps(2, FAST_STEP / 2) + Vertical.Down.steps(1, FAST_STEP),
+    Ending.HoldThenLift(6),
+  ),
   ;
 
   init {
@@ -524,17 +602,26 @@ private fun PhoneViewerScreen.assertNothingElseTookTheTap(before: Before) {
   assertEquals(before.stop, sheetStop(), "the tap moved the sheet")
 }
 
-private enum class DragOutcome(val fits: (Drag, Phase) -> Boolean, val holds: PhoneViewerScreen.(Before, Drag, DragTrace) -> Unit) {
+private enum class DragOutcome(
+  val fits: (Drag, Phase) -> Boolean,
+  val holds: PhoneViewerScreen.(Before, Drag, DragTrace) -> Unit,
+) {
   Closes({ drag, _ -> drag.direction == Vertical.Down && drag.ending == Ending.Lift }, { _, _, _ ->
     framesUntil(SETTLE_FRAMES) { !shown }
     assertFalse(shown, "the viewer stayed open")
   }),
-  FollowsFinger({ drag, _ -> drag.direction is Vertical && drag.ending == Ending.Lift && !drag.flick }, { before, _, trace -> followsFinger(before, trace) }),
-  FollowsFingerAsTheBarDocks({ drag, _ -> drag.direction == Vertical.Up && drag.ending == Ending.Lift && !drag.flick }, { before, _, trace ->
-    followsFinger(before, trace)
-    val riding = trace.moves.takeLast(RIDING_MOVES).map { it.handleTop - it.pillY }
-    assertTrue(riding.max() - riding.min() <= 1f, "the bar never docked onto the sheet during the drag")
-  }),
+  FollowsFinger(
+    { drag, _ -> drag.direction is Vertical && drag.ending == Ending.Lift && !drag.flick },
+    { before, _, trace -> followsFinger(before, trace) },
+  ),
+  FollowsFingerAsTheBarDocks(
+    { drag, _ -> drag.direction == Vertical.Up && drag.ending == Ending.Lift && !drag.flick },
+    { before, _, trace ->
+      followsFinger(before, trace)
+      val riding = trace.moves.takeLast(RIDING_MOVES).map { it.handleTop - it.pillY }
+      assertTrue(riding.max() - riding.min() <= 1f, "the bar never docked onto the sheet during the drag")
+    },
+  ),
   HoldsStill({ drag, _ -> drag.direction is Vertical && drag.ending == Ending.Lift }, { before, _, trace ->
     for ((index, frame) in trace.moves.withIndex()) {
       assertEquals(before.lift, frame.lift, 1f, "move $index: the sheet moved")
@@ -557,25 +644,51 @@ private enum class DragOutcome(val fits: (Drag, Phase) -> Boolean, val holds: Ph
     framesUntil(SETTLE_FRAMES) { !endPageShown() && shownIndex == lastPostIndex }
     assertFalse(endPageShown(), "the swipe back left the end page showing")
     assertEquals(lastPostIndex, shownIndex, "the swipe back didn't return to the last post")
-    queue?.let { assertEquals(it.tabs.value.first().id, it.active.value, "the swipe back from the end page left the source") }
+    queue?.let {
+      assertEquals(it.tabs.value.first().id, it.active.value, "the swipe back from the end page left the source")
+    }
   }),
-  FlingsToNextStop({ drag, phase -> drag.flick && drag.ending == Ending.Lift && phase.stop.next(drag.direction) != null }, { before, drag, trace ->
-    val atRelease = trace.moves.last()
-    assertEquals(before.stop, atRelease.stop, "the finger let go nearer ${atRelease.stop}, so the sheet would get there with no fling")
-    frames(FRAMES_AFTER_THE_LIFT)
-    val carried = (sheetLift() - atRelease.lift) * drag.direction.liftPerPixel
-    assertTrue(carried > 0f, "the sheet didn't move on ${drag.direction} after the lift: $carried px in $FRAMES_AFTER_THE_LIFT frames")
-    untilTheSheetRests()
-    assertEquals(before.stop.next(drag.direction), sheetStop(), "the flick didn't carry the sheet to the next stop")
-  }),
-  SettlesAtNearestStop({ drag, _ -> drag.direction is Vertical && drag.ending == Ending.Lift && !drag.flick }, { before, drag, trace ->
-    val atRelease = trace.moves.last()
-    assertTrue(atRelease.stop != before.stop, "the drag let go nearer ${atRelease.stop}, where it started, so it can't tell settling from springing back")
-    val flungTo = stopAFlingReaches(atRelease.lift, drag.direction)
-    assertTrue(atRelease.stop != flungTo, "the drag let go nearest $flungTo, where a fling ${drag.direction} lands too, so it can't tell settling from flinging")
-    untilTheSheetRests()
-    assertEquals(atRelease.stop, sheetStop(), "the slow drag let go nearest ${atRelease.stop} and the sheet didn't settle there")
-  }),
+  FlingsToNextStop(
+    { drag, phase -> drag.flick && drag.ending == Ending.Lift && phase.stop.next(drag.direction) != null },
+    { before, drag, trace ->
+      val atRelease = trace.moves.last()
+      assertEquals(
+        before.stop,
+        atRelease.stop,
+        "the finger let go nearer ${atRelease.stop}, so the sheet would get there with no fling",
+      )
+      frames(FRAMES_AFTER_THE_LIFT)
+      val carried = (sheetLift() - atRelease.lift) * drag.direction.liftPerPixel
+      assertTrue(
+        carried > 0f,
+        "the sheet didn't move on ${drag.direction} after the lift: $carried px in $FRAMES_AFTER_THE_LIFT frames",
+      )
+      untilTheSheetRests()
+      assertEquals(before.stop.next(drag.direction), sheetStop(), "the flick didn't carry the sheet to the next stop")
+    },
+  ),
+  SettlesAtNearestStop(
+    { drag, _ -> drag.direction is Vertical && drag.ending == Ending.Lift && !drag.flick },
+    { before, drag, trace ->
+      val atRelease = trace.moves.last()
+      assertTrue(
+        atRelease.stop != before.stop,
+        "the drag let go nearer ${atRelease.stop}, where it started, so it can't tell settling from springing back",
+      )
+      val flungTo = stopAFlingReaches(atRelease.lift, drag.direction)
+      assertTrue(
+        atRelease.stop != flungTo,
+        "the drag let go nearest $flungTo, where a fling ${drag.direction} lands too, " +
+          "so it can't tell settling from flinging",
+      )
+      untilTheSheetRests()
+      assertEquals(
+        atRelease.stop,
+        sheetStop(),
+        "the slow drag let go nearest ${atRelease.stop} and the sheet didn't settle there",
+      )
+    },
+  ),
   NoFling({ drag, _ -> drag.flick && drag.ending == Ending.Cancel }, { before, _, _ ->
     untilTheSheetRests()
     assertTrue(shown, "the cancelled pull closed the viewer")
@@ -586,7 +699,10 @@ private enum class DragOutcome(val fits: (Drag, Phase) -> Boolean, val holds: Ph
     assertTrue(trace.moves.any { it.lift > before.lift + 1f }, "the sheet never lifted")
     assertEquals(before.lift, trace.held.first().lift, 1f, "the sheet isn't back at peek")
     for ((index, frame) in trace.held.withIndex().drop(1)) {
-      assertTrue(frame.pillY <= trace.held[index - 1].pillY, "held frame $index: the bar headed back to the grid's place")
+      assertTrue(
+        frame.pillY <= trace.held[index - 1].pillY,
+        "held frame $index: the bar headed back to the grid's place",
+      )
     }
     assertTrue(stillOpening(), "the open had settled, so it would have docked the bar anyway")
   }),

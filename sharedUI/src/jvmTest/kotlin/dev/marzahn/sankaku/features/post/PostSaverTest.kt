@@ -75,7 +75,12 @@ class PostSaverTest {
     private val log = RequestLog(clock)
     private val limiter = RateLimiter(limits = emptyMap())
     private val connectivity = ConnectivityState()
-    private val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity), clock), InMemoryTokenStore(), clock)
+    private val session =
+      AuthSession(
+        AuthApi(createAuthClient(engine, log, limiter, connectivity), clock),
+        InMemoryTokenStore(),
+        clock,
+      )
     private val client = createMainClient(engine, log, limiter, connectivity, session)
     private val store = PostStateStore()
     val messages = Messages()
@@ -88,7 +93,9 @@ class PostSaverTest {
 
     fun save(count: Int): List<Message> = runBlocking {
       withTimeout(5_000) {
-        val collected = async(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { messages.messages.take(count).toList() }
+        val collected = async(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+          messages.messages.take(count).toList()
+        }
         saver.save(post)
         collected.await()
       }
@@ -122,7 +129,9 @@ class PostSaverTest {
     val rig = Rig()
     val release = rig.saver.claim(post.id)
     val shown = mutableListOf<Message>()
-    val collecting = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { rig.messages.messages.collect { shown += it } }
+    val collecting = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+      rig.messages.messages.collect { shown += it }
+    }
 
     withTimeout(5_000) {
       rig.saver.save(post)
@@ -146,7 +155,9 @@ class PostSaverTest {
       rig.saver.save(post)
       rig.saver.fresh.first { post.id in it }
     }
-    val shown = async(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { rig.messages.messages.first() } }
+    val shown = async(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+      withTimeout(5_000) { rig.messages.messages.first() }
+    }
 
     release()
 
@@ -157,12 +168,13 @@ class PostSaverTest {
   @Test
   fun aClaimedPostsFailureStillSaysWhyAndOffersARetry() {
     val rig = Rig(HttpStatusCode.InternalServerError)
-    rig.saver.claim(post.id)
+    val release = rig.saver.claim(post.id)
 
     val messages = rig.save(1)
 
     assertEquals("Couldn't save the file" to true, messages.single().let { it.text to it.isError })
     assertEquals(SaveOutcome.Failed(noFile = false), rig.saver.fresh.value[post.id])
+    release()
   }
 
   @Test

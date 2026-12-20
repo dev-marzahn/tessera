@@ -8,7 +8,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class VideoDragTest {
-  private val player = FakeVideoPlayback(playing = true, position = 0.25f, hasMedia = true, firstFrameShown = true, duration = 120.0)
+  private val player = FakeVideoPlayback(
+    playing = true,
+    position = 0.25f,
+    hasMedia = true,
+    firstFrameShown = true,
+    duration = 120.0,
+  )
   private val keys = VideoKeys(PlayerPreferences(InMemoryTextFile())).also { it.register(player) }
 
   @Test
@@ -20,7 +26,10 @@ class VideoDragTest {
 
     keys.release()
 
-    assertEquals(listOf(Seek(0.5f, dragging = true), Seek(0.6f, dragging = true), Seek(0.6f, dragging = false)), player.seeks)
+    assertEquals(
+      listOf(Seek(0.5f, dragging = true), Seek(0.6f, dragging = true), Seek(0.6f, dragging = false)),
+      player.seeks,
+    )
     assertFalse(player.dragging)
     assertNull(keys.draggedTo)
     assertTrue(player.isPlaying, "it plays on, as it was playing")

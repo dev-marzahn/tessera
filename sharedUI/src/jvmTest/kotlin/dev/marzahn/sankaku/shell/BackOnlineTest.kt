@@ -30,7 +30,12 @@ import kotlin.time.Duration.Companion.milliseconds
 @OptIn(ExperimentalTestApi::class)
 class BackOnlineTest {
   private fun ConnectivityState.loseConnection() = apply {
-    val client = createAuthClient(MockEngine { throw IOException("unreachable") }, RequestLog(), RateLimiter(limits = emptyMap()), this)
+    val client = createAuthClient(
+      MockEngine { throw IOException("unreachable") },
+      RequestLog(),
+      RateLimiter(limits = emptyMap()),
+      this,
+    )
     runBlocking { runCatching { client.get("https://sankakuapi.com/posts") } }
     assertTrue(unreachable.value)
   }

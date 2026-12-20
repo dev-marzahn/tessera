@@ -84,11 +84,15 @@ class ContinueReadingTest {
 
   private fun ComposeUiTest.shelf(): List<String> =
     onAllNodesWithTag(SHELF_BOOK_TAG).fetchSemanticsNodes().map { node ->
-      node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text }.first { it.startsWith("Reading ") }
+      node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text }
+        .first { it.startsWith("Reading ") }
     }
 
   @Test
-  fun theShelfListsTheStartedUnfinishedBooksInSankakusOrder() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+  fun theShelfListsTheStartedUnfinishedBooksInSankakusOrder() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
     showList()
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
     assertEquals(listOf("Reading one", "Reading three"), shelf())
@@ -102,16 +106,22 @@ class ContinueReadingTest {
     showList()
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
     onAllNodesWithTag(SHELF_BOOK_TAG)[0].performClick()
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Page 2 of 3").fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription("Page 2 of 3").fetchSemanticsNodes().isNotEmpty()
+    }
     mainClock.advanceTimeBy(1_000)
     waitForIdle()
     assertEquals("r1", reader.shown.value?.id)
-    val shown = onAllNodesWithContentDescription("Page 2 of 3").fetchSemanticsNodes().map { it.boundsInRoot }.minBy { abs(it.left) }
+    val shown = onAllNodesWithContentDescription("Page 2 of 3").fetchSemanticsNodes()
+      .map { it.boundsInRoot }.minBy { abs(it.left) }
     assertEquals(0f, shown.top, 0.5f)
   }
 
   @Test
-  fun placesSavedWhileTheReaderIsOpenAskForTheShelfOnceItCloses() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+  fun placesSavedWhileTheReaderIsOpenAskForTheShelfOnceItCloses() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
     showList()
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
     onAllNodesWithTag(SHELF_BOOK_TAG)[0].performClick()
@@ -202,9 +212,11 @@ class ContinueReadingTest {
     const val WIDTH = 600
     const val HEIGHT = 800
 
-    fun bookItem(n: Int) = """{ "id": "b$n", "name_en": "Book $n", "rating": "s", "status": "active", "post_count": 2 }"""
+    fun bookItem(n: Int) =
+      """{ "id": "b$n", "name_en": "Book $n", "rating": "s", "status": "active", "post_count": 2 }"""
 
-    val LIST_JSON = """{ "series": { "data": [] }, "pools": { "meta": {}, "data": [ ${(1..4).joinToString { bookItem(it) }} ] } }"""
+    val LIST_JSON =
+      """{ "series": { "data": [] }, "pools": { "meta": {}, "data": [ ${(1..4).joinToString { bookItem(it) }} ] } }"""
     const val EMPTY_LIST_JSON = """{ "series": { "data": [] }, "pools": { "meta": {}, "data": [] } }"""
 
     fun readingItem(n: Int, word: String, page: Int, percent: Int) = """

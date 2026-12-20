@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.AccessibilitySettings
 import dev.marzahn.sankaku.data.InMemoryTextFile
-import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.ui.Tips
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
@@ -74,11 +73,18 @@ class UpNextCardTest {
         val active = tabList.first { it.id == activeId }
         LaunchedEffect(active.id) { upNext.dismiss() }
         Box(Modifier.size(400.dp).testTag("shell")) {
-          QueueSwipeHost(active, tabs = tabs, upNext = upNext, undo = ClosedTabUndo(tabs), preload = { _, _ -> emptyMap() }, content = {
-            Box(Modifier.size(400.dp).testTag("grid").queueSwipe(enabled = true, from = active.id)) {
-              Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { Box(Modifier.height(4000.dp)) }
-            }
-          })
+          QueueSwipeHost(
+            active,
+            tabs = tabs,
+            upNext = upNext,
+            undo = ClosedTabUndo(tabs),
+            preload = { _, _ -> emptyMap() },
+            content = {
+              Box(Modifier.size(400.dp).testTag("grid").queueSwipe(enabled = true, from = active.id)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { Box(Modifier.height(4000.dp)) }
+              }
+            },
+          )
         }
       }
     }
@@ -91,7 +97,11 @@ class UpNextCardTest {
 
   private fun ComposeUiTest.swipeOnShown(back: Boolean) {
     onNodeWithTag("shell").performTouchInput {
-      if (back) swipe(Offset(20f, centerY), Offset(width - 20f, centerY), 300) else swipe(Offset(width - 20f, centerY), Offset(20f, centerY), 300)
+      if (back) {
+        swipe(Offset(20f, centerY), Offset(width - 20f, centerY), 300)
+      } else {
+        swipe(Offset(width - 20f, centerY), Offset(20f, centerY), 300)
+      }
     }
     waitForIdle()
   }
@@ -100,7 +110,9 @@ class UpNextCardTest {
     onNode(isHeading()).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
 
   private fun ComposeUiTest.paneTitle() =
-    onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).fetchSemanticsNode().config[SemanticsProperties.PaneTitle]
+    onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
+      .fetchSemanticsNode()
+      .config[SemanticsProperties.PaneTitle]
 
   @Test
   fun aSwipePastTheLastItemShowsTheEndOfTheQueueNeverAnUpNextOffer() = runComposeUiTest {
@@ -156,7 +168,8 @@ class UpNextCardTest {
     assertEquals(listOf("Back to the start", "Browse", "Back to A"), titleActions())
     onNodeWithContentDescription("Browse, a new grid").assert(hasClickAction())
 
-    val browse = onNode(isHeading()).fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == "Browse" }
+    val browse = onNode(isHeading()).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+      .single { it.label == "Browse" }
     runOnIdle { browse.action() }
     waitForIdle()
     assertNull(upNext.card)
@@ -196,7 +209,8 @@ class UpNextCardTest {
     shell()
     swipeTowardsTheEnd()
 
-    val back = onNode(isHeading()).fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == "Back to A" }
+    val back = onNode(isHeading()).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+      .single { it.label == "Back to A" }
     runOnIdle { back.action() }
     waitForIdle()
 

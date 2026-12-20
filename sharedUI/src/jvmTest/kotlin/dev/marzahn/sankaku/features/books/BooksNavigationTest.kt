@@ -49,7 +49,10 @@ class BooksNavigationTest {
     navigator.goTo(Route.BookSeries("s1", "A series"))
 
     val saved = tabs.saved()
-    assertEquals(listOf(listOf(Route.Books(), Route.BookSeries("s1", "A series")), listOf(Route.Grid(emptyList()))), saved.tabs.map { it.routes })
+    assertEquals(
+      listOf(listOf(Route.Books(), Route.BookSeries("s1", "A series")), listOf(Route.Grid(emptyList()))),
+      saved.tabs.map { it.routes },
+    )
     assertEquals(0, saved.activeIndex)
   }
 

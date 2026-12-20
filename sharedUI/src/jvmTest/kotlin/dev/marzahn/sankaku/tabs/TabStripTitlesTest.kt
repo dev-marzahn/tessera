@@ -23,15 +23,16 @@ import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class TabStripTitlesTest {
   private val tabs = TabsController()
-  private val clearViewed = ClearViewed(tabs, SeenStore(InMemoryTextFile()), ClearedUndoOnTopLine(ClosedTabUndo(tabs), Messages()))
+  private val clearViewed =
+    ClearViewed(tabs, SeenStore(InMemoryTextFile()), ClearedUndoOnTopLine(ClosedTabUndo(tabs), Messages()))
 
-  private fun post(id: String, label: String) = Route.Post(id, md5 = null, originTags = listOf("xingtong"), label = label)
+  private fun post(id: String, label: String) =
+    Route.Post(id, md5 = null, originTags = listOf("xingtong"), label = label)
 
   private fun ComposeUiTest.strip(width: Int) = setContent {
     SankakuTheme {
@@ -42,7 +43,8 @@ class TabStripTitlesTest {
   private fun SemanticsNode.text() = config[SemanticsProperties.Text].joinToString("") { it.text }
 
   private fun ComposeUiTest.shownTitles(): List<String> {
-    val twins = onAllNodesWithTag(TAB_TWIN_TAG, useUnmergedTree = true).fetchSemanticsNodes().associateBy { it.parent?.id }
+    val twins = onAllNodesWithTag(TAB_TWIN_TAG, useUnmergedTree = true).fetchSemanticsNodes()
+      .associateBy { it.parent?.id }
     return onAllNodesWithTag(TAB_TITLE_TAG, useUnmergedTree = true).fetchSemanticsNodes().map { title ->
       title.text() + twins[title.parent?.id]?.text().orEmpty()
     }
@@ -58,10 +60,15 @@ class TabStripTitlesTest {
     val twin = onNodeWithTag(TAB_TWIN_TAG, useUnmergedTree = true)
     assertEquals(" · 2", twin.fetchSemanticsNode().text())
     assertTrue(title.layout().hasVisualOverflow, "the title fits, so this proves nothing")
-    twin.layout().let { assertTrue(it.getLineRight(0) <= it.size.width, "the number is cut: ${it.getLineRight(0)} in ${it.size}") }
+    twin.layout().let {
+      assertTrue(it.getLineRight(0) <= it.size.width, "the number is cut: ${it.getLineRight(0)} in ${it.size}")
+    }
     val titleBounds = title.bounds()
     val twinBounds = twin.bounds()
-    assertTrue(twinBounds.width > 0f && twinBounds.left >= titleBounds.right, "the number at $twinBounds is after $titleBounds")
+    assertTrue(
+      twinBounds.width > 0f && twinBounds.left >= titleBounds.right,
+      "the number at $twinBounds is after $titleBounds",
+    )
   }
 
   private fun SemanticsNodeInteraction.layout(): TextLayoutResult {
@@ -107,9 +114,13 @@ class TabStripTitlesTest {
         .run { (0 until fetchSemanticsNodes().size).map { get(it).bounds() } }
       val shown = titles.filter { it.width > 0f }
       assertTrue(shown.size in 2 until titles.size, "the strip overflows, with tabs in view")
-      counts.forEach { count -> shown.forEach { title -> assertTrue(!title.overlaps(count), "a count at $count covers $title") } }
+      counts.forEach { count ->
+        shown.forEach { title -> assertTrue(!title.overlaps(count), "a count at $count covers $title") }
+      }
       val viewport = onNodeWithTag(TABS_VIEWPORT_TAG).bounds()
-      counts.forEach { count -> assertTrue(!count.overlaps(viewport), "a count at $count is over the tabs at $viewport") }
+      counts.forEach { count ->
+        assertTrue(!count.overlaps(viewport), "a count at $count is over the tabs at $viewport")
+      }
     }
   }
 

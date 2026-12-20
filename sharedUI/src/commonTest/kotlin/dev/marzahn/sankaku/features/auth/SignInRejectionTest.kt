@@ -48,7 +48,8 @@ class SignInRejectionTest {
   }
 
   private suspend fun viewModelAnswering(login: MockRequestHandler): SignInViewModel {
-    val client = createAuthClient(MockEngine(login), RequestLog(), RateLimiter(limits = emptyMap()), ConnectivityState())
+    val client =
+      createAuthClient(MockEngine(login), RequestLog(), RateLimiter(limits = emptyMap()), ConnectivityState())
     val session = AuthSession(AuthApi(client), InMemoryTokenStore())
     session.restore()
     return SignInViewModel(session, SignInController().apply { open() })

@@ -69,7 +69,11 @@ class KeptPostEvictionTest {
     }
   }
 
-  private fun <T : ViewModel> viewModelIn(owner: androidx.lifecycle.ViewModelStoreOwner, key: String, create: () -> T): T {
+  private fun <T : ViewModel> viewModelIn(
+    owner: androidx.lifecycle.ViewModelStoreOwner,
+    key: String,
+    create: () -> T,
+  ): T {
     val factory = object : ViewModelProvider.Factory {
       @Suppress("UNCHECKED_CAST")
       override fun <VM : ViewModel> create(modelClass: KClass<VM>, extras: CreationExtras): VM = create() as VM
@@ -142,7 +146,11 @@ class KeptPostEvictionTest {
       val log = RequestLog(clock)
       val limiter = RateLimiter(limits = emptyMap())
       val connectivity = ConnectivityState()
-      val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity), clock), InMemoryTokenStore(), clock)
+      val session = AuthSession(
+        AuthApi(createAuthClient(engine, log, limiter, connectivity), clock),
+        InMemoryTokenStore(),
+        clock,
+      )
       val client = createMainClient(engine, log, limiter, connectivity, session)
       val store = PostStateStore()
       val repository = PostsRepository(PostsApi(client), store, session, scope)
@@ -164,7 +172,9 @@ class KeptPostEvictionTest {
           val owner = checkNotNull(LocalViewModelStoreOwner.current)
           when (key) {
             is Route.Grid -> {
-              shownGridVm = viewModelIn(owner, "grid") { TrackedGridViewModel(listOf("g1", "g2", "g3")) { sourceCleared = true } }
+              shownGridVm = viewModelIn(owner, "grid") {
+                TrackedGridViewModel(listOf("g1", "g2", "g3")) { sourceCleared = true }
+              }
               val scroll = rememberSaveable { mutableIntStateOf(0) }
               gridScroll = scroll.intValue
               setGridScroll = { scroll.intValue = it }
@@ -217,7 +227,7 @@ class KeptPostEvictionTest {
       waitForIdle()
       assertFalse(sourceCleared)
       assertSame(originalGridVm, shownGridVm)
-      assertEquals(listOf("g1", "g2", "g3"), shownGridVm?.loadedPosts)
+      assertEquals(listOf("g1", "g2", "g3"), shownGridVm.loadedPosts)
       assertEquals(77, gridScroll)
       assertEquals(place, source.place)
     } finally {

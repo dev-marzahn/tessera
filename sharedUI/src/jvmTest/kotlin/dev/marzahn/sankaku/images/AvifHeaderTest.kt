@@ -27,7 +27,11 @@ class AvifHeaderTest {
 
   @Test
   fun anythingElseHasNoBitDepth() {
-    assertNull(AvifHeader.bitDepth(Buffer().write(byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte()))))
+    assertNull(
+      AvifHeader.bitDepth(
+        Buffer().write(byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte())),
+      ),
+    )
     assertNull(AvifHeader.bitDepth(Buffer()))
   }
 }

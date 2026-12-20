@@ -8,7 +8,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -25,8 +24,6 @@ import coil3.annotation.DelicateCoilApi
 import coil3.asImage
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
-import coil3.request.ImageResult
-import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.queue.SeenStore
@@ -53,12 +50,16 @@ class ClosedRowPageTest {
 
   private fun restored(): TabsController {
     fun post(id: String, md5: String, label: String, rating: String) =
-      """{"id":"$id","routes":[{"type":"dev.marzahn.sankaku.Route.Post","id":"$id","md5":"$md5","originTags":[],"label":"$label","rating":"$rating"}],""" +
+      """{"id":"$id","routes":[{"type":"dev.marzahn.sankaku.Route.Post","id":"$id","md5":"$md5","originTags":[],""" +
+        """"label":"$label","rating":"$rating"}],""" +
         """"kind":"post","touched":1000,"addedIn":"s1","keptAt":1000}"""
     val saved = """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" +
-      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":[]}],"kind":"source","touched":1000,"addedIn":"s1"},""" +
-      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],"kind":"source","touched":1000,"addedIn":"s1",""" +
-      """"mosaic":[{"md5":"m0","rating":"s"},{"md5":"m1","rating":"q"},{"md5":"m2","rating":"s"},{"md5":"m3","rating":"s"}],"posts":60},""" +
+      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":[]}],""" +
+        """"kind":"source","touched":1000,"addedIn":"s1"},""" +
+      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_a"]}],""" +
+        """"kind":"source","touched":1000,"addedIn":"s1",""" +
+      """"mosaic":[{"md5":"m0","rating":"s"},{"md5":"m1","rating":"q"},""" +
+        """{"md5":"m2","rating":"s"},{"md5":"m3","rating":"s"}],"posts":60},""" +
       post("g", "k0", "Kept G", "s") + "," + post("x", "k1", "Kept R18", "e") +
       """]}"""
     return TabsController(FileTabStateStore(InMemoryTextFile(saved)), clock = object : Clock {
@@ -73,7 +74,12 @@ class ClosedRowPageTest {
   private fun fixture(first: Int, second: Int): Bitmap {
     val bitmap = Bitmap().apply { allocN32Pixels(256, 256) }
     Canvas(bitmap).apply {
-      for (i in 0 until 8) drawRect(Rect.makeXYWH(i * 32f, 0f, 32f, 256f), Paint().apply { color = if (i % 2 == 0) first else second })
+      for (i in 0 until 8) {
+        drawRect(
+          Rect.makeXYWH(i * 32f, 0f, 32f, 256f),
+          Paint().apply { color = if (i % 2 == 0) first else second },
+        )
+      }
       drawRect(Rect.makeXYWH(80f, 80f, 96f, 96f), Paint().apply { color = 0xFFFFFFFF.toInt() })
     }
     return bitmap
@@ -83,12 +89,12 @@ class ClosedRowPageTest {
     val loader = ImageLoader.Builder(PlatformContext.INSTANCE)
       .memoryCache { MemoryCache.Builder().maxSizeBytes(16L * 1024 * 1024).build() }
       .components {
-        add(object : Interceptor {
-          override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+        add(
+          Interceptor { chain ->
             synchronized(requests) { requests += chain.request.networkCachePolicy.readEnabled }
-            return chain.proceed()
-          }
-        })
+            chain.proceed()
+          },
+        )
       }
       .build()
     val colours = listOf(0xFF2E7D32, 0xFF1565C0, 0xFF6A1B9A, 0xFFEF6C00, 0xFF00838F, 0xFFC62828)
@@ -113,7 +119,10 @@ class ClosedRowPageTest {
   }
 
   @Test
-  fun closedRowsShowTheirThumbnailsCacheOnlyWithAdultOnesBlurred() = runDesktopComposeUiTest(width = 1080, height = 2000) {
+  fun closedRowsShowTheirThumbnailsCacheOnlyWithAdultOnesBlurred() = runDesktopComposeUiTest(
+    width = 1080,
+    height = 2000,
+  ) {
     val tabs = restored()
     tabs.closeAllButBrowse()
     show(tabs)

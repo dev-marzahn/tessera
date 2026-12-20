@@ -25,7 +25,9 @@ class ReadInSnapshotTest {
     val derived = derivedStateOf { read.intValue }
     val unrelated = mutableIntStateOf(0)
     val appliedOn = Collections.synchronizedSet(HashSet<Thread>())
-    val observer = Snapshot.registerApplyObserver { changed, _ -> if (unrelated in changed) appliedOn += Thread.currentThread() }
+    val observer = Snapshot.registerApplyObserver { changed, _ ->
+      if (unrelated in changed) appliedOn += Thread.currentThread()
+    }
     val reader = ReaderWithAPendingWrite { onAnotherThread { unrelated.intValue++ } }
     try {
       val value = withContext(reader) { readInSnapshot(snapshots, capture = { Unit }, read = { derived.value }) }

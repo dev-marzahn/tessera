@@ -42,7 +42,22 @@ class QueuePageLandscapeTest {
   private val seen = SeenStore(InMemoryTextFile(), clock)
 
   private fun ComposeUiTest.show(width: Dp, height: Dp, fontScale: Float) {
-    listOf("scenery", "sky", "flower", "cat", "landscape", "cloud", "tree", "sunset", "mountain", "ocean", "dog", "bird", "snow", "river")
+    listOf(
+      "scenery",
+      "sky",
+      "flower",
+      "cat",
+      "landscape",
+      "cloud",
+      "tree",
+      "sunset",
+      "mountain",
+      "ocean",
+      "dog",
+      "bird",
+      "snow",
+      "river",
+    )
       .forEach { tag ->
         val route = Route.Grid(listOf(tag))
         tabs.open(route, background = true)

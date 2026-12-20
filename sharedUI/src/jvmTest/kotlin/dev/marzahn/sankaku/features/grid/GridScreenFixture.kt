@@ -30,7 +30,6 @@ import coil3.SingletonImageLoader
 import coil3.asImage
 import coil3.decode.DataSource
 import coil3.intercept.Interceptor
-import coil3.request.ImageResult
 import coil3.request.SuccessResult
 import dev.marzahn.sankaku.ActiveTab
 import dev.marzahn.sankaku.Route
@@ -82,7 +81,8 @@ internal class GridScreenFixture(
 
   val messages = mutableListOf<String>()
 
-  private fun url(path: String) = "https://v.sankakucomplex.com/data/$path?e=${(Clock.System.now() + 1.hours).epochSeconds}"
+  private fun url(path: String) =
+    "https://v.sankakucomplex.com/data/$path?e=${(Clock.System.now() + 1.hours).epochSeconds}"
 
   enum class SecondPage { None, Hold, Fail, SearchTimeout, Serve }
 
@@ -98,12 +98,14 @@ internal class GridScreenFixture(
   private fun page(numbers: IntRange, more: Boolean): String {
     val posts = numbers.joinToString(",") { n ->
       if (n in locked) {
-        return@joinToString """{"id":"fixture-$n","md5":"fixture-md5-$n","rating":"s","status":"active","redirect_to_signup":true}"""
+        return@joinToString """{"id":"fixture-$n","md5":"fixture-md5-$n","rating":"s","status":"active",""" +
+          """"redirect_to_signup":true}"""
       }
       val type = types[n] ?: "image/png"
       val ext = type.substringAfter('/')
       """{"id":"fixture-$n","md5":"fixture-md5-$n","rating":"s","status":"active","file_type":"$type",""" +
-        """"width":300,"height":400,"preview_width":300,"preview_height":400,"preview_url":"${url("preview/fixture-$n.png")}",""" +
+        """"width":300,"height":400,"preview_width":300,"preview_height":400,""" +
+        """"preview_url":"${url("preview/fixture-$n.png")}",""" +
         """"sample_url":"${url("sample/fixture-$n.$ext")}",""" +
         """"tags":[{"name":"Fixture $n","tagName":"fixture_$n","type":0}],"tag_names":["fixture_$n"]}"""
     }
@@ -122,7 +124,11 @@ internal class GridScreenFixture(
           if (secondPage == SecondPage.Fail) {
             respondError(HttpStatusCode.InternalServerError)
           } else if (secondPage == SecondPage.SearchTimeout) {
-            respond("""{"success":false,"code":"snackbar__account_search-query-timeout"}""", HttpStatusCode.RequestTimeout, json)
+            respond(
+              """{"success":false,"code":"snackbar__account_search-query-timeout"}""",
+              HttpStatusCode.RequestTimeout,
+              json,
+            )
           } else {
             respond(page(7..8, more = false), HttpStatusCode.OK, json)
           }
@@ -141,8 +147,8 @@ internal class GridScreenFixture(
           ImageLoader.Builder(PlatformContext.INSTANCE).apply {
             if (images) {
               components {
-                add(object : Interceptor {
-                  override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+                add(
+                  Interceptor { chain ->
                     val n = (chain.request.data as? PostImage)?.postId?.removePrefix("fixture-")?.toIntOrNull()
                     val seed = n?.let { pictures[it] }
                     val bitmap = if (seed == null) {
@@ -150,9 +156,9 @@ internal class GridScreenFixture(
                     } else {
                       picture(seed)
                     }
-                    return SuccessResult(bitmap.asImage(), chain.request, DataSource.MEMORY)
-                  }
-                })
+                    SuccessResult(bitmap.asImage(), chain.request, DataSource.MEMORY)
+                  },
+                )
               }
             }
           }.build()
@@ -207,7 +213,9 @@ internal class GridScreenFixture(
         }
       }
     }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithContentDescription("Fixture 1", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      onAllNodesWithContentDescription("Fixture 1", substring = true).fetchSemanticsNodes().isNotEmpty()
+    }
     waitForIdle()
   }
 
@@ -236,9 +244,11 @@ internal class GridScreenFixture(
     check(cursorPost() == n) { "the cursor didn't reach post $n" }
   }
 
-  fun ComposeUiTest.viewerOpen(): Boolean = onAllNodesWithText("of 6", substring = true).fetchSemanticsNodes().isNotEmpty()
+  fun ComposeUiTest.viewerOpen(): Boolean =
+    onAllNodesWithText("of 6", substring = true).fetchSemanticsNodes().isNotEmpty()
 
-  fun ComposeUiTest.viewerPost(): Int = (1..8).single { n -> onAllNodesWithText("Fixture $n").fetchSemanticsNodes().isNotEmpty() }
+  fun ComposeUiTest.viewerPost(): Int =
+    (1..8).single { n -> onAllNodesWithText("Fixture $n").fetchSemanticsNodes().isNotEmpty() }
 
   fun queue(): List<String> =
     tabs.tabs.value.map { (it.top as? Route.Post)?.id ?: (it.top as Route.Grid).tags.joinToString(" ") }

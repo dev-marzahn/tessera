@@ -223,7 +223,13 @@ class BackFollowsHistoryTest {
     assertFalse(tabs.backReturn(wandered.id, moves = false))
     assertEquals(
       QueueBack.Deck,
-      queueBack(cardUp = false, lonePost = false, previous = true, deckWaiting = true, jumped = tabs.backReturnOf(wandered, moves = false) != null),
+      queueBack(
+        cardUp = false,
+        lonePost = false,
+        previous = true,
+        deckWaiting = true,
+        jumped = tabs.backReturnOf(wandered, moves = false) != null,
+      ),
     )
     tabs.jumpTo(tabOf(sky).id)
     assertSame(wandered, tabs.backReturnOf(tabs.activeTab, moves = false))

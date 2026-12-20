@@ -31,7 +31,10 @@ class BlockProgressTest {
   fun aKeptItemSaysItsPlaceInItsBlockAndItsHeadWhatsLeft() {
     queue()
     seen += "l1"
-    assertEquals(BlockProgress("Landscape", position = 2, kept = 3, left = 2, closed = false, feed = false), progress("l2"))
+    assertEquals(
+      BlockProgress("Landscape", position = 2, kept = 3, left = 2, closed = false, feed = false),
+      progress("l2"),
+    )
     assertEquals("2 / 3 · from Landscape", blockChipText(progress("l2")!!))
     assertEquals("Landscape · 2 left", blockChipText(progress("Landscape")!!))
     assertEquals("Kept item 2 of 3 from Landscape, 2 left", blockChipSpoken(progress("l2")!!))
@@ -62,11 +65,29 @@ class BlockProgressTest {
     queue()
     seen += listOf("l1", "l2", "l3")
     val landscape = id("Landscape")
-    val said = leavingBlock(tabs.tabs.value, landscape, hadKept = true, leftBefore = 2, leftNow = 1, now = id("Cat"), emptySet(), isSeen)
+    val said = leavingBlock(
+      tabs.tabs.value,
+      landscape,
+      hadKept = true,
+      leftBefore = 2,
+      leftNow = 1,
+      now = id("Cat"),
+      emptySet(),
+      isSeen,
+    )
     assertEquals(LeavingBlock.Done(landscape, "Landscape", seen = 3), said)
     assertEquals(
       LeavingBlock.None,
-      leavingBlock(tabs.tabs.value, landscape, hadKept = true, leftBefore = 1, leftNow = 1, now = id("Cat"), setOf(landscape), isSeen),
+      leavingBlock(
+        tabs.tabs.value,
+        landscape,
+        hadKept = true,
+        leftBefore = 1,
+        leftNow = 1,
+        now = id("Cat"),
+        setOf(landscape),
+        isSeen,
+      ),
     )
     seen -= "l3"
     assertEquals(LeavingBlock.None, leavingBlock(tabs.tabs.value, landscape, true, 2, 2, id("Cat"), emptySet(), isSeen))
@@ -77,11 +98,29 @@ class BlockProgressTest {
   fun usingUpTheLastKeptItemSaysTheQueueIsDone() {
     queue()
     seen += listOf("l1", "l2", "l3", "c1")
-    val said = leavingBlock(tabs.tabs.value, id("Cat"), hadKept = true, leftBefore = 1, leftNow = 0, now = id("Browse"), emptySet(), isSeen)
+    val said = leavingBlock(
+      tabs.tabs.value,
+      id("Cat"),
+      hadKept = true,
+      leftBefore = 1,
+      leftNow = 0,
+      now = id("Browse"),
+      emptySet(),
+      isSeen,
+    )
     assertEquals(LeavingBlock.QueueDone, said)
     assertEquals(
       LeavingBlock.None,
-      leavingBlock(tabs.tabs.value, id("Browse"), hadKept = false, leftBefore = 0, leftNow = 0, now = id("Landscape"), setOf(id("Cat")), isSeen),
+      leavingBlock(
+        tabs.tabs.value,
+        id("Browse"),
+        hadKept = false,
+        leftBefore = 0,
+        leftNow = 0,
+        now = id("Landscape"),
+        setOf(id("Cat")),
+        isSeen,
+      ),
     )
   }
 
@@ -92,7 +131,16 @@ class BlockProgressTest {
     tabs.open(Route.Grid(listOf("cat")), background = false)
     keep("c1", "cat")
     seen += "f1"
-    val said = leavingBlock(tabs.tabs.value, id("Following"), hadKept = true, leftBefore = 2, leftNow = 1, now = id("Cat"), emptySet(), isSeen)
+    val said = leavingBlock(
+      tabs.tabs.value,
+      id("Following"),
+      hadKept = true,
+      leftBefore = 2,
+      leftNow = 1,
+      now = id("Cat"),
+      emptySet(),
+      isSeen,
+    )
     assertEquals(LeavingBlock.None, said)
   }
 

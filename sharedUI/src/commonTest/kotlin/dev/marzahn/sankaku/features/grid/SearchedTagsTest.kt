@@ -16,8 +16,12 @@ class SearchedTagsTest {
 
   @Test
   fun withoutSafeOnlyASignedInSearchKeepsItsRating() {
-    assertSent(listOf("blue_hair", "rating:e"), searchedTags(listOf("blue_hair", "rating:e"), signedIn = true, safeOnly = false))
+    assertSent(
+      listOf("blue_hair", "rating:e"),
+      searchedTags(listOf("blue_hair", "rating:e"), signedIn = true, safeOnly = false),
+    )
   }
 
-  private fun assertSent(expected: List<String>, actual: List<String>) = assertEquals(expected.sorted(), actual.sorted())
+  private fun assertSent(expected: List<String>, actual: List<String>) =
+    assertEquals(expected.sorted(), actual.sorted())
 }

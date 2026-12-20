@@ -493,8 +493,10 @@ class BackClosesJustOpenedTest {
   @Test
   fun aFileWithoutItLoadsAndSavesBackUnchangedAndItsGridsKeepTodaysBack() {
     val saved = """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" +
-      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["tag_t"]}],"kind":"source","touched":1000,"addedIn":"s1"},""" +
-      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Post","id":"p","md5":"mp","originTags":["artist_x"]}],"kind":"post","touched":1000,"addedIn":"s1","keptAt":1000}""" +
+      """{"id":"a","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["tag_t"]}],""" +
+        """"kind":"source","touched":1000,"addedIn":"s1"},""" +
+      """{"id":"b","routes":[{"type":"dev.marzahn.sankaku.Route.Post","id":"p","md5":"mp",""" +
+        """"originTags":["artist_x"]}],"kind":"post","touched":1000,"addedIn":"s1","keptAt":1000}""" +
       """]}"""
     val existing = InMemoryTextFile(saved)
     val existingStore = FileTabStateStore(existing)

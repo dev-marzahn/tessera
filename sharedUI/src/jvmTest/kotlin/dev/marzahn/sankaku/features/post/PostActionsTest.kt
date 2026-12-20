@@ -127,11 +127,21 @@ class PostActionsTest {
     private val limiter = RateLimiter(limits = emptyMap())
     private val connectivity = ConnectivityState()
     private val tokens = if (signedIn) {
-      StoredTokens("access", "refresh", now + 7.days, now + 90.days, UserSummary(id = "42", name = "tester", avatarUrl = null))
+      StoredTokens(
+        "access",
+        "refresh",
+        now + 7.days,
+        now + 90.days,
+        UserSummary(id = "42", name = "tester", avatarUrl = null),
+      )
     } else {
       null
     }
-    val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity), clock), InMemoryTokenStore(tokens), clock)
+    val session = AuthSession(
+      AuthApi(createAuthClient(engine, log, limiter, connectivity), clock),
+      InMemoryTokenStore(tokens),
+      clock,
+    )
     private val client = createMainClient(engine, log, limiter, connectivity, session)
 
     init {
@@ -266,8 +276,12 @@ class PostActionsTest {
     val messages = async(start = CoroutineStart.UNDISPATCHED) {
       withTimeout(5_000) {
         rig.messages.messages.take(2).onEach {
-          if (it.until != null) {
-            launch(start = CoroutineStart.UNDISPATCHED) { it.until!!(); ended.complete(Unit) }
+          val until = it.until
+          if (until != null) {
+            launch(start = CoroutineStart.UNDISPATCHED) {
+              until()
+              ended.complete(Unit)
+            }
             lineStarted.complete(Unit)
           }
         }.toList()
@@ -375,7 +389,9 @@ class PostActionsTest {
   @Test
   fun aToggleInTheViewerGivesTheHeartOfTheStateItMade() = runBlocking {
     val rig = Rig(signedIn = true)
-    val hearts = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { rig.actions.hearts.take(2).toList() } }
+    val hearts = async(start = CoroutineStart.UNDISPATCHED) {
+      withTimeout(5_000) { rig.actions.hearts.take(2).toList() }
+    }
 
     rig.actions.toggleFavourite(post)
     rig.actions.toggleFavourite(post.copy(isFavorited = true))
@@ -386,7 +402,9 @@ class PostActionsTest {
   @Test
   fun aRollbackGivesTheHeartOfTheStateItWentBackTo() = runBlocking {
     val rig = Rig(signedIn = true, status = HttpStatusCode.InternalServerError)
-    val hearts = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { rig.actions.hearts.take(2).toList() } }
+    val hearts = async(start = CoroutineStart.UNDISPATCHED) {
+      withTimeout(5_000) { rig.actions.hearts.take(2).toList() }
+    }
 
     rig.actions.toggleFavourite(post)
 
@@ -418,7 +436,9 @@ class PostActionsTest {
     rig.actions.toggleFavourite(post)
     rig.session.signIn("tester", "password")
     rig.signIn.succeeded()
-    withTimeout(5_000) { rig.store.overrides.first { it[post.id]?.let { o -> o.isFavourited == true && !o.inFlight } == true } }
+    withTimeout(5_000) {
+      rig.store.overrides.first { it[post.id]?.let { o -> o.isFavourited == true && !o.inFlight } == true }
+    }
     scope.joinNewDirectChildren { rig.actions.toggleFavourite(post.copy(isFavorited = true), fromGrid = true) }
     yield()
 
@@ -532,14 +552,21 @@ class PostActionsTest {
       val overrides by rig.store.overrides.collectAsState()
       SankakuTheme {
         val shown = post.merge(overrides[post.id])
-        PostStats(shown, onToggleFavourite = {}, onVote = { rig.actions.vote(shown, it) }, modifier = Modifier.width(320.dp))
+        PostStats(
+          shown,
+          onToggleFavourite = {},
+          onVote = { rig.actions.vote(shown, it) },
+          modifier = Modifier.width(320.dp),
+        )
       }
     }
 
     onNodeWithContentDescription("No votes").performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
 
     assertEquals(3, runBlocking { voted.await() }.getValue(post.id).vote?.userVote)
-    val settled = runBlocking { withTimeout(5_000) { rig.store.overrides.first { it[post.id]?.voteInFlight == false } } }
+    val settled = runBlocking {
+      withTimeout(5_000) { rig.store.overrides.first { it[post.id]?.voteInFlight == false } }
+    }
     assertEquals(3, settled.getValue(post.id).vote?.userVote)
     assertEquals(1, rig.requests)
     waitForIdle()
@@ -576,7 +603,9 @@ class PostActionsTest {
   @Test
   fun aLongPressThatFailsRollsBackAndShakesTheHeart() = runBlocking {
     val rig = Rig(signedIn = true, status = HttpStatusCode.InternalServerError)
-    val hearts = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { rig.actions.hearts.take(2).toList() } }
+    val hearts = async(start = CoroutineStart.UNDISPATCHED) {
+      withTimeout(5_000) { rig.actions.hearts.take(2).toList() }
+    }
     val rejection = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(5_000) { rig.actions.rejections.first() } }
 
     rig.actions.addFavourite(post)

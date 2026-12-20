@@ -122,7 +122,7 @@ class CloseToKeptTest {
     val (a, b) = goneIntoWithKept()
     var unfollowed = 0
 
-    deck.followedInstead(a.id, { unfollowed++ })
+    deck.followedInstead(a.id) { unfollowed++ }
 
     assertEquals("k1", shown())
     assertTrue(deck.inKept)

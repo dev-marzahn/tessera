@@ -83,7 +83,9 @@ class RestoredViewerChromeTest {
     val covered = active.chromeCovered
     Box(Modifier.fillMaxSize()) {
       Box(Modifier.size(10.dp).zIndex(if (covered) 0f else 1f).logs(if (covered) "bar under" else "bar on top"))
-      TabContent(shown = !queuePageOpen, tabs.tabs.collectAsState().value) { ActiveTab(active, tabs, navigator, it, entryProvider) }
+      TabContent(shown = !queuePageOpen, tabs.tabs.collectAsState().value) {
+        ActiveTab(active, tabs, navigator, it, entryProvider)
+      }
       if (!covered && !queuePageOpen) Box(Modifier.size(10.dp).logs("shell pill"))
     }
   }
@@ -101,7 +103,9 @@ class RestoredViewerChromeTest {
   }
 
   private fun log(name: String): String {
-    val frames = drawn.keys.sorted().joinToString("\n") { "  frame $it: ${drawn[it]!!.sorted().joinToString(", ")}" }
+    val frames = drawn.keys.sorted().joinToString("\n") {
+      "  frame $it: ${drawn.getValue(it).sorted().joinToString(", ")}"
+    }
     return "$name\n$frames".also(::println)
   }
 

@@ -119,8 +119,14 @@ class SwitcherQueueListTest {
     assertEquals(SEEN_ALPHA, row("l1").renderedAlpha())
     assertEquals(1f, row("l2").renderedAlpha())
     onAllNodesWithTag(LATER_MARK_TAG, useUnmergedTree = true).assertCountEquals(1)
-    onNode(hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasTestTag(queueListRowTag(id("l2")))), useUnmergedTree = true).assertExists()
-    onNode(hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasTestTag(queueListRowTag(id("l1")))), useUnmergedTree = true).assertDoesNotExist()
+    onNode(
+      hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasTestTag(queueListRowTag(id("l2")))),
+      useUnmergedTree = true,
+    ).assertExists()
+    onNode(
+      hasTestTag(LATER_MARK_TAG) and hasAnyAncestor(hasTestTag(queueListRowTag(id("l1")))),
+      useUnmergedTree = true,
+    ).assertDoesNotExist()
     row("l2").assert(hasContentDescription("Later, kept from Landscape", substring = true))
   }
 

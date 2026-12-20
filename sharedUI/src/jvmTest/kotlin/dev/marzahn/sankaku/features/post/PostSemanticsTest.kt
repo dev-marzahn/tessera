@@ -61,7 +61,10 @@ class PostSemanticsTest {
   @Test
   fun onAPhoneACellSaysKeptNotInTab() {
     assertEquals("Rosehip, Peach. Seen. Kept", cellDescription(post, openInTab = true, seen = true, touch = true))
-    assertEquals("Rosehip, Peach. Already item 37", cellDescription(post, openInTab = true, alreadyTab = 37, touch = true))
+    assertEquals(
+      "Rosehip, Peach. Already item 37",
+      cellDescription(post, openInTab = true, alreadyTab = 37, touch = true),
+    )
     assertEquals(
       "Rosehip, Peach. Kept again",
       cellDescription(post, openInTab = true, alreadyTab = 37, keptAgain = true, touch = true),
@@ -96,7 +99,13 @@ class PostSemanticsTest {
   @Test
   fun noDescriptionHoldsTheIdOrMd5() {
     val untitled = post.copy(tags = emptyList(), isFavorited = true, fileType = "video/mp4")
-    for (said in listOf(cellDescription(untitled, openInTab = true), pictureDescription(untitled), cellDescription(post, true))) {
+    for (
+      said in listOf(
+        cellDescription(untitled, openInTab = true),
+        pictureDescription(untitled),
+        cellDescription(post, true),
+      )
+    ) {
       assertFalse(id in said || md5 in said, said)
     }
     assertEquals("Untitled post, video", pictureDescription(untitled))
@@ -129,7 +138,9 @@ class PostSemanticsTest {
     }
     val stars = onNodeWithContentDescription("Average 4.2 from 12 votes")
     stars.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Your vote, 2"))
-    stars.assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(2f, 0f..5f, 4)))
+    stars.assert(
+      SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(2f, 0f..5f, 4)),
+    )
     val actions = stars.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
     assertEquals(listOf("Vote 1", "Vote 3", "Vote 4", "Vote 5", "Take vote back"), actions)
 
@@ -149,7 +160,13 @@ class PostSemanticsTest {
     var signIns = 0
     setContent {
       SankakuTheme {
-        PostStats(post, onToggleFavourite = {}, onVote = {}, onSignIn = { signIns++ }, modifier = Modifier.width(320.dp))
+        PostStats(
+          post,
+          onToggleFavourite = {},
+          onVote = {},
+          onSignIn = { signIns++ },
+          modifier = Modifier.width(320.dp),
+        )
       }
     }
     val stars = onNodeWithContentDescription("No votes")

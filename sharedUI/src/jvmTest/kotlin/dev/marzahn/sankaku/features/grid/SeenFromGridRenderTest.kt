@@ -71,7 +71,13 @@ class SeenFromGridRenderTest {
   private val sky = Route.Grid(listOf("sky"))
 
   private fun post(id: String, name: String) =
-    PostDto(id = id, md5 = "$id$id", rating = "s", status = "active", tags = listOf(TagDto(name, type = TagType.Character.id)))
+    PostDto(
+      id = id,
+      md5 = "$id$id",
+      rating = "s",
+      status = "active",
+      tags = listOf(TagDto(name, type = TagType.Character.id)),
+    )
 
   private val keptHere = post("a", "Fixture A")
   private val viewedOnly = post("b", "Fixture B")
@@ -80,7 +86,12 @@ class SeenFromGridRenderTest {
   private fun fixture(first: Int, second: Int): Bitmap {
     val bitmap = Bitmap().apply { allocN32Pixels(256, 256) }
     Canvas(bitmap).apply {
-      for (i in 0 until 8) drawRect(Rect.makeXYWH(i * 32f, 0f, 32f, 256f), Paint().apply { color = if (i % 2 == 0) first else second })
+      for (i in 0 until 8) {
+        drawRect(
+          Rect.makeXYWH(i * 32f, 0f, 32f, 256f),
+          Paint().apply { color = if (i % 2 == 0) first else second },
+        )
+      }
       drawRect(Rect.makeXYWH(80f, 80f, 96f, 96f), Paint().apply { color = 0xFFFFFFFF.toInt() })
     }
     return bitmap
@@ -109,13 +120,22 @@ class SeenFromGridRenderTest {
         Modifier.size(150.dp).clip(RoundedCornerShape(12.dp)).testTag("cell-${post.id}")
           .semantics(mergeDescendants = true) { contentDescription = description },
       ) {
-        Image(pictures.getValue(post.id), null, Modifier.fillMaxSize().seenImage(isSeen), contentScale = ContentScale.Crop)
+        Image(
+          pictures.getValue(post.id),
+          null,
+          Modifier.fillMaxSize().seenImage(isSeen),
+          contentScale = ContentScale.Crop,
+        )
         CellOverlay(
           favourited = false, unfavourited = false, hovered = false, onToggleFavourite = {},
           modifier = Modifier.clearAndSetSemantics {}, openInTab = openInTab, seen = isSeen,
         )
       }
-      Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp).size(150.dp, 40.dp))
+      Text(
+        label,
+        style = MaterialTheme.typography.labelMedium,
+        modifier = Modifier.padding(top = 4.dp).size(150.dp, 40.dp),
+      )
     }
   }
 
@@ -137,7 +157,11 @@ class SeenFromGridRenderTest {
       }
     }
     waitForIdle()
-    if (file != null) System.getenv("EVIDENCE_DIR")?.let { dir -> ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, file)) }
+    if (file != null) {
+      System.getenv("EVIDENCE_DIR")?.let { dir ->
+        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, file))
+      }
+    }
   }
 
   private fun setUp() {

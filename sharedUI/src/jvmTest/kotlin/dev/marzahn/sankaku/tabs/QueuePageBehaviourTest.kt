@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasScrollAction
@@ -19,7 +18,6 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.queue.SeenStore
-import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import org.junit.jupiter.api.Tag
 import kotlin.test.Test
@@ -42,13 +40,13 @@ class QueuePageBehaviourTest {
   private val seen = SeenStore(InMemoryTextFile(), clock = object : Clock {
     override fun now() = keptAt + 1.minutes
   })
-  private val messages = Messages()
   private var dismissed = 0
 
   private fun post(id: String, rating: String?) =
     Route.Post(id, md5 = "md5$id", originTags = listOf("a"), label = "Post $id", rating = rating)
 
-  private fun keep(id: String, rating: String?) = tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = id), post(id, rating)))
+  private fun keep(id: String, rating: String?) =
+    tabs.openInBlock(listOf(Route.Grid(listOf("a"), at = id), post(id, rating)))
 
   private var used by mutableStateOf(false)
 
@@ -70,7 +68,8 @@ class QueuePageBehaviourTest {
     waitForIdle()
   }
 
-  private fun ComposeUiTest.blurred() = onAllNodesWithTag(BLURRED_TAG, useUnmergedTree = true).fetchSemanticsNodes().size
+  private fun ComposeUiTest.blurred() =
+    onAllNodesWithTag(BLURRED_TAG, useUnmergedTree = true).fetchSemanticsNodes().size
 
   private fun block() {
     tabs.open(Route.Grid(listOf("a")), background = false)

@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import coil3.ImageLoader
@@ -52,7 +51,9 @@ class QueuePageBlurRenderTest {
   private fun fixture(first: Int, second: Int): Bitmap {
     val bitmap = Bitmap().apply { allocN32Pixels(256, 256) }
     Canvas(bitmap).apply {
-      for (i in 0 until 8) drawRect(Rect.makeXYWH(i * 32f, 0f, 32f, 256f), Paint().apply { color = if (i % 2 == 0) first else second })
+      for (i in 0 until 8) {
+        drawRect(Rect.makeXYWH(i * 32f, 0f, 32f, 256f), Paint().apply { color = if (i % 2 == 0) first else second })
+      }
       drawRect(Rect.makeXYWH(80f, 80f, 96f, 96f), Paint().apply { color = 0xFFFFFFFF.toInt() })
     }
     return bitmap
@@ -63,12 +64,24 @@ class QueuePageBlurRenderTest {
     val loader = ImageLoader.Builder(PlatformContext.INSTANCE)
       .memoryCache { MemoryCache.Builder().maxSizeBytes(16L * 1024 * 1024).build() }
       .build()
-    loader.memoryCache!![MemoryCache.Key("md5g-Preview")] = MemoryCache.Value(fixture(0xFF2E7D32.toInt(), 0xFFFFC107.toInt()).asImage())
-    loader.memoryCache!![MemoryCache.Key("md5q-Preview")] = MemoryCache.Value(fixture(0xFF1565C0.toInt(), 0xFFE53935.toInt()).asImage())
+    loader.memoryCache!![MemoryCache.Key("md5g-Preview")] =
+      MemoryCache.Value(fixture(0xFF2E7D32.toInt(), 0xFFFFC107.toInt()).asImage())
+    loader.memoryCache!![MemoryCache.Key("md5q-Preview")] =
+      MemoryCache.Value(fixture(0xFF1565C0.toInt(), 0xFFE53935.toInt()).asImage())
     SingletonImageLoader.setUnsafe(loader)
     tabs.open(Route.Grid(listOf("scenery")), background = false)
-    tabs.openInBlock(listOf(Route.Grid(listOf("scenery"), at = "g"), Route.Post("g", "md5g", listOf("scenery"), "G fixture", "s")))
-    tabs.openInBlock(listOf(Route.Grid(listOf("scenery"), at = "q"), Route.Post("q", "md5q", listOf("scenery"), "Mocked R15 fixture", "q")))
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("scenery"), at = "g"),
+        Route.Post("g", "md5g", listOf("scenery"), "G fixture", "s"),
+      ),
+    )
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("scenery"), at = "q"),
+        Route.Post("q", "md5q", listOf("scenery"), "Mocked R15 fixture", "q"),
+      ),
+    )
 
     setContent {
       CompositionLocalProvider(LocalDensity provides Density(2.625f)) {
@@ -97,14 +110,32 @@ class QueuePageBlurRenderTest {
     val loader = ImageLoader.Builder(PlatformContext.INSTANCE)
       .memoryCache { MemoryCache.Builder().maxSizeBytes(16L * 1024 * 1024).build() }
       .build()
-    loader.memoryCache!![MemoryCache.Key("md5g-Preview")] = MemoryCache.Value(fixture(0xFF2E7D32.toInt(), 0xFFFFC107.toInt()).asImage())
-    loader.memoryCache!![MemoryCache.Key("md5q-Preview")] = MemoryCache.Value(fixture(0xFF1565C0.toInt(), 0xFFE53935.toInt()).asImage())
-    loader.memoryCache!![MemoryCache.Key("md5c-Preview")] = MemoryCache.Value(fixture(0xFF6A1B9A.toInt(), 0xFF00838F.toInt()).asImage())
+    loader.memoryCache!![MemoryCache.Key("md5g-Preview")] =
+      MemoryCache.Value(fixture(0xFF2E7D32.toInt(), 0xFFFFC107.toInt()).asImage())
+    loader.memoryCache!![MemoryCache.Key("md5q-Preview")] =
+      MemoryCache.Value(fixture(0xFF1565C0.toInt(), 0xFFE53935.toInt()).asImage())
+    loader.memoryCache!![MemoryCache.Key("md5c-Preview")] =
+      MemoryCache.Value(fixture(0xFF6A1B9A.toInt(), 0xFF00838F.toInt()).asImage())
     SingletonImageLoader.setUnsafe(loader)
     tabs.open(Route.Grid(listOf("scenery")), background = false)
-    tabs.openInBlock(listOf(Route.Grid(listOf("scenery"), at = "g"), Route.Post("g", "md5g", listOf("scenery"), "G fixture", "s")))
-    tabs.openInBlock(listOf(Route.Grid(listOf("scenery"), at = "q"), Route.Post("q", "md5q", listOf("scenery"), "Mocked R15 fixture", "q")))
-    tabs.openInBlock(listOf(Route.Grid(listOf("scenery"), at = "c"), Route.Post("c", "md5c", listOf("scenery"), "Closed R15 fixture", "q")))
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("scenery"), at = "g"),
+        Route.Post("g", "md5g", listOf("scenery"), "G fixture", "s"),
+      ),
+    )
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("scenery"), at = "q"),
+        Route.Post("q", "md5q", listOf("scenery"), "Mocked R15 fixture", "q"),
+      ),
+    )
+    tabs.openInBlock(
+      listOf(
+        Route.Grid(listOf("scenery"), at = "c"),
+        Route.Post("c", "md5c", listOf("scenery"), "Closed R15 fixture", "q"),
+      ),
+    )
     tabs.close(tabs.tabs.value.single { it.title == "Closed R15 fixture" }.id)
     val privacy = PrivacySettings(InMemoryTextFile())
     val time = TestTimeSource()

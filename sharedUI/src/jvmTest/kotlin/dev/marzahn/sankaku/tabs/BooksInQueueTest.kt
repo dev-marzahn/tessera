@@ -156,7 +156,13 @@ class BooksInQueueTest {
       at = 0,
       tabs = listOf(SavedTab("maid", listOf(maid)), SavedTab("b1", listOf(book("1")), block = "maid", keptAt = 0)),
     )
-    FileTabStateStore(oldFile).save(SavedTabs(activeIndex = 0, tabs = listOf(SavedTab("x", listOf(Route.Grid(listOf("x"))))), faded = listOf(faded)))
+    FileTabStateStore(oldFile).save(
+      SavedTabs(
+        activeIndex = 0,
+        tabs = listOf(SavedTab("x", listOf(Route.Grid(listOf("x"))))),
+        faded = listOf(faded),
+      ),
+    )
     val relaunched = TabsController(FileTabStateStore(oldFile), clock = clock)
 
     assertEquals(listOf("X", "Books · Maid", "Book 1"), relaunched.tabs.value.map { it.title })
@@ -290,7 +296,10 @@ class BooksInQueueTest {
 
     assertEquals(BOOK_TITLE, kept.title)
     assertEquals("Kept book · from Books · Maid", kindLabel(kept, tabs.sourceOf(kept)))
-    assertEquals("Book from Books · Maid", queueRowSubtitle(kept, current = false, seen = false, rating = null, from = "Books · Maid").text)
+    assertEquals(
+      "Book from Books · Maid",
+      queueRowSubtitle(kept, current = false, seen = false, rating = null, from = "Books · Maid").text,
+    )
     assertTrue(isAdult(kept, null))
     assertFalse(isAdult(tab("Books · Maid"), null))
   }
