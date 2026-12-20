@@ -85,11 +85,19 @@ Discovery steps `d16` and `d17` save a snapshot of the top of Following and curs
   `Auth` plugin.
 - Never print or log tokens, passwords, user fields, ids, md5s or query strings.
 - No load on Sankaku beyond what the user asked for: every request goes through the rate limiter, nothing polls, a
-  background tab doesn't load, and API calls aren't retried automatically. The exceptions: when the network comes
-  back, the shown tab retries once the loads that failed because Sankaku couldn't be reached; the outbox's
-  favourites, votes and follows are sent at launch and whenever the connection may be back, one round at a time that
-  stops at the first that must wait; and a grid page that ran past Sankaku's search-time limit (408) is asked once
-  more before it shows its error.
+  background tab doesn't load, and API calls aren't retried automatically. The exceptions:
+  - When the network comes back, the shown tab retries once the loads that failed because Sankaku couldn't be
+    reached.
+  - The outbox's favourites, votes and follows are sent at launch and whenever the connection may be back, one round
+    at a time that stops at the first that must wait.
+  - A book place that couldn't reach Sankaku is sent again whenever the connection may be back. Once the saved
+    sign-in is restored at launch, the places left unsent for the signed-in account are sent again.
+  - A grid page that ran past Sankaku's search-time limit (408) is asked once more before it shows its error.
+  - The tabs one swipe away preload by the screen on top of them. A grid on top, once the saved sign-in is
+    restored, loads the page at its place, or its first page, and the previews that fill the first screen. A post
+    on top loads its post and the image it shows first: the preview, plus the sample (or the file when it has
+    none) unless the post is a video, animation or Flash. A book screen on top preloads nothing.
+  - Videos stream from the post's sample or file URL through the platform's player, outside the rate limiter.
 - A network error, timeout, 403, 429 or 5xx never signs the user out, and a token refresh happens only inside
   `AuthSession`'s mutex.
 
