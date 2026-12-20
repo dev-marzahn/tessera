@@ -2,10 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>MaxLineLength:DemoLaunchTest.kt:DemoLaunchTest$assertEquals("""{"seen":["demo-portrait-image"]}""", koin.get&lt;TextFiles&gt;().named(SEEN_FILE_NAME).read(), "the queue export reads the demo's files")</ID>
-    <ID>MaxLineLength:DemoLaunchTest.kt:DemoLaunchTest$for (client in listOf(MAIN_CLIENT, AUTH_CLIENT, GITHUB_CLIENT)) assertSame(engine, koin.get&lt;HttpClient&gt;(client).engine)</ID>
-    <ID>MaxLineLength:DemoPicturesTest.kt:DemoPicturesTest$assertTrue(copies.isEmpty(), "pictures within ${PreviewHash.THRESHOLD} bits of each other:\n" + copies.joinToString("\n"))</ID>
-    <ID>MaxLineLength:DemoPicturesTest.kt:DemoPicturesTest$listOfNotNull(post.previewName, post.fileName.takeUnless { post.isVideo }).map { name -&gt; Picture(post, name, hashOf(name)) }</ID>
     <ID>NoNameShadowing:DemoLaunchTest.kt:DemoLaunchTest${ it.id }</ID>
   </CurrentIssues>
 </SmellBaseline>

@@ -5,37 +5,5 @@
     <ID>InjectDispatcher:SignInCancelTest.kt:SignInCancelTest$Default</ID>
     <ID>InjectDispatcher:SignInRejectionTest.kt:SignInRejectionTest$Default</ID>
     <ID>LongMethod:VideoPlayerPoolTest.kt:VideoPlayerPoolTest$@Test fun exoVideoPlaybackReleaseClearsSurfaceRemovesListenerResetsAndReusesPlayer</ID>
-    <ID>MaxLineLength:EmptySearchTokensTest.kt:EmptySearchTokensTest$val tokens = EmptySearchTokens.of(listOf("order:popularity"), unknownKeys = setOf("order:popularity"), ratingLocked = false)</ID>
-    <ID>MaxLineLength:GOnlyReasonTest.kt:GOnlyReasonTest$assertEquals(EmptyFeed.Following, EmptyFeed.of(listOf("rating:s", "feed:following"), me = "me", ratingLocked = true))</ID>
-    <ID>MaxLineLength:LicencesTest.kt:LicencesTest$assertEquals(OpenSourceLibrary("Alpha", "a:phone", "1.0", listOf(Licence("Apache License 2.0", "Apache text"))), alpha)</ID>
-    <ID>MaxLineLength:OfferedSuggestionsTest.kt:OfferedSuggestionsTest$assertEquals(listOf("scenery", "unrated_scenery", "-scenery"), offeredSuggestions(found, gOnly = true).map { it.tagName })</ID>
-    <ID>MaxLineLength:OpenSettingsTest.kt:OpenSettingsTest$listOf("Account", "Privacy", "Queue", "Grid", "Videos", "Accessibility", "Storage", "Updates", "Diagnostics", "About")</ID>
-    <ID>MaxLineLength:PostViewerLayoutTest.kt:PostViewerLayoutTest$assertEquals(1000.dp, cardLayout(1000.dp, split = 0f, parting = false, collapsed = true, corner = 28.dp).contentWidth)</ID>
-    <ID>MaxLineLength:PostViewerLayoutTest.kt:PostViewerLayoutTest$assertEquals(1000.dp, cardLayout(1000.dp, split = 0f, parting = true, collapsed = true, corner = 28.dp).contentWidth)</ID>
-    <ID>MaxLineLength:PostViewerLayoutTest.kt:PostViewerLayoutTest$return vectorized.getValueFromNanos(millis * 1_000_000, AnimationVector1D(1f), AnimationVector1D(0f), AnimationVector1D(0f)).value</ID>
-    <ID>MaxLineLength:ResizableLruEvictorTest.kt:ResizableLruEvictorTest$private</ID>
-    <ID>MaxLineLength:SearchDraftTest.kt:SearchDraftTest$assertEquals(listOf("rating:s", "order:popularity", "threshold:2", "blue_hair", "smile"), draft.withRatings(setOf(Rating.G)).tags)</ID>
-    <ID>MaxLineLength:SearchOrderTest.kt:SearchOrderTest$assertEquals(listOf("order:popularity", "blue_hair"), Route.Post("1", null, listOf("blue_hair", "order:popularity")).searchTags)</ID>
-    <ID>MaxLineLength:SearchOrderTest.kt:SearchOrderTest$assertEquals(listOf("order:popularity", "blue_hair", "smile"), searchedTags(saved.tags, signedIn = true, safeOnly = false))</ID>
-    <ID>MaxLineLength:SearchOrderTest.kt:SearchOrderTest$assertEquals(listOf("order:popularity", "rating:s", "blue_hair", "smile"), searchedTags(saved.tags, signedIn = false, safeOnly = false))</ID>
-    <ID>MaxLineLength:SearchedTagsTest.kt:SearchedTagsTest$assertSent(listOf("blue_hair", "rating:e"), searchedTags(listOf("blue_hair", "rating:e"), signedIn = true, safeOnly = false))</ID>
-    <ID>MaxLineLength:SearchedTagsTest.kt:SearchedTagsTest$private fun assertSent</ID>
-    <ID>MaxLineLength:SignInRejectionTest.kt:SignInRejectionTest$val client = createAuthClient(MockEngine(login), RequestLog(), RateLimiter(limits = emptyMap()), ConnectivityState())</ID>
-    <ID>MaxLineLength:TagMenuEntriesTest.kt:TagMenuEntriesTest$assertEquals("Blacklist tag…", tagMenuEntries("smile", search, canFollow = false, following = false, canBlacklist = true).last().label)</ID>
-    <ID>MaxLineLength:TagMenuEntriesTest.kt:TagMenuEntriesTest$assertEquals("Follow", tagMenuEntries("smile", search, canFollow = true, following = false, canBlacklist = false).last().label)</ID>
-    <ID>MaxLineLength:TagMenuEntriesTest.kt:TagMenuEntriesTest$assertEquals(listOf("Exclude from search", "Remove from search", "Search only this tag", "Copy name"), labels(entries))</ID>
-    <ID>MaxLineLength:TagSearchStateTest.kt:TagSearchStateTest$assertEquals(listOf("order:popularity", "blue_hair", "smile"), withTag(listOf("blue_hair", "order:popularity"), "smile", InSearch.Included))</ID>
-    <ID>MaxLineLength:VideoDragTest.kt:VideoDragTest$assertEquals(listOf(Seek(0.5f, dragging = true), Seek(0.6f, dragging = true), Seek(0.6f, dragging = false)), player.seeks)</ID>
-    <ID>MaxLineLength:VideoDragTest.kt:VideoDragTest$private val player = FakeVideoPlayback(playing = true, position = 0.25f, hasMedia = true, firstFrameShown = true, duration = 120.0)</ID>
-    <ID>MaxLineLength:VideoSourceTest.kt:VideoSourceTest$assertNotEquals(videoSource(signed), videoSource("https://v.example.test/data/sample/cc/dd/sample-ccdd.mp4?token=t1"))</ID>
-    <ID>MaxLineLength:WikiTextTest.kt:WikiTextTest$assertEquals("secret and a note More", wikiText("[spoiler]secret[/spoiler] and [tn]a note[/tn] [expand=More]More[/expand]").text)</ID>
-    <ID>MaxLineLength:WikiTextTest.kt:WikiTextTest$private fun AnnotatedString.styledOver</ID>
-    <ID>MaxLineLength:WikiTextTest.kt:WikiTextTest$private fun AnnotatedString.tagLinks</ID>
-    <ID>MaxLineLength:WikiTextTest.kt:WikiTextTest$private fun AnnotatedString.urls</ID>
-    <ID>MaxLineLength:WikiTextTest.kt:WikiTextTest$val text = wikiText("\"Pixiv\":https://www.pixiv.net/users/1 or https://example.com/a. See \"posts\":/posts?tags=x and \"wiki\":[https://example.com/w]")</ID>
-    <ID>StringShouldBeRawString:WikiTextTest.kt:WikiTextTest$"Before\n[quote]\nSaid so.\n* And this\n[/quote]\nAfter"</ID>
-    <ID>StringShouldBeRawString:WikiTextTest.kt:WikiTextTest$"Before\n Said so.\n • And this\nAfter"</ID>
-    <ID>StringShouldBeRawString:WikiTextTest.kt:WikiTextTest$"\"Pixiv\":https://www.pixiv.net/users/1 or https://example.com/a. See \"posts\":/posts?tags=x and \"wiki\":[https://example.com/w]"</ID>
-    <ID>StringShouldBeRawString:WikiTextTest.kt:WikiTextTest$"\n\nOne\r\n\r\n\r\nTwo\n\n"</ID>
   </CurrentIssues>
 </SmellBaseline>

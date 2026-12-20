@@ -77,75 +77,6 @@
     <ID>MagicNumber:UpdateCheck.kt:UpdateCheck$200</ID>
     <ID>MagicNumber:UpdateCheck.kt:UpdateCheck$404</ID>
     <ID>MatchingDeclarationName:Request.kt:HeaderSet</ID>
-    <ID>MaxLineLength:AccessibilitySettings.kt:AccessibilitySettings$private</ID>
-    <ID>MaxLineLength:AuthApi.kt:AuthApi$val response = client.apiRequest&lt;TokenResponse&gt;(HttpMethod.Post, API_BASE, "/sso/token-exchange", HeaderSet.NONE, body = body)</ID>
-    <ID>MaxLineLength:BlacklistApi.kt:BlacklistApi$client.apiRequest&lt;BlacklistResponse&gt;(HttpMethod.Delete, API_BASE, "/users/blacklist/$ruleId", HeaderSet.V2).count?.usedRules</ID>
-    <ID>MaxLineLength:BlacklistApi.kt:BlacklistApi$val response = client.apiRequest&lt;BlacklistAddResponse&gt;(HttpMethod.Post, API_BASE, "/users/blacklist", HeaderSet.V2, body = body)</ID>
-    <ID>MaxLineLength:BookDtos.kt:BookDto$val shownDescription: String? get() = descriptionEn?.takeIf { it.isNotBlank() } ?: description?.takeIf { it.isNotBlank() }</ID>
-    <ID>MaxLineLength:BookFavourites.kt:BookFavourites$all.filterNot { (key, entry) -&gt; key.user == user &amp;&amp; key.bookId in ids &amp;&amp; (entry.settledAt ?: Int.MAX_VALUE) &lt; sentAt }</ID>
-    <ID>MaxLineLength:BookFavourites.kt:BookFavourites$settle(key) { entry, now -&gt; if (entry.generation == mine) Entry(done, done, mine, now) else entry.copy(confirmed = done) }</ID>
-    <ID>MaxLineLength:BookFavourites.kt:BookFavourites$val</ID>
-    <ID>MaxLineLength:BooksApi.kt:BooksApi$return response.data?.series ?: throw ApiError.Http(200, if (response.errors.isEmpty()) "no series" else "graphql error")</ID>
-    <ID>MaxLineLength:BooksApi.kt:BooksApi$val response = client.apiRequest&lt;SeriesResponse&gt;(HttpMethod.Post, API_BASE, "/graphql", HeaderSet.POSTS, body = body, aboutId = seriesId)</ID>
-    <ID>MaxLineLength:BooksApi.kt:BooksApi$val response = client.apiRequest&lt;SuccessResponse&gt;(HttpMethod.Patch, API_BASE, "/pools/readings/destroy", HeaderSet.NONE, body = body, aboutId = bookId)</ID>
-    <ID>MaxLineLength:BooksApi.kt:BooksApi$val response = client.apiRequest&lt;SuccessResponse&gt;(HttpMethod.Put, API_BASE, "/pools/$bookId/reading", HeaderSet.NONE, body = body)</ID>
-    <ID>MaxLineLength:BooksRepository.kt:BookListPagingSource$class</ID>
-    <ID>MaxLineLength:BooksRepository.kt:BookSearch$tag.removePrefix("-").let { it.startsWith("feed:", ignoreCase = true) || it.startsWith("threshold:", ignoreCase = true) }</ID>
-    <ID>MaxLineLength:BooksRepository.kt:BooksRepository$)</ID>
-    <ID>MaxLineLength:BooksRepository.kt:BooksRepository$PagingConfig(pageSize = BooksApi.PAGE_SIZE, initialLoadSize = BooksApi.PAGE_SIZE, prefetchDistance = PREFETCH_DISTANCE, enablePlaceholders = false)</ID>
-    <ID>MaxLineLength:BooksRepository.kt:BooksRepository$else</ID>
-    <ID>MaxLineLength:BooksRepository.kt:BooksRepository$fresh({ api.list(BookSearch.reading(ratingLocked), page = 1, limit = BooksApi.PAGE_SIZE) }) { it.pools.data }.pools.data</ID>
-    <ID>MaxLineLength:BrowserFingerprint.kt:BrowserFingerprint$internal val forNumericIds: BrowserFingerprint? by lazy { platform.forNumericIds?.let { BrowserFingerprint(it, majorVersion) } }</ID>
-    <ID>MaxLineLength:CacheSettings.kt:CacheSettings$private</ID>
-    <ID>MaxLineLength:CrashReports.kt:fun CrashReports.installUncaughtHandler</ID>
-    <ID>MaxLineLength:Diagnostics.kt:Diagnostics$listOf(utcSeconds(entry.time), entry.method, entry.host, entry.pathTemplate, entry.outcome, "${entry.durationMs} ms")</ID>
-    <ID>MaxLineLength:DiskTextFile.kt:DiskTextFile$java.nio.file.Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)</ID>
-    <ID>MaxLineLength:ErrorAdvice.kt:ErrorAdvice("This search took Sankaku too long. Try fewer or narrower tags.", listOf(ErrorAction.EditSearch, ErrorAction.Retry))</ID>
-    <ID>MaxLineLength:ErrorAdvice.kt:ErrorAdvice(if (timedOut) "Sankaku took too long to answer. Try again." else "Can't reach Sankaku. Check your connection and try again.", retry)</ID>
-    <ID>MaxLineLength:ErrorAdvice.kt:is ApiError.RateLimited -&gt; ErrorAdvice("Too many requests at once. Try again in a moment.", retry, retryAfterSeconds)</ID>
-    <ID>MaxLineLength:ErrorAdvice.kt:is ApiError.Unauthorized -&gt; ErrorAdvice("Your session has ended. Sign in again.", listOf(ErrorAction.SignIn, ErrorAction.Retry))</ID>
-    <ID>MaxLineLength:ErrorAdvice.kt:private const val UNREADABLE = "Sankaku sent an answer the app can't read. Try again; if it keeps happening, report a bug."</ID>
-    <ID>MaxLineLength:FeedMarks.kt:FeedMarks$data</ID>
-    <ID>MaxLineLength:FeedMarks.kt:FeedReached.Companion$val at = out.indexOfLast { it.context == span.context &amp;&amp; span.from &lt;= it.to &amp;&amp; abs(it.read - span.read) &lt;= MERGE_WITHIN.inWholeSeconds }</ID>
-    <ID>MaxLineLength:FeedMarks.kt:FeedReading$FeedHeading.New(count + late.size, more, left, hasGap = gap != null, late = late.size, firstLate = late.firstOrNull())</ID>
-    <ID>MaxLineLength:FeedMarksStore.kt:FeedMarksStore$if (feeds.isEmpty()) file.delete() else file.write(json.encodeToString(MarksFile.serializer(), MarksFile(VERSION, feeds)))</ID>
-    <ID>MaxLineLength:LikedToday.kt:LikedToday$fun</ID>
-    <ID>MaxLineLength:OriginalFiles.kt:?:</ID>
-    <ID>MaxLineLength:OriginalFiles.kt:OriginalFiles$private suspend fun freshUrl: String</ID>
-    <ID>MaxLineLength:Outbox.kt:Outbox$val</ID>
-    <ID>MaxLineLength:Outbox.kt:is PendingChange.Vote -&gt; copy(was = (earlier as PendingChange.Vote).was).takeUnless { it.vote.userVote == it.was.userVote }</ID>
-    <ID>MaxLineLength:OutboxSender.kt:OutboxSender$private val _refusals = MutableSharedFlow&lt;Refusal&gt;(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)</ID>
-    <ID>MaxLineLength:PostStateStore.kt:PostStateStore$PostUrls(listed.preview ?: current.urls.preview, listed.sample ?: current.urls.sample, listed.file ?: current.urls.file)</ID>
-    <ID>MaxLineLength:PostStateStore.kt:PostStateStore$fun</ID>
-    <ID>MaxLineLength:PostStateStore.kt:PostStateStore$val</ID>
-    <ID>MaxLineLength:PostStateStore.kt:PostStateStore$vote = if (voteSettled) current.vote?.copy(voteCount = post.voteCount, totalScore = post.totalScore) else current.vote</ID>
-    <ID>MaxLineLength:PostsApi.kt:PostsApi$suspend</ID>
-    <ID>MaxLineLength:PostsRepository.kt:PostsRepository$page(searched, at, onPage).also { if (atTop) onTopPage?.invoke(TopPage(list, at, it.data, more = at.after(it) != null)) }</ID>
-    <ID>MaxLineLength:PostsRepository.kt:PostsRepository$private</ID>
-    <ID>MaxLineLength:PostsRepository.kt:PostsRepository$store.setFavourite(change.postId, change.wasFavourited, change.wasFavCount, inFlight = false, generation = generation)</ID>
-    <ID>MaxLineLength:PostsRepository.kt:PostsRepository$val cached = pages[PageKey(tags, PageCursor())]?.takeIf { clock.now() - it.loadedAt &lt; PAGE_CACHE_TTL } ?: return null</ID>
-    <ID>MaxLineLength:PostsRepository.kt:PostsRepository$val reverted = store.setFavourite(post.id, current.isFavorited, current.favCount, inFlight = outcome.pending, generation = generation)</ID>
-    <ID>MaxLineLength:PrivacySettings.kt:PrivacySettings$private</ID>
-    <ID>MaxLineLength:QueueSettings.kt:QueueSettings$private</ID>
-    <ID>MaxLineLength:ReadingProgress.kt:ReadingProgress$file.read()?.let { text -&gt; runCatching { json.decodeFromString(ReadingsFile.serializer(), text) }.getOrNull() } ?: ReadingsFile(VERSION)</ID>
-    <ID>MaxLineLength:ReadingProgress.kt:ReadingProgress$if (place != null) return SavedReading(place.sequence, place.page.coerceIn(1, place.pages.coerceAtLeast(1)), place.pages.coerceAtLeast(1), place.finished)</ID>
-    <ID>MaxLineLength:ReadingProgress.kt:ReadingProgress$val unsent = unsent.value.map { (id, u) -&gt; UnsentEntry(id, u.place.sequence, u.place.page, u.place.pages, u.account) }</ID>
-    <ID>MaxLineLength:SankakuHttpClients.kt:headers.forEach { name, values -&gt; if (!name.equals(HttpHeaders.WWWAuthenticate, ignoreCase = true)) appendAll(name, values) }</ID>
-    <ID>MaxLineLength:SankakuHttpClients.kt:request.url.host in IMAGE_HOSTS &amp;&amp; cause is IOException &amp;&amp; (cause is ConnectTimeoutException || retryCount &lt;= IMAGE_RETRIES)</ID>
-    <ID>MaxLineLength:SeenStore.kt:SeenEntry$private</ID>
-    <ID>MaxLineLength:SeenStore.kt:SeenStore$val pictureEntries = snapshot.pictures.map { PictureEntry(it.id, it.hash.encode(), it.parentId, it.created?.epochSeconds) }</ID>
-    <ID>MaxLineLength:SeenStore.kt:SeenStore$val saved = file.read()?.let { text -&gt; runCatching { json.decodeFromString(SeenFile.serializer(), text) }.getOrNull() }</ID>
-    <ID>MaxLineLength:TagFollows.kt:TagFollows$e.takeUnless { it is ApiError.Network &amp;&amp; outbox.add(PendingChange.Follow(id, tag.name, tag.tagName, following = !was)) }</ID>
-    <ID>MaxLineLength:TagFollows.kt:TagFollows$if (change.following) api.follow(change.tagId, change.tag.searchName) else api.unfollow(change.tagId, change.tag.searchName)</ID>
-    <ID>MaxLineLength:TagFollows.kt:TagFollows$if (error != null) _overrides.update { if (it[change.tagId] == change.following) it + (change.tagId to !change.following) else it }</ID>
-    <ID>MaxLineLength:TagNames.kt:TagNames$if (key == null || name.removePrefix("-").equals(key.removePrefix("-"), ignoreCase = true)) name.replace('_', ' ') else name</ID>
-    <ID>MaxLineLength:TagNames.kt:TagNames$spaced.forEachIndexed { i, c -&gt; append(if (i == 0 || spaced[i - 1] == ' ' || spaced[i - 1] == '(') c.uppercaseChar() else c) }</ID>
-    <ID>MaxLineLength:TagsApi.kt:TagsApi$val already = if (method == HttpMethod.Post) e.status == 400 &amp;&amp; ALREADY_FOLLOWED in e.hint else e.status == 404 &amp;&amp; NOT_FOLLOWED in e.hint</ID>
-    <ID>MaxLineLength:TagsRepository.kt:TagsRepository$val bounded = if (added.size &lt;= KNOWN_SIZE) added else added.entries.drop(added.size - KNOWN_SIZE).associate { it.toPair() }</ID>
-    <ID>MaxLineLength:TinkTokenStore.kt:TinkTokenStore$val sealed = orNullOnKeyFailure { aead().encrypt(Json.encodeToString(payload).encodeToByteArray(), ASSOCIATED_DATA) }</ID>
-    <ID>MaxLineLength:TodayStore.kt:TodayStore$change { day -&gt; if (key.value in day.done) day.copy(done = day.done - key.value) else day.copy(found = day.found + key.value) }</ID>
-    <ID>MaxLineLength:TodayStore.kt:TodayStore$fun liked</ID>
-    <ID>MaxLineLength:UpdateCheck.kt:UpdateCheck$file.read()?.let { runCatching { json.decodeFromString(SavedUpdates.serializer(), it) }.getOrNull() } ?: SavedUpdates()</ID>
     <ID>NoNameShadowing:FeedMarks.kt:FeedReached${ it.time }</ID>
     <ID>NoNameShadowing:PostsRepository.kt:PostsRepository${ clock.now() - it.loadedAt &lt; PAGE_CACHE_TTL }</ID>
     <ID>NoNameShadowing:QueueKind.kt:QueueKind.Companion${ ApiFeed.of(it) != null || isRating(it) }</ID>
@@ -174,8 +105,6 @@
     <ID>ReturnCount:TinkTokenStore.kt:TinkTokenStore$private suspend fun read: StoredTokens?</ID>
     <ID>ReturnCount:UpdateCheck.kt:UpdateCheck$private fun availableIn: AvailableUpdate?</ID>
     <ID>ReturnCount:UpdateCheck.kt:UpdateCheck$suspend fun checkIfDue</ID>
-    <ID>StringShouldBeRawString:BrowserFingerprint.kt:BrowserFingerprint.Companion$"\"$name\";v=\"$version\""</ID>
-    <ID>StringShouldBeRawString:Diagnostics.kt:Diagnostics$"$header\n\nRequests, newest first (${entries.size}):\n" + lines.joinToString("\n")</ID>
     <ID>SwallowedException:FollowedTagList.kt:FollowedTagList$e: ApiError</ID>
     <ID>ThrowsCount:AuthApi.kt:AuthApi$suspend fun passwordLogin: LoginResult</ID>
     <ID>ThrowsCount:Request.kt:internal suspend fun checkResponse</ID>
@@ -189,8 +118,5 @@
     <ID>TooManyFunctions:SeenStore.kt:SeenStore</ID>
     <ID>TooManyFunctions:TodayStore.kt:TodayStore</ID>
     <ID>UnsafeCallOnNullableType:PostsApi.kt:PostsApi$Feed.of(it)!!</ID>
-    <ID>UnusedImport:SeenStore.kt:import kotlinx.coroutines.IO</ID>
-    <ID>UnusedVariable:ReadingProgress.kt:ReadingProgress$write</ID>
-    <ID>UseOrEmpty:ApiError.kt:ApiError.TagLimit$limit?.let { " ($it)" } ?: ""</ID>
   </CurrentIssues>
 </SmellBaseline>

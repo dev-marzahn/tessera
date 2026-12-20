@@ -13,20 +13,9 @@
     <ID>MagicNumber:ControlPort.kt:ControlPort$500</ID>
     <ID>MagicNumber:ControlPort.kt:ControlPort$60</ID>
     <ID>MagicNumber:Main.kt:300</ID>
-    <ID>MaxLineLength:AccessibleFocus.kt:BackgroundAccessibleFocusManager$super.getFocusOwner() ?: lastWindow.get()?.takeIf { it.isShowing &amp;&amp; calledByMacAccessibility() }?.mostRecentFocusOwner</ID>
-    <ID>MaxLineLength:ControlPort.kt:ControlPort$"/resize" -&gt; onEdt { window.setSize(int("w") + window.insets.left + window.insets.right, int("h") + window.insets.top + window.insets.bottom) }</ID>
-    <ID>MaxLineLength:ControlPort.kt:ControlPort$MouseEvent(component, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, end.x, end.y, 1, false, MouseEvent.BUTTON1)</ID>
-    <ID>MaxLineLength:ControlPort.kt:ControlPort$component.dispatchEvent(MouseEvent(component, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(), down, x, y, 0, false, 0))</ID>
-    <ID>MaxLineLength:ControlPort.kt:ControlPort$lines</ID>
-    <ID>MaxLineLength:Main.kt:(command &amp;&amp; event.key == Shortcuts.Refresh.key) || event.key == Shortcuts.Refresh.alias -&gt; true.also { refresh.request() }</ID>
-    <ID>MaxLineLength:Main.kt:command &amp;&amp; event.isShiftPressed &amp;&amp; event.key == Shortcuts.ReopenTabCommand.key -&gt; true.also { tabs.reopenClosedSaying(messages) }</ID>
-    <ID>MaxLineLength:Main.kt:event.key == Shortcuts.NextTabCommand.key &amp;&amp; event.isCtrlPressed -&gt; true.also { upNext.cycle(forward = !event.isShiftPressed) }</ID>
-    <ID>MaxLineLength:Main.kt:onPreviewKeyEvent = { firstLaunch.accepted.value &amp;&amp; tabShortcuts(it, tabs, upNext, newTab, refresh, clearViewed, messages) }</ID>
-    <ID>MaxLineLength:SingleInstance.kt:SingleInstance.Companion$port?.let { runCatching { Socket(InetAddress.getLoopbackAddress(), it).use { s -&gt; s.getOutputStream().write("focus\n".toByteArray()) } } }</ID>
     <ID>ReturnCount:ControlPort.kt:ControlPort$private fun findLayer: SkiaLayer?</ID>
     <ID>ReturnCount:ControlPort.kt:ControlPort$private fun handle</ID>
     <ID>TooManyFunctions:ControlPort.kt:ControlPort</ID>
     <ID>UnsafeCallOnNullableType:ControlPort.kt:ControlPort$result!!</ID>
-    <ID>UnusedPrivateProperty:SingleInstance.kt:SingleInstance$private val lock: FileLock</ID>
   </CurrentIssues>
 </SmellBaseline>

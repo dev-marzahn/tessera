@@ -2,9 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>ImplicitDefaultLocale:SeenStoreMainThreadPerfTest.kt:SeenStoreMainThreadPerfTest$"expected combined p90 &lt; $MAX_COMBINED_P90_MS ms, got %.4f ms".format(combinedP90Ms)</ID>
-    <ID>ImplicitDefaultLocale:SeenStoreMainThreadPerfTest.kt:SeenStoreMainThreadPerfTest$"file=${file.length()} bytes, load=%.2f ms, samples=$samples".format(loadMs)</ID>
-    <ID>ImplicitDefaultLocale:SeenStoreMainThreadPerfTest.kt:SeenStoreMainThreadPerfTest$"p50=%.4f ms, p90=%.4f ms, p99=%.4f ms, max=%.4f ms".format(p50, p90, p99, max)</ID>
     <ID>InjectDispatcher:TinkTokenStoreKeystoreTest.kt:TinkTokenStoreKeystoreTest$IO</ID>
     <ID>MagicNumber:SeenStoreMainThreadPerfTest.kt:SeenStoreMainThreadPerfTest$1_000_000.0</ID>
   </CurrentIssues>
