@@ -11,7 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.TabsNavigator
 import dev.marzahn.sankaku.data.InMemoryTextFile
@@ -23,6 +23,7 @@ import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.components.alreadySpoken
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -32,7 +33,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class ReopenOpenSearchTest {
   private val demo = Route.Grid(listOf("tessera_demo"))
   private val demoKey = SourceKey.of(listOf("tessera_demo"))!!

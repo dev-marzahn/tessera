@@ -12,7 +12,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile

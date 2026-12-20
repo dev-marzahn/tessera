@@ -3,12 +3,14 @@ package dev.marzahn.sankaku.tabs
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.dto.TagSuggestion
 import dev.marzahn.sankaku.data.InMemoryTextFile
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TagNameTitleTest {
   private val known = MutableStateFlow(mapOf("k-suwabe" to TagSuggestion(tagName = "k-suwabe", name = "K-Suwabe")))
 

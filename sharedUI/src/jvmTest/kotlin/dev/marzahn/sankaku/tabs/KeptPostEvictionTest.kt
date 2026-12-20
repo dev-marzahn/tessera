@@ -9,7 +9,7 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
@@ -69,16 +69,16 @@ class KeptPostEvictionTest {
     }
   }
 
-  private fun <T : ViewModel> viewModelIn(
+  private inline fun <reified T : ViewModel> viewModelIn(
     owner: androidx.lifecycle.ViewModelStoreOwner,
     key: String,
-    create: () -> T,
+    crossinline create: () -> T,
   ): T {
     val factory = object : ViewModelProvider.Factory {
       @Suppress("UNCHECKED_CAST")
       override fun <VM : ViewModel> create(modelClass: KClass<VM>, extras: CreationExtras): VM = create() as VM
     }
-    return ViewModelProvider.create(owner.viewModelStore, factory)[key, ViewModel::class] as T
+    return ViewModelProvider.create(owner.viewModelStore, factory)[key, T::class]
   }
 
   @Test
@@ -301,7 +301,7 @@ class KeptPostEvictionTest {
     }
     val store = object : TabStateStore {
       override fun load() = SavedTabs(activeIndex = 0, tabs = saved, version = SavedTabs.VERSION)
-      override fun save(state: SavedTabs) = Unit
+      override fun save(tabs: SavedTabs) = Unit
       override fun clear() = Unit
     }
 

@@ -9,6 +9,7 @@ import dev.marzahn.sankaku.features.post.openTagForLater
 import dev.marzahn.sankaku.features.post.openedForLaterText
 import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -16,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class LaterOrderTest {
   private var tabs = TabsController()
 
