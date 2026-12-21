@@ -108,8 +108,7 @@ internal actual fun rememberPlatformVideoPlayback(): VideoPlayback {
   return playback
 }
 
-@Composable
-internal actual fun BindVideoPlayerPool() = Unit
+internal actual val platformVideoPlayerPoolHold: VideoPlayerPoolHold = VideoPlayerPoolHold.None
 
 @Composable
 internal actual fun VideoPlaybackSurface(playback: VideoPlayback, modifier: Modifier) {

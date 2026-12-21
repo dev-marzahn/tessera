@@ -1,11 +1,10 @@
 package dev.marzahn.sankaku.images
 
-import android.content.ComponentCallbacks2
-import android.content.res.Configuration
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.memory.MemoryCache
 import coil3.memoryCacheMaxSizePercentWhileInBackground
+import dev.marzahn.sankaku.LowMemoryTrim
 
 private const val ANDROID_MEMORY_CACHE_PERCENT = 0.15
 private const val EMPTY_STRONG_CACHE_WHILE_HIDDEN = 0.0
@@ -20,17 +19,5 @@ internal actual fun ImageLoader.Builder.imageMemoryPolicy(context: PlatformConte
     .memoryCacheMaxSizePercentWhileInBackground(EMPTY_STRONG_CACHE_WHILE_HIDDEN)
 
 internal actual fun registerLowMemoryTrim(context: PlatformContext, onTrim: () -> Unit) {
-  context.applicationContext.registerComponentCallbacks(
-    object : ComponentCallbacks2 {
-      @Suppress("DEPRECATION")
-      override fun onTrimMemory(level: Int) {
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) onTrim()
-      }
-
-      override fun onConfigurationChanged(newConfig: Configuration) = Unit
-
-      @Suppress("OVERRIDE_DEPRECATION")
-      override fun onLowMemory() = Unit
-    },
-  )
+  context.applicationContext.registerComponentCallbacks(LowMemoryTrim(onTrim))
 }

@@ -39,10 +39,18 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
+import androidx.media3.exoplayer.mediacodec.LoudnessCodecController
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import dev.marzahn.sankaku.data.CacheSettings
+import dev.marzahn.sankaku.images.registerLowMemoryTrim
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
@@ -187,7 +195,35 @@ internal class PoolActivityObserver(
   override fun onActivityDestroyed(activity: Activity) = Unit
 }
 
-private object AndroidVideoPlayerPool {
+@OptIn(UnstableApi::class)
+private class AudioWithoutLoudnessRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+  override fun buildAudioRenderers(
+    context: Context,
+    extensionRendererMode: Int,
+    mediaCodecSelector: MediaCodecSelector,
+    enableDecoderFallback: Boolean,
+    audioSink: AudioSink,
+    eventHandler: Handler,
+    eventListener: AudioRendererEventListener,
+    out: ArrayList<Renderer>,
+  ) {
+    val noLoudnessController: LoudnessCodecController? = null
+    out.add(
+      MediaCodecAudioRenderer(
+        context,
+        codecAdapterFactory,
+        mediaCodecSelector,
+        enableDecoderFallback,
+        eventHandler,
+        eventListener,
+        audioSink,
+        noLoudnessController,
+      ),
+    )
+  }
+}
+
+private object AndroidVideoPlayerPool : VideoPlayerPoolHold {
   private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
   private val pool: VideoPlayerPool<PooledExoPlayer> by lazy {
     val appContext = KoinPlatform.getKoin().get<Context>().applicationContext
@@ -208,17 +244,19 @@ private object AndroidVideoPlayerPool {
         onBackground = created::onBackground,
       ),
     )
+    registerLowMemoryTrim(appContext, created::releaseIdle)
     created
   }
 
-  fun hold() = pool.hold()
+  override fun hold() = pool.hold()
 
-  fun unhold() = pool.unhold()
+  override fun unhold() = pool.unhold()
 
   fun acquire(): PlayerLease<PooledExoPlayer> = PlayerLease(pool.acquire(), pool::returnPlayer)
 
   @OptIn(UnstableApi::class)
-  private fun buildPlayer(appContext: Context): ExoPlayer = ExoPlayer.Builder(appContext)
+  private fun buildPlayer(appContext: Context): ExoPlayer =
+    ExoPlayer.Builder(appContext, AudioWithoutLoudnessRenderersFactory(appContext))
     .setMediaSourceFactory(
       DefaultMediaSourceFactory(
         CacheDataSource.Factory()
@@ -413,13 +451,7 @@ internal class ExoVideoPlayback(
   }
 }
 
-@Composable
-internal actual fun BindVideoPlayerPool() {
-  DisposableEffect(Unit) {
-    AndroidVideoPlayerPool.hold()
-    onDispose { AndroidVideoPlayerPool.unhold() }
-  }
-}
+internal actual val platformVideoPlayerPoolHold: VideoPlayerPoolHold = AndroidVideoPlayerPool
 
 @Composable
 internal actual fun rememberPlatformVideoPlayback(): VideoPlayback {

@@ -96,6 +96,7 @@ import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.features.auth.SignInController
+import dev.marzahn.sankaku.features.post.BindVideoPlayerPool
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.data.QueueSettings
 import dev.marzahn.sankaku.data.FirstLaunch
@@ -752,6 +753,7 @@ internal fun UnderQueuePage(transitions: QueuePageTransitions, content: @Composa
     enter = EnterTransition.None,
     exit = ExitTransition.None,
   ) {
+    BindVideoPlayerPool()
     CompositionLocalProvider(
       LocalUnderQueuePage provides this,
       LocalQueuePageOpening provides transitions.opening,
