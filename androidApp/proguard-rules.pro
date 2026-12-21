@@ -36,3 +36,9 @@
 # Koin: nothing to add. Definitions are lambdas that construct their classes directly, and lookups use KClass
 # references, which R8 rewrites together. Creating a class by name (`Class.forName`, Koin's reflection extensions)
 # would need a keep rule for it.
+
+# kotlinx-datetime: 0.9's JvmTimeZone.toString() calls java.time.zone.ZoneRulesProvider.getVersions, which Android lacks
+# (Kotlin/kotlinx-datetime#700). Silencing R8 does not make toString() safe at runtime: avoid calling toString() on a
+# TimeZone, interpolating it, or storing it in a data class; render `zone.id` instead, and drop this rule once an
+# upstream release removes the call.
+-dontwarn java.time.zone.ZoneRulesProvider
