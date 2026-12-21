@@ -4,6 +4,7 @@ import com.android.build.api.dsl.Lint
 import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.DetektCreateBaselineTask
+import dev.detekt.gradle.extensions.DetektExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import java.util.concurrent.Callable
 
@@ -225,6 +226,8 @@ fun registerHeavyAndroidHostTest(module: Project) {
   heavyHostTest.configure { dependsOn(heavy) }
 }
 
+val kotlinAnalysisApiIsThreadSafe = false
+
 fun Project.detektBaseline(analysis: String): RegularFile =
   layout.projectDirectory.file("detekt-baseline-${analysis.replaceFirstChar { it.lowercase() }}.xml")
 
@@ -247,6 +250,7 @@ subprojects {
 
   pluginManager.withPlugin("dev.detekt") {
     val module = this@subprojects
+    extensions.configure<DetektExtension> { parallel = kotlinAnalysisApiIsThreadSafe }
     tasks.withType<Detekt>().configureEach {
       val recorded = module.detektBaseline(name.removePrefix("detekt")).asFile
       baseline.fileProvider(module.providers.provider { recorded.takeIf { it.exists() } })
