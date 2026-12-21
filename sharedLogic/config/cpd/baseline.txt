@@ -6,7 +6,6 @@
 0a0ec5ec70d90a282a159a71ee51938213e0fb8a2db7351b1d9830265f443543 17 src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt
 0af0d848b06d0c138b7a2f8c2adde909faa3dbcf3d0ccd7c6de321e93169fd43 38 src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt
 171f7ff966da83204936af7fc5f43d2e97f7b49001b7d42e277006113f925406 47 src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt
-1b8a48c8c3fcdad7521495aa9f6ed108ffbe43ba8d9c8c5fdb44c304af6084c4 119 src/androidMain/kotlin/dev/marzahn/sankaku/data/DiskTextFile.kt, src/jvmMain/kotlin/dev/marzahn/sankaku/data/DiskTextFile.kt
 1dea52100b7428d519ec0481e967bf0b6c31aee31b41be82fa5be1ea791fbe96 20 src/commonMain/kotlin/dev/marzahn/sankaku/data/BooksRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/QueueKind.kt
 20393e503b5c1d0c6897e3641dc5dd9acb36b96f1629d3d12171b56df286a765 18 src/commonMain/kotlin/dev/marzahn/sankaku/data/BooksRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/KeysetPagingSource.kt
 205ced9b3a77794da000cd7e03a909ffc45d6f6d2c572fdfa969361e13d1b240 19 src/commonMain/kotlin/dev/marzahn/sankaku/api/AuthApi.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt
@@ -41,6 +40,7 @@
 647214b55aa15bce69e29de041aa24e7a5eef4cf8bde04cb9d48394a1d4aeaa1 27 src/commonMain/kotlin/dev/marzahn/sankaku/api/AuthApi.kt, src/commonMain/kotlin/dev/marzahn/sankaku/auth/TokenStore.kt
 648f7de49e19a755b50bc4977ce49b779e91c32c8d12908c811b26c0f03808a1 22 src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt
 648f7de49e19a755b50bc4977ce49b779e91c32c8d12908c811b26c0f03808a1 22 src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt
+672a93a99b37aec6bb0ed7d1949aa80f38e11597adfa5c3e95e88c2fa2af9e0c 22 src/commonMain/kotlin/dev/marzahn/sankaku/data/TextFile.kt, src/jvmSharedMain/kotlin/dev/marzahn/sankaku/data/DiskTextFile.kt
 682d8bffd1d52c23aefc96b5cae3fed03bb12f90e3b780a5f005906638b6dc7d 20 src/commonMain/kotlin/dev/marzahn/sankaku/data/BooksRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/QueueKind.kt
 6ac9f399dd7c97be2ab63b4db8c3ae21137fb072d3f7e8b5ed4a365f8d89796b 21 src/androidMain/kotlin/dev/marzahn/sankaku/auth/TinkTokenStore.kt, src/androidMain/kotlin/dev/marzahn/sankaku/auth/TinkTokenStore.kt
 6c1241612fe82b9253c4874a2f4a5853d991c35fcce345805f8f9eac2e020c2d 18 src/commonMain/kotlin/dev/marzahn/sankaku/api/PostsApi.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/PostsApi.kt

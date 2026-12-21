@@ -20,6 +20,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationStrategy
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.CompositeEncoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.encoding.encodeCollection
+import kotlinx.serialization.encoding.encodeStructure
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -190,14 +196,8 @@ class SeenStore(
   private fun snapshotLocked(): WriteSnapshot =
     WriteSnapshot(mutation, pruned, ArrayList(byId.values), ArrayList(pictures.values))
 
-  private fun write(snapshot: WriteSnapshot): Boolean {
-    val entries = snapshot.posts.map { SeenEntry(it.id, it.md5, it.at.epochSeconds) }
-    val pictureEntries = snapshot.pictures.map {
-      PictureEntry(it.id, it.hash.encode(), it.parentId, it.created?.epochSeconds)
-    }
-    val saved = SeenFile(VERSION, snapshot.pruned?.epochSeconds, entries, pictureEntries)
-    return runCatching { file.write(json.encodeToString(SeenFile.serializer(), saved)) }.isSuccess
-  }
+  private fun write(snapshot: WriteSnapshot): Boolean =
+    runCatching { file.writeJson(json, snapshotSerializer, snapshot) }.isSuccess
 
   private fun trimPictures() {
     while (pictures.size > PICTURES_LIMIT) {
@@ -216,6 +216,28 @@ class SeenStore(
 
   private fun latestOf(a: Instant?, b: Instant?): Instant? =
     if (a == null) b else if (b == null) a else maxOf(a, b)
+
+  private class StructureSerializer<T>(
+    override val descriptor: SerialDescriptor,
+    private val write: CompositeEncoder.(SerialDescriptor, T) -> Unit,
+  ) : SerializationStrategy<T> {
+    override fun serialize(encoder: Encoder, value: T) {
+      encoder.encodeStructure(descriptor) { write(descriptor, value) }
+    }
+  }
+
+  private class ListStrategy<T>(
+    override val descriptor: SerialDescriptor,
+    private val element: SerializationStrategy<T>,
+  ) : SerializationStrategy<List<T>> {
+    override fun serialize(encoder: Encoder, value: List<T>) {
+      encoder.encodeCollection(descriptor, value.size) {
+        for (i in value.indices) {
+          encodeSerializableElement(descriptor, i, element, value[i])
+        }
+      }
+    }
+  }
 
   private class WriteSnapshot(
     val mutation: Int,
@@ -262,6 +284,32 @@ class SeenStore(
     private const val BOOK_PREFIX = "book:"
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    private val seenFileDescriptor = SeenFile.serializer().descriptor
+
+    private val seenPostSerializer = StructureSerializer<SeenPost>(SeenEntry.serializer().descriptor) { d, post ->
+      encodeStringElement(d, 0, post.id)
+      if (post.md5 != null) encodeStringElement(d, 1, post.md5)
+      encodeLongElement(d, 2, post.at.epochSeconds)
+    }
+
+    private val hashedPostSerializer = StructureSerializer<HashedPost>(PictureEntry.serializer().descriptor) { d, pic ->
+      encodeStringElement(d, 0, pic.id)
+      encodeStringElement(d, 1, pic.hash.encode())
+      if (pic.parentId != null) encodeStringElement(d, 2, pic.parentId)
+      if (pic.created != null) encodeLongElement(d, 3, pic.created.epochSeconds)
+    }
+
+    private val postsSerializer = ListStrategy(seenFileDescriptor.getElementDescriptor(2), seenPostSerializer)
+
+    private val picturesSerializer = ListStrategy(seenFileDescriptor.getElementDescriptor(3), hashedPostSerializer)
+
+    private val snapshotSerializer = StructureSerializer<WriteSnapshot>(seenFileDescriptor) { d, snapshot ->
+      encodeIntElement(d, 0, VERSION)
+      if (snapshot.pruned != null) encodeLongElement(d, 1, snapshot.pruned.epochSeconds)
+      if (snapshot.posts.isNotEmpty()) encodeSerializableElement(d, 2, postsSerializer, snapshot.posts)
+      if (snapshot.pictures.isNotEmpty()) encodeSerializableElement(d, 3, picturesSerializer, snapshot.pictures)
+    }
   }
 }
 

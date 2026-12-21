@@ -1,9 +1,16 @@
 package dev.marzahn.sankaku.data
 
+import kotlinx.serialization.SerializationStrategy
+import kotlinx.serialization.json.Json
+
 interface TextFile {
   fun read(): String?
 
   fun write(text: String)
+
+  fun <T> writeJson(json: Json, serializer: SerializationStrategy<T>, value: T) {
+    write(json.encodeToString(serializer, value))
+  }
 
   fun delete()
 }
