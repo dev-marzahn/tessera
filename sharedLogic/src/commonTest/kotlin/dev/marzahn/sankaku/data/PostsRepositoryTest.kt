@@ -545,4 +545,46 @@ class PostsRepositoryTest {
     assertEquals(1, h.requests.size)
     assertNull(repo.cachedFirstPage(listOf("a")))
   }
+
+  @Test
+  fun afterALowMemoryTrimReturningToTheGridShowsItsPostsFetchingEachPageOnce() = runTest {
+    val h = twoPages()
+    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
+    val tags = listOf("a")
+
+    val before = repo.posts(tags).asSnapshot { appendScrollWhile { true } }
+    assertEquals(listOf("p1", "p2", "p3", "p4"), before.map { it.id })
+    assertEquals(2, h.requestsTo("/v2/posts/keyset").size)
+    assertEquals(listOf("p1", "p2"), repo.cachedFirstPage(tags)?.map { it.id })
+    assertEquals("p1", repo.cachedPost("p1")?.id)
+
+    repo.trimMemory()
+
+    assertNull(repo.cachedFirstPage(tags))
+    assertEquals("p1", repo.cachedPost("p1")?.id)
+
+    val after = repo.posts(tags).asSnapshot { appendScrollWhile { true } }
+    assertEquals(listOf("p1", "p2", "p3", "p4"), after.map { it.id })
+    assertEquals(4, h.requestsTo("/v2/posts/keyset").size)
+
+    val cachedAgain = repo.posts(tags).asSnapshot { appendScrollWhile { true } }
+    assertEquals(listOf("p1", "p2", "p3", "p4"), cachedAgain.map { it.id })
+    assertEquals(4, h.requestsTo("/v2/posts/keyset").size)
+  }
+
+  @Test
+  fun afterALowMemoryTrimKeptPostsStayCachedWithoutRefetching() = runTest {
+    val h = twoPages()
+    val repo = PostsRepository(h.posts, PostStateStore(), h.session, backgroundScope)
+    val tags = listOf("a")
+
+    repo.posts(tags).asSnapshot { appendScrollWhile { true } }
+    val requestsBeforeTrim = h.requests.size
+
+    repo.trimMemory()
+
+    assertEquals("p1", repo.cachedPost("p1")?.id)
+    assertEquals("p4", repo.cachedPost("p4")?.id)
+    assertEquals(requestsBeforeTrim, h.requests.size)
+  }
 }

@@ -56,6 +56,7 @@ import dev.marzahn.sankaku.shell.GridRefresh
 import dev.marzahn.sankaku.data.TagsRepository
 import dev.marzahn.sankaku.features.tag.TagPages
 import dev.marzahn.sankaku.images.createImageLoader
+import dev.marzahn.sankaku.images.registerLowMemoryTrim
 import dev.marzahn.sankaku.log.Diagnostics
 import dev.marzahn.sankaku.log.RequestLog
 import dev.marzahn.sankaku.net.ConnectivityState
@@ -109,7 +110,17 @@ val sharedModule = module {
 
   single { PostStateStore() }
   single { Outbox(get(OUTBOX_FILE)) { (get<AuthSession>().state.value as? AuthState.SignedIn)?.user?.id } }
-  single { PostsRepository(get(), get(), get(), get(), get(), get(), get()) }
+  single {
+    PostsRepository(
+      api = get(),
+      store = get(),
+      authSession = get(),
+      scope = get(),
+      clock = get(),
+      outbox = get(),
+      today = get(),
+    ).also { repository -> registerLowMemoryTrim(get(), repository::trimMemory) }
+  }
   single { TagFollows(get(), get()) }
   single(createdAtStart = true) { OutboxSender(get(), get(), get(), get(), get(), get()).also { it.start() } }
   single { TagsRepository(get(), get(KNOWN_TAGS_FILE)) }

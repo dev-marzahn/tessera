@@ -101,6 +101,22 @@ class PostsRepository(
     }
   }
 
+  fun trimMemory() {
+    if (lock.tryLock()) {
+      try {
+        dropLoadedPages()
+      } finally {
+        lock.unlock()
+      }
+    } else {
+      scope.launch { lock.withLock { dropLoadedPages() } }
+    }
+  }
+
+  private fun dropLoadedPages() {
+    pages.clear()
+  }
+
   fun posts(
     tags: List<String>,
     start: GridStart? = null,

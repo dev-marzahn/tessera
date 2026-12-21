@@ -119,6 +119,23 @@ class ImageMemoryAndroidTest {
     app.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
     assertEquals(0, cache.size)
   }
+
+  @Test
+  @Suppress("DEPRECATION")
+  fun registerLowMemoryTrimRunsOnlyAtRunningLowOrAbove() {
+    var trims = 0
+    val customApp = RecordingApplication()
+    registerLowMemoryTrim(customApp) { trims++ }
+
+    customApp.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE)
+    assertEquals(0, trims)
+
+    customApp.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+    assertEquals(1, trims)
+
+    customApp.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
+    assertEquals(2, trims)
+  }
 }
 
 private const val MEGABYTE = 1024L * 1024

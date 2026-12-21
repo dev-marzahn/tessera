@@ -19,6 +19,8 @@ internal expect fun platformImageDecoders(): List<Decoder.Factory>
 
 internal expect fun ImageLoader.Builder.imageMemoryPolicy(context: PlatformContext): ImageLoader.Builder
 
+internal expect fun registerLowMemoryTrim(context: PlatformContext, onTrim: () -> Unit)
+
 @OptIn(ExperimentalCoilApi::class)
 fun createImageLoader(
   context: PlatformContext,
