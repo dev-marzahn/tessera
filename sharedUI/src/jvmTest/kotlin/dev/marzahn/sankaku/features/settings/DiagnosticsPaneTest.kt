@@ -25,6 +25,7 @@ import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
@@ -204,7 +205,7 @@ class DiagnosticsPaneTest {
     log.record("GET", "sankakuapi.com", "/users/me", 200, 12, null)
     val entry = log.entries.value.single()
     assertEquals("12:00:00", entry.localTime(TimeZone.UTC))
-    assertEquals("13:00:00", entry.localTime(TimeZone.of("Europe/Berlin")))
+    assertEquals("13:00:00", entry.localTime(TimeZoneContext.System.get("Europe/Berlin")))
     assertTrue(entry.copy(status = null).failed)
     assertTrue(entry.copy(status = 503).failed)
   }

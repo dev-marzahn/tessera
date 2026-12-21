@@ -36,6 +36,7 @@ import dev.marzahn.sankaku.platformOpenUrl
 import dev.marzahn.sankaku.ui.Messages
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
 
@@ -107,7 +108,7 @@ internal fun ColumnScope.DiagnosticsSection(
   }
 }
 
-internal fun RequestLogEntry.localTime(zone: TimeZone = TimeZone.currentSystemDefault()): String {
+internal fun RequestLogEntry.localTime(zone: TimeZone = TimeZoneContext.System.currentTimeZone()): String {
   val time = time.toLocalDateTime(zone).time
   return listOf(time.hour, time.minute, time.second).joinToString(":") { it.toString().padStart(2, '0') }
 }

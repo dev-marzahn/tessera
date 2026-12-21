@@ -8,7 +8,7 @@ import dev.marzahn.sankaku.storedTokens
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,7 +21,7 @@ class LikedTodayTest {
   private val clock = object : Clock {
     override fun now() = now
   }
-  private val berlin = TimeZone.of("Europe/Berlin")
+  private val berlin = TimeZoneContext.System.get("Europe/Berlin")
   private val today = TodayStore(InMemoryTextFile(), clock, { berlin })
 
   private fun headings(vararg ids: String, tags: List<String> = listOf("fav:someone"), me: String? = "someone") =

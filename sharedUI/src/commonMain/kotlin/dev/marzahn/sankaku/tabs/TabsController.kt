@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 
@@ -139,7 +140,7 @@ class TabsController(
   private val clock: Clock = Clock.System,
   knownTags: StateFlow<Map<String, TagSuggestion>>? = null,
   private val today: TodayStore? = null,
-  private val zone: () -> TimeZone = TimeZone::currentSystemDefault,
+  private val zone: () -> TimeZone = TimeZoneContext.System::currentTimeZone,
 ) {
   private var known by mutableStateOf(knownTags?.value.orEmpty())
 

@@ -1,7 +1,7 @@
 package dev.marzahn.sankaku.queue
 
 import dev.marzahn.sankaku.data.InMemoryTextFile
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
@@ -13,7 +13,7 @@ class TodayStoreTest {
   private val clock = object : Clock {
     override fun now() = now
   }
-  private val berlin = TimeZone.of("Europe/Berlin")
+  private val berlin = TimeZoneContext.System.get("Europe/Berlin")
   private val file = InMemoryTextFile()
   private val today = TodayStore(file, clock, { berlin })
 
