@@ -153,7 +153,6 @@ import dev.marzahn.sankaku.tabs.SwipeWays
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.queueSwipe
 import dev.marzahn.sankaku.tabs.sameSearch
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.heightIn
@@ -461,18 +460,7 @@ fun SharedTransitionScope.PhoneViewer(
 
   val keyFocus = remember { FocusRequester() }
   LaunchedEffect(video.player) { keyFocus.requestFocus() }
-  val viewerBox = remember { arrayOfNulls<LayoutCoordinates>(1) }
-  val barBox = remember { arrayOfNulls<LayoutCoordinates>(1) }
-  val sheetBox = remember { arrayOfNulls<LayoutCoordinates>(1) }
-  val seekRow = remember { arrayOfNulls<LayoutCoordinates>(1) }
-  fun inViewer(box: Array<LayoutCoordinates?>): Rect? {
-    val viewer = viewerBox[0]?.takeIf { it.isAttached } ?: return null
-    return box[0]?.takeIf { it.isAttached }?.let { viewer.localBoundingBoxOf(it, clipBounds = false) }
-  }
-  fun toViewer(box: Array<LayoutCoordinates?>, at: Offset): Offset {
-    val viewer = viewerBox[0]?.takeIf { it.isAttached } ?: return Offset.Unspecified
-    return box[0]?.takeIf { it.isAttached }?.let { viewer.localPositionOf(it, at) } ?: Offset.Unspecified
-  }
+  val coords = remember { ViewerCoordinates() }
   val currentClose by rememberUpdatedState(::close)
   val currentDragClose by rememberUpdatedState(onDragClose)
   val pictureDrag = remember(sheetDrag, dismiss, mode, density) {
@@ -489,7 +477,7 @@ fun SharedTransitionScope.PhoneViewer(
           fromSeekRow,
         )
       },
-      onSeekRow = { at -> inViewer(seekRow)?.contains(at) == true },
+      onSeekRow = { at -> coords.inViewer(coords.seekRow)?.contains(at) == true },
       onLifting = { tapHidden = false },
       letGo = { velocity ->
         when {
@@ -507,8 +495,8 @@ fun SharedTransitionScope.PhoneViewer(
   }
   val pictureDragState = rememberDraggableState(pictureDrag::dragBy)
   fun barDragAt(at: Offset): ViewerDrag? {
-    if (barSpot != BarSpotTaker.Bar || inViewer(barBox)?.contains(at) != true) return null
-    val sheetTop = inViewer(sheetBox)?.top ?: return sheetDrag
+    if (barSpot != BarSpotTaker.Bar || coords.inViewer(coords.bar)?.contains(at) != true) return null
+    val sheetTop = coords.inViewer(coords.sheet)?.top ?: return sheetDrag
     return if (at.y < sheetTop) pictureDrag else sheetDrag
   }
   val currentBarDragAt by rememberUpdatedState(::barDragAt)
@@ -521,7 +509,7 @@ fun SharedTransitionScope.PhoneViewer(
       }
       .focusRequester(keyFocus)
       .focusable()
-      .onGloballyPositioned { viewerBox[0] = it }
+      .onGloballyPositioned { coords.viewer = it }
       .pointerInput(opening) {
         handOnBarDrags(dragAt = { currentBarDragAt(it) }, onDragging = { barDragging = it })
       },
@@ -561,19 +549,15 @@ fun SharedTransitionScope.PhoneViewer(
     fun barBase() = sheetTop()
     val dismissRange = height / 2f
     fun dismissFraction() = dismiss.fraction(dismissRange)
-    val imageBox = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val seekTrack = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
-    if (mode != ViewerMode.Tab) {
-      Box(
-        Modifier
-          .fillMaxSize()
-          .graphicsLayer { alpha = scrimAlpha * (1f - dismissFraction()) }
-          .background(MaterialTheme.colorScheme.scrim.copy(alpha = OVERLAY_SCRIM_ALPHA))
-          .semantics { hideFromAccessibility() }
-          .then(if (closing) Modifier else Modifier.pointerInput(Unit) { detectTapGestures {} }),
-      )
-    }
+    if (mode != ViewerMode.Tab) Box(
+      Modifier
+        .fillMaxSize()
+        .graphicsLayer { alpha = scrimAlpha * (1f - dismissFraction()) }
+        .background(MaterialTheme.colorScheme.scrim.copy(alpha = OVERLAY_SCRIM_ALPHA))
+        .semantics { hideFromAccessibility() }
+        .then(if (closing) Modifier else Modifier.pointerInput(Unit) { detectTapGestures {} }),
+    )
     val closePeek = LocalQueueClosePeek.current.takeIf { mode == ViewerMode.Tab && onDragClose != null && pulled }
     closePeek?.behind?.invoke()
 
@@ -629,12 +613,12 @@ fun SharedTransitionScope.PhoneViewer(
             val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, roomHeight))
             layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, top.roundToInt()) }
           }
-          .onGloballyPositioned { imageBox[0] = it }
+          .onGloballyPositioned { coords.image = it }
           .draggable(
             pictureDragState,
             Orientation.Vertical,
             enabled = !zoom.zoomed,
-            onDragStarted = { start -> pictureDrag.start(toViewer(imageBox, start)) },
+            onDragStarted = { start -> pictureDrag.start(coords.fromImage(start)) },
             onDragStopped = { velocity -> pictureDrag.stop(velocity) },
           ),
       ) {
@@ -865,7 +849,7 @@ fun SharedTransitionScope.PhoneViewer(
         video,
         preferences = playerPreferences,
         onDetails = if (compactHeight) ({ sheet.animateTo(sheet.stops.half) }) else null,
-        onTrackPlaced = { seekTrack[0] = it },
+        onTrackPlaced = { coords.seekTrack = it },
         flush = videoLandscape == 1f,
         modifier = Modifier
           .offset {
@@ -881,7 +865,7 @@ fun SharedTransitionScope.PhoneViewer(
           }
           .padding(horizontal = SEEK_ROW_SIDE * (1f - videoLandscape))
           .fillMaxWidth()
-          .onGloballyPositioned { seekRow[0] = it },
+          .onGloballyPositioned { coords.seekRow = it },
       )
       val dragging = video.draggedTo != null
       var previewMade by remember(post.id) { mutableStateOf(false) }
@@ -895,10 +879,7 @@ fun SharedTransitionScope.PhoneViewer(
           .layout { measurable, constraints ->
             val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
             layout(constraints.maxWidth, constraints.maxHeight) {
-              val origin = viewerBox[0]?.takeIf { it.isAttached }
-              val track = seekTrack[0]?.takeIf { it.isAttached }
-              if (origin == null || track == null) return@layout
-              val bounds = origin.localBoundingBoxOf(track)
+              val bounds = coords.inViewer(coords.seekTrack, clipBounds = true) ?: return@layout
               val inset = SLIDER_THUMB_INSET.toPx()
               val x = bounds.left + inset + (bounds.width - 2 * inset) * (video.draggedTo ?: 0f)
               val left = (x - placeable.width / 2f)
@@ -934,7 +915,7 @@ fun SharedTransitionScope.PhoneViewer(
     Column(
       Modifier
         .offset { IntOffset(0, sheetTop().roundToInt()) }
-        .onGloballyPositioned { sheetBox[0] = it }
+        .onGloballyPositioned { coords.sheet = it }
         .then(chrome)
         .then(if (videoLandscape == 1f && sheet.atPeek) Modifier.semantics { hideFromAccessibility() } else Modifier)
         .fillMaxWidth()
@@ -1031,7 +1012,7 @@ fun SharedTransitionScope.PhoneViewer(
           }
           translationY = line - rowHalf
         }
-        .onGloballyPositioned { barBox[0] = it }
+        .onGloballyPositioned { coords.bar = it }
         .then(if (barSpot == BarSpotTaker.Bar) Modifier.holdsTouches() else Modifier),
     )
 
