@@ -13,8 +13,12 @@ import okio.Path
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
-internal fun demoModule(scratch: Path, textFiles: TextFiles = MemoryTextFiles()): Module = module {
-  single { DemoMedia(scratch / "media") }
+internal fun demoModule(
+  scratch: Path,
+  textFiles: TextFiles = MemoryTextFiles(),
+  seedMedia: SeedMedia = SeedMedia.Bundled,
+): Module = module {
+  single { DemoMedia(scratch / "media", seedMedia) }
   single { DemoSankaku(get()) }
   single<HttpClientEngine> { get<DemoSankaku>().engine }
   single<TokenStore> { InMemoryTokenStore() }
