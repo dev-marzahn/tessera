@@ -55,6 +55,26 @@ private class ShownTabState {
   }
 }
 
+interface TabObserver {
+  fun onChange()
+
+  fun onStructureChange()
+
+  fun onLaterChange(tab: TabState, later: Boolean)
+
+  fun onKeptReset(tab: TabState)
+
+  object None : TabObserver {
+    override fun onChange() = Unit
+
+    override fun onStructureChange() = Unit
+
+    override fun onLaterChange(tab: TabState, later: Boolean) = Unit
+
+    override fun onKeptReset(tab: TabState) = Unit
+  }
+}
+
 class TabState(
   val id: TabId,
   routes: List<Route>,
@@ -73,7 +93,7 @@ class TabState(
   preview: SourcePreview? = null,
   val foundOn: FoundOn? = null,
   later: Boolean = false,
-  private val onChange: () -> Unit = {},
+  private val observer: TabObserver = TabObserver.None,
 ) : ViewModelStoreOwner {
   val backStack: NavBackStack<NavKey> = NavBackStack<NavKey>().apply { addAll(routes) }
 
@@ -85,7 +105,7 @@ class TabState(
     val next = change(meta)
     if (next != meta) {
       meta = next
-      onChange()
+      observer.onChange()
     }
   }
 
@@ -95,7 +115,12 @@ class TabState(
 
   var closedSource: List<String>?
     get() = meta.closedSource
-    internal set(value) = updateMeta { it.copy(closedSource = value) }
+    internal set(value) {
+      if (meta.closedSource != value) {
+        updateMeta { it.copy(closedSource = value) }
+        observer.onStructureChange()
+      }
+    }
 
   val kind: QueueKind get() = queueKind(top)
 
@@ -123,18 +148,23 @@ class TabState(
     val route = keptRoute(top)
     if (route != null && kept?.first != route) {
       kept = route to now
+      observer.onKeptReset(this)
       changed = true
     }
-    if (changed) onChange()
+    if (changed) observer.onChange()
   }
 
   internal fun keepAgain(now: Instant) {
     val nextKept = keptRoute(top)?.let { it to now } ?: kept
+    val wasLater = laterFor != null && keptRoute(top) == laterFor
     if (meta.touched != now || kept != nextKept || laterFor != null) {
+      val keptChanged = kept != nextKept || wasLater
       meta = meta.copy(touched = now)
       kept = nextKept
       laterFor = null
-      onChange()
+      if (wasLater) observer.onLaterChange(this, false)
+      if (keptChanged) observer.onKeptReset(this)
+      observer.onChange()
     }
   }
 
@@ -148,7 +178,8 @@ class TabState(
     val route = keptRoute(top) ?: return
     if (laterFor != route) {
       laterFor = route
-      onChange()
+      observer.onLaterChange(this, true)
+      observer.onChange()
     }
   }
 
@@ -186,7 +217,7 @@ class TabState(
     val next = change(current ?: GridTabState())
     if (next != current && (current != null || next != GridTabState())) {
       grid = next
-      onChange()
+      observer.onChange()
     }
   }
 
@@ -216,7 +247,8 @@ class TabState(
     internal set(value) {
       if (_block != value) {
         _block = value
-        onChange()
+        observer.onStructureChange()
+        observer.onChange()
       }
     }
 
@@ -268,7 +300,8 @@ class TabState(
 
   private inline fun mutateBackStack(change: (NavBackStack<NavKey>) -> Unit) {
     change(backStack)
-    onChange()
+    observer.onStructureChange()
+    observer.onChange()
   }
 
   internal fun push(route: Route) = mutateBackStack { it.add(route) }
@@ -332,7 +365,7 @@ class TabState(
 
   internal fun titlesChanged() {
     titleVersion.intValue++
-    onChange()
+    observer.onChange()
   }
 
   val title: String get() = tabTitle(top, loadedTitle, tagNames)

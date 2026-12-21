@@ -30,38 +30,35 @@ sealed interface BlockPlace {
   }
 }
 
-internal fun blockPlace(tabs: List<TabState>, index: Int, dropped: (TabId) -> Int = { 0 }): BlockPlace? {
-  val tab = tabs.getOrNull(index) ?: return null
-  if (tab.kind.isKept) {
-    val head = tab.block ?: return null
-    val members = tabs.filter { it.block == head && it.kind.isKept }
-    val position = members.indexOf(tab) + 1
-    val droppedCount = dropped(head)
-    val decisions = KeptProgress(members.count { it.later } + droppedCount, members.size + droppedCount)
-    val source = tabs.firstOrNull { it.id == head }
-    val closed = tab.closedSource
-    return when {
-      source != null && headsKeptPosts(source.kind) ->
-        BlockPlace.Kept(source.title, position, members.size, tab.kind, decisions, short = source.shortTitle)
-      source == null && closed != null -> {
-        val route = searchSource(closed)
-        val short = shortTitle(route, tab.tagNames)
-        BlockPlace.Kept(
-          tabTitle(route, names = tab.tagNames),
-          position,
-          members.size,
-          tab.kind,
-          decisions,
-          closed = true,
-          short = short,
-        )
-      }
-      else -> null
+internal fun blockPlace(tabs: List<TabState>, index: Int, dropped: (TabId) -> Int = { 0 }): BlockPlace? =
+  QueueIndex(tabs).placeAt(index, dropped)
+
+internal fun keptBlockPlace(
+  tab: TabState,
+  source: TabState?,
+  position: Int,
+  count: Int,
+  decisions: KeptProgress,
+): BlockPlace.Kept? {
+  val closed = tab.closedSource
+  return when {
+    source != null && headsKeptPosts(source.kind) ->
+      BlockPlace.Kept(source.title, position, count, tab.kind, decisions, short = source.shortTitle)
+    source == null && closed != null -> {
+      val route = searchSource(closed)
+      val short = shortTitle(route, tab.tagNames)
+      BlockPlace.Kept(
+        tabTitle(route, names = tab.tagNames),
+        position,
+        count,
+        tab.kind,
+        decisions,
+        closed = true,
+        short = short,
+      )
     }
+    else -> null
   }
-  if (!headsKeptPosts(tab.kind)) return null
-  val kept = tabs.count { it.block == tab.id && it.kind.isKept }
-  return if (kept > 0) BlockPlace.Head(tab.title, kept, tab.shortTitle) else null
 }
 
 internal fun blockEndLine(place: BlockPlace?, next: String?): String? {

@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.tabs
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -248,7 +249,9 @@ class TabsController(
   }
 
   fun blockPlace(tabs: List<TabState>, index: Int): BlockPlace? =
-    blockPlace(tabs, index) { droppedFrom[it]?.size ?: 0 }
+    queueIndexFor(tabs).placeAt(index) { droppedFrom[it]?.size ?: 0 }
+
+  internal fun blockPlace(index: Int): BlockPlace? = blockPlace(_tabs.value, index)
 
   private fun movedOnFrom(tab: TabState) {
     tab.markMovedThrough()
@@ -312,16 +315,55 @@ class TabsController(
 
   private var pinned by mutableStateOf(emptyList<Feed>())
 
-  private val placer = SearchPlacer({ _tabs.value }, { pinned }, wayBackPath, clock)
+  private val placer = SearchPlacer(::currentIndex, { pinned }, wayBackPath, clock)
 
   private var order: List<TabState>
     get() = _tabs.value
     set(value) = reorder(value, keptNotToday = emptySet())
 
+  private var cachedIndex: QueueIndex? = null
+
+  private var indexVersion by mutableIntStateOf(0)
+
+  private fun invalidateIndex() {
+    indexVersion++
+  }
+
+  private val tabObserver = object : TabObserver {
+    override fun onChange() = markDirty()
+
+    override fun onStructureChange() = invalidateIndex()
+
+    override fun onLaterChange(tab: TabState, later: Boolean) {
+      cachedIndex?.onLaterChanged(tab, later)
+    }
+
+    override fun onKeptReset(tab: TabState) {
+      cachedIndex?.unviewed?.onReset(tab)
+    }
+  }
+
+  private fun currentIndex(): QueueIndex {
+    val version = indexVersion
+    val all = _tabs.value
+    val existing = cachedIndex
+    if (existing != null && existing.version == version && existing.tabs === all) return existing
+    val rebuilt = Snapshot.withoutReadObservation { QueueIndex(all, version) }
+    if (existing != null) rebuilt.unviewed.carryFrom(existing.unviewed)
+    cachedIndex = rebuilt
+    return rebuilt
+  }
+
+  internal fun queueIndex(): QueueIndex = currentIndex()
+
+  internal fun queueIndexFor(tabs: List<TabState>): QueueIndex =
+    if (tabs === _tabs.value) currentIndex() else QueueIndex(tabs)
+
   private fun reorder(value: List<TabState>, keptNotToday: Set<TabId>) {
     val before = _tabs.value
     val next = headingBlocks(value)
     _tabs.value = next
+    if (before !== next) invalidateIndex()
     countToday(before, next, keptNotToday)
   }
 
@@ -362,25 +404,23 @@ class TabsController(
       .map { tab ->
         val post = tab.routes.last() as? Route.Post
         if (post != null && tab.title != null) rememberTitle(post, tab.title)
-        TabState(
-          TabId(tab.id),
-          tab.routes,
-          tab.block?.let(::TabId),
-          tab.place,
+        newTab(
+          routes = tab.routes,
+          block = tab.block?.let(::TabId),
+          id = TabId(tab.id),
+          place = tab.place,
           addedIn = tab.addedIn?.let(::SessionId) ?: SessionId.EARLIER,
           touched = tab.touched?.let(Instant::fromEpochSeconds) ?: clock.now(),
           keptAt = tab.keptAt?.let(Instant::fromEpochSeconds),
           closedSource = tab.closedSource,
-          loadedTitles = ::knownTitle,
-          mosaic = QueueMosaic.restored(tab.mosaic, tab.posts),
           gridTouched = tab.gridTouched == true,
-          tagNames = tagNames,
+          mosaic = QueueMosaic.restored(tab.mosaic, tab.posts),
           openedFrom = tab.openedFrom?.let(::TabId),
           refines = tab.refines,
           preview = tab.preview,
           foundOn = tab.foundOn,
           later = tab.later == true,
-          onChange = ::markDirty,
+          inferKeptAt = false,
         )
       }
     if (restored.isEmpty()) runCatching { store.clear() }
@@ -418,7 +458,7 @@ class TabsController(
   val tabs: StateFlow<List<TabState>> = _tabs.asStateFlow()
   val active: StateFlow<TabId> = _active.asStateFlow()
 
-  val activeTab: TabState get() = _tabs.value.first { it.id == _active.value }
+  val activeTab: TabState get() = tabOf(_active.value) ?: error("Active tab is not in the queue")
 
   fun open(route: Route, background: Boolean) = open(listOf(route), background)
 
@@ -480,6 +520,7 @@ class TabsController(
   var onBlockLeft: ((BlockLeft) -> Unit)? = null
 
   private fun leftBlock(all: List<TabState>, index: Int, landing: TabState) {
+    if (index !in all.indices || index != blockEndAt(all, index)) return
     val listener = onBlockLeft ?: return
     val item = all[index]
     if (landing.head == item.head) return
@@ -502,7 +543,7 @@ class TabsController(
   private fun moveBlock(
     all: List<TabState>,
     index: Int,
-    through: Int = blockEnd(all, index),
+    through: Int = blockEndAt(all, index),
     to: (rest: List<TabState>) -> Int?,
   ): Boolean {
     val block = blockStart(all, index)..through
@@ -514,7 +555,7 @@ class TabsController(
 
   private fun endOfSession(all: List<TabState>): Int {
     val last = all.indexOfLast { it.addedIn == sessions.current }
-    return if (last < 0) all.size else blockEnd(all, last) + 1
+    return if (last < 0) all.size else blockEndAt(all, last) + 1
   }
 
   internal fun closedBlock(tags: List<String>): List<TabState> = closedBlockIn(_tabs.value, Route.Grid(tags))
@@ -555,22 +596,13 @@ class TabsController(
 
   fun queuePositionOf(route: Route, tabs: List<TabState> = _tabs.value): Int? = queuePositions(tabs)(route)
 
-  fun queuePositions(tabs: List<TabState> = _tabs.value): (Route) -> Int? {
-    val sources = HashMap<SourceKey, Int>()
-    tabs.forEachIndexed { index, tab -> tab.sourceKey?.let { sources.getOrPut(it) { index } } }
-    return { route ->
-      val index = if (route is Route.Grid && queueKind(route) == QueueKind.Feed) {
-        QueueKind.feedOf(route.tags)?.let { feed -> tabs.indexOfFirst { it.feed == feed } }
-      } else {
-        sourceKeyOf(route)?.let(sources::get)
-      }
-      index?.takeIf { it >= 0 }?.let { existingPosition(tabs, it) }
-    }
-  }
+  fun queuePositions(tabs: List<TabState> = _tabs.value): (Route) -> Int? = queueIndexFor(tabs).queuePositions
 
-  fun keptPostsOf(tab: TabState): Int = placer.keptPostsOf(tab)
+  fun keptPostsOf(tab: TabState): Int = currentIndex().keptPostsOf(tab.id)
 
-  fun sourceOf(tab: TabState): TabState? = placer.sourceOf(tab)
+  internal fun keptPostsOf(id: TabId): Int = currentIndex().keptPostsOf(id)
+
+  fun sourceOf(tab: TabState): TabState? = currentIndex().sourceOf(tab)
 
   private fun goToSource(source: TabState) {
     val from = activeTab
@@ -580,7 +612,7 @@ class TabsController(
   }
 
   fun jumpTo(id: TabId) {
-    _tabs.value.firstOrNull { it.id == id }?.let { mutate { jump(it) } }
+    tabOf(id)?.let { mutate { jump(it) } }
   }
 
   fun showAtStart(id: TabId) {
@@ -617,7 +649,7 @@ class TabsController(
     return if (moves) mutate { stepsBack.backReturn(tab, moves = true) } else stepsBack.backReturn(tab, moves = false)
   }
 
-  private fun tabOf(id: TabId): TabState? = _tabs.value.firstOrNull { it.id == id }
+  private fun tabOf(id: TabId): TabState? = currentIndex().tabOf(id)
 
   enum class BackStep { InItem, Return, CloseToOpener, ToPrevious }
 
@@ -635,7 +667,7 @@ class TabsController(
   fun exactSourceFor(route: Route): TabState? = placer.exactSourceFor(route)
 
   fun touch(id: TabId) {
-    _tabs.value.firstOrNull { it.id == id }?.touch(clock.now())
+    tabOf(id)?.touch(clock.now())
     order = _tabs.value
   }
 
@@ -645,7 +677,7 @@ class TabsController(
   }
 
   fun keepAgain(id: TabId) {
-    _tabs.value.firstOrNull { it.id == id }?.keepAgain(clock.now())
+    tabOf(id)?.keepAgain(clock.now())
   }
 
   fun keptPostSeen(postId: String, seen: SeenStore): Boolean =
@@ -670,7 +702,7 @@ class TabsController(
     val all = _tabs.value
     val index = activeIndex(all)
     val tab = newTab(routes, block = all[index].head, closedSource = all[index].closedSource)
-    insert(blockEnd(all, index) + 1, tab)
+    insert(blockEndAt(all, index) + 1, tab)
     justOpened = null
   }
 
@@ -793,8 +825,10 @@ class TabsController(
     }
     if (fromRun || inKeptRun(landing.id)) return@mutate
     if (from != null && wayOut?.to?.id == landing.id) _wayBacks.tryEmit(wayOut.opener.title)
-    if (move.forward && index >= 0 && index == blockEnd(all, index)) leftBlock(all, index, landing)
+    if (move.forward) leftBlock(all, index, landing)
   }
+
+  private fun blockEndAt(all: List<TabState>, index: Int): Int = queueIndexFor(all).blockEnd(index)
 
   private val _wayBacks = MutableSharedFlow<String>(
     extraBufferCapacity = 1,
@@ -811,10 +845,19 @@ class TabsController(
     return all[next.mod(all.size)]
   }
 
-  private fun wayOutAt(all: List<TabState>, index: Int, forward: Boolean): LaterOpens.WayOut? =
-    if (forward && index in all.indices && index == blockEnd(all, index)) wayBackPath.wayOut(all, index, all) else null
+  private fun wayOutAt(
+    all: List<TabState>,
+    index: Int,
+    forward: Boolean,
+    targets: List<TabState> = all,
+  ): LaterOpens.WayOut? =
+    if (forward && index in all.indices && index == blockEndAt(all, index)) {
+      wayBackPath.wayOut(all, index, targets)
+    } else {
+      null
+    }
 
-  private fun activeIndex(all: List<TabState>) = all.indexOfFirst { it.id == _active.value }
+  private fun activeIndex(all: List<TabState>) = queueIndexFor(all).indexOf(_active.value)
 
   private fun insert(at: Int, tab: TabState) {
     order = _tabs.value.toMutableList().apply { add(at.coerceIn(0, size), tab) }
@@ -867,7 +910,7 @@ class TabsController(
   }
 
   fun activate(id: TabId) {
-    val tab = _tabs.value.firstOrNull { it.id == id } ?: return
+    val tab = tabOf(id) ?: return
     mutate {
       jumps.forgetInto(listOf(id))
       leaveKeptRunUnless(id)
@@ -908,11 +951,7 @@ class TabsController(
       } else {
         val runTarget = liveRun?.landing(rest, id, !toPrevious)
         if (runTarget == null && inKeptRun(id)) keptRun = keptRun?.copy(over = true)
-        val back = if (!toPrevious && index == blockEnd(all, index)) {
-          wayBackPath.wayOut(all, index, targets = rest)?.to
-        } else {
-          null
-        }
+        val back = wayOutAt(all, index, forward = !toPrevious, targets = rest)?.to
         runTarget ?: back
           ?: rest.getOrNull(if (toPrevious) index - 1 else index)
           ?: if (toPrevious) rest.firstOrNull() else rest.lastOrNull()
@@ -938,9 +977,8 @@ class TabsController(
         order = rest
         landing?.let { show(it, Arrival.Back) }
         handedOver?.let(jumps::remember)
-        if (landing != null && landOn == null && !toPrevious && keptRun == null && index == blockEnd(all, index)) {
-          leftBlock(all, index, landing)
-        }
+        val plainForwardClose = landOn == null && !toPrevious && keptRun == null
+        if (landing != null && plainForwardClose) leftBlock(all, index, landing)
       }
       closedTab
     }
@@ -958,7 +996,7 @@ class TabsController(
   }
 
   fun closeBack(id: TabId): ClosedTab? {
-    val tab = _tabs.value.firstOrNull { it.id == id } ?: return null
+    val tab = tabOf(id) ?: return null
     val opener = openerOf(tab) ?: return null
     return closeLandingOn(id, toPrevious = false, landOn = opener.id)?.also { backClosedTo = opener.id }
   }
@@ -977,7 +1015,7 @@ class TabsController(
       if (tab.top?.isLone == true) {
         val all = _tabs.value
         val index = all.indexOf(tab)
-        move(index, blockEnd(all, index))
+        move(index, blockEndAt(all, index))
       } else {
         val all = _tabs.value
         moveBlock(all, all.indexOf(tab)) { rest -> laterPlace(rest, tab.id) }
@@ -1234,12 +1272,22 @@ class TabsController(
     .filter { it.kind.isKept && it.viewedSinceKept(seen) }
     .map { it.id }
 
-  fun keptPostsLeftToView(seen: SeenStore): Int = _tabs.value.count { it.kind.isKept && !it.viewedSinceKept(seen) }
+  internal fun hasUnviewedKeptPost(seen: SeenStore): Boolean = currentIndex().unviewed.hasAny(seen)
 
-  fun keptPostsForLater(): Int = _tabs.value.count { it.kind.isKept && it.later }
+  fun keptPostsLeftToView(seen: SeenStore): Int {
+    val index = currentIndex()
+    val kept = index.keptTabs
+    var left = 0
+    for (i in index.unviewed.firstIndex(seen) until kept.size) {
+      if (!kept[i].viewedSinceKept(seen)) left++
+    }
+    return left
+  }
+
+  fun keptPostsForLater(): Int = currentIndex().keptTabs.count { it.later }
 
   fun everyKeptPostViewed(seen: SeenStore): Boolean =
-    _tabs.value.any { it.kind.isKept } && keptPostsLeftToView(seen) == 0
+    currentIndex().let { it.keptTabs.isNotEmpty() && !it.unviewed.hasAny(seen) }
 
   fun clearViewed(seen: SeenStore): ClosedTab? {
     val wanted = viewedKeptPosts(seen).toSet()
@@ -1286,7 +1334,7 @@ class TabsController(
     val all = _tabs.value
     val open = sourceKeyOf(head.routes.last())?.let(::sourceFor)
     if (open != null) {
-      order = all.toMutableList().apply { addAll(blockEnd(all, all.indexOf(open)) + 1, kept(open.id)) }
+      order = all.toMutableList().apply { addAll(blockEndAt(all, all.indexOf(open)) + 1, kept(open.id)) }
       return
     }
     val source = newTab(
@@ -1488,19 +1536,16 @@ class TabsController(
     preview: SourcePreview? = null,
     foundOn: FoundOn? = null,
     later: Boolean = false,
+    id: TabId = TabId(Uuid.random().toString()),
+    touched: Instant = clock.now(),
+    inferKeptAt: Boolean = true,
   ): TabState {
-    val now = clock.now()
-    val kept = keptAt ?: now.takeIf { keptRoute(routes.lastOrNull()) != null }
+    val kept = keptAt ?: if (inferKeptAt) touched.takeIf { keptRoute(routes.lastOrNull()) != null } else null
     return TabState(
-      TabId(Uuid.random().toString()), routes, block, place, addedIn, touched = now, keptAt = kept,
+      id, routes, block, place, addedIn, touched = touched, keptAt = kept,
       closedSource = closedSource, loadedTitles = ::knownTitle, mosaic = mosaic, gridTouched = gridTouched,
-      tagNames = tagNames,
-      openedFrom = openedFrom,
-      refines = refines,
-      preview = preview,
-      foundOn = foundOn,
-      later = later,
-      onChange = ::markDirty,
+      tagNames = tagNames, openedFrom = openedFrom, refines = refines, preview = preview, foundOn = foundOn,
+      later = later, observer = tabObserver,
     )
   }
 

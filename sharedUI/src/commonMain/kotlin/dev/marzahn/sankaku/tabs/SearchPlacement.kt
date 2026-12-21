@@ -45,11 +45,12 @@ internal sealed interface BooksPlacement {
 }
 
 internal class SearchPlacer(
-  private val queue: () -> List<TabState>,
+  private val queueIndex: () -> QueueIndex,
   private val pinnedFeeds: () -> List<Feed>,
   private val wayBacks: WayBackPath,
   private val clock: Clock,
 ) {
+  private fun queue(): List<TabState> = queueIndex().tabs
   fun placement(from: TabState, route: Route.Grid): SearchPlacement {
     val source = openSource(route)
     return when {
@@ -61,8 +62,9 @@ internal class SearchPlacer(
   }
 
   fun inFront(from: TabState, route: Route, fromItem: Boolean = false, typed: Boolean = false): FrontPlacement {
-    val all = queue()
-    val index = all.indexOfFirst { it.id == from.id }
+    val idx = queueIndex()
+    val all = idx.tabs
+    val index = idx.indexOf(from.id)
     require(index >= 0) { "Active tab is not in the queue" }
     val taken = closedBlockFor(all, route)
     val anchor = all[blockStart(all, index)].id
@@ -118,11 +120,7 @@ internal class SearchPlacer(
     return FoundOn(search, way, clock.now().epochSeconds)
   }
 
-  fun sourceOf(tab: TabState): TabState? {
-    if (!tab.kind.isKept) return null
-    val head = tab.block ?: return null
-    return queue().firstOrNull { it.id == head }?.takeIf { headsKeptPosts(it.kind) }
-  }
+  fun sourceOf(tab: TabState): TabState? = queueIndex().sourceOf(tab)
 
   private fun holdsItsPlace(tab: TabState, route: Route): Boolean =
     tab.top?.isLone == true ||
@@ -138,7 +136,7 @@ internal class SearchPlacer(
 
   fun used(tab: TabState): Boolean = tab.topIsTouchedGrid || keptPostsOf(tab) > 0
 
-  fun keptPostsOf(tab: TabState): Int = queue().count { it.block == tab.id && it !== tab }
+  fun keptPostsOf(tab: TabState): Int = queueIndex().keptPostsOf(tab.id)
 
   fun openSource(route: Route?): TabState? {
     if (route is Route.Grid && queueKind(route) == QueueKind.Feed) return QueueKind.feedOf(route.tags)?.let(::feedFor)
@@ -148,9 +146,9 @@ internal class SearchPlacer(
   fun exactSourceFor(route: Route): TabState? =
     sourceKeyOf(route)?.let(::sourceFor)?.takeIf { searchesExactly(it.top, route) }
 
-  fun sourceFor(key: SourceKey): TabState? = queue().firstOrNull { it.sourceKey == key }
+  fun sourceFor(key: SourceKey): TabState? = queueIndex().sourceFor(key)
 
-  fun feedFor(feed: Feed): TabState? = queue().firstOrNull { it.feed == feed }
+  fun feedFor(feed: Feed): TabState? = queueIndex().feedFor(feed)
 
   fun isFeedItem(tab: TabState): Boolean = tab.feed?.let { it in pinnedFeeds() && feedFor(it) === tab } == true
 }

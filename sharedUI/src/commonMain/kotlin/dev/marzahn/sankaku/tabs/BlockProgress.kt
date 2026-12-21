@@ -141,24 +141,3 @@ internal sealed interface LeavingBlock {
   data object QueueDone : LeavingBlock
   data object None : LeavingBlock
 }
-
-internal fun leavingBlock(
-  tabs: List<TabState>,
-  left: TabId?,
-  hadKept: Boolean,
-  leftBefore: Int,
-  leftNow: Int,
-  now: TabId,
-  offered: Set<TabId>,
-  seen: (TabState) -> Boolean,
-): LeavingBlock {
-  if (leftBefore > 0 && leftNow == 0) return LeavingBlock.QueueDone
-  if (left == null || blockHeadOf(tabs, now) == left) return LeavingBlock.None
-  if (!hadKept || left in offered) return LeavingBlock.None
-  val block = queueBlocks(tabs).firstOrNull { it.head == left && it.headIndex != null } ?: return LeavingBlock.None
-  val head = tabs[block.headIndex!!]
-  if (head.kind != QueueKind.Source) return LeavingBlock.None
-  val kept = block.kept.map(tabs::get).filter { it.kind.isKept }
-  if (kept.any { !seen(it) }) return LeavingBlock.None
-  return LeavingBlock.Done(head.id, head.title, kept.size)
-}

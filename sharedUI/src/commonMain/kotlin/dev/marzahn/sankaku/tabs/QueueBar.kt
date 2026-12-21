@@ -63,7 +63,8 @@ fun QueueBar(
   swipesQueue: Boolean = true,
   overPicture: Boolean = false,
 ) {
-  val tabs by controller.tabs.collectAsStateWithLifecycle()
+  val queueIndex = controller.queueIndex()
+  val tabs = queueIndex.tabs
   val active by controller.active.collectAsStateWithLifecycle()
   val closed by controller.closed.collectAsStateWithLifecycle()
   val pending by undo.pending.collectAsStateWithLifecycle()
@@ -73,7 +74,7 @@ fun QueueBar(
   SideEffect { if (undoWords != null) wordsLeaving[0] = undoWords }
   val showButtons by settings.showQueueButtons.collectAsStateWithLifecycle()
   val buttons = showButtons && !openOnly
-  val index = tabs.indexOfFirst { it.id == active }.coerceAtLeast(0)
+  val index = queueIndex.indexOf(active).coerceAtLeast(0)
   val previous = controller.neighbour(forward = false)
   val cardUp = upNext.card != null
   val ahead = upNext.ahead()
@@ -90,7 +91,7 @@ fun QueueBar(
     blockOffer.pending != null && !openOnly && !cardUp && upNext.sortGoneInto == null && blockFinds?.offer == null
   }
   val doneWithName = doneWith?.let { title ->
-    val keptStay = tabs.firstOrNull { it.id == blockOffer.pending }?.let { controller.keptPostsOf(it) } ?: 0
+    val keptStay = blockOffer.pending?.let(controller::keptPostsOf) ?: 0
     "${doneWithLabel(title)}${keptStaySuffix(keptStay)}"
   }
   val takeDoneWith = { blockOffer?.take(undo) == true }
@@ -106,7 +107,7 @@ fun QueueBar(
     undoWords?.let { CustomAccessibilityAction(it.undo) { undo.undo(); true } },
   )
   val slide = Modifier.offset { IntOffset(0, hideOnScroll?.hiddenBy?.roundToInt() ?: 0) }
-  val place = controller.blockPlace(tabs, index)
+  val place = controller.blockPlace(index)
   val aheadName = if (cardUp || openOnly) null else ahead.title
   val tapBacksToSort = upNext.sortGoneInto != null && !openOnly
   val pillTap = remember(tapBacksToSort, upNext, onOpenQueue) {
@@ -124,6 +125,7 @@ fun QueueBar(
     openOnly = openOnly,
     tapHint = pillTap.hint,
     findsText = findsText,
+    queueIndex = queueIndex,
   )
   val endLine = blockEndLine(place, aheadName)
   val fullPill = !cardUp && !openOnly
@@ -136,7 +138,8 @@ fun QueueBar(
     barOut = { (hideOnScroll?.hiddenBy ?: 0f) == 0f },
     openedInFront = current?.takeIf { fullPill && it.top?.isLone != true && controller.openerOf(it) != null }?.title,
     keptAfter = keptAfter,
-    keptBooks = keptAfter != null && current != null && keptBooks(tabs, current),
+    keptBooks = keptAfter != null && current != null &&
+      queueIndex.firstKeptInBlock(current.id)?.kind == QueueKind.KeptBook,
     onOpenQueue = onOpenQueue,
   )
   val undoPresses = remember { MutableInteractionSource() }
@@ -209,6 +212,7 @@ internal fun queueBarPillText(
   controller: TabsController,
   tabs: List<TabState>,
   index: Int,
+  queueIndex: QueueIndex,
   place: BlockPlace? = controller.blockPlace(tabs, index),
   card: UpNextCard? = null,
   aheadName: String? = null,
@@ -224,8 +228,8 @@ internal fun queueBarPillText(
   val feed = tabs.getOrNull(index)?.takeIf { it.kind == QueueKind.Feed }?.title
   return pillText(
     place,
-    countedPosition(tabs, index),
-    countedItems(tabs),
+    queueIndex.countedPosition(index),
+    queueIndex.countedItems,
     feed,
     card,
     aheadName,
@@ -305,9 +309,6 @@ private fun rememberPillTip(
 val LocalOpenTabList = staticCompositionLocalOf<() -> Unit> { {} }
 
 internal const val COUNT_PILL = "Count pill"
-
-private fun keptBooks(tabs: List<TabState>, head: TabState): Boolean =
-  tabs.firstOrNull { it.block == head.id && it.kind.isKept }?.kind == QueueKind.KeptBook
 
 internal const val SHOW_QUEUE = "Show queue"
 

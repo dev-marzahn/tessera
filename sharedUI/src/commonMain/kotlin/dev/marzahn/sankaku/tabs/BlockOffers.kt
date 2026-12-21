@@ -128,7 +128,7 @@ fun LeavingBlockOffers(
     offer,
     controller,
     seen,
-    judge = { moved -> leftSource(moved.tabs, moved.left, moved.hadKept, moved.now, offer.offered) },
+    judge = { moved -> leftSource(moved.queueIndex, moved.left, moved.hadKept, moved.nowHead, offer.offered) },
   ) { said ->
     if (said is LeavingBlock.Done && !isQuiet) offer.show(said)
   }
@@ -146,25 +146,36 @@ private fun OfferLifetime(offer: BlockOffer, controller: TabsController, blockFi
   }
 }
 
-internal fun leftSource(
-  tabs: List<TabState>,
+private fun leftSource(
+  queueIndex: QueueIndex,
   left: TabId?,
   hadKept: Boolean,
-  now: TabId,
+  nowHead: TabId?,
   offered: Set<TabId>,
 ): LeavingBlock {
-  if (left == null || !hadKept || left in offered || blockHeadOf(tabs, now) == left) return LeavingBlock.None
-  val head = tabs.firstOrNull { it.id == left && it.kind == QueueKind.Source } ?: return LeavingBlock.None
-  return LeavingBlock.Done(head.id, head.title, seen = 0)
+  val leftBlock = left?.takeIf { hadKept && it != nowHead && it !in offered }
+  val head = leftBlock?.let(queueIndex::tabOf)?.takeIf { it.kind == QueueKind.Source }
+  return head?.let { LeavingBlock.Done(it.id, it.title, seen = 0) } ?: LeavingBlock.None
 }
 
-private class Moved(
-  val tabs: List<TabState>,
+internal fun leavingBlockFor(
+  moved: Moved,
+  offered: Set<TabId>,
+): LeavingBlock = when {
+  moved.hadUnviewed && !moved.unviewedNow -> LeavingBlock.QueueDone
+  else -> moved.left
+    ?.takeIf { moved.hadKept && it != moved.nowHead && it !in offered }
+    ?.let { moved.queueIndex.leavingBlockDone(it, moved.seen) }
+    ?: LeavingBlock.None
+}
+
+internal class Moved(
+  val queueIndex: QueueIndex,
   val left: TabId?,
   val hadKept: Boolean,
-  val keptBefore: Int,
-  val keptNow: Int,
-  val now: TabId,
+  val hadUnviewed: Boolean,
+  val unviewedNow: Boolean,
+  val nowHead: TabId?,
   val seen: (TabState) -> Boolean,
 )
 
@@ -173,9 +184,7 @@ private fun OnLeavingBlock(
   offer: BlockOffer,
   controller: TabsController,
   seen: SeenStore,
-  judge: (Moved) -> LeavingBlock = {
-    leavingBlock(it.tabs, it.left, it.hadKept, it.keptBefore, it.keptNow, it.now, offer.offered, it.seen)
-  },
+  judge: (Moved) -> LeavingBlock = { leavingBlockFor(it, offer.offered) },
   said: (LeavingBlock) -> Unit,
 ) {
   val last = remember { Shown() }
@@ -183,20 +192,21 @@ private fun OnLeavingBlock(
   val onSaid by rememberUpdatedState(said)
   LaunchedEffect(active) {
     withFrameNanos {}
-    val tabs = controller.tabs.value
     val seenNow = { tab: TabState -> !tab.later && tab.seenSinceKept(seen) }
-    val keptNow = controller.keptPostsLeftToView(seen)
+    val unviewedNow = controller.hasUnviewedKeptPost(seen)
+    val queueIndex = controller.queueIndex()
+    val contiguous = queueIndex.contiguousBlockOf(active)
+    val head = contiguous?.head
     val quiet = controller.backClosedTo == active || controller.clearedTo == active
     val result = if (quiet) {
       LeavingBlock.None
     } else {
-      judge(Moved(tabs, last.head, last.hadKept, last.keptLeft, keptNow, active, seenNow))
+      judge(Moved(queueIndex, last.head, last.hadKept, last.hadUnviewed, unviewedNow, head, seenNow))
     }
-    val head = blockHeadOf(tabs, active)
-    val hasKept = blockProgress(tabs, active, seenNow) != null
+    val hasKept = contiguous?.hasKept == true
     last.hadKept = hasKept || (head == last.head && last.hadKept)
     last.head = head
-    last.keptLeft = keptNow
+    last.hadUnviewed = unviewedNow
     if (head != null && offer.pending == head) offer.clear()
     onSaid(result)
   }
@@ -205,6 +215,6 @@ private fun OnLeavingBlock(
 internal fun queueDoneText(later: Int) =
   if (later > 0) "Queue done · ${grouped(later)} for later" else "Queue done · nothing kept is left"
 
-private class Shown(var head: TabId? = null, var hadKept: Boolean = false, var keptLeft: Int = 0)
+private class Shown(var head: TabId? = null, var hadKept: Boolean = false, var hadUnviewed: Boolean = false)
 
 internal const val OFFER_MILLIS = 15_000L
