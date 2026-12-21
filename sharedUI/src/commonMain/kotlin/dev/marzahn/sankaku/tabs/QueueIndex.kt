@@ -12,7 +12,8 @@ import dev.marzahn.sankaku.queue.SourceKey
 internal class UnviewedKept(
   private val keptItems: List<TabState>,
   private val keptRoutes: List<Route?>,
-  private val indexById: Map<TabId, Int>,
+  private val indexById: Map<String, Int>,
+  private val keptIndexByTabIndex: IntArray,
 ) {
   private var seenStore: SeenStore? = null
   private var seenSize: Int = -1
@@ -20,8 +21,9 @@ internal class UnviewedKept(
   private var firstIndex: Int = 0
 
   fun onReset(tab: TabState) {
-    val index = indexById[tab.id] ?: return
-    if (index < firstIndex) firstIndex = index
+    val tabIndex = indexById[tab.id.value] ?: return
+    val index = keptIndexByTabIndex[tabIndex]
+    if (index in 0 until firstIndex) firstIndex = index
   }
 
   fun carryFrom(previous: UnviewedKept) {
@@ -68,7 +70,7 @@ internal class QueueIndex(val tabs: List<TabState>, val version: Int = 0) {
     var laterCount by mutableIntStateOf(initialLater)
   }
 
-  private val indexById = HashMap<TabId, Int>(tabs.size * 2)
+  private val indexById = HashMap<String, Int>(tabs.size * 2)
   private val countedPrefix = IntArray(tabs.size + 1)
   private val sources = HashMap<SourceKey, Int>()
   private val feeds = HashMap<Feed, Int>()
@@ -80,9 +82,9 @@ internal class QueueIndex(val tabs: List<TabState>, val version: Int = 0) {
   private val headBlocks = HashMap<TabId, QueueBlock>()
   private val keptItems = ArrayList<TabState>()
   private val keptRoutes = ArrayList<Route?>()
-  private val keptItemIndexById = HashMap<TabId, Int>()
+  private val keptIndexByTabIndex = IntArray(tabs.size) { -1 }
 
-  val unviewed = UnviewedKept(keptItems, keptRoutes, keptItemIndexById)
+  val unviewed = UnviewedKept(keptItems, keptRoutes, indexById, keptIndexByTabIndex)
 
   val countedItems: Int get() = countedPrefix[tabs.size]
 
@@ -101,9 +103,9 @@ internal class QueueIndex(val tabs: List<TabState>, val version: Int = 0) {
       val tab = tabs[i]
       val top = tab.top
       val kind = queueKind(top)
-      indexById[tab.id] = i
+      indexById[tab.id.value] = i
       countedPrefix[i + 1] = countedPrefix[i] + if (kind != QueueKind.Feed) 1 else 0
-      sourceKeyOf(tab.backStack)?.let { sources.putIfAbsent(it, i) }
+      tab.sourceKey?.let { sources.putIfAbsent(it, i) }
       if (top is Route.Grid && kind == QueueKind.Feed) {
         QueueKind.feedOf(top.tags)?.let { feeds.putIfAbsent(it, i) }
       }
@@ -112,7 +114,7 @@ internal class QueueIndex(val tabs: List<TabState>, val version: Int = 0) {
         childrenCountByBlock[block] = (childrenCountByBlock[block] ?: 0) + 1
       }
       if (kind.isKept) {
-        keptItemIndexById[tab.id] = keptItems.size
+        keptIndexByTabIndex[i] = keptItems.size
         keptItems += tab
         keptRoutes += top
         if (block != null) {
@@ -144,7 +146,7 @@ internal class QueueIndex(val tabs: List<TabState>, val version: Int = 0) {
     }
   }
 
-  fun indexOf(id: TabId): Int = indexById[id] ?: -1
+  fun indexOf(id: TabId): Int = indexById[id.value] ?: -1
 
   fun sourceFor(key: SourceKey): TabState? = sources[key]?.let(tabs::get)
 
@@ -158,11 +160,11 @@ internal class QueueIndex(val tabs: List<TabState>, val version: Int = 0) {
 
   fun firstKeptInBlock(head: TabId): TabState? = keptByBlock[head]?.members?.firstOrNull()
 
-  fun contiguousBlockOf(id: TabId): ContiguousBlock? = indexById[id]?.let { contiguousByIndex[it] }
+  fun contiguousBlockOf(id: TabId): ContiguousBlock? = indexById[id.value]?.let { contiguousByIndex[it] }
 
   fun onLaterChanged(tab: TabState, later: Boolean) {
     val block = tab.block?.let(keptByBlock::get) ?: return
-    if (indexById[tab.id]?.let { keptPositionByIndex[it] > 0 } == true) {
+    if (indexById[tab.id.value]?.let { keptPositionByIndex[it] > 0 } == true) {
       block.laterCount = (block.laterCount + if (later) 1 else -1).coerceIn(0, block.members.size)
     }
   }

@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
@@ -169,7 +170,7 @@ internal fun queueBack(
 }
 
 internal val TabState.backsLikeALonePost: Boolean
-  get() = backStack.size == 1 && top.let { it?.isLone == true || it is Route.BookSeries }
+  get() = backStackSize == 1 && top.let { it?.isLone == true || it is Route.BookSeries }
 
 internal val MIN_FLING = 400.dp
 
@@ -364,6 +365,17 @@ class ClosePeek internal constructor(val next: String, val behind: @Composable (
   }
 }
 
+internal class CoordinatesSlot {
+  var coordinates: LayoutCoordinates? = null
+}
+
+@Composable
+internal fun rememberCoordinatesSlot(): CoordinatesSlot {
+  val slot = remember { CoordinatesSlot() }
+  DisposableEffect(slot) { onDispose { slot.coordinates = null } }
+  return slot
+}
+
 fun Modifier.queueSwipe(
   enabled: Boolean,
   from: TabId?,
@@ -377,8 +389,8 @@ fun Modifier.queueSwipe(
   val insets by rememberUpdatedState(WindowInsets.systemGestures)
   val density = LocalDensity.current
   val direction = LocalLayoutDirection.current
-  val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
-  onGloballyPositioned { placed[0] = it }.pointerInput(state, density, direction, claimSideways, ways) {
+  val placed = rememberCoordinatesSlot()
+  onGloballyPositioned { placed.coordinates = it }.pointerInput(state, density, direction, claimSideways, ways) {
     queueSwipeGesture(
       SwipeGestureConfig(
         env = SwipeEnvironment(placed, density, direction) { insets },
@@ -393,7 +405,7 @@ fun Modifier.queueSwipe(
 }
 
 private class SwipeEnvironment(
-  val placed: Array<LayoutCoordinates?>,
+  val placed: CoordinatesSlot,
   val density: Density,
   val direction: LayoutDirection,
   val insets: () -> WindowInsets,
@@ -501,7 +513,7 @@ private suspend fun PointerInputScope.queueSwipeGesture(config: SwipeGestureConf
   awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
     if (down.type != PointerType.Touch) return@awaitEachGesture
-    val coordinates = config.env.placed[0]?.takeIf { it.isAttached } ?: return@awaitEachGesture
+    val coordinates = config.env.placed.coordinates?.takeIf { it.isAttached } ?: return@awaitEachGesture
     val downX = coordinates.localToWindow(down.position).x
     val allowed = config.canMove() && !config.env.inEdge(downX, coordinates.findRootCoordinates().size.width)
     if (!allowed && !config.claimSideways) return@awaitEachGesture
@@ -544,7 +556,7 @@ fun QueueSwipeHost(
   val closeUndo by rememberUpdatedState(undo)
   val moved by rememberUpdatedState(onMoved)
   val goneInto = upNext.sortGoneInto
-  val deckWaiting = goneInto != null && active.backStack.size == 1
+  val deckWaiting = goneInto != null && active.backStackSize == 1
   val deckWaitingNow by rememberUpdatedState(deckWaiting)
   val gOnly by upNext.gOnly.collectAsStateWithLifecycle()
   val scope = rememberCoroutineScope()
@@ -599,7 +611,7 @@ fun QueueSwipeHost(
     lonePost = active.backsLikeALonePost,
     previous = previous != null,
     opened = opener != null,
-    sorting = goneInto == active.id && active.backStack.size == 1,
+    sorting = goneInto == active.id && active.backStackSize == 1,
     deckWaiting = deckWaiting,
     jumped = returnTo != null,
     keptRun = tabs.backLeavesTheRun(active.id),
@@ -678,12 +690,12 @@ fun QueueSwipeHost(
   val hostInsets by rememberUpdatedState(WindowInsets.systemGestures)
   val hostDensity = LocalDensity.current
   val hostDirection = LocalLayoutDirection.current
-  val hostPlaced = remember { arrayOfNulls<LayoutCoordinates>(1) }
+  val hostPlaced = rememberCoordinatesSlot()
   Box(
     Modifier
       .fillMaxSize()
       .onSizeChanged { state.width = it.width }
-      .onGloballyPositioned { hostPlaced[0] = it }
+      .onGloballyPositioned { hostPlaced.coordinates = it }
       .pointerInput(state, hostDensity, hostDirection) {
         queueSwipeGesture(
           SwipeGestureConfig(

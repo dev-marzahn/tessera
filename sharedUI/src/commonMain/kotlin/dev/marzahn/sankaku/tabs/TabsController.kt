@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import okio.ByteString
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
@@ -188,6 +189,10 @@ class TabsController(
 
   internal val wayBackPath = WayBackPath(laterOpens)
 
+  private val liveTabs = LinkedHashSet<TabState>()
+
+  internal val liveTabCount: Int get() = liveTabs.size
+
   private val shownKeptPosts = LinkedHashSet<TabState>()
 
   private val _evicted = MutableSharedFlow<TabId>(
@@ -219,6 +224,7 @@ class TabsController(
 
   fun endKeptRun() {
     keptRun = null
+    syncLiveTabs()
   }
 
   fun runEndCard(open: List<TabState> = _tabs.value): TabId? =
@@ -343,6 +349,51 @@ class TabsController(
     }
   }
 
+  private val tabHost = object : TabHost {
+    override val tagNames: TagNameLookup get() = this@TabsController.tagNames
+
+    override val observer: TabObserver get() = tabObserver
+
+    override fun knownTitle(postId: String): String? = this@TabsController.knownTitle(postId)
+
+    override fun onMaterialized(tab: TabState) {
+      liveTabs += tab
+    }
+  }
+
+  private fun liveWindow(): Set<TabState> {
+    val all = _tabs.value
+    val index = activeIndex(all)
+    if (index !in all.indices) return emptySet()
+    val active = all[index]
+    val keep = LinkedHashSet<TabState>(8)
+    keep += active
+    all.getOrNull(index - 1)?.let { keep += it }
+    all.getOrNull(index + 1)?.let { keep += it }
+    neighbour(forward = false)?.let { keep += it }
+    neighbour(forward = true)?.let { keep += it }
+    sourceOf(active)?.let { keep += it }
+    openerOf(active)?.let { keep += it }
+    stepsBack.returnOf(active, moves = false)?.let { keep += it }
+    return keep
+  }
+
+  private fun syncLiveTabs() {
+    val keep = liveWindow()
+    val iterator = liveTabs.iterator()
+    while (iterator.hasNext()) {
+      val tab = iterator.next()
+      if (tab !in keep) {
+        tab.passivate()
+        iterator.remove()
+      }
+    }
+    for (tab in keep) {
+      tab.materialize()
+      liveTabs += tab
+    }
+  }
+
   private fun currentIndex(): QueueIndex {
     val version = indexVersion
     val all = _tabs.value
@@ -364,6 +415,7 @@ class TabsController(
     val next = headingBlocks(value)
     _tabs.value = next
     if (before !== next) invalidateIndex()
+    syncLiveTabs()
     countToday(before, next, keptNotToday)
   }
 
@@ -400,28 +452,12 @@ class TabsController(
   init {
     val saved = store.load()
     sessions = SessionClock.atLaunch(saved?.session?.takeIf { it.isNotBlank() }?.let(::SessionId))
+    val interner = TabDataInterner()
     val restored = loneAtLaunch(saved?.tabs.orEmpty().filter { it.routes.isNotEmpty() }.distinctBy { it.id })
       .map { tab ->
         val post = tab.routes.last() as? Route.Post
         if (post != null && tab.title != null) rememberTitle(post, tab.title)
-        newTab(
-          routes = tab.routes,
-          block = tab.block?.let(::TabId),
-          id = TabId(tab.id),
-          place = tab.place,
-          addedIn = tab.addedIn?.let(::SessionId) ?: SessionId.EARLIER,
-          touched = tab.touched?.let(Instant::fromEpochSeconds) ?: clock.now(),
-          keptAt = tab.keptAt?.let(Instant::fromEpochSeconds),
-          closedSource = tab.closedSource,
-          gridTouched = tab.gridTouched == true,
-          mosaic = QueueMosaic.restored(tab.mosaic, tab.posts),
-          openedFrom = tab.openedFrom?.let(::TabId),
-          refines = tab.refines,
-          preview = tab.preview,
-          foundOn = tab.foundOn,
-          later = tab.later == true,
-          inferKeptAt = false,
-        )
+        restoredTab(tab, interner)
       }
     if (restored.isEmpty()) runCatching { store.clear() }
     val tabs = headingBlocks(restored.ifEmpty { listOf(newTab(listOf(Route.Grid(emptyList())))) })
@@ -439,6 +475,7 @@ class TabsController(
       .filter { f -> tabs.none { it.id.value == f.tabs.firstOrNull()?.id } }
       .forEach(::restoreFaded)
     _closed.value = restoredClosed(saved?.closed.orEmpty())
+    syncLiveTabs()
     val restoredFadedItems = !saved?.faded.isNullOrEmpty()
     val launchRevision = if (restoredFadedItems) -1L else revisions.value
     counting = true
@@ -873,7 +910,9 @@ class TabsController(
     backClosedTo = null
     clearedTo = null
     if (arrival == Arrival.GoTo && tab.id != _active.value) tab.openedFrom = null
+    tab.materialize()
     if (_active.value != tab.id) _active.value = tab.id
+    syncLiveTabs()
     rememberShown(tab)
     wayBackPath.reached(tab.id)
     tab.touch(clock.now())
@@ -881,6 +920,8 @@ class TabsController(
 
   private fun clearTab(tab: TabState) {
     shownKeptPosts.remove(tab)
+    liveTabs.remove(tab)
+    tab.passivate()
     tab.clear()
   }
 
@@ -1026,7 +1067,7 @@ class TabsController(
 
   suspend fun awaitNextAction() {
     val queue = combine(_tabs, _active) { all, id -> all to id }.drop(1)
-    val inItem = snapshotFlow { activeTab.let { it.backStack.toList() to it.topIsTouchedGrid } }.drop(1)
+    val inItem = snapshotFlow { activeTab.let { it.routesSnapshot() to it.topIsTouchedGrid } }.drop(1)
     merge(queue, inItem).first()
   }
 
@@ -1410,7 +1451,7 @@ class TabsController(
   @OptIn(FlowPreview::class)
   private fun startSaving(background: TabsBackground, launchRevision: Long) {
     background.scope.launch {
-      var lastSaved: SavedTabs? = null
+      var lastSavedDigest: ByteString? = null
       revisions
         .filter { it != launchRevision }
         .debounce(SAVE_DELAY)
@@ -1421,9 +1462,10 @@ class TabsController(
               capture = { Triple(_tabs.value, _active.value, _closed.value) },
               read = { (tabs, active, closed) -> savedState(tabs, active, closed) },
             )
-            if (saved != lastSaved) {
+            val digest = savedTabsDigest(saved)
+            if (digest != lastSavedDigest) {
               store.save(saved)
-              lastSaved = saved
+              lastSavedDigest = digest
             }
           }.onFailure { if (it is CancellationException) throw it }
         }
@@ -1522,6 +1564,13 @@ class TabsController(
     )
   }
 
+  private fun restoredTab(tab: SavedTab, interner: TabDataInterner): TabState = TabState(
+    id = TabId(interner.internNonNull(tab.id)),
+    initial = interner.restoredTabData(tab, clock.now()),
+    host = tabHost,
+    startLive = false,
+  )
+
   private fun newTab(
     routes: List<Route>,
     block: TabId? = null,
@@ -1538,15 +1587,27 @@ class TabsController(
     later: Boolean = false,
     id: TabId = TabId(Uuid.random().toString()),
     touched: Instant = clock.now(),
-    inferKeptAt: Boolean = true,
   ): TabState {
-    val kept = keptAt ?: if (inferKeptAt) touched.takeIf { keptRoute(routes.lastOrNull()) != null } else null
-    return TabState(
-      id, routes, block, place, addedIn, touched = touched, keptAt = kept,
-      closedSource = closedSource, loadedTitles = ::knownTitle, mosaic = mosaic, gridTouched = gridTouched,
-      tagNames = tagNames, openedFrom = openedFrom, refines = refines, preview = preview, foundOn = foundOn,
-      later = later, observer = tabObserver,
+    val top = routes.lastOrNull()
+    val keptRoute = keptRoute(top)
+    val kept = keptAt ?: touched.takeIf { keptRoute != null }
+    val data = TabData(
+      routes = routes,
+      grid = gridTabState(top, place, mosaic, preview, gridTouched),
+      touchedSeconds = touched.epochSeconds,
+      touchedNanos = touched.nanosecondsOfSecond,
+      keptFor = keptRoute?.takeIf { kept != null },
+      keptAtSeconds = kept?.epochSeconds ?: 0L,
+      keptAtNanos = kept?.nanosecondsOfSecond ?: 0,
+      laterFor = keptRoute?.takeIf { later },
+      foundOn = foundOn,
+      block = block,
+      refines = refines,
+      addedIn = addedIn,
+      openedFrom = openedFrom,
+      closedSource = closedSource,
     )
+    return TabState(id, data, tabHost, startLive = true)
   }
 
   companion object {

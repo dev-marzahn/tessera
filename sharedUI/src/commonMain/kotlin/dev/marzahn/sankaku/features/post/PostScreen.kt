@@ -148,7 +148,7 @@ fun PostScreen(
   val description = remember(route, viewModel) { postDescription(route, viewModel.state) }
   DescribeTab(route) { description }
   val tab = LocalTabEntry.current?.tab
-  val keptHere = tab?.takeIf { it.kind.isKept && it.backStack.size == 1 }
+  val keptHere = tab?.takeIf { it.kind.isKept && it.backStackSize == 1 }
   val tabList by tabs.tabs.collectAsStateWithLifecycle()
   val origin = remember(tab, tabList, route) { tab?.let { postOrigin(it, route, tabs, navigator) } }
   Surface(Modifier.fillMaxSize()) {

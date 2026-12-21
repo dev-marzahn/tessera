@@ -49,7 +49,7 @@ internal class StepsBack(
   }
 
   private fun newestJump(tab: TabState, moves: Boolean): Pair<Jump, TabState>? {
-    if (tab.backStack.size != 1) return null
+    if (tab.backStackSize != 1) return null
     val all = queue()
     return jumps.newestInto(tab.id, moves) { from -> all.firstOrNull { it.id == from && it !== tab } }
   }
@@ -62,5 +62,5 @@ internal class StepsBack(
 
 internal fun TabState.aloneInItsTab(posts: Boolean): Boolean {
   val top = top
-  return backStack.size == 1 && (top is Route.Grid || top?.isBooks == true || (posts && top?.isLone == true))
+  return backStackSize == 1 && (top is Route.Grid || top?.isBooks == true || (posts && top?.isLone == true))
 }

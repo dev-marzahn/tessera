@@ -94,7 +94,7 @@ internal class SearchPlacer(
     if (from.top == route) return BooksPlacement.AlreadyThere
     val source = openSource(route)
     return when {
-      source === from -> if (route in from.backStack) BooksPlacement.PopTo else BooksPlacement.Push
+      source === from -> if (route in from.routesSnapshot()) BooksPlacement.PopTo else BooksPlacement.Push
       source != null -> BooksPlacement.AtSource(source)
       from.top?.isBooks == true && keptPostsOf(from) == 0 && closedBlockIn(queue(), route).isEmpty() ->
         BooksPlacement.Push
