@@ -500,7 +500,7 @@ class PostsRepository(
   private class PageFetch(val deferred: Deferred<Result<Page<PostDto>>>, var waiters: Int = 0)
 
   companion object {
-    const val FULL_POST_CACHE_SIZE = 200
+    const val FULL_POST_CACHE_SIZE = 50
 
     const val PAGE_CACHE_SIZE = 60
 
