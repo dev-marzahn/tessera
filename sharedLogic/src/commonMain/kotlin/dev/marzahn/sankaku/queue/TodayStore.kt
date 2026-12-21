@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
@@ -36,7 +37,7 @@ data class TodayCounts(val found: Int, val done: Int, val liked: Int, val droppe
 class TodayStore(
   private val file: TextFile,
   private val clock: Clock = Clock.System,
-  private val zone: () -> TimeZone = TimeZone::currentSystemDefault,
+  private val zone: () -> TimeZone = TimeZoneContext.System::currentTimeZone,
   private val scope: CoroutineScope? = null,
 ) {
   private val state = MutableStateFlow(load())

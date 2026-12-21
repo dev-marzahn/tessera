@@ -7,7 +7,7 @@ Run commands from the repository root.
 
 ## Prerequisites
 
-- A JDK. The Gradle 9.9.4 wrapper downloads JDK 25 for the daemon if needed (`gradle/gradle-daemon-jvm.properties`).
+- A JDK. The Gradle 9.9.4 wrapper downloads JDK 27 for the daemon if needed (`gradle/gradle-daemon-jvm.properties`).
   The JVM target is 17.
 - Android SDK Platform 37, with the SDK path in `local.properties` (`sdk.dir=…`). The app compiles against and
   targets API 37.

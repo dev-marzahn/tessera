@@ -61,7 +61,7 @@ import dev.marzahn.sankaku.shell.LocalChromePadding
 import dev.marzahn.sankaku.ui.components.PrimaryButton
 import dev.marzahn.sankaku.ui.components.TextActionButton
 import kotlin.time.Clock
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.koin.compose.koinInject
 import org.koin.mp.KoinPlatform
 
@@ -376,7 +376,7 @@ private fun rememberEndLeftovers(state: UpNextState, sources: EndLeftoverSources
   val todayChange = sources.today?.changes?.collectAsStateWithLifecycle()?.value
   val postIds = state.tabs.openPosts(tabs)
   val known by remember(postIds, sources.posts) { sources.posts.of(postIds) }.collectAsStateWithLifecycle(emptyMap())
-  val zone = remember { TimeZone.currentSystemDefault() }
+  val zone = remember { TimeZoneContext.System.currentTimeZone() }
   return remember(tabs, gOnly, known, seenRevision, todayChange, sources) {
     endLeftovers(
       tabs = tabs,

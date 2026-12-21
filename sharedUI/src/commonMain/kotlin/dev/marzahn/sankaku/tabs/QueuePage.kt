@@ -139,7 +139,7 @@ import dev.marzahn.sankaku.ui.components.MenuGroup
 import dev.marzahn.sankaku.ui.components.PrimaryIconButton
 import dev.marzahn.sankaku.ui.components.TonalToggleIconButton
 import kotlinx.coroutines.delay
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
@@ -859,7 +859,7 @@ private fun QueueItems(
   onDismiss: () -> Unit,
 ) {
   val now = remember(rows) { Clock.System.now() }
-  val zone = remember { TimeZone.currentSystemDefault() }
+  val zone = remember { TimeZoneContext.System.currentTimeZone() }
   val hours24 = platformUses24HourClock()
   val keptOf = remember(now, zone, hours24) { { at: Instant? -> at?.let { keptWords(it, now, zone, hours24) } } }
   LazyColumn(state = list, contentPadding = PaddingValues(bottom = bottomRoom), modifier = Modifier.fillMaxWidth()) {

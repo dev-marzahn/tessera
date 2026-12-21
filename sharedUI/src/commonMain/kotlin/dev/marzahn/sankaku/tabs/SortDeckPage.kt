@@ -76,7 +76,7 @@ import com.google.fonts.icons.grid_view
 import com.google.fonts.icons.history
 import com.google.fonts.icons.schedule
 import com.google.fonts.icons.subdirectory_arrow_right
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import dev.marzahn.sankaku.PlatformBackHandler
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.dto.PostDto
@@ -439,7 +439,7 @@ private fun CardWords(
         Icon(subdirectory_arrow_right, contentDescription = null, modifier = Modifier.size(18.dp),
           tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
-          foundCardText(found, Clock.System.now(), TimeZone.currentSystemDefault(), tab.tagNames),
+          foundCardText(found, Clock.System.now(), TimeZoneContext.System.currentTimeZone(), tab.tagNames),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(start = 6.dp),

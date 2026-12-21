@@ -3,7 +3,7 @@ package dev.marzahn.sankaku.tabs
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.queue.SeenStore
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -16,7 +16,7 @@ class ClosedTabTest {
   private val clock = object : Clock {
     override fun now() = now
   }
-  private val zone = { TimeZone.of("Europe/Berlin") }
+  private val zone = { TimeZoneContext.System.get("Europe/Berlin") }
   private val file = InMemoryTextFile()
   private val tabs = TabsController(FileTabStateStore(file, clock = clock), clock = clock, zone = zone)
   private val seen = SeenStore(InMemoryTextFile(), clock)

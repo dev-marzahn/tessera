@@ -9,7 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,7 +27,7 @@ class RecentlyClosedRelaunchTest {
   private val clock = object : Clock {
     override fun now() = now
   }
-  private val zone = { TimeZone.of("Europe/Berlin") }
+  private val zone = { TimeZoneContext.System.get("Europe/Berlin") }
   private val file = InMemoryTextFile()
   private var tabs = TabsController(FileTabStateStore(file, clock = clock), clock = clock, zone = zone)
 
