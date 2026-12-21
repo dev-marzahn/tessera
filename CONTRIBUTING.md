@@ -16,7 +16,12 @@ Run commands from the repository root.
 
 **Android:** `./gradlew :androidApp:assembleDebug` builds `androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
 The debug and release builds share an application ID but use different signing keys. To switch between them,
-check [what uninstalling removes](README.md#privacy), then uninstall the current build.
+check [what uninstalling removes](README.md#privacy), then uninstall the current build. To install a debug build
+over a release or prerelease build and keep the app's data, export the [local Android signing](#signing)
+environment variables for that build's keystore and build with
+`./gradlew :androidApp:assembleDebug -Ptessera.signedDebug=true`. That signs the debug APK with the release signing
+configuration instead of the debug key, so `adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk`
+updates the installed app in place.
 
 **macOS:** `./gradlew :desktopApp:run` launches the desktop app. To use a fresh app data folder, run:
 
@@ -41,9 +46,30 @@ Downloads folder with your regular installation. Other launch flags:
 `./gradlew :desktopApp:runDemo`, or a debug APK launched with `--ez demo true`, shows generated posts for test runs
 and screenshots. The `:demo` module answers Sankaku requests inside the app and keeps sign-in,
 favourites, votes and follows in memory until you quit. Books and recommendations are empty, Save stores
-nothing, and “Open in browser” opens the real site. To regenerate the media, run `demo/generate-media.sh`
+nothing, and “Open in browser” opens the real site. To regenerate the bundled media, run `demo/generate-media.sh`
 with the path to an OFL font such as Noto Sans as its argument. You need FFmpeg with `drawtext` support.
 The script deletes the contents of `demo/src/media/demo/` before generating the files.
+
+To seed a large queue of kept posts on an Android emulator with real-size images, an animated GIF, and 1080p/4K
+videos, generate the media with `demo/generate-real-media.sh` (needs FFmpeg with `libx264`, `aac`, `libvpx-vp9` and
+`libopus` encoders; defaults to `/tmp/tessera-real-media`), copy it into the app's `files/` directory, and launch the
+debug APK with `seedQueue` and `seedMediaDir`:
+
+```sh
+demo/generate-real-media.sh /tmp/tessera-real-media
+./gradlew :androidApp:assembleDebug
+adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
+adb push /tmp/tessera-real-media /data/local/tmp/real-media
+adb shell "run-as dev.marzahn.tessera sh -c 'mkdir -p files && rm -rf files/real-media && cp -r /data/local/tmp/real-media files/real-media'"
+adb shell rm -rf /data/local/tmp/real-media
+adb shell am start -S -W -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity \
+  --ez demo true --ei seedQueue 5000 \
+  --es seedMediaDir /data/user/0/dev.marzahn.tessera/files/real-media
+```
+
+Keep `seedMediaDir` outside the app's `cache/` directory; the app rejects paths under `cache/` because Android purges
+cache files under storage pressure, and it fails at launch if any generated file is missing or unreadable. Omit
+`--es seedMediaDir` to seed the queue with the bundled demo media instead.
 
 ## Smoke test
 
