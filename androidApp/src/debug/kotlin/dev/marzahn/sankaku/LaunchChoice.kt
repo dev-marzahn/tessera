@@ -17,7 +17,7 @@ internal val launchChoice = LaunchChoice { context, intent, installed ->
   val seedQueue = intent.getIntExtra("seedQueue", 0)
   val seedMedia = intent.getStringExtra("seedMediaDir")
     ?.takeIf { it.isNotBlank() }
-    ?.let { SeedMedia.External(File(it)) }
+    ?.let { SeedMedia.External.outside(File(it), purgeableRoot = context.cacheDir) }
     ?: SeedMedia.Bundled
   val storage = when {
     seedQueue > 0 -> DemoStorage.SeededDisk(seedQueue, seedMedia)

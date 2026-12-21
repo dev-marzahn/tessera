@@ -17,6 +17,7 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
+import org.junit.jupiter.api.assertDoesNotThrow
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import java.io.File
@@ -25,6 +26,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -107,7 +109,7 @@ class DemoQueueSeedTest {
   fun realMediaSeedCoversMp4WebmAndMultiMegapixelImagesFromExternalDir() = runBlocking {
     val scratch = Files.createTempDirectory("tessera-real-seed-test-").toFile()
     try {
-      val mediaDir = scratch.resolve("real-media").apply { mkdirs() }
+      val mediaDir = populateRealMedia(scratch.resolve("real-media"))
       val filesDir = scratch.resolve("files")
       val media = SeedMedia.External(mediaDir)
       assertTrue(
@@ -165,7 +167,7 @@ class DemoQueueSeedTest {
   @Test
   fun writeIfMissingReseedsWhenMediaKindChanges() {
     val dir = Files.createTempDirectory("tessera-seed-mismatch-").toFile()
-    val mediaDir = Files.createTempDirectory("tessera-seed-media-").toFile()
+    val mediaDir = populateRealMedia(Files.createTempDirectory("tessera-seed-media-").toFile())
     try {
       assertTrue(
         DemoQueueSeed.writeIfMissing(dir, keptCount = 8, media = SeedMedia.Bundled, nowEpochSeconds = 1_700_000_000L),
@@ -201,5 +203,63 @@ class DemoQueueSeedTest {
       dir.deleteRecursively()
       mediaDir.deleteRecursively()
     }
+  }
+
+  @Test
+  fun externalSeedMediaFailsLoudlyWhenDirOrFilesAreMissingOrEmpty() {
+    val scratch = Files.createTempDirectory("tessera-seed-missing-").toFile()
+    try {
+      val missingDir = scratch.resolve("does-not-exist")
+      val missingError = assertFailsWith<IllegalArgumentException> { SeedMedia.External(missingDir) }
+      assertTrue(missingError.message.orEmpty().contains(missingDir.path))
+
+      val partialDir = populateRealMedia(scratch.resolve("partial"))
+      val removed = DemoCatalogue.realMediaFileNames.first()
+      assertTrue(partialDir.resolve(removed).delete())
+      val partialError = assertFailsWith<IllegalArgumentException> { SeedMedia.External(partialDir) }
+      assertTrue(partialError.message.orEmpty().contains(removed))
+
+      val emptyFileDir = populateRealMedia(scratch.resolve("empty-file"))
+      val emptied = DemoCatalogue.realMediaFileNames.last()
+      emptyFileDir.resolve(emptied).writeBytes(ByteArray(0))
+      val emptyError = assertFailsWith<IllegalArgumentException> { SeedMedia.External(emptyFileDir) }
+      assertTrue(emptyError.message.orEmpty().contains(emptied))
+    } finally {
+      scratch.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun externalSeedMediaRejectsDirInsidePurgeableCacheRoot() {
+    val scratch = Files.createTempDirectory("tessera-seed-cache-").toFile()
+    try {
+      val cacheDir = scratch.resolve("cache").apply { mkdirs() }
+      val insideCache = populateRealMedia(cacheDir.resolve("real-media"))
+      val insideError = assertFailsWith<IllegalArgumentException> {
+        SeedMedia.External.outside(insideCache, purgeableRoot = cacheDir)
+      }
+      assertTrue(insideError.message.orEmpty().contains(cacheDir.path))
+
+      val traversedIntoCache = File(scratch.resolve("files"), "../cache/real-media")
+      assertFailsWith<IllegalArgumentException> {
+        SeedMedia.External.outside(traversedIntoCache, purgeableRoot = cacheDir)
+      }
+
+      val outsideFiles = populateRealMedia(scratch.resolve("files/real-media"))
+      assertDoesNotThrow { SeedMedia.External.outside(outsideFiles, purgeableRoot = cacheDir) }
+
+      val siblingWithPrefix = populateRealMedia(scratch.resolve("cache-other/real-media"))
+      assertDoesNotThrow { SeedMedia.External.outside(siblingWithPrefix, purgeableRoot = cacheDir) }
+    } finally {
+      scratch.deleteRecursively()
+    }
+  }
+
+  private fun populateRealMedia(dir: File): File {
+    dir.mkdirs()
+    for (name in DemoCatalogue.realMediaFileNames) {
+      dir.resolve(name).writeBytes(byteArrayOf(1))
+    }
+    return dir
   }
 }

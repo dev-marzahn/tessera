@@ -32,9 +32,9 @@ fun androidDemoModules(context: Context, storage: DemoStorage = DemoStorage.Memo
   empty(exports.dir)
   val (textFiles, media) = when (storage) {
     DemoStorage.Memory -> MemoryTextFiles() to SeedMedia.Bundled
-    DemoStorage.Disk -> diskTextFiles(File(context.cacheDir, "demo-files")) to SeedMedia.Bundled
+    DemoStorage.Disk -> diskTextFiles(File(context.filesDir, "demo-files")) to SeedMedia.Bundled
     is DemoStorage.SeededDisk -> {
-      val files = File(context.cacheDir, "demo-files")
+      val files = File(context.filesDir, "demo-files")
       DemoQueueSeed.writeIfMissing(files, storage.keptCount, storage.media)
       diskTextFiles(files) to storage.media
     }

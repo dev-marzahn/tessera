@@ -128,4 +128,6 @@ internal object DemoCatalogue {
   )
 
   val realPosts: List<DemoPost> = buildPosts(REAL_SPECS, buildTags(REAL_SPECS))
+
+  val realMediaFileNames: List<String> = realPosts.flatMap { listOf(it.fileName, it.previewName) }
 }
