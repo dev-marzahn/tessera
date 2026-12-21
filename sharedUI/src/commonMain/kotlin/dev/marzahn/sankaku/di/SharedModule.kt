@@ -56,7 +56,7 @@ import dev.marzahn.sankaku.shell.GridRefresh
 import dev.marzahn.sankaku.data.TagsRepository
 import dev.marzahn.sankaku.features.tag.TagPages
 import dev.marzahn.sankaku.images.createImageLoader
-import dev.marzahn.sankaku.images.registerLowMemoryTrim
+import dev.marzahn.sankaku.registerLowMemoryTrim
 import dev.marzahn.sankaku.log.Diagnostics
 import dev.marzahn.sankaku.log.RequestLog
 import dev.marzahn.sankaku.net.ConnectivityState
@@ -119,7 +119,7 @@ val sharedModule = module {
       clock = get(),
       outbox = get(),
       today = get(),
-    ).also { repository -> registerLowMemoryTrim(get(), repository::trimMemory) }
+    ).also { repository -> registerLowMemoryTrim(repository::trimMemory) }
   }
   single { TagFollows(get(), get()) }
   single(createdAtStart = true) { OutboxSender(get(), get(), get(), get(), get(), get()).also { it.start() } }

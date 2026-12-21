@@ -1,7 +1,9 @@
 package dev.marzahn.sankaku
 
 import android.content.ComponentCallbacks2
+import android.content.Context
 import android.content.res.Configuration
+import org.koin.core.scope.Scope
 
 internal class LowMemoryTrim(
   private val onLowMemory: () -> Unit,
@@ -15,4 +17,12 @@ internal class LowMemoryTrim(
 
   @Suppress("OVERRIDE_DEPRECATION")
   override fun onLowMemory() = onLowMemory.invoke()
+}
+
+internal actual fun Scope.registerLowMemoryTrim(onTrim: () -> Unit) {
+  registerLowMemoryTrim(get<Context>(), onTrim)
+}
+
+internal fun registerLowMemoryTrim(context: Context, onTrim: () -> Unit) {
+  context.applicationContext.registerComponentCallbacks(LowMemoryTrim(onTrim))
 }

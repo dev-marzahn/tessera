@@ -50,7 +50,7 @@ import androidx.media3.exoplayer.mediacodec.LoudnessCodecController
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import dev.marzahn.sankaku.data.CacheSettings
-import dev.marzahn.sankaku.images.registerLowMemoryTrim
+import dev.marzahn.sankaku.registerLowMemoryTrim
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
