@@ -48,6 +48,7 @@ import dev.marzahn.sankaku.tabs.kindLabel
 import dev.marzahn.sankaku.tabs.queueSwipe
 import dev.marzahn.sankaku.tabs.tabTitle
 import dev.marzahn.sankaku.features.grid.ViewerMode
+import dev.marzahn.sankaku.features.grid.ViewerOpening
 import dev.marzahn.sankaku.tabs.DescribeTab
 import dev.marzahn.sankaku.tabs.TabContents
 import dev.marzahn.sankaku.tabs.TabDescription
@@ -167,6 +168,7 @@ fun PostScreen(
               visibilityScope = this,
               onShow = {},
               onClose = navigator::goBack,
+              opening = ViewerOpening.Post(s.post.id),
               mode = ViewerMode.Tab,
               origin = origin,
               onDragClose = tab?.let { { undo.dragClose(it.id, upNext) } },

@@ -264,6 +264,12 @@ private const val BACK_SHARE = 0.25f
 
 private const val SHEET_FLING = 1200f
 
+sealed interface ViewerOpening {
+  data class Overlay(val count: Int) : ViewerOpening
+
+  data class Post(val id: String) : ViewerOpening
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.PhoneViewer(
@@ -278,10 +284,10 @@ fun SharedTransitionScope.PhoneViewer(
   end: ViewerEnd = ViewerEnd.NoMore,
   onRetryEnd: () -> Unit = {},
   onClose: () -> Unit,
-  opening: Int = 0,
+  opening: ViewerOpening = ViewerOpening.Overlay(0),
   mode: ViewerMode = ViewerMode.Overlay,
-  searchTags: List<String> = emptyList(),
   origin: PostOrigin? = null,
+  searchTags: List<String> = emptyList(),
   onDragClose: (() -> Unit)? = null,
   queueFrom: TabId? = null,
   onKeep: ((PostDto) -> Unit)? = null,
@@ -297,7 +303,7 @@ fun SharedTransitionScope.PhoneViewer(
 ) {
   val scope = rememberCoroutineScope()
   val video = remember(playerPreferences) { VideoKeys(playerPreferences).apply { previewsDrag = true } }
-  SaveVideoPlace(video)
+  key(opening) { SaveVideoPlace(video) }
   val density = LocalDensity.current
   val transition = visibilityScope.transition
   val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
@@ -306,6 +312,7 @@ fun SharedTransitionScope.PhoneViewer(
   val closing = leaving || transition.targetState != EnterExitState.Visible
   var stepped by remember(opening) { mutableStateOf(false) }
   val closeSpec = spatialSpec<Float>()
+  val shownAt = if (mode.steps) index else 0
   val dismiss = rememberCardDismiss(opening, closeSpec)
   val pulled by remember(dismiss) { derivedStateOf { !dismiss.atRest } }
   val attachShared = (!settled && !stepped) || leaving || (pulled && mode != ViewerMode.Tab)
@@ -339,10 +346,16 @@ fun SharedTransitionScope.PhoneViewer(
   val progress by transition.animateFloat({ if (targetState == EnterExitState.Visible) openSpec else closeSpec }) {
     if (it == EnterExitState.Visible) 1f else 0f
   }
-  val shownAt = if (mode.steps) index else 0
-  val sheet = rememberViewerSheetState(scope, closeSpec, SHEET_FLING, postId = sharedId ?: postAt(shownAt)?.id)
+  val sheet = key(opening) {
+    rememberViewerSheetState(
+      scope,
+      closeSpec,
+      SHEET_FLING,
+      postId = sharedId ?: postAt(shownAt)?.id,
+    )
+  }
   var sheetDragged by remember(opening) { mutableStateOf(false) }
-  val sheetDrag = remember(sheet, opening) { SheetDrag(sheet) { sheetDragged = true } }
+  val sheetDrag = remember(sheet) { SheetDrag(sheet) { sheetDragged = true } }
   val sheetDragState = rememberDraggableState(sheetDrag::dragBy)
   SideEffect {
     sheet.gate(closing)
@@ -542,7 +555,7 @@ fun SharedTransitionScope.PhoneViewer(
     )
     val peekTop = height - (with(density) { PEEK_HEADER.toPx() } + navBottom) * (1f - videoLandscape)
     val gridLine = height - navBottom - with(density) { BottomRowLayout.CentreLine.toPx() }
-    LaunchedEffect(peekTop, height) { sheet.update(sheetStops(peekTop, height)) }
+    LaunchedEffect(sheet, peekTop, height) { sheet.update(sheetStops(peekTop, height)) }
     val topRow = statusTop + with(density) { TOP_ROW.toPx() }
     val pictureTop = density.pictureTop(statusTop, compactHeight) * (1f - videoLandscape)
     fun sheetTop(shown: Float = chromeLayout) = peekTop - sheet.lift + (1f - shown) * (height - peekTop + sheet.lift)
@@ -812,7 +825,7 @@ fun SharedTransitionScope.PhoneViewer(
       }
     }
 
-    var levelShown by remember { mutableStateOf(false) }
+    var levelShown by remember(post.id) { mutableStateOf(false) }
     LaunchedEffect(zoom.level, zoom.zoomed) {
       levelShown = zoom.zoomed
       if (levelShown) {
@@ -901,17 +914,21 @@ fun SharedTransitionScope.PhoneViewer(
       )
     }
 
-    @Suppress("DEPRECATION")
-    val scroll = rememberSaveable(post.id, saver = ScrollState.Saver, key = viewerDetailsKey(post.id)) {
-      ScrollState(0)
+    val scroll = key(post.id) {
+      @Suppress("DEPRECATION")
+      rememberSaveable(saver = ScrollState.Saver, key = viewerDetailsKey(post.id)) { ScrollState(0) }
     }
-    var detailsFor by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(post.id, settled) {
-      if (!settled) return@LaunchedEffect
-      withFrameNanos {}
-      detailsFor = post.id
+    var detailsReady by remember(post.id) { mutableStateOf(false) }
+    val sheetLifted by remember(sheet) { derivedStateOf { sheet.lift > 0f } }
+    LaunchedEffect(post.id, settled, sheetLifted) {
+      if (sheetLifted) {
+        detailsReady = true
+      } else if (settled) {
+        delay(DETAILS_PREWARM_MS)
+        detailsReady = true
+      }
     }
-    val composeDetails by remember(post.id) { derivedStateOf { detailsComposed(detailsFor == post.id, sheet.lift) } }
+    val composeDetails = detailsReady || sheetLifted
     Column(
       Modifier
         .offset { IntOffset(0, sheetTop().roundToInt()) }
@@ -1046,6 +1063,7 @@ fun SharedTransitionScope.PhoneViewer(
 }
 
 private const val CLOSE_LINE_FADE_IN = 4f
+private const val DETAILS_PREWARM_MS = 500L
 
 internal fun pictureFavouriteAction(post: PostDto, favourite: () -> Unit): List<CustomAccessibilityAction> =
   if (post.isFavorited) emptyList() else listOf(CustomAccessibilityAction(FAVOURITE_ACTION) { favourite(); true })
@@ -1366,7 +1384,7 @@ internal fun PostMenu(
   saver: PostSaver = koinInject(),
   messages: Messages = koinInject(),
 ) {
-  var open by remember { mutableStateOf(false) }
+  var open by remember(post.id) { mutableStateOf(false) }
   val saving by saver.saving.collectAsStateWithLifecycle()
   val saved by saver.saved.collectAsStateWithLifecycle()
   val fresh by saver.fresh.collectAsStateWithLifecycle()
@@ -1511,8 +1529,6 @@ private fun heldFor(condition: Boolean, hold: Duration): Boolean {
 }
 
 internal val BAR_MOVE_GRACE = 500.milliseconds
-
-internal fun detailsComposed(shownAFrame: Boolean, lift: Float): Boolean = shownAFrame || lift > 0f
 
 @Composable
 private fun <T> sameWhileEqual(value: T): T = remember(value) { value }

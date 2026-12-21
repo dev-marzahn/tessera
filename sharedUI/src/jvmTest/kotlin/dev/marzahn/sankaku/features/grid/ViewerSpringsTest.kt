@@ -93,7 +93,7 @@ class ViewerSpringsTest {
 
   private fun ComposeUiTest.springBackFrames(): List<Pair<Float, Boolean>> {
     lateinit var dismiss: CardDismiss
-    setContent { SankakuTheme { dismiss = rememberCardDismiss(opening = 1, spatialSpec()) } }
+    setContent { SankakuTheme { dismiss = rememberCardDismiss(opening = ViewerOpening.Overlay(1), spatialSpec()) } }
     mainClock.autoAdvance = false
     runOnIdle {
       dismiss.dragBy(300f)

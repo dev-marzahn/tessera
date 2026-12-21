@@ -700,7 +700,7 @@ fun GridScreen(
                 sharedId = items.peekOrNull(shown)?.id ?: sharedId
               },
               onClose = ::closeViewer,
-              opening = opening,
+              opening = ViewerOpening.Overlay(opening),
               searchTags = route.tags,
               onKeep = ::keepFromViewer,
               canUnkeep = ::canUnkeep,

@@ -69,7 +69,7 @@ internal class CardDismiss(private val scope: CoroutineScope, private val spec: 
 private const val LAND_SLOP = 1f
 
 @Composable
-internal fun rememberCardDismiss(opening: Int, spec: AnimationSpec<Float>): CardDismiss {
+internal fun rememberCardDismiss(opening: ViewerOpening, spec: AnimationSpec<Float>): CardDismiss {
   val scope = rememberCoroutineScope()
   val dismiss = remember(opening) { CardDismiss(scope, spec) }
   DisposableEffect(dismiss) { onDispose { dismiss.stop() } }

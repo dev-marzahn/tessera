@@ -20,7 +20,7 @@ class CardDismissTest {
   @Test
   fun dragFollowsTheFingerButNeverAboveRest() = runComposeUiTest {
     lateinit var dismiss: CardDismiss
-    setContent { dismiss = rememberCardDismiss(opening = 1, spec) }
+    setContent { dismiss = rememberCardDismiss(opening = ViewerOpening.Overlay(1), spec) }
 
     runOnIdle { dismiss.dragBy(300f) }
     assertEquals(300f, runOnIdle { dismiss.offset })
@@ -36,7 +36,7 @@ class CardDismissTest {
   fun letGoShortOfClosingSpringsBackAndADragStopsTheSpring() = runComposeUiTest {
     mainClock.autoAdvance = false
     lateinit var dismiss: CardDismiss
-    setContent { dismiss = rememberCardDismiss(opening = 1, spec) }
+    setContent { dismiss = rememberCardDismiss(opening = ViewerOpening.Overlay(1), spec) }
 
     runOnIdle {
       dismiss.dragBy(200f)
@@ -58,7 +58,7 @@ class CardDismissTest {
   fun aCardHeldByADragStartsBackWhenTheCloseStartsNotOnTheLift() = runComposeUiTest {
     mainClock.autoAdvance = false
     lateinit var dismiss: CardDismiss
-    setContent { dismiss = rememberCardDismiss(opening = 1, spec) }
+    setContent { dismiss = rememberCardDismiss(opening = ViewerOpening.Overlay(1), spec) }
 
     runOnIdle {
       dismiss.dragBy(200f)
@@ -76,7 +76,7 @@ class CardDismissTest {
   @Test
   fun closingLeavesACardNoDragHoldsWhereItIs() = runComposeUiTest {
     lateinit var dismiss: CardDismiss
-    setContent { dismiss = rememberCardDismiss(opening = 1, spec) }
+    setContent { dismiss = rememberCardDismiss(opening = ViewerOpening.Overlay(1), spec) }
 
     runOnIdle {
       dismiss.dragBy(200f)
@@ -92,7 +92,7 @@ class CardDismissTest {
     mainClock.autoAdvance = false
     var opening by mutableIntStateOf(1)
     lateinit var dismiss: CardDismiss
-    setContent { dismiss = rememberCardDismiss(opening, spec) }
+    setContent { dismiss = rememberCardDismiss(ViewerOpening.Overlay(opening), spec) }
 
     runOnIdle { dismiss.dragBy(400f) }
     val closing = dismiss
@@ -112,7 +112,7 @@ class CardDismissTest {
     mainClock.autoAdvance = false
     var opening by mutableIntStateOf(1)
     lateinit var dismiss: CardDismiss
-    setContent { dismiss = rememberCardDismiss(opening, spec) }
+    setContent { dismiss = rememberCardDismiss(ViewerOpening.Overlay(opening), spec) }
 
     runOnIdle {
       dismiss.pullTo(300f)

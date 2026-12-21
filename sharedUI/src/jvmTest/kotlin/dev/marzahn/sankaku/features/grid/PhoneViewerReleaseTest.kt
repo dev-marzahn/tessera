@@ -29,6 +29,7 @@ import dev.marzahn.sankaku.features.post.FakeVideoPlayers
 import dev.marzahn.sankaku.features.post.LocalVideoPlayback
 import dev.marzahn.sankaku.tabs.FileTabStateStore
 import dev.marzahn.sankaku.tabs.TabsController
+import dev.marzahn.sankaku.testing.awaitRetainedCount
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import java.lang.ref.Reference
 import java.lang.ref.WeakReference
@@ -152,18 +153,5 @@ class PhoneViewerReleaseTest {
       fileHeight = 400,
       sampleUrl = if (video) "https://v.sankakucomplex.com/data/v$n.mp4" else null,
     )
-  }
-
-  @Suppress("ExplicitGarbageCollectionCall")
-  private fun awaitRetainedCount(refs: List<WeakReference<Any>>): Int {
-    repeat(GC_ROUNDS) { _ ->
-      System.gc()
-      if (refs.all { it.get() == null }) return 0
-    }
-    return refs.count { it.get() != null }
-  }
-
-  private companion object {
-    const val GC_ROUNDS = 50
   }
 }
