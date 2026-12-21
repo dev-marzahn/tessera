@@ -16,6 +16,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -86,6 +87,7 @@ internal fun PostHandoffHost(
   active: TabState,
   items: List<TabState>,
   handoff: PostHandoff?,
+  sharedSlot: (TabState) -> Boolean,
   content: @Composable (TabState) -> Unit,
 ) {
   val running = handoff?.current?.takeIf { it.to == active.id }
@@ -93,15 +95,22 @@ internal fun PostHandoffHost(
     ?.takeIf { (active.top as? Route.Post)?.id == it.postId }
     ?.let { r -> items.firstOrNull { it.id == r.from } }
   val states = remember { HashMap<TabId, MutableTransitionState<Boolean>>() }
+  val collision = leaving != null && sharedSlot(active) && sharedSlot(leaving)
+  val currentSlot = rememberSharedSlot(collision, running)
   val fade = spatialFadeSpec<Float>()
   Box(Modifier.fillMaxSize()) {
     for (item in listOfNotNull(active, leaving)) {
-      key(item.id) {
-        val isLeaving = item.id == leaving?.id
-        val entering = leaving != null && item.id == active.id
+      val isLeaving = item.id == leaving?.id
+      val entering = leaving != null && item.id == active.id
+      val slotKey: Any = if (sharedSlot(item)) {
+        SharedSlot(if (isLeaving && collision) 1 - currentSlot else currentSlot)
+      } else {
+        item.id
+      }
+      key(slotKey) {
         val state = remember { MutableTransitionState(!entering).apply { targetState = true } }
         SideEffect { state.targetState = !isLeaving }
-        DisposableEffect(state) {
+        DisposableEffect(item.id, state) {
           states[item.id] = state
           onDispose { if (states[item.id] === state) states.remove(item.id) }
         }
@@ -135,6 +144,24 @@ internal fun PostHandoffHost(
       handoff.finish(running)
     }
   }
+}
+
+private data class SharedSlot(val index: Int)
+
+@Composable
+private fun rememberSharedSlot(collision: Boolean, running: PostOpening?): Int {
+  var activeSlot by remember { mutableIntStateOf(0) }
+  var settledCollision by remember { mutableStateOf<PostOpening?>(null) }
+  val currentSlot = if (collision && running !== settledCollision) 1 - activeSlot else activeSlot
+  SideEffect {
+    if (collision && running !== settledCollision) {
+      activeSlot = currentSlot
+      settledCollision = running
+    } else if (!collision && settledCollision != null) {
+      settledCollision = null
+    }
+  }
+  return currentSlot
 }
 
 private fun Modifier.swallowTouches(): Modifier = pointerInput(Unit) {

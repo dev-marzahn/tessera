@@ -13,12 +13,15 @@ import kotlin.time.Clock
 
 internal object DemoQueueSeed {
   private const val PREFIX = "demo-seed-"
+  private const val MEDIA_MARKER_FILE = "demo-seed-media.txt"
   private const val POSTS_PER_BLOCK = 250
   private const val VIDEO_EVERY = 4
 
-  private val videos: List<DemoPost> = DemoCatalogue.posts.filter { it.isVideo }
-  private val nonVideos: List<DemoPost> = DemoCatalogue.posts.filterNot { it.isVideo }
-  private val byMedia: Map<String, DemoPost> = DemoCatalogue.posts.associateBy { it.media }
+  private val defaultVideos: List<DemoPost> = DemoCatalogue.posts.filter { it.isVideo }
+  private val defaultNonVideos: List<DemoPost> = DemoCatalogue.posts.filterNot { it.isVideo }
+  private val realVideos: List<DemoPost> = DemoCatalogue.realPosts.filter { it.isVideo }
+  private val realNonVideos: List<DemoPost> = DemoCatalogue.realPosts.filterNot { it.isVideo }
+  private val byMedia: Map<String, DemoPost> = (DemoCatalogue.posts + DemoCatalogue.realPosts).associateBy { it.media }
   private val blockTagPool: List<List<String>> = listOf(emptyList<String>()) +
     DemoCatalogue.tags.map { listOf(it.searchName) }
 
@@ -34,8 +37,16 @@ internal object DemoQueueSeed {
     return post.copy(id = id, seedIndex = index)
   }
 
-  fun savedTabs(keptCount: Int, nowEpochSeconds: Long = Clock.System.now().epochSeconds): SavedTabs {
+  fun savedTabs(
+    keptCount: Int,
+    media: SeedMedia = SeedMedia.Bundled,
+    nowEpochSeconds: Long,
+  ): SavedTabs {
     require(keptCount > 0) { "keptCount must be positive" }
+    val (videos, nonVideos) = when (media) {
+      SeedMedia.Bundled -> defaultVideos to defaultNonVideos
+      is SeedMedia.External -> realVideos to realNonVideos
+    }
     val tabs = ArrayList<SavedTab>(keptCount + (keptCount + POSTS_PER_BLOCK - 1) / POSTS_PER_BLOCK)
     var videoCursor = 0
     var nonVideoCursor = 0
@@ -85,11 +96,19 @@ internal object DemoQueueSeed {
     )
   }
 
-  fun writeIfMissing(dir: File, keptCount: Int, nowEpochSeconds: Long = Clock.System.now().epochSeconds): Boolean {
+  fun writeIfMissing(
+    dir: File,
+    keptCount: Int,
+    media: SeedMedia = SeedMedia.Bundled,
+    nowEpochSeconds: Long = Clock.System.now().epochSeconds,
+  ): Boolean {
     val tabsFile = File(dir, TABS_FILE_NAME)
-    if (tabsFile.exists()) return false
+    val markerFile = File(dir, MEDIA_MARKER_FILE)
+    val marker = "${media.marker}:$keptCount"
+    if (tabsFile.exists() && markerFile.isFile && markerFile.readText() == marker) return false
     dir.mkdirs()
-    FileTabStateStore(DiskTextFile(tabsFile)).save(savedTabs(keptCount, nowEpochSeconds))
+    FileTabStateStore(DiskTextFile(tabsFile)).save(savedTabs(keptCount, media, nowEpochSeconds))
+    markerFile.writeText(marker)
     return true
   }
 }

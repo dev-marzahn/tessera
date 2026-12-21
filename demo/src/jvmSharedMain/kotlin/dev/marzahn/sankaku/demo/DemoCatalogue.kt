@@ -78,31 +78,56 @@ internal object DemoCatalogue {
 
   private fun Spec.tagNames() = listOf(media.replace('-', '_'), "tessera_demo", "test_pattern") + tags
 
-  private val COUNTS: Map<String, Int> = SPECS.flatMap { it.tagNames() }.groupingBy { it }.eachCount()
+  private fun buildTags(specs: List<Spec>): List<TagDto> {
+    val counts = specs.flatMap { it.tagNames() }.groupingBy { it }.eachCount()
+    return counts.map { (name, count) ->
+      val type = TYPES[name] ?: if (name in MANY_TAGS) TagType.General else TagType.Character
+      TagDto(
+        name = name.replace('_', ' '),
+        type = type.id,
+        tagName = name,
+        id = "demo-tag-$name",
+        postCount = count,
+      )
+    }
+  }
 
-  val tags: List<TagDto> = COUNTS.keys.map(::tag)
+  val tags: List<TagDto> = buildTags(SPECS)
 
-  val posts: List<DemoPost> = SPECS.mapIndexed { age, spec ->
+  val posts: List<DemoPost> = buildPosts(SPECS, tags)
+
+  private fun buildPosts(specs: List<Spec>, specTags: List<TagDto>): List<DemoPost> = specs.mapIndexed { age, spec ->
     DemoPost(
       media = spec.media,
       fileType = spec.fileType,
       extension = spec.extension,
       width = spec.width,
       height = spec.height,
-      tags = spec.tagNames().map { name -> tags.first { it.searchName == name } },
+      tags = spec.tagNames().map { name -> specTags.first { it.searchName == name } },
       postedAt = NEWEST - age.days,
       videoSeconds = spec.videoSeconds,
     )
   }
 
-  private fun tag(name: String): TagDto {
-    val type = TYPES[name] ?: if (name in MANY_TAGS) TagType.General else TagType.Character
-    return TagDto(
-      name = name.replace('_', ' '),
-      type = type.id,
-      tagName = name,
-      id = "demo-tag-$name",
-      postCount = COUNTS[name],
-    )
+  private fun realVideo(media: String, ext: String, width: Int, height: Int, seconds: Double): Spec {
+    val orientation = if (height > width) "portrait" else "landscape"
+    return Spec(media, "video/$ext", ext, width, height, listOf(orientation, "video"), videoSeconds = seconds)
   }
+
+  private val REAL_SPECS = listOf(
+    Spec("real-image-12mp-portrait", "image/jpeg", "jpg", 3000, 4000, listOf("portrait", "still_image")),
+    Spec("real-image-12mp-landscape", "image/jpeg", "jpg", 4000, 3000, listOf("landscape", "still_image")),
+    Spec("real-image-16mp-portrait", "image/png", "png", 3200, 5000, listOf("portrait", "still_image")),
+    Spec("real-image-8mp-landscape", "image/jpeg", "jpg", 3840, 2160, listOf("landscape", "still_image") + MANY_TAGS),
+    Spec("real-animated", "image/gif", "gif", 600, 600, listOf("animated")),
+    realVideo("real-video-1080p-30s", "mp4", 1920, 1080, 30.0),
+    realVideo("real-video-1080p-60s", "webm", 1080, 1920, 60.0),
+    realVideo("real-video-4k-45s", "mp4", 3840, 2160, 45.0),
+    realVideo("real-video-1080p-120s", "mp4", 1920, 1080, 120.0),
+    realVideo("real-video-4k-30s", "mp4", 2160, 3840, 30.0),
+  )
+
+  val realPosts: List<DemoPost> = buildPosts(REAL_SPECS, buildTags(REAL_SPECS))
+
+  val realMediaFileNames: List<String> = realPosts.flatMap { listOf(it.fileName, it.previewName) }
 }

@@ -74,7 +74,7 @@ class PostHandoffTest {
     val list by tabs.tabs.collectAsState()
     val activeId by tabs.active.collectAsState()
     val active = list.first { it.id == activeId }
-    PostHandoffHost(active, list, handoff) { Item(it) }
+    PostHandoffHost(active, list, handoff, sharedSlot = { false }) { Item(it) }
   }
 
   @Test

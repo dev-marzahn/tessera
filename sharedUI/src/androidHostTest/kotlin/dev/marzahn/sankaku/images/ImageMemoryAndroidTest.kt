@@ -13,6 +13,7 @@ import coil3.decode.DataSource
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
 import coil3.request.ImageRequest
+import dev.marzahn.sankaku.registerLowMemoryTrim
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,11 +37,13 @@ class ImageMemoryAndroidTest {
       lifecycleCallbacks -= callback
     }
 
-    fun hideUi() {
+    fun trimMemory(level: Int) {
       val listeners = memoryCallbacks.filterIsInstance<ComponentCallbacks2>()
       check(listeners.isNotEmpty()) { "nothing listens for memory trims yet: decode an image first" }
-      listeners.forEach { it.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) }
+      listeners.toList().forEach { it.onTrimMemory(level) }
     }
+
+    fun hideUi() = trimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
 
     fun showUi() {
       check(lifecycleCallbacks.isNotEmpty()) { "nothing waits for the app to come back" }
@@ -96,6 +99,43 @@ class ImageMemoryAndroidTest {
 
     decode("b")
     assertEquals(MEGABYTE, cache.size)
+  }
+
+  @Test
+  @Suppress("DEPRECATION")
+  fun lowMemoryTrimEmptiesTheImageCache() {
+    decode("a")
+    decode("b")
+    assertEquals(2 * MEGABYTE, cache.size)
+
+    app.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE)
+    assertEquals(2 * MEGABYTE, cache.size)
+
+    app.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+    assertEquals(0, cache.size)
+
+    decode("c")
+    assertEquals(MEGABYTE, cache.size)
+
+    app.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
+    assertEquals(0, cache.size)
+  }
+
+  @Test
+  @Suppress("DEPRECATION")
+  fun registerLowMemoryTrimRunsOnlyAtRunningLowOrAbove() {
+    var trims = 0
+    val customApp = RecordingApplication()
+    registerLowMemoryTrim(customApp) { trims++ }
+
+    customApp.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE)
+    assertEquals(0, trims)
+
+    customApp.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+    assertEquals(1, trims)
+
+    customApp.trimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
+    assertEquals(2, trims)
   }
 }
 

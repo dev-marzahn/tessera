@@ -41,7 +41,12 @@ class SearchPlacementTest {
     queue: List<TabState>,
     pinnedFeeds: List<Feed> = emptyList(),
     returns: Map<TabId, TabId> = emptyMap(),
-  ) = SearchPlacer({ queue }, { pinnedFeeds }, WayBackPath(LaterOpens()).apply { returns.forEach(::record) }, clock)
+  ) = SearchPlacer(
+    { QueueIndex(queue) },
+    { pinnedFeeds },
+    WayBackPath(LaterOpens()).apply { returns.forEach(::record) },
+    clock,
+  )
 
   @Test
   fun inFrontPlacesBeforeTheActiveBlockWithRefinesAndFoundOn() {

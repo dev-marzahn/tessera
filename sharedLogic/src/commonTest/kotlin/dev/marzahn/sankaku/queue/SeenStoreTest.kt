@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -292,6 +293,59 @@ class SeenStoreTest {
       assertFalse(seen.isSeen("p0"))
     } finally {
       scope.cancel()
+    }
+  }
+
+  @Test
+  fun aPostSeenUnderOneMd5AndReuploadedUnderAnotherKeepsTheLatestTime() {
+    val seen = store()
+    val md5A = "0123456789abcdef0123456789abcdef"
+    val md5B = "fedcba9876543210fedcba9876543210"
+    val md5C = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+    val t1 = clock.now
+    seen.record("p1", md5A)
+    assertEquals(t1, seen.lastSeen("p1", md5A))
+
+    clock.now += 10.seconds
+    val t2 = clock.now
+    seen.record("p2", md5B)
+
+    assertTrue(seen.isSeen("p1", md5B))
+    assertEquals(t2, seen.lastSeen("p1", md5B))
+
+    clock.now += 10.seconds
+    val t3 = clock.now
+    seen.record("p1", md5A)
+    assertEquals(t3, seen.lastSeen("p1", md5B))
+
+    clock.now += 10.seconds
+    val t4 = clock.now
+    seen.record("p3", md5A.uppercase())
+    assertEquals(t4, seen.lastSeen("p1", md5A))
+    assertEquals(t4, seen.lastSeen("unknown", md5A))
+
+    clock.now += 10.seconds
+    val t5 = clock.now
+    seen.record("p3", md5C)
+    assertEquals(t3, seen.lastSeen("unknown", md5A))
+    assertEquals(t5, seen.lastSeen("p3", md5A))
+  }
+
+  @Test
+  fun epochNanosConversionRejectsOverflowingInstantsAndRoundTripsBounds() {
+    val maxValid = Instant.fromEpochSeconds(9_223_372_036L, 854_775_807)
+    val minValid = Instant.fromEpochSeconds(-9_223_372_037L, 145_224_193)
+    assertEquals(Long.MAX_VALUE, toEpochNanos(maxValid))
+    assertEquals(maxValid, fromEpochNanos(toEpochNanos(maxValid)))
+    assertEquals(Long.MIN_VALUE + 1, toEpochNanos(minValid))
+    assertEquals(minValid, fromEpochNanos(toEpochNanos(minValid)))
+
+    assertFailsWith<IllegalArgumentException> {
+      toEpochNanos(Instant.fromEpochSeconds(9_223_372_036L, 854_775_808))
+    }
+    assertFailsWith<IllegalArgumentException> {
+      toEpochNanos(Instant.fromEpochSeconds(-9_223_372_037L, 145_224_192))
     }
   }
 }

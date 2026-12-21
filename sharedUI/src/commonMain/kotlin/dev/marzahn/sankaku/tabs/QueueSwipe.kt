@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
@@ -52,7 +53,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -69,6 +72,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -166,7 +170,7 @@ internal fun queueBack(
 }
 
 internal val TabState.backsLikeALonePost: Boolean
-  get() = backStack.size == 1 && top.let { it?.isLone == true || it is Route.BookSeries }
+  get() = backStackSize == 1 && top.let { it?.isLone == true || it is Route.BookSeries }
 
 internal val MIN_FLING = 400.dp
 
@@ -192,16 +196,28 @@ class QueueSwipeState internal constructor(
 
   private var job: Job? = null
 
+  private var pendingCommit: QueueMove? = null
+
   internal var closing by mutableStateOf(false)
     private set
 
   val active: Boolean get() = offset != 0f || job?.isActive == true
 
+  internal val isSettlingCommit: Boolean get() = pendingCommit != null || leaving != null
+
   internal fun offsetFor(id: TabId): Float = if (leaving != null && leaving != id) 0f else offset
 
-  internal fun start() {
+  internal fun start(closingMove: QueueMove? = null) {
     job?.cancel()
-    closing = false
+    val pending = pendingCommit
+    pendingCommit = null
+    if (pending != null) {
+      move(pending)
+      landed()
+    } else if (leaving != null) {
+      landed()
+    }
+    closing = closingMove?.bringsItsOwnItem == true
   }
 
   internal fun dragBy(towardsEnd: Float) {
@@ -225,6 +241,7 @@ class QueueSwipeState internal constructor(
   internal fun release(velocity: Float, minFling: Float, from: TabId) {
     val target = swipeTarget(offset, velocity, width.toFloat(), minFling, hasPrevious, hasNext)
     val atEnd = offset == 0f && ((velocity > 0f && !hasPrevious) || (velocity < 0f && !hasNext))
+    pendingCommit = target.takeIf { it != QueueMove.Stay }
     job = scope.launch {
       val effect = overscroll
       if (effect == null) {
@@ -239,9 +256,8 @@ class QueueSwipeState internal constructor(
   }
 
   internal fun pullBack(progress: Float, move: QueueMove = QueueMove.Back) {
-    job?.cancel()
-    closing = move.bringsItsOwnItem
-    offset =clamp(progress * width * BACK_SHARE)
+    start(move)
+    offset = clamp(progress * width * BACK_SHARE)
   }
 
   internal fun springBack() {
@@ -252,9 +268,9 @@ class QueueSwipeState internal constructor(
   }
 
   internal fun back(from: TabId, move: QueueMove = QueueMove.Back) {
-    job?.cancel()
-    closing = move.bringsItsOwnItem
-    job =scope.launch { settle(move, from) }
+    start(move)
+    pendingCommit = move.takeIf { it != QueueMove.Stay }
+    job = scope.launch { settle(move, from) }
   }
 
   private val QueueMove.bringsItsOwnItem get() = this == QueueMove.Close || this == QueueMove.Return
@@ -267,6 +283,7 @@ class QueueSwipeState internal constructor(
     }
     slide(to, velocity)
     if (target == QueueMove.Stay) return
+    pendingCommit = null
     leaving = from
     if (!move(target)) landed()
   }
@@ -348,6 +365,17 @@ class ClosePeek internal constructor(val next: String, val behind: @Composable (
   }
 }
 
+internal class CoordinatesSlot {
+  var coordinates: LayoutCoordinates? = null
+}
+
+@Composable
+internal fun rememberCoordinatesSlot(): CoordinatesSlot {
+  val slot = remember { CoordinatesSlot() }
+  DisposableEffect(slot) { onDispose { slot.coordinates = null } }
+  return slot
+}
+
 fun Modifier.queueSwipe(
   enabled: Boolean,
   from: TabId?,
@@ -361,72 +389,155 @@ fun Modifier.queueSwipe(
   val insets by rememberUpdatedState(WindowInsets.systemGestures)
   val density = LocalDensity.current
   val direction = LocalLayoutDirection.current
-  val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
-  onGloballyPositioned { placed[0] = it }.pointerInput(state, density, direction, claimSideways, ways) {
-    val minFling = MIN_FLING.toPx()
-    val towardsEnd = if (direction == LayoutDirection.Ltr) 1f else -1f
-    awaitEachGesture {
-      val down = awaitFirstDown(requireUnconsumed = false)
-      if (down.type != PointerType.Touch) return@awaitEachGesture
-      val coordinates = placed[0]?.takeIf { it.isAttached } ?: return@awaitEachGesture
-      val downX = coordinates.localToWindow(down.position).x
-      val windowWidth = coordinates.findRootCoordinates().size.width
-      val inEdge = downX < insets.getLeft(density, direction) ||
-        downX >= windowWidth - insets.getRight(density, direction)
-      val canMove = isEnabled && !inEdge
-      if (!canMove && !claimSideways) return@awaitEachGesture
-      val slop = viewConfiguration.touchSlop
-      var claimed = false
-      var movable = canMove
-      fun windowX(change: PointerInputChange) = coordinates.localToWindow(change.position).x
-      fun travel(x: Float) = ways.within((x - downX) * towardsEnd)
-      var fingerX = downX
-      val velocity = VelocityTracker().apply { addPosition(down.uptimeMillis, Offset(fingerX, 0f)) }
-      while (true) {
-        val event = awaitPointerEvent()
-        if (event.changes.count { it.pressed } > 1) return@awaitEachGesture
-        val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-        if (!change.pressed || (change.isConsumed && !claimed)) return@awaitEachGesture
-        if (!coordinates.isAttached) return@awaitEachGesture
-        fingerX = windowX(change)
-        velocity.addPosition(change.uptimeMillis, Offset(fingerX, 0f))
-        val dx = fingerX - downX
-        val start = swipeStart(dx, change.position.y - down.position.y, slop)
-        if (start == SwipeStart.LetGo) {
-          if (!claimed) return@awaitEachGesture
-          movable = false
-        }
-        if (start == SwipeStart.Take && movable) {
-          if (travel(fingerX) == 0f) return@awaitEachGesture
-          change.consume()
-          break
-        }
-        if (claimed || (claimSideways && abs(dx) >= slop)) {
-          claimed = true
-          change.consume()
-        }
+  val placed = rememberCoordinatesSlot()
+  onGloballyPositioned { placed.coordinates = it }.pointerInput(state, density, direction, claimSideways, ways) {
+    queueSwipeGesture(
+      SwipeGestureConfig(
+        env = SwipeEnvironment(placed, density, direction) { insets },
+        canMove = { isEnabled },
+        claimSideways = claimSideways,
+        ways = ways,
+        state = { state },
+        from = { tab },
+      ),
+    )
+  }
+}
+
+private class SwipeEnvironment(
+  val placed: CoordinatesSlot,
+  val density: Density,
+  val direction: LayoutDirection,
+  val insets: () -> WindowInsets,
+) {
+  val towardsEnd: Float get() = if (direction == LayoutDirection.Ltr) 1f else -1f
+
+  fun inEdge(downX: Float, windowWidth: Int): Boolean {
+    val gestureInsets = insets()
+    return downX < gestureInsets.getLeft(density, direction) ||
+      downX >= windowWidth - gestureInsets.getRight(density, direction)
+  }
+}
+
+private class SwipeGestureConfig(
+  val env: SwipeEnvironment,
+  val canMove: () -> Boolean,
+  val claimSideways: Boolean,
+  val ways: SwipeWays,
+  val state: () -> QueueSwipeState?,
+  val from: () -> TabId?,
+) {
+  fun travel(dx: Float): Float = ways.within(dx * env.towardsEnd)
+}
+
+private class SwipeTouch(
+  val down: PointerInputChange,
+  val downX: Float,
+  val coordinates: LayoutCoordinates,
+  val velocity: VelocityTracker,
+  val initiallyMovable: Boolean,
+)
+
+private fun trackWindowX(
+  coordinates: LayoutCoordinates,
+  change: PointerInputChange,
+  velocity: VelocityTracker,
+): Float = coordinates.localToWindow(change.position).x.also {
+  velocity.addPosition(change.uptimeMillis, Offset(it, 0f))
+}
+
+private fun activeSwipeChange(
+  changes: List<PointerInputChange>,
+  touch: SwipeTouch,
+  claimed: Boolean,
+): PointerInputChange? {
+  if (!touch.coordinates.isAttached || changes.count { it.pressed } > 1) return null
+  return changes.find { it.id == touch.down.id }?.takeIf { it.pressed && (!it.isConsumed || claimed) }
+}
+
+private class SwipeTakeState(var claimed: Boolean = false, var movable: Boolean)
+
+private sealed interface TakeOutcome {
+  data object Continue : TakeOutcome
+
+  data object Cancel : TakeOutcome
+
+  data class Taken(val fingerX: Float) : TakeOutcome
+}
+
+private fun stepSwipeTake(
+  change: PointerInputChange,
+  touch: SwipeTouch,
+  config: SwipeGestureConfig,
+  slop: Float,
+  state: SwipeTakeState,
+): TakeOutcome {
+  val fingerX = trackWindowX(touch.coordinates, change, touch.velocity)
+  val dx = fingerX - touch.downX
+  val decision = swipeStart(dx, change.position.y - touch.down.position.y, slop)
+  val taken = decision == SwipeStart.Take && state.movable
+  return when {
+    decision == SwipeStart.LetGo && !state.claimed -> TakeOutcome.Cancel
+    taken && config.travel(dx) == 0f -> TakeOutcome.Cancel
+    taken -> {
+      change.consume()
+      TakeOutcome.Taken(fingerX)
+    }
+    else -> {
+      if (decision == SwipeStart.LetGo) state.movable = false
+      if (state.claimed || (config.claimSideways && abs(dx) >= slop)) {
+        state.claimed = true
+        change.consume()
       }
-      val swipe = state ?: return@awaitEachGesture
-      val from = tab ?: return@awaitEachGesture
-      swipe.start()
-      var travelled = travel(fingerX)
-      swipe.dragBy(travelled)
-      var fling = 0f
-      try {
-        val ended = horizontalDrag(down.id) { change ->
-          if (coordinates.isAttached) {
-            val now = windowX(change)
-            velocity.addPosition(change.uptimeMillis, Offset(now, 0f))
-            val moved = travel(now)
-            swipe.dragBy(moved - travelled)
-            travelled = moved
-          }
-          change.consume()
+      TakeOutcome.Continue
+    }
+  }
+}
+
+private suspend fun AwaitPointerEventScope.awaitSwipeTake(
+  touch: SwipeTouch,
+  config: SwipeGestureConfig,
+): Float? {
+  val slop = viewConfiguration.touchSlop
+  val state = SwipeTakeState(movable = touch.initiallyMovable)
+  var outcome: TakeOutcome = TakeOutcome.Continue
+  while (outcome == TakeOutcome.Continue) {
+    val change = activeSwipeChange(awaitPointerEvent().changes, touch, state.claimed)
+    outcome = if (change == null) TakeOutcome.Cancel else stepSwipeTake(change, touch, config, slop, state)
+  }
+  return (outcome as? TakeOutcome.Taken)?.fingerX
+}
+
+private suspend fun PointerInputScope.queueSwipeGesture(config: SwipeGestureConfig) {
+  val minFling = with(config.env.density) { MIN_FLING.toPx() }
+  awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false)
+    if (down.type != PointerType.Touch) return@awaitEachGesture
+    val coordinates = config.env.placed.coordinates?.takeIf { it.isAttached } ?: return@awaitEachGesture
+    val downX = coordinates.localToWindow(down.position).x
+    val allowed = config.canMove() && !config.env.inEdge(downX, coordinates.findRootCoordinates().size.width)
+    if (!allowed && !config.claimSideways) return@awaitEachGesture
+    val velocity = VelocityTracker().apply { addPosition(down.uptimeMillis, Offset(downX, 0f)) }
+    val touch = SwipeTouch(down, downX, coordinates, velocity, allowed)
+    val fingerX = awaitSwipeTake(touch, config) ?: return@awaitEachGesture
+    val swipe = config.state() ?: return@awaitEachGesture
+    val origin = config.from() ?: return@awaitEachGesture
+    swipe.start()
+    var travelled = config.travel(fingerX - downX)
+    swipe.dragBy(travelled)
+    var fling = 0f
+    try {
+      val ended = horizontalDrag(down.id) { change ->
+        if (coordinates.isAttached) {
+          val moved = config.travel(trackWindowX(coordinates, change, velocity) - downX)
+          swipe.dragBy(moved - travelled)
+          travelled = moved
         }
-        if (ended) fling = ways.within(velocity.calculateVelocity().x * towardsEnd)
-      } finally {
-        swipe.release(fling, minFling, from)
+        change.consume()
       }
+      if (ended) fling = config.travel(velocity.calculateVelocity().x)
+    } finally {
+      swipe.release(fling, minFling, config.from() ?: origin)
     }
   }
 }
@@ -445,9 +556,8 @@ fun QueueSwipeHost(
   val closeUndo by rememberUpdatedState(undo)
   val moved by rememberUpdatedState(onMoved)
   val goneInto = upNext.sortGoneInto
-  val deckWaiting = goneInto != null && active.backStack.size == 1
+  val deckWaiting = goneInto != null && active.backStackSize == 1
   val deckWaitingNow by rememberUpdatedState(deckWaiting)
-  val tabList by tabs.tabs.collectAsStateWithLifecycle()
   val gOnly by upNext.gOnly.collectAsStateWithLifecycle()
   val scope = rememberCoroutineScope()
   val spec = spatialSpec<Float>()
@@ -473,7 +583,8 @@ fun QueueSwipeHost(
       }
     }
   }
-  val index = tabList.indexOf(active)
+  val queueIndex = tabs.queueIndex()
+  val index = queueIndex.indexOf(active.id)
   val previous = tabs.neighbour(forward = false)
   val opener = tabs.openerOf(active)
   val returnTo = tabs.backReturnOf(active, moves = !deckWaiting)
@@ -500,7 +611,7 @@ fun QueueSwipeHost(
     lonePost = active.backsLikeALonePost,
     previous = previous != null,
     opened = opener != null,
-    sorting = goneInto == active.id && active.backStack.size == 1,
+    sorting = goneInto == active.id && active.backStackSize == 1,
     deckWaiting = deckWaiting,
     jumped = returnTo != null,
     keptRun = tabs.backLeavesTheRun(active.id),
@@ -538,7 +649,7 @@ fun QueueSwipeHost(
       )
     }
   }
-  val place = blockPlace(tabList, index)
+  val place = tabs.blockPlace(index)
   fun leavingFor(tab: TabState?): String? = if (tab != null && tab.head != active.head) leavingLabel(place) else null
   fun picturePeek(tab: TabState?): PicturePeek? {
     val route = tab?.top as? Route.Post ?: return null
@@ -576,7 +687,29 @@ fun QueueSwipeHost(
     }
   }
   val showing by remember(state, active.id) { derivedStateOf { state.offsetFor(active.id).sign } }
-  Box(Modifier.fillMaxSize().onSizeChanged { state.width = it.width }.clipToBounds()) {
+  val hostInsets by rememberUpdatedState(WindowInsets.systemGestures)
+  val hostDensity = LocalDensity.current
+  val hostDirection = LocalLayoutDirection.current
+  val hostPlaced = rememberCoordinatesSlot()
+  Box(
+    Modifier
+      .fillMaxSize()
+      .onSizeChanged { state.width = it.width }
+      .onGloballyPositioned { hostPlaced.coordinates = it }
+      .pointerInput(state, hostDensity, hostDirection) {
+        queueSwipeGesture(
+          SwipeGestureConfig(
+            env = SwipeEnvironment(hostPlaced, hostDensity, hostDirection) { hostInsets },
+            canMove = { state.isSettlingCommit },
+            claimSideways = false,
+            ways = SwipeWays.Both,
+            state = { state },
+            from = { tabs.active.value },
+          ),
+        )
+      }
+      .clipToBounds(),
+  ) {
     val pictureSide = pictureSwipe?.drawn == true &&
       ((showing > 0f && previousPeek != null) || (showing < 0f && nextPeek != null))
     val neighbour = when {
@@ -606,8 +739,8 @@ fun QueueSwipeHost(
       CardPeek(pane.title, leavingLabel(place), peekLayer)
     }
     val description = queueItemDescription(
-      countedPosition(tabList, index),
-      countedItems(tabList),
+      queueIndex.countedPosition(index),
+      queueIndex.countedItems,
       active,
       tabs.sourceOf(active),
       place = place,

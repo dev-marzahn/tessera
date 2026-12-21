@@ -125,15 +125,19 @@ class FileTabStateStore(
     return saved
   }
 
-  override fun save(tabs: SavedTabs) =
-    write(json.encodeToString(SavedTabs.serializer(), tabs.copy(version = SavedTabs.VERSION)))
+  override fun save(tabs: SavedTabs) {
+    flushCopy()
+    file.writeJson(json, SavedTabs.serializer(), tabs.copy(version = SavedTabs.VERSION))
+  }
 
-  override fun clear() = write("{}")
+  override fun clear() {
+    flushCopy()
+    file.write("{}")
+  }
 
-  private fun write(text: String) {
+  private fun flushCopy() {
     copy?.let { (to, copied) -> to.write(copied) }
     copy = null
-    file.write(text)
   }
 
   override fun clearBackups() {

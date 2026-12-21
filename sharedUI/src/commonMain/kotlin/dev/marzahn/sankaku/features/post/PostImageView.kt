@@ -183,13 +183,17 @@ fun PostImageView(
       isFlash(post) -> UnplayableFallback(post, "Flash isn't supported")
       unplayable -> UnplayableFallback(post, "WebM videos don't play on macOS")
       isVideo(post) -> if (playVideo) {
-        PostVideo(
-          post,
-          if (sampleBox != null) Modifier.size(width, height).then(sampleBox) else Modifier.fillMaxSize(),
-          play = showSample && playing,
-          shown = showSample,
-          onFirstFrame = { videoShown = true },
-        )
+        val player = rememberVideoPlayback()
+        key(post.id) {
+          PostVideo(
+            post,
+            if (sampleBox != null) Modifier.size(width, height).then(sampleBox) else Modifier.fillMaxSize(),
+            play = showSample && playing,
+            shown = showSample,
+            onFirstFrame = { videoShown = true },
+            player = player,
+          )
+        }
       }
       isAnimated(post) -> if (showSample) {
         AnimatedSample(
@@ -200,7 +204,7 @@ fun PostImageView(
           onFailed = { sampleFailure = it },
         )
       }
-      showSample -> key(attempt) {
+      showSample -> key(post.id, attempt) {
         ZoomableSample(
           post,
           requestSize,

@@ -4,6 +4,16 @@ internal fun interface DrainCancel {
   fun cancel()
 }
 
+internal interface VideoPlayerPoolHold {
+  fun hold()
+  fun unhold()
+
+  data object None : VideoPlayerPoolHold {
+    override fun hold() = Unit
+    override fun unhold() = Unit
+  }
+}
+
 internal class PlayerLease<T>(
   private val resource: T,
   private val onRelease: (T) -> Unit,
@@ -31,7 +41,7 @@ internal class VideoPlayerPool<T>(
   private val reset: (T) -> Unit,
   private val destroy: (T) -> Unit,
   private val scheduleDrain: (() -> Unit) -> DrainCancel,
-) {
+) : VideoPlayerPoolHold {
   private sealed interface State {
     val keepsReturns: Boolean
 
@@ -57,7 +67,7 @@ internal class VideoPlayerPool<T>(
 
   val idleCount: Int get() = idle.size
 
-  fun hold() {
+  override fun hold() {
     state = when (val current = state) {
       State.Released -> State.Held(1)
       is State.Grace -> {
@@ -69,7 +79,7 @@ internal class VideoPlayerPool<T>(
     }
   }
 
-  fun unhold() {
+  override fun unhold() {
     when (val current = state) {
       State.Released, is State.Grace -> error("unhold() called without a matching hold()")
       is State.Background -> {
@@ -96,12 +106,16 @@ internal class VideoPlayerPool<T>(
       is State.Held -> State.Background(current.count)
       is State.Background -> current
     }
-    drain()
+    releaseIdle()
   }
 
   fun onForeground() {
     val current = state as? State.Background ?: return
     state = if (current.holds > 0) State.Held(current.holds) else State.Released
+  }
+
+  fun releaseIdle() {
+    while (idle.isNotEmpty()) destroy(idle.removeLast())
   }
 
   fun acquire(): T = if (idle.isNotEmpty()) idle.removeLast() else create()
@@ -122,19 +136,15 @@ internal class VideoPlayerPool<T>(
       fired = true
       if (grace != null && state === grace) {
         state = State.Released
-        drain()
+        releaseIdle()
       }
     }
     if (fired) {
       state = State.Released
-      drain()
+      releaseIdle()
     } else {
       grace = State.Grace(cancel)
       state = grace
     }
-  }
-
-  private fun drain() {
-    while (idle.isNotEmpty()) destroy(idle.removeLast())
   }
 }

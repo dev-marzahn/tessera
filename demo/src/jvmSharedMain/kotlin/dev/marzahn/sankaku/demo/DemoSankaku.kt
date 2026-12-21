@@ -174,7 +174,9 @@ internal class DemoSankaku(private val media: DemoMedia) {
 
   private fun mediaType(name: String): String = when (name.substringAfterLast('.')) {
     "gif" -> ContentType.Image.GIF
+    "png" -> ContentType.Image.PNG
     "mp4" -> ContentType.Video.MP4
+    "webm" -> ContentType("video", "webm")
     else -> ContentType.Image.JPEG
   }.toString()
 

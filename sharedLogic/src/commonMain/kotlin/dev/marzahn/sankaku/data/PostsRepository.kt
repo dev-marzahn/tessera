@@ -101,6 +101,22 @@ class PostsRepository(
     }
   }
 
+  fun trimMemory() {
+    if (lock.tryLock()) {
+      try {
+        dropLoadedPages()
+      } finally {
+        lock.unlock()
+      }
+    } else {
+      scope.launch { lock.withLock { dropLoadedPages() } }
+    }
+  }
+
+  private fun dropLoadedPages() {
+    pages.clear()
+  }
+
   fun posts(
     tags: List<String>,
     start: GridStart? = null,
@@ -500,7 +516,7 @@ class PostsRepository(
   private class PageFetch(val deferred: Deferred<Result<Page<PostDto>>>, var waiters: Int = 0)
 
   companion object {
-    const val FULL_POST_CACHE_SIZE = 200
+    const val FULL_POST_CACHE_SIZE = 50
 
     const val PAGE_CACHE_SIZE = 60
 

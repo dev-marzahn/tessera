@@ -27,6 +27,8 @@ dependencies {
   debugImplementation(conventions.compose.ui.tooling)
 }
 
+val signedDebug = providers.gradleProperty("tessera.signedDebug").map(String::toBoolean).getOrElse(false)
+
 android {
   namespace = "dev.marzahn.sankaku"
 
@@ -42,6 +44,13 @@ android {
     }
   }
   buildTypes {
+    debug {
+      if (signedDebug) {
+        signingConfig = checkNotNull(buildTypes.getByName("release").signingConfig) {
+          "tessera.signedDebug requires ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD in the environment"
+        }
+      }
+    }
     release {
       proguardFiles("proguard-rules.pro")
     }

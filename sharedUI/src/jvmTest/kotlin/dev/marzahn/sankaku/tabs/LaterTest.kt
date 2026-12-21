@@ -43,7 +43,7 @@ class LaterTest {
   private fun index(id: String) = tabs.tabs.value.indexOfFirst { (it.top as? Route.Post)?.id == id }
 
   private fun currentPill(): CountPillText =
-    tabs.tabs.value.let { list -> queueBarPillText(tabs, list, list.indexOf(tabs.activeTab)) }
+    tabs.tabs.value.let { list -> queueBarPillText(tabs, list, list.indexOf(tabs.activeTab), tabs.queueIndexFor(list)) }
 
   private fun block(): List<TabState> {
     val a = source("artist_a")

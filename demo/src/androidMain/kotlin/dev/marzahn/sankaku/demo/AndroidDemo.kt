@@ -18,7 +18,7 @@ import java.io.File
 sealed interface DemoStorage {
   data object Memory : DemoStorage
   data object Disk : DemoStorage
-  data class SeededDisk(val keptCount: Int) : DemoStorage {
+  data class SeededDisk(val keptCount: Int, val media: SeedMedia = SeedMedia.Bundled) : DemoStorage {
     init {
       require(keptCount > 0) { "keptCount must be positive" }
     }
@@ -30,16 +30,19 @@ fun androidDemoModules(context: Context, storage: DemoStorage = DemoStorage.Memo
   val exports = ExportsFolder.inCache(context.cacheDir).subfolder("demo")
   empty(scratch)
   empty(exports.dir)
-  val textFiles: TextFiles = when (storage) {
-    DemoStorage.Memory -> MemoryTextFiles()
-    DemoStorage.Disk -> diskTextFiles(File(context.cacheDir, "demo-files"))
+  val (textFiles, media) = when (storage) {
+    DemoStorage.Memory -> MemoryTextFiles() to SeedMedia.Bundled
+    DemoStorage.Disk -> diskTextFiles(File(context.filesDir, "demo-files")) to SeedMedia.Bundled
     is DemoStorage.SeededDisk -> {
-      val files = File(context.cacheDir, "demo-files")
-      DemoQueueSeed.writeIfMissing(files, storage.keptCount)
-      diskTextFiles(files)
+      val files = File(context.filesDir, "demo-files")
+      DemoQueueSeed.writeIfMissing(files, storage.keptCount, storage.media)
+      diskTextFiles(files) to storage.media
     }
   }
-  return listOf(demoModule(scratch.toOkioPath(), textFiles), androidStorageModule(context, scratch, exports))
+  return listOf(
+    demoModule(scratch.toOkioPath(), textFiles, media),
+    androidStorageModule(context, scratch, exports),
+  )
 }
 
 private fun diskTextFiles(files: File): TextFiles {

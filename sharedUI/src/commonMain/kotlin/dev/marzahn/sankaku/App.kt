@@ -96,6 +96,7 @@ import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.features.auth.SignInController
+import dev.marzahn.sankaku.features.post.BindVideoPlayerPool
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.data.QueueSettings
 import dev.marzahn.sankaku.data.FirstLaunch
@@ -131,6 +132,7 @@ import dev.marzahn.sankaku.shell.rememberMenuBadge
 import dev.marzahn.sankaku.shell.SessionExpiry
 import dev.marzahn.sankaku.shell.rememberSessionExpiry
 import dev.marzahn.sankaku.tabs.LocalTabEntry
+import dev.marzahn.sankaku.tabs.TabStates
 import dev.marzahn.sankaku.tabs.rememberTabStates
 import dev.marzahn.sankaku.tabs.QueueBar
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
@@ -441,7 +443,7 @@ private fun Shell(
       .underTagPage(tagPageShown, tagPages)
       .observeGestures(gestures),
   ) { padding ->
-    val content = @Composable { chromePadding: PaddingValues, tabStates: SaveableStateHolder ->
+    val content = @Composable { chromePadding: PaddingValues, tabStates: TabStates ->
       CompositionLocalProvider(
         LocalKeyFocus provides keyFocus,
         LocalChromePadding provides chromePadding,
@@ -452,7 +454,7 @@ private fun Shell(
       ) {
         if (platformIsTouch) {
           QueueSwipeHost(active, undo = undo, onMoved = { tips.used(Tip.QueueSwipe) }, content = {
-            PostHandoffHost(active, tabList, postHandoff) { item -> ActiveTab(item, tabs, navigator, tabStates) }
+            TouchTabHost(tabs, navigator, tabStates, postHandoff, active, tabList)
           })
         } else {
           EndCardOr(upNext, openQueueList) { ActiveTab(active, tabs, navigator, tabStates) }
@@ -752,6 +754,7 @@ internal fun UnderQueuePage(transitions: QueuePageTransitions, content: @Composa
     enter = EnterTransition.None,
     exit = ExitTransition.None,
   ) {
+    BindVideoPlayerPool()
     CompositionLocalProvider(
       LocalUnderQueuePage provides this,
       LocalQueuePageOpening provides transitions.opening,
@@ -775,7 +778,7 @@ internal fun TabContent(
   shown: Boolean,
   open: List<TabState>,
   evicted: Flow<TabId> = emptyFlow(),
-  content: @Composable (SaveableStateHolder) -> Unit,
+  content: @Composable (TabStates) -> Unit,
 ) {
   val tabStates = rememberTabStates(open, evicted)
   if (shown) content(tabStates)
@@ -805,6 +808,44 @@ internal fun EndCardOr(
   }
 }
 
+internal typealias TabEntryProvider = (NavKey) -> NavEntry<NavKey>
+
+private fun TabState.sharedPostRoute(): Route.Post? =
+  if (backStackSize == 1) top as? Route.Post else null
+
+@OptIn(KoinExperimentalAPI::class)
+@Composable
+internal fun TouchTabHost(
+  tabs: TabsController,
+  navigator: Navigator,
+  tabStates: TabStates,
+  handoff: PostHandoff?,
+  active: TabState,
+  items: List<TabState>,
+  entryProvider: TabEntryProvider = koinEntryProvider(),
+) {
+  PostHandoffHost(active, items, handoff, sharedSlot = { it.sharedPostRoute() != null }) { item ->
+    val route = item.sharedPostRoute()
+    if (route != null) {
+      tabStates.ProvideSharedState(item.id.value) {
+        TabEntryContent(item, remember(route, entryProvider) { entryProvider(route) })
+      }
+    } else {
+      ActiveTab(item, tabs, navigator, tabStates, entryProvider)
+    }
+  }
+}
+
+@Composable
+private fun TabEntryContent(tab: TabState, entry: NavEntry<NavKey>) {
+  val owner = remember(tab, entry.contentKey) { tab.entryOwner(entry.contentKey) }
+  val tabEntry = remember(tab, entry.contentKey) { TabEntry(tab, entry.contentKey) }
+  CompositionLocalProvider(
+    LocalViewModelStoreOwner provides owner,
+    LocalTabEntry provides tabEntry,
+  ) { entry.Content() }
+}
+
 @OptIn(KoinExperimentalAPI::class)
 @Composable
 internal fun ActiveTab(
@@ -812,7 +853,7 @@ internal fun ActiveTab(
   tabs: TabsController,
   navigator: Navigator,
   holder: SaveableStateHolder,
-  entryProvider: (NavKey) -> NavEntry<NavKey> = koinEntryProvider(),
+  entryProvider: TabEntryProvider = koinEntryProvider(),
 ) {
   key(tab.id) {
     holder.SaveableStateProvider(tab.id.value) {
@@ -854,14 +895,7 @@ private fun rememberTabViewModelDecorator(tab: TabState, isActive: () -> Boolean
   remember(tab) {
     NavEntryDecorator(
       onPop = { key -> if (isActive()) tab.clearEntry(key) },
-      decorate = { entry ->
-        val owner = remember(entry.contentKey) { tab.entryOwner(entry.contentKey) }
-        val tabEntry = remember(entry.contentKey) { TabEntry(tab, entry.contentKey) }
-        CompositionLocalProvider(
-          LocalViewModelStoreOwner provides owner,
-          LocalTabEntry provides tabEntry,
-        ) { entry.Content() }
-      },
+      decorate = { entry -> TabEntryContent(tab, entry) },
     )
   }
 

@@ -48,6 +48,7 @@ import dev.marzahn.sankaku.tabs.kindLabel
 import dev.marzahn.sankaku.tabs.queueSwipe
 import dev.marzahn.sankaku.tabs.tabTitle
 import dev.marzahn.sankaku.features.grid.ViewerMode
+import dev.marzahn.sankaku.features.grid.ViewerOpening
 import dev.marzahn.sankaku.tabs.DescribeTab
 import dev.marzahn.sankaku.tabs.TabContents
 import dev.marzahn.sankaku.tabs.TabDescription
@@ -148,7 +149,7 @@ fun PostScreen(
   val description = remember(route, viewModel) { postDescription(route, viewModel.state) }
   DescribeTab(route) { description }
   val tab = LocalTabEntry.current?.tab
-  val keptHere = tab?.takeIf { it.kind.isKept && it.backStack.size == 1 }
+  val keptHere = tab?.takeIf { it.kind.isKept && it.backStackSize == 1 }
   val tabList by tabs.tabs.collectAsStateWithLifecycle()
   val origin = remember(tab, tabList, route) { tab?.let { postOrigin(it, route, tabs, navigator) } }
   Surface(Modifier.fillMaxSize()) {
@@ -167,6 +168,7 @@ fun PostScreen(
               visibilityScope = this,
               onShow = {},
               onClose = navigator::goBack,
+              opening = ViewerOpening.Post(s.post.id),
               mode = ViewerMode.Tab,
               origin = origin,
               onDragClose = tab?.let { { undo.dragClose(it.id, upNext) } },

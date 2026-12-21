@@ -144,7 +144,10 @@ class KeptEndCardTest {
     val unseen = listOf("p1", "p2").map { tabs.keepInto(source, it) }
     tabs.startUnseenRun(unseen.map { it.id })
     val open = tabs.tabs.value
-    assertEquals(0f, queueBarPillText(tabs, open, open.indexOf(tabs.activeTab), card = upNext.card).progress)
+    assertEquals(
+      0f,
+      queueBarPillText(tabs, open, open.indexOf(tabs.activeTab), tabs.queueIndexFor(open), card = upNext.card).progress,
+    )
     val undo = ClosedTabUndo(tabs)
     val settings = AccessibilitySettings(InMemoryTextFile())
     val tips = noTips()

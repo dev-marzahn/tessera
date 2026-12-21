@@ -758,7 +758,7 @@ internal fun sourceLine(tab: TabState, progress: SourceProgress?, current: Boole
 
 internal fun originText(tab: TabState): String? =
   tab.refinedFrom?.let { "from $it" }
-    ?: tab.foundOn?.takeIf { tab.backStack.size == 1 }?.let { foundRowText(it, tab.tagNames) }
+    ?: tab.foundOn?.takeIf { tab.backStackSize == 1 }?.let { foundRowText(it, tab.tagNames) }
 
 internal fun sizeWords(size: SourceSize, alone: Boolean): String {
   val (count, number) = when (size) {

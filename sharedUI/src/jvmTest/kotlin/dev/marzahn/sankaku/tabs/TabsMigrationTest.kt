@@ -1,11 +1,14 @@
 package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.Route
+import dev.marzahn.sankaku.data.DiskTextFile
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.TextFile
 import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.queue.SessionId
+import java.io.File
+import java.nio.file.Files
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -16,6 +19,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
@@ -297,5 +301,64 @@ class TabsMigrationTest {
     assertEquals(fixture, out.read())
     assertNull(backup.read())
     assertNull(broken.read())
+  }
+
+  @Test
+  fun saving5000TabsToDiskMatchesOldEncodeToStringByteForByte() {
+    val dir = Files.createTempDirectory("tabs-store-disk-test").toFile()
+    try {
+      val tabs = (0 until 5_000).map { i ->
+        val block = "block-${i / 250}"
+        if (i % 250 == 0) {
+          SavedTab(
+            id = block,
+            routes = listOf(Route.Grid(listOf("tag_$i", "landscape"))),
+            block = block,
+            place = GridPlace("p$i", "c$i", page = 2, time = 1_700_000_000L + i),
+            kind = QueueKind.Source,
+            touched = now.epochSeconds - i,
+            addedIn = SessionId.EARLIER.value,
+            mosaic = listOf(QueueThumb("m$i", "s")),
+            posts = 250,
+            refines = listOf("blue_sky"),
+          )
+        } else {
+          SavedTab(
+            id = "post-$i",
+            routes = listOf(
+              Route.Post("p$i", i.toString().padStart(32, '0'), listOf("tag_${i / 250}"), "Post $i — α", "s"),
+            ),
+            block = block,
+            kind = QueueKind.KeptPost,
+            touched = now.epochSeconds - i,
+            addedIn = SessionId.EARLIER.value,
+            keptAt = now.epochSeconds - i,
+            title = if (i % 10 == 0) "Title $i" else null,
+            later = if (i % 7 == 0) true else null,
+          )
+        }
+      }
+      val saved = SavedTabs(
+        activeIndex = 42,
+        tabs = tabs,
+        version = SavedTabs.VERSION,
+        session = SessionId.EARLIER.value,
+        returns = mapOf("block-0" to "post-1"),
+        jumps = listOf(SavedJump(to = "post-1", from = "block-0", moved = true)),
+      )
+
+      val target = File(dir, "tabs.json")
+      val diskStore = FileTabStateStore(DiskTextFile(target), clock = clock)
+      diskStore.save(saved)
+
+      val memoryFile = InMemoryTextFile()
+      FileTabStateStore(memoryFile, clock = clock).save(saved)
+      val expected = memoryFile.read()!!.toByteArray(Charsets.UTF_8)
+
+      assertContentEquals(expected, target.readBytes())
+      assertEquals(saved, diskStore.load())
+    } finally {
+      dir.deleteRecursively()
+    }
   }
 }

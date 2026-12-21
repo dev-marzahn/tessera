@@ -1,8 +1,10 @@
 package dev.marzahn.sankaku.features.post
 
 import android.app.Activity
+import android.content.ComponentCallbacks2
 import android.view.TextureView
 import androidx.media3.common.Player
+import dev.marzahn.sankaku.LowMemoryTrim
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -418,5 +420,36 @@ class VideoPlayerPoolTest {
     pool.returnPlayer(second)
     assertEquals(1, pool.idleCount)
     assertFalse(created[1].destroyed)
+  }
+
+  @Test
+  @Suppress("DEPRECATION")
+  fun lowMemoryTrimReleasesIdlePlayersAndKeepsPlayingPlayer() {
+    val harness = TestHarness(maxIdle = 3)
+    val observer = LowMemoryTrim(harness.pool::releaseIdle)
+
+    harness.pool.hold()
+    val idlePlayer = harness.pool.acquire()
+    val playingPlayer = harness.pool.acquire()
+    harness.pool.returnPlayer(idlePlayer)
+    assertEquals(1, harness.pool.idleCount)
+
+    observer.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE)
+    assertEquals(1, harness.pool.idleCount)
+    assertFalse(idlePlayer.destroyed)
+    assertFalse(playingPlayer.destroyed)
+
+    observer.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+    assertEquals(0, harness.pool.idleCount)
+    assertTrue(idlePlayer.destroyed)
+    assertFalse(playingPlayer.destroyed)
+
+    harness.pool.returnPlayer(playingPlayer)
+    assertEquals(1, harness.pool.idleCount)
+    assertFalse(playingPlayer.destroyed)
+
+    observer.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
+    assertEquals(0, harness.pool.idleCount)
+    assertTrue(playingPlayer.destroyed)
   }
 }

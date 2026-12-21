@@ -131,16 +131,20 @@ class QueueSwipeTest {
     val tabs = TabsController()
     repeat(count - 1) { tabs.open(Route.Grid(listOf("t$it")), background = true) }
     if (count > 1) tabs.next()
-    return landsOn(tabs, gesture)
+    return landsOn(tabs, targetTag = "grid", gesture = gesture)
   }
 
-  private fun landsOn(tabs: TabsController, gesture: TouchInjectionScope.() -> Unit): Int {
+  private fun landsOn(
+    tabs: TabsController,
+    targetTag: String = "grid",
+    gesture: TouchInjectionScope.() -> Unit,
+  ): Int {
     runComposeUiTest {
       setContent {
         val activeId by tabs.active.collectAsState()
         val tabList by tabs.tabs.collectAsState()
         val active = tabList.first { it.id == activeId }
-        Box(Modifier.size(400.dp)) {
+        Box(Modifier.size(400.dp).testTag("host")) {
           QueueSwipeHost(
             active,
             tabs = tabs,
@@ -157,7 +161,7 @@ class QueueSwipeTest {
           )
         }
       }
-      onNodeWithTag("grid").performTouchInput(gesture)
+      onNodeWithTag(targetTag).performTouchInput(gesture)
       waitForIdle()
     }
     return tabs.tabs.value.indexOfFirst { it.id == tabs.active.value }
@@ -171,6 +175,52 @@ class QueueSwipeTest {
   @Test
   fun aSwipeTowardsTheEndMovesToThePreviousItem() {
     assertEquals(0, landsOn { swipe(Offset(20f, centerY), Offset(width - 20f, centerY), 300) })
+  }
+
+  @Test
+  fun fastSwipesReleasedFiftyMillisApartAllLand() {
+    val pair = TabsController()
+    repeat(12) { pair.open(Route.Grid(listOf("t$it")), background = true) }
+    val afterTwo = landsOn(pair) {
+      repeat(2) { i ->
+        if (i > 0) advanceEventTime(10)
+        swipe(Offset(width - 20f, centerY), Offset(20f, centerY), 40)
+      }
+    }
+    assertEquals(2, afterTwo)
+
+    val burst = TabsController()
+    repeat(12) { burst.open(Route.Grid(listOf("t$it")), background = true) }
+    val afterTen = landsOn(burst) {
+      repeat(10) { i ->
+        if (i > 0) advanceEventTime(10)
+        swipe(Offset(width - 20f, centerY), Offset(20f, centerY), 40)
+      }
+    }
+    assertEquals(10, afterTen)
+  }
+
+  @Test
+  fun fastSwipesStartingOnThePeekDuringASettleAllLand() {
+    val pair = TabsController()
+    repeat(12) { pair.open(Route.Grid(listOf("t$it")), background = true) }
+    val afterTwo = landsOn(pair, targetTag = "host") {
+      repeat(2) { i ->
+        if (i > 0) advanceEventTime(10)
+        swipe(Offset(width - 20f, centerY), Offset(20f, centerY), 40)
+      }
+    }
+    assertEquals(2, afterTwo)
+
+    val burst = TabsController()
+    repeat(12) { burst.open(Route.Grid(listOf("t$it")), background = true) }
+    val afterTen = landsOn(burst, targetTag = "host") {
+      repeat(10) { i ->
+        if (i > 0) advanceEventTime(10)
+        swipe(Offset(width - 20f, centerY), Offset(20f, centerY), 40)
+      }
+    }
+    assertEquals(10, afterTen)
   }
 
   @Test

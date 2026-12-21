@@ -20,6 +20,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationStrategy
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.CompositeEncoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.encoding.encodeCollection
+import kotlinx.serialization.encoding.encodeStructure
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -38,9 +44,8 @@ class SeenStore(
   private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
   private val lock = Any()
-  private val byId = LinkedHashMap<String, SeenPost>()
+  private val entries: SeenPosts
   private val pictures = LinkedHashMap<String, HashedPost>()
-  private val md5Index: Md5Index
   private var pruned: Instant? = null
   private var mutation = 0
 
@@ -54,11 +59,11 @@ class SeenStore(
     val saved = file.read()?.let { text ->
       runCatching { json.decodeFromString(SeenFile.serializer(), text) }.getOrNull()
     }
-    saved?.posts.orEmpty().sortedBy { it.at }.forEach { entry ->
-      byId.remove(entry.id)
-      byId[entry.id] = SeenPost(entry.id, entry.md5, Instant.fromEpochSeconds(entry.at))
+    val savedPosts = saved?.posts.orEmpty()
+    entries = SeenPosts(limit, minOf(savedPosts.size, limit))
+    savedPosts.sortedBy { it.at }.forEach { entry ->
+      entries.load(entry.id, entry.md5, toEpochNanos(Instant.fromEpochSeconds(entry.at)))
     }
-    while (byId.size > limit) evictOldestPost()
     saved?.pictures.orEmpty().forEach { entry ->
       val hash = PreviewHash.decode(entry.hash) ?: return@forEach
       pictures.remove(entry.id)
@@ -67,25 +72,18 @@ class SeenStore(
     trimPictures()
     pruned = saved?.pruned?.let(Instant::fromEpochSeconds)
     val prunedNow = prune()
-    md5Index = Md5Index(byId.size)
-    byId.values.forEach(md5Index::add)
     if (prunedNow) write(snapshotLocked())
     startSaving()
   }
 
-  val size: Int get() = synchronized(lock) { byId.size }
+  val size: Int get() = synchronized(lock) { entries.size }
 
-  val posts: List<SeenPost> get() = synchronized(lock) { byId.values.toList() }
+  val posts: List<SeenPost> get() = synchronized(lock) { entries.toList() }
 
   fun record(postId: String, md5: String?) {
-    val now = clock.now()
+    val nowNanos = toEpochNanos(clock.now())
     mutate {
-      val known = byId.remove(postId)
-      if (known != null) md5Index.remove(known)
-      val entry = SeenPost(postId, md5 ?: known?.md5, now)
-      byId[postId] = entry
-      md5Index.add(entry)
-      while (byId.size > limit) md5Index.remove(evictOldestPost())
+      entries.record(postId, md5, nowNanos)
       true
     }
   }
@@ -105,36 +103,34 @@ class SeenStore(
 
   fun picture(postId: String): HashedPost? = synchronized(lock) { pictures[postId] }
 
-  fun isSeen(postId: String, md5: String? = null): Boolean = lastSeen(postId, md5) != null
+  fun isSeen(postId: String, md5: String? = null): Boolean = synchronized(lock) {
+    entries.lastSeenNanos(postId, md5) != SeenPosts.NO_TIME
+  }
 
   fun lastSeen(postId: String, md5: String? = null): Instant? = synchronized(lock) {
-    latestOf(byId[postId]?.at, md5?.let(md5Index::get))
+    val atNanos = entries.lastSeenNanos(postId, md5)
+    if (atNanos == SeenPosts.NO_TIME) null else fromEpochNanos(atNanos)
   }
 
   fun seenSince(postId: String, md5: String?, keptAt: Instant): Boolean =
     lastSeen(postId, md5)?.let { it > keptAt } == true
 
   fun countSeenSince(from: Instant): Int = synchronized(lock) {
-    byId.values.count { it.at >= from && !it.id.startsWith(BOOK_PREFIX) }
+    entries.countSince(toEpochNanos(from), BOOK_PREFIX)
   }
 
   private fun prune(): Boolean {
     val now = clock.now()
     val last = pruned
     if (last != null && now - last < PRUNE_EVERY) return false
-    val cutoff = now - KEPT_FOR
-    val iterator = byId.entries.iterator()
-    while (iterator.hasNext()) {
-      if (iterator.next().value.at < cutoff) iterator.remove()
-    }
+    entries.pruneBefore(toEpochNanos(now - KEPT_FOR))
     pruned = now
     return true
   }
 
   fun clear() {
     mutate(flush = true) {
-      byId.clear()
-      md5Index.clear()
+      entries.clear()
       pictures.clear()
       true
     }
@@ -188,16 +184,10 @@ class SeenStore(
   }
 
   private fun snapshotLocked(): WriteSnapshot =
-    WriteSnapshot(mutation, pruned, ArrayList(byId.values), ArrayList(pictures.values))
+    WriteSnapshot(mutation, pruned, entries.snapshot(), ArrayList(pictures.values))
 
-  private fun write(snapshot: WriteSnapshot): Boolean {
-    val entries = snapshot.posts.map { SeenEntry(it.id, it.md5, it.at.epochSeconds) }
-    val pictureEntries = snapshot.pictures.map {
-      PictureEntry(it.id, it.hash.encode(), it.parentId, it.created?.epochSeconds)
-    }
-    val saved = SeenFile(VERSION, snapshot.pruned?.epochSeconds, entries, pictureEntries)
-    return runCatching { file.write(json.encodeToString(SeenFile.serializer(), saved)) }.isSuccess
-  }
+  private fun write(snapshot: WriteSnapshot): Boolean =
+    runCatching { file.writeJson(json, snapshotSerializer, snapshot) }.isSuccess
 
   private fun trimPictures() {
     while (pictures.size > PICTURES_LIMIT) {
@@ -207,44 +197,52 @@ class SeenStore(
     }
   }
 
-  private fun evictOldestPost(): SeenPost {
-    val iterator = byId.entries.iterator()
-    val oldest = iterator.next().value
-    iterator.remove()
-    return oldest
+  private class StructureSerializer<T>(
+    override val descriptor: SerialDescriptor,
+    private val write: CompositeEncoder.(SerialDescriptor, T) -> Unit,
+  ) : SerializationStrategy<T> {
+    override fun serialize(encoder: Encoder, value: T) {
+      encoder.encodeStructure(descriptor) { write(descriptor, value) }
+    }
   }
 
-  private fun latestOf(a: Instant?, b: Instant?): Instant? =
-    if (a == null) b else if (b == null) a else maxOf(a, b)
+  private class PostsSnapshotSerializer(
+    override val descriptor: SerialDescriptor,
+  ) : SerializationStrategy<PostsSnapshot> {
+    override fun serialize(encoder: Encoder, value: PostsSnapshot) {
+      val entrySerializer = SeenEntry.serializer()
+      encoder.encodeCollection(descriptor, value.size) {
+        for (i in 0 until value.size) {
+          encodeSerializableElement(
+            descriptor,
+            i,
+            entrySerializer,
+            SeenEntry(value.idAt(i), value.md5At(i), value.epochSecondsAt(i)),
+          )
+        }
+      }
+    }
+  }
+
+  private class ListStrategy<T>(
+    override val descriptor: SerialDescriptor,
+    private val element: SerializationStrategy<T>,
+  ) : SerializationStrategy<List<T>> {
+    override fun serialize(encoder: Encoder, value: List<T>) {
+      encoder.encodeCollection(descriptor, value.size) {
+        for (i in value.indices) {
+          encodeSerializableElement(descriptor, i, element, value[i])
+        }
+      }
+    }
+  }
 
   private class WriteSnapshot(
     val mutation: Int,
     val pruned: Instant?,
-    val posts: List<SeenPost>,
+    val posts: PostsSnapshot,
     val pictures: List<HashedPost>,
   )
-
-  private class Md5Index(initialPosts: Int) {
-    private val holders = HashMap<String, MutableList<SeenPost>>(initialPosts * 4 / 3 + 1)
-
-    operator fun get(md5: String): Instant? = holders[md5.lowercase()]?.maxOf { it.at }
-
-    fun add(post: SeenPost) {
-      val key = post.md5?.lowercase() ?: return
-      holders.getOrPut(key) { ArrayList(1) }.add(post)
-    }
-
-    fun remove(post: SeenPost) {
-      val key = post.md5?.lowercase() ?: return
-      val group = checkNotNull(holders[key]) { "md5 index out of sync" }
-      check(group.removeAll { it.id == post.id }) { "md5 index out of sync" }
-      if (group.isEmpty()) holders.remove(key)
-    }
-
-    fun clear() {
-      holders.clear()
-    }
-  }
 
   companion object {
     const val LIMIT: Int = 50_000
@@ -262,6 +260,26 @@ class SeenStore(
     private const val BOOK_PREFIX = "book:"
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    private val seenFileDescriptor = SeenFile.serializer().descriptor
+
+    private val hashedPostSerializer = StructureSerializer<HashedPost>(PictureEntry.serializer().descriptor) { d, pic ->
+      encodeStringElement(d, 0, pic.id)
+      encodeStringElement(d, 1, pic.hash.encode())
+      if (pic.parentId != null) encodeStringElement(d, 2, pic.parentId)
+      if (pic.created != null) encodeLongElement(d, 3, pic.created.epochSeconds)
+    }
+
+    private val postsSerializer = PostsSnapshotSerializer(seenFileDescriptor.getElementDescriptor(2))
+
+    private val picturesSerializer = ListStrategy(seenFileDescriptor.getElementDescriptor(3), hashedPostSerializer)
+
+    private val snapshotSerializer = StructureSerializer<WriteSnapshot>(seenFileDescriptor) { d, snapshot ->
+      encodeIntElement(d, 0, VERSION)
+      if (snapshot.pruned != null) encodeLongElement(d, 1, snapshot.pruned.epochSeconds)
+      if (snapshot.posts.isNotEmpty()) encodeSerializableElement(d, 2, postsSerializer, snapshot.posts)
+      if (snapshot.pictures.isNotEmpty()) encodeSerializableElement(d, 3, picturesSerializer, snapshot.pictures)
+    }
   }
 }
 

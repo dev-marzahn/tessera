@@ -46,7 +46,7 @@ internal const val REMOVE_FROM_QUEUE = "Remove from queue"
 
 internal fun keptItemOf(post: PostDto, tabs: List<TabState>, keptCopyOf: (PostDto) -> TabState? = { null }): TabState? {
   fun lone(id: String) = tabs.firstOrNull {
-    it.kind == QueueKind.KeptPost && it.backStack.size == 1 && (it.top as? Route.Post)?.id == id
+    it.kind == QueueKind.KeptPost && it.backStackSize == 1 && (it.top as? Route.Post)?.id == id
   }
   return lone(post.id) ?: (keptCopyOf(post)?.top as? Route.Post)?.id?.let(::lone)
 }
