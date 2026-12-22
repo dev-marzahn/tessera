@@ -153,6 +153,11 @@ in that run. Use the fallback only during an outage.
 Keep Tessera-specific versions in `gradle/libs.versions.toml`. Run `./gradlew versionCatalogUpdate --interactive`,
 review the proposed changes, then run `./gradlew versionCatalogApplyUpdates`. Use stable releases.
 
+The version of `org.jetbrains.compose.material3:material3` comes from the conventions catalog, not
+`gradle/libs.versions.toml`, so `versionCatalogUpdate` never offers it. Run `./gradlew dependencyUpdates` to check it.
+In the conventions catalog, use its newest version, pre-release or not, that matches Compose Multiplatform's major
+and minor version. Tessera gets the change when you pin the conventions release that contains it.
+
 ## Checks
 
 `./gradlew check` runs the fast tests and detekt with type resolution. Its `NewApi` rule flags unguarded calls
