@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.Route
+import dev.marzahn.sankaku.data.BooksPlace
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.queue.QueueKind
@@ -87,6 +88,13 @@ class TabsFormatOnlyExpandsTest {
           ],
           "kind": "other",
           "addedLater": 1
+        },
+        {
+          "id": "s2",
+          "routes": [{ "type": "dev.marzahn.sankaku.Route.Books", "tags": ["artist_g"], "addedLater": 1 }],
+          "kind": "source",
+          "booksPlace": { "item": "book-b50", "page": 3, "addedLater": 1 },
+          "addedLater": 1
         }
       ],
       "faded": [
@@ -172,6 +180,12 @@ class TabsFormatOnlyExpandsTest {
       "o1",
       listOf(Route.Books(listOf("artist_b")), Route.BookSeries("bs1", "Series 1", listOf("artist_c"))),
       kind = QueueKind.Other,
+    ),
+    SavedTab(
+      "s2",
+      listOf(Route.Books(listOf("artist_g"))),
+      kind = QueueKind.Source,
+      booksPlace = BooksPlace("book-b50", page = 3),
     ),
   )
 
