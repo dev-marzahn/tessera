@@ -71,27 +71,14 @@ Keep `seedMediaDir` outside the app's `cache/` directory; the app rejects paths 
 cache files under storage pressure, and it fails at launch if any generated file is missing or unreadable. Omit
 `--es seedMediaDir` to seed the queue with the bundled demo media instead.
 
-## Smoke test
+## No live checks
 
-Run `./gradlew :cli:run` before and after changing an endpoint, and first when the app breaks. It checks the live
-API, prints a results table and exits non-zero if a step fails. A changed response can fail a check even on a 200.
-
-For login and account tests, copy `.env.example` to `.env.local` and fill in a dedicated test account first.
-The checks can change favourites and blacklist rules, follow and unfollow tags, and save reading positions in books.
-Without credentials, the CLI skips steps that require them.
-
-Discovery steps compare the response with `docs/api-recorded.json`; a missing entry is recorded on the first run.
-Use `--args=--rerecord` to overwrite entries after an intended change. `--args=--slow` tests expired URLs,
-waiting until a minute after the latest expiry it finds on the first post's preview and file URLs.
-`--args=--android` sends the Android app's User-Agent and client hints instead of the desktop's.
-Find the table in `cli/out/results.md` and response shapes in `cli/out/shapes/`.
-
-Discovery steps `d16` and `d17` save a snapshot of the top of Following and cursors to replay on later runs in
-`~/.sankaku-cli/feed-ledger.json`. Set `SANKAKU_FEED_LEDGER` to choose another file.
+Nothing in this repo runs automated requests against Sankaku's servers: no smoke tests, discovery runs, surveys or
+probes. Cover an endpoint change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
 
 ## Module boundaries
 
-- Keep `:sharedLogic` free of Compose dependencies. Both the app and `:cli` use its API client.
+- Keep `:sharedLogic` free of Compose dependencies.
 - Put shared screens in `:sharedUI`. Only `ui/theme` and `ui/components` may opt in to
   `ExperimentalMaterial3ExpressiveApi`; use those components in screens to isolate changes to the experimental API.
 - `:desktopApp` and `:androidApp` host the UI and start Koin: they call `startKoin` with `:sharedUI`'s
@@ -104,7 +91,6 @@ Discovery steps `d16` and `d17` save a snapshot of the top of Following and curs
 ## API rules
 
 - Set endpoint-specific Sankaku headers in [`apiRequest`](sharedLogic/src/commonMain/kotlin/dev/marzahn/sankaku/api/Request.kt).
-  The one exception is `probe`, which only `:cli` uses.
 - Use `HeaderSet.POSTS` when fetching posts. The V2 header set can strip `file_url` and `sample_url` from
   responses. Voting uses `HeaderSet.V2`.
 - Bearer tokens go only to `sankakuapi.com`. Auth calls (login, exchange, refresh) use the auth client, which has no
