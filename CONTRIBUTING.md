@@ -190,14 +190,16 @@ must pass before either workflow builds the APK or DMG.
 - **Nightly:** runs `./gradlew heavyHostTest` for tagged JVM and Android host tests and `./gradlew heavyDeviceTest`
   on an emulator. If either test task, Lint or `detektNonDebug` fails, the workflow leaves the last nightly in place.
   Scheduled and manual runs skip heavy tests, Lint, `detektNonDebug` and packaging only if the `nightly` tag points
-  to the run's commit and both the uploaded APK and DMG carry that commit's SHA in their labels.
+  to the run's commit and the uploaded APK, DMG and R8 mapping all carry that commit's SHA in their labels.
 
 A PR that changes a file listed under either workflow's `pull_request.paths` runs that workflow without publishing.
 For example, changing `package-prerelease.yml` triggers both. Canary tests concurrency and packages the apps;
 Nightly runs heavy tests, Lint and `detektNonDebug` before packaging.
 
 The shared `publish-prerelease.yml` workflow moves the channel's tag (`canary` or `nightly`) to the build commit and
-replaces that channel's GitHub prerelease. File names stay the same, for example `Tessera-canary.apk`. A title like
+replaces that channel's GitHub prerelease. Each prerelease has the APK, the DMG and the APK's R8 mapping, which
+[translates its crash reports](#reading-a-crash-report). File names stay the same, for example `Tessera-canary.apk`
+and `Tessera-canary-mapping.txt`. A title like
 `Canary 100.4.0+10` means ten commits after `v100.4.0`. The app and Android's `versionName` show
 `100.4.0+10.41cebfe`, from `prerelease-version.yml`. The notes show what's new since the previous build of that
 channel and everything since the last stable tag, with compare links. Both lists use the same `cliff.toml` as stable
@@ -216,13 +218,38 @@ CI doesn't run actionlint. For workflow changes, run `actionlint` locally. Versi
 and `bash .github/test-canary.sh`.
 
 Locally, run the narrowest tasks that cover your change: a fast test
-(`./gradlew :sharedUI:jvmTest --tests '*QueuePageTest'`), a heavy test
-(`./gradlew :sharedUI:heavyTest --tests '*QueuePageBehaviourTest'`), or the touched module's compile
-(`./gradlew :sharedLogic:compileKotlinJvm`).
+(`./gradlew :sharedUI:jvmTest --tests '*QueuePageTest'`) or the touched module's compile
+(`./gradlew :sharedLogic:compileKotlinJvm`). Don't run the heavy tier locally, not even one class: the nightly
+workflow runs `heavyHostTest` and `heavyDeviceTest`, and a heavy test you write or change is checked there.
 Set `BUILD_SLOT_CPUS` to size `:sharedUI`'s parallel test forks (up to 3); it defaults to 2 when unset.
 
 UI tests assert state, semantics and layout bounds. How a change looks and animates is checked in the running app,
 with screenshots or a recording in the PR. Pixel-capturing tests are slow on CI and break with any design change.
+
+### Reading a crash report
+
+R8 shortens the class and method names in the release APK, so an Android [crash report](README.md#report-a-bug)
+shows frames like `w53.P`. To translate a report from a stable release, a nightly or a canary, save all of it,
+including the `Platform:` and `Crashed:` lines, as `report.txt` and run:
+
+```sh
+.github/read-crash-report.sh report.txt
+```
+
+The script finds the build's mapping on GitHub and prints the report with the original names and line numbers.
+Without a file name, it reads the report from standard input. It needs `gh` (authenticated), `jq` and the SDK package
+`cmdline-tools;latest`, with the SDK path in `ANDROID_HOME` or `local.properties`. macOS reports already show the
+original names, and the script refuses them.
+
+A stable release keeps its mapping. The mapping of a nightly or canary that a newer one replaced is only an artifact
+of its workflow run, which GitHub deletes 90 days after the run. If the script says that no mapping is published for
+the version, or that no frame in the report names its build, that report can't be translated. Ask the reporter to
+install the latest build and send a new report if it crashes again. Don't translate the report with another build's
+mapping: the names would be wrong.
+
+The script also refuses a report whose frames name a different build from the published one, such as a local build.
+Reports from stable releases up to 100.4.0 don't name their build either, but the script translates them: it assumes
+the published APK and prints a warning.
 
 ## Releases
 
