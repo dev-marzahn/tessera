@@ -112,6 +112,23 @@ probes. Cover an endpoint change with tests on Ktor's `MockEngine`, and check th
     restored, loads the page at its place, or its first page, and the previews that fill the first screen. A post
     on top loads its post and the image it shows first: the preview, plus the sample (or the file when it has
     none) unless the post is a video, animation or Flash. A book screen on top preloads nothing.
+  - On the queue page, a source's row on screen loads the first page of its search and the previews it shows, unless
+    the source already has a preview for that search. Rows for Books searches load nothing, nor do rows for searches
+    with nothing besides order, rating and `-fav:` tags, such as Popular, Top or an empty search.
+  - While Following is in the queue, opening the queue page loads Following's first page for the Following line.
+    Turning G only on or off while the page is open loads it again.
+  - The “Found here” sheet and the card offered when you leave a block load the same as a source's row for each
+    search they list. The sheet lists every search, so it also loads those scrolled out of view. The card lists only
+    the first few.
+  - Sort loads the first page of the search, and the previews it shows, for its card and the one after it. If the
+    card offers Follow instead, Sort also loads the first page of that search, newest first.
+  - For Follow instead, Sort looks up the tag of its card and the one after it, and a source's grid looks up its tag
+    once its last page has loaded. This happens only while signed in, for a search of a single tag that isn't
+    known to be something other than an artist. A tag that was found isn't looked up again for that account until the
+    app restarts.
+  - A call to `sankakuapi.com` answered with 401 is sent once more if `AuthSession` has a new token for it, from a
+    refresh for this call or for another one. The resend doesn't wait for the rate limiter again. Auth calls and
+    calls to other hosts aren't resent this way.
   - Videos stream from the post's sample or file URL through the platform's player, outside the rate limiter.
 - A network error, timeout, 403, 429 or 5xx never signs the user out, and a token refresh happens only inside
   `AuthSession`'s mutex.
