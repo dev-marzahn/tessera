@@ -218,9 +218,9 @@ CI doesn't run actionlint. For workflow changes, run `actionlint` locally. Versi
 and `bash .github/test-canary.sh`.
 
 Locally, run the narrowest tasks that cover your change: a fast test
-(`./gradlew :sharedUI:jvmTest --tests '*QueuePageTest'`), a heavy test
-(`./gradlew :sharedUI:heavyTest --tests '*QueuePageBehaviourTest'`), or the touched module's compile
-(`./gradlew :sharedLogic:compileKotlinJvm`).
+(`./gradlew :sharedUI:jvmTest --tests '*QueuePageTest'`) or the touched module's compile
+(`./gradlew :sharedLogic:compileKotlinJvm`). Don't run the heavy tier locally, not even one class: the nightly
+workflow runs `heavyHostTest` and `heavyDeviceTest`, and a heavy test you write or change is checked there.
 Set `BUILD_SLOT_CPUS` to size `:sharedUI`'s parallel test forks (up to 3); it defaults to 2 when unset.
 
 UI tests assert state, semantics and layout bounds. How a change looks and animates is checked in the running app,
