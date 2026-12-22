@@ -130,6 +130,30 @@ class BookListPagingSourceTest {
     assertEquals(listOf("book-b3"), next.data.map { it.key })
     assertEquals(4, next.nextKey)
   }
+
+  @Test
+  fun aListOpenedMidwayGoesUpToPageOnePastAPageOfRepeats() = runTest {
+    val series = listOf(SeriesSummaryDto(id = "s1", poolCount = 3, firstPool = book("b9")))
+    val pager = TestPager(
+      config,
+      BookListPagingSource { page ->
+        when (page) {
+          1 -> response("b1", "b4", series = series)
+          2 -> response("b3", "b4")
+          3 -> response("b3", "b4")
+          else -> response()
+        }
+      },
+    )
+    val opened = assertIs<LoadResult.Page<Int, BookListItem>>(pager.refresh(initialKey = 3))
+    assertEquals(listOf(BooksPlace("book-b3", 3), BooksPlace("book-b4", 3)), opened.data.map { it.place })
+    val repeats = assertIs<LoadResult.Page<Int, BookListItem>>(pager.prepend())
+    assertTrue(repeats.data.isEmpty())
+    assertEquals(1, repeats.prevKey)
+    val top = assertIs<LoadResult.Page<Int, BookListItem>>(pager.prepend())
+    assertEquals(listOf("series-s1", "book-b1"), top.data.map { it.key })
+    assertNull(top.prevKey)
+  }
 }
 
 class BooksRepositoryFirstPagesTest {

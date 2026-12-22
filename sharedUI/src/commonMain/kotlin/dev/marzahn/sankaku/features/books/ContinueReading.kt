@@ -247,14 +247,12 @@ private fun ShelfBook(
 
 @Composable
 internal fun ScrollAwayTop(
-  bodyAtTop: () -> Boolean,
+  state: ScrollAway,
   top: @Composable () -> Unit,
   body: @Composable () -> Unit,
   modifier: Modifier = Modifier,
-  state: ScrollAway = remember { ScrollAway() },
 ) {
   val scope = rememberCoroutineScope()
-  val atTop by rememberUpdatedState(bodyAtTop)
   val spec by rememberUpdatedState(spatialSpec<Float>())
   Layout(
     content = {
@@ -268,7 +266,7 @@ internal fun ScrollAwayTop(
           while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val up = event.type == PointerEventType.Scroll && event.changes.any { it.scrollDelta.y < 0f }
-            if (up && atTop() && state.hidden > 0f) scope.launch { state.reveal(spec) }
+            if (up && state.bodyAtTop() && state.hidden > 0f) scope.launch { state.reveal(spec) }
           }
         }
       }
@@ -278,7 +276,7 @@ internal fun ScrollAwayTop(
     if (topPlaceable.height == 0) {
       state.hidden = 0f
     } else if (state.height == 0) {
-      state.hidden = if (bodyAtTop()) 0f else topPlaceable.height.toFloat()
+      state.hidden = if (state.startsShown()) 0f else topPlaceable.height.toFloat()
     }
     state.height = topPlaceable.height
     val hidden = state.hidden.coerceIn(0f, topPlaceable.height.toFloat()).roundToInt()
@@ -293,9 +291,14 @@ internal fun ScrollAwayTop(
 }
 
 @Stable
-internal class ScrollAway : NestedScrollConnection {
+internal class ScrollAway(
+  private val startsHidden: Boolean = false,
+  val bodyAtTop: () -> Boolean,
+) : NestedScrollConnection {
   var height = 0
   var hidden by mutableFloatStateOf(0f)
+
+  fun startsShown(): Boolean = !startsHidden && bodyAtTop()
 
   private val revealing = MutatorMutex()
 
@@ -303,9 +306,13 @@ internal class ScrollAway : NestedScrollConnection {
     revealing.mutate { hidden = 0f }
   }
 
-  suspend fun reveal(spec: AnimationSpec<Float>) {
-    if (hidden <= 0f) return
-    revealing.mutate { animate(hidden, 0f, animationSpec = spec) { value, _ -> hidden = value } }
+  suspend fun reveal(spec: AnimationSpec<Float>) = animateHiddenTo(0f, spec)
+
+  suspend fun hide(spec: AnimationSpec<Float>) = animateHiddenTo(height.toFloat(), spec)
+
+  private suspend fun animateHiddenTo(target: Float, spec: AnimationSpec<Float>) {
+    if (hidden == target) return
+    revealing.mutate { animate(hidden, target, animationSpec = spec) { value, _ -> hidden = value } }
   }
 
   override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -316,7 +323,7 @@ internal class ScrollAway : NestedScrollConnection {
   }
 
   override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-    if (available.y <= 0f || height == 0) return Offset.Zero
+    if (available.y <= 0f || height == 0 || !bodyAtTop()) return Offset.Zero
     val give = minOf(available.y, hidden)
     hidden -= give
     return Offset(0f, give)

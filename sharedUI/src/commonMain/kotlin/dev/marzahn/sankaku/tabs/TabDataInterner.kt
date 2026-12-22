@@ -42,6 +42,7 @@ internal class TabDataInterner {
       closedSource = tab.closedSource?.let(::internTags),
       refines = tab.refines?.let(::internTags),
       foundOn = tab.foundOn,
+      booksPlaced = tab.booksPlace?.let { place -> (top as? Route.Books)?.to(place) },
     )
   }
 

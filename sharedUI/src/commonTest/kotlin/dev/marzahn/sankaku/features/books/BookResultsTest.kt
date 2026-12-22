@@ -36,8 +36,8 @@ class BookResultsTest {
   @Test
   fun aSeriesRowIsTheBookItShowsInItsSeries() {
     val series = SeriesSummaryDto(id = "s", poolCount = 3)
-    assertEquals(ResultBook(one, "s"), BookListItem.Series(series, one).asResult())
-    assertEquals(ResultBook(two), BookListItem.Book(two).asResult())
+    assertEquals(ResultBook(one, "s"), BookListItem.Series(series, one, page = 1).asResult())
+    assertEquals(ResultBook(two), BookListItem.Book(two, page = 1).asResult())
   }
 
   @Test

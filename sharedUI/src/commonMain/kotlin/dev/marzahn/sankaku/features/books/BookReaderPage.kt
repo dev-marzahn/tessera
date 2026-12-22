@@ -15,7 +15,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -25,6 +24,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -72,6 +72,7 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import kotlin.math.abs
 
 @Composable
 fun BookReaderPage(reader: BookReader = koinInject(), flags: DebugFlags = koinInject()) {
@@ -112,7 +113,6 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader) {
   val coverGone by remember { derivedStateOf { coverFade.value == 0f } }
 
   val pager = rememberPagerState(initialPage = session.index) { results?.count ?: 1 }
-  var loadedPage by remember { mutableIntStateOf(-1) }
   if (results != null) {
     SideEffect { results.hiddenCover = results.peek(pager.currentPage)?.book?.id }
     DisposableEffect(results) { onDispose { results.hiddenCover = null } }
@@ -192,13 +192,10 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader) {
           session = session,
           results = results,
           closing = closing,
-          neighbours = loadedPage >= 0,
+          neighbours = bookShown,
           onClose = ::close,
           onShowing = reader::showing,
-          onLoaded = { page ->
-            loadedPage = page
-            if (page == session.index) bookShown = true
-          },
+          onLoaded = { bookShown = true },
         )
       }
     }
@@ -232,15 +229,17 @@ private fun ResultsPager(
   neighbours: Boolean,
   onClose: () -> Unit,
   onShowing: (index: Int, book: OpenBook) -> Unit,
-  onLoaded: (index: Int) -> Unit,
+  onLoaded: () -> Unit,
 ) {
   val scope = rememberCoroutineScope()
   HorizontalPager(
     state = pager,
+    key = { page -> results?.keyAt(page) ?: page },
     userScrollEnabled = results != null && !closing,
     beyondViewportPageCount = if (neighbours) 1 else 0,
     modifier = Modifier.fillMaxSize(),
   ) { page ->
+    if (!pager.hasNeared(page)) return@HorizontalPager
     val result = if (results == null) null else results.bookAt(page) ?: return@HorizontalPager
     val seriesList = results?.seriesId != null
     ResultPage(
@@ -254,10 +253,23 @@ private fun ResultsPager(
       locked = results?.locked == true,
       onClose = onClose,
       onNextResult = { scope.launch { pager.animateScrollToPage(page + 1) } },
+      page = page,
       onShowing = { onShowing(page, it) },
-      onLoaded = { onLoaded(page) },
+      onLoaded = onLoaded,
     )
   }
+}
+
+private fun PagerState.isNear(page: Int): Boolean = abs(page - currentPage) <= 1
+
+@Composable
+private fun PagerState.hasNeared(page: Int): Boolean {
+  var neared by remember { mutableStateOf(Snapshot.withoutReadObservation { isNear(page) }) }
+  LaunchedEffect(this, page) {
+    snapshotFlow { isNear(page) }.first { it }
+    neared = true
+  }
+  return neared
 }
 
 @Composable
@@ -272,6 +284,7 @@ private fun ResultPage(
   locked: Boolean,
   onClose: () -> Unit,
   onNextResult: () -> Unit,
+  page: Int,
   onShowing: (OpenBook) -> Unit,
   onLoaded: () -> Unit,
   books: BooksRepository = koinInject(),
@@ -279,7 +292,7 @@ private fun ResultPage(
 ) {
   var book by remember(start.id) { mutableStateOf(start) }
   val showing by rememberUpdatedState(onShowing)
-  LaunchedEffect(current, book) { if (current) showing(book) }
+  LaunchedEffect(current, book, page) { if (current) showing(book) }
   val series by produceState<List<BookDto>?>(null, seriesId, locked, current) {
     if (seriesId == null || value != null || !current) return@produceState
     value = try {
