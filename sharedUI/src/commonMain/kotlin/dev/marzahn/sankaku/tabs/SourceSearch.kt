@@ -2,6 +2,7 @@ package dev.marzahn.sankaku.tabs
 
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.sankaku.Route
+import dev.marzahn.sankaku.api.Feed
 import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.queue.SourceKey
 
@@ -15,6 +16,8 @@ internal fun sourceSearch(route: Route?): List<String>? = when (route) {
 internal fun searchSource(search: List<String>): Route =
   if (search.firstOrNull() == BOOKS_SEARCH) Route.Books(search.drop(1)) else Route.Grid(search)
 
+internal fun feedOf(route: Route?): Feed? = (route as? Route.Grid)?.let { QueueKind.feedOf(it.tags) }
+
 internal fun sourceKeyOf(route: NavKey?): SourceKey? = when (route) {
   is Route.Grid -> if (QueueKind.ofGrid(route.tags) == QueueKind.Source) SourceKey.of(route.tags) else null
   is Route.Books -> SourceKey.of(listOf(BOOKS_SEARCH) + route.tags)
@@ -26,15 +29,17 @@ internal fun sourceKeyOf(routes: List<NavKey>): SourceKey? = when (val shown = r
   else -> sourceKeyOf(shown)
 }
 
-internal fun sameSearch(shown: Route?, asked: Route.Grid): Boolean {
-  if (shown !is Route.Grid) return false
-  val kind = QueueKind.ofGrid(asked.tags)
-  return when {
-    QueueKind.ofGrid(shown.tags) != kind -> false
-    kind == QueueKind.Feed -> QueueKind.feedOf(shown.tags) == QueueKind.feedOf(asked.tags)
-    else -> sourceKeyOf(asked)?.let { it == sourceKeyOf(shown) } == true
-  }
+internal sealed interface HeadSearch {
+  data class OfSource(val key: SourceKey) : HeadSearch
+
+  data class OfFeed(val feed: Feed) : HeadSearch
 }
+
+internal fun headSearch(route: Route?): HeadSearch? =
+  feedOf(route)?.let(HeadSearch::OfFeed) ?: sourceKeyOf(route)?.let(HeadSearch::OfSource)
+
+internal fun sameSearch(shown: Route?, asked: Route.Grid): Boolean =
+  shown is Route.Grid && headSearch(asked)?.let { it == headSearch(shown) } == true
 
 internal fun searchesExactly(shown: Route?, asked: Route): Boolean {
   val searched = sourceSearch(shown) ?: return false

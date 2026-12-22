@@ -113,9 +113,7 @@ internal class SearchPlacer(
       } ?: from.closedSource
       else -> null
     } ?: return null
-    val source = searchSource(search)
-    val feed = source is Route.Grid && QueueKind.ofGrid(source.tags) == QueueKind.Feed
-    if (!feed && sourceKeyOf(source) == null) return null
+    if (headSearch(searchSource(search)) == null) return null
     val way = if (shownPost) FindWay.Post else FindWay.Grid
     return FoundOn(search, way, clock.now().epochSeconds)
   }
@@ -138,9 +136,10 @@ internal class SearchPlacer(
 
   fun keptPostsOf(tab: TabState): Int = queueIndex().keptPostsOf(tab.id)
 
-  fun openSource(route: Route?): TabState? {
-    if (route is Route.Grid && queueKind(route) == QueueKind.Feed) return QueueKind.feedOf(route.tags)?.let(::feedFor)
-    return sourceKeyOf(route)?.let(::sourceFor)
+  fun openSource(route: Route?): TabState? = when (val search = headSearch(route)) {
+    is HeadSearch.OfFeed -> feedFor(search.feed)
+    is HeadSearch.OfSource -> sourceFor(search.key)
+    null -> null
   }
 
   fun exactSourceFor(route: Route): TabState? =

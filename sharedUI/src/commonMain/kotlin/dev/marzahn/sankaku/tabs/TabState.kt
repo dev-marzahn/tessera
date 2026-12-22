@@ -259,7 +259,7 @@ class TabState internal constructor(
 
   val sourceKey: SourceKey? get() = fromRoutes(::sourceKeyOf, ::sourceKeyOf)
 
-  val feed: Feed? get() = (top as? Route.Grid)?.takeIf { kind == QueueKind.Feed }?.let { QueueKind.feedOf(it.tags) }
+  val feed: Feed? get() = feedOf(top)
 
   val touched: Instant get() = slot.data.let { Instant.fromEpochSeconds(it.touchedSeconds, it.touchedNanos) }
 
