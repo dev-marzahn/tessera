@@ -43,12 +43,17 @@ Downloads folder with your regular installation. Other launch flags:
 
 ### Demo mode
 
-`./gradlew :desktopApp:runDemo`, or a debug APK launched with `--ez demo true`, shows generated posts for test runs
-and screenshots. The `:demo` module answers Sankaku requests inside the app and keeps sign-in,
-favourites, votes and follows in memory until you quit. Books and recommendations are empty, Save stores
-nothing, and “Open in browser” opens the real site. To regenerate the bundled media, run `demo/generate-media.sh`
-with the path to an OFL font such as Noto Sans as its argument. You need FFmpeg with `drawtext` support.
-The script deletes the contents of `demo/src/media/demo/` before generating the files.
+`./gradlew :desktopApp:runDemo`, or a debug APK launched with `--ez demo true`, shows generated posts and books for test
+runs and screenshots. The `:demo` module answers Sankaku requests inside the app and keeps sign-in, favourites, votes
+and follows in memory until you quit. Save stores nothing, and “Open in browser” opens the real site.
+
+The books are made of the generated images and GIF. A tag search in Books finds each book with a page that has the
+tag: `filler` finds all of them, `animated` only one. Recommended posts, book series, “Continue reading” and
+“From the book” are empty, and favouriting a book fails.
+
+To regenerate the bundled media, run `demo/generate-media.sh` with the path to an OFL font such as Noto Sans as its
+argument. You need FFmpeg with `drawtext` support. The script deletes the contents of `demo/src/media/demo/` before
+generating the files.
 
 To seed a large queue of kept posts on an Android emulator with real-size images, an animated GIF, and 1080p/4K
 videos, generate the media with `demo/generate-real-media.sh` (needs FFmpeg with `libx264`, `aac`, `libvpx-vp9` and
