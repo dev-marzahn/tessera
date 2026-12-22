@@ -37,7 +37,6 @@
     <ID>LongParameterList:Request.kt:internal suspend inline fun &lt;reified T&gt; HttpClient.apiRequest: T</ID>
     <ID>LongParameterList:RequestLog.kt:RequestLog$fun record</ID>
     <ID>LongParameterList:SankakuHttpClients.kt:fun createMainClient: HttpClient</ID>
-    <ID>LongParameterList:SankakuHttpClients.kt:suspend fun HttpClient.probe: RawResponse</ID>
     <ID>LoopWithTooManyJumpStatements:TagsRepository.kt:TagsRepository$for</ID>
     <ID>MagicNumber:ApiError.kt:120</ID>
     <ID>MagicNumber:BooksApi.kt:BooksApi$200</ID>
