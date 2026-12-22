@@ -28,17 +28,23 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-sealed interface BookListItem {
-  val key: String
+sealed interface BookListEntry {
+  data class Book(val book: BookDto) : BookListEntry
 
-  data class Book(val book: BookDto) : BookListItem {
-    override val key: String get() = "book-${book.id}"
-  }
-
-  data class Series(val series: SeriesSummaryDto, val first: BookDto) : BookListItem {
-    override val key: String get() = "series-${series.id}"
-  }
+  data class Series(val series: SeriesSummaryDto, val first: BookDto) : BookListEntry
 }
+
+data class BookListItem(val entry: BookListEntry, val page: Int, val unpaired: Boolean = false) {
+  val key: String get() = when (entry) {
+    is BookListEntry.Book -> "book-${entry.book.id}"
+    is BookListEntry.Series ->"series-${entry.series.id}"
+  }
+
+  val place: BooksPlace get() = BooksPlace(key, page)
+}
+
+private fun List<BookListItem>.pairedFromTheTop(): List<BookListItem> =
+  if (size % 2 == 0) this else dropLast(1) + last().copy(unpaired = true)
 
 enum class BookSort(val tag: String, val label: String) {
   Popular("order:popularity", "Popular"),
@@ -100,13 +106,14 @@ class BooksRepository(
   signedIn: Flow<Boolean> = emptyFlow(),
   private val favourites: BookFavourites? = null,
 ) {
-  fun list(searched: List<String>): Flow<PagingData<BookListItem>> = Pager(
+  fun list(searched: List<String>, openingPage: Int = FIRST_BOOKS_PAGE): Flow<PagingData<BookListItem>> = Pager(
     PagingConfig(
       pageSize = BooksApi.PAGE_SIZE,
       initialLoadSize = BooksApi.PAGE_SIZE,
       prefetchDistance = PREFETCH_DISTANCE,
       enablePlaceholders = false,
     ),
+    initialKey = openingPage,
   ) {
     BookListPagingSource { page ->
       fresh({ api.list(searched, page) }) { it.pools.data + it.series.data.mapNotNull { s -> s.firstPool } }
@@ -230,33 +237,53 @@ class BookListPagingSource(
 
   override suspend fun load(params: LoadParams<Int>): LoadResult<Int, BookListItem> = try {
     loading.withLock {
-      var page = params.key ?: 1
-      var response = load(page)
-      var fresh = rows(page, response).filter { seen.add(it.key) }
-      var skipped = 0
-      while (fresh.isEmpty() && response.pools.data.isNotEmpty() && skipped < MAX_REPEATED_PAGES) {
-        page++
-        response = load(page)
-        fresh = rows(page, response).filter { seen.add(it.key) }
-        skipped++
+      when (params) {
+        is LoadParams.Refresh -> opening(params.key ?: FIRST_BOOKS_PAGE)
+        is LoadParams.Prepend -> upTo(params.key)
+        is LoadParams.Append -> downFrom(params.key)
       }
-      val ended = response.pools.data.isEmpty() || fresh.isEmpty()
-      LoadResult.Page(fresh, prevKey = null, nextKey = if (ended) null else page + 1)
     }
   } catch (e: ApiError) {
     LoadResult.Error(e)
   }
 
-  private fun rows(page: Int, response: BookListResponse): List<BookListItem> {
-    val series = if (page == 1) {
-      response.series.data.mapNotNull { series -> series.firstPool?.let { BookListItem.Series(series, it) } }
+  override fun getRefreshKey(state: PagingState<Int, BookListItem>): Int = FIRST_BOOKS_PAGE
+
+  private suspend fun opening(page: Int): LoadResult.Page<Int, BookListItem> {
+    val opened = downFrom(page)
+    return if (opened.data.isEmpty() && page > FIRST_BOOKS_PAGE) downFrom(FIRST_BOOKS_PAGE) else opened
+  }
+
+  private suspend fun downFrom(first: Int): LoadResult.Page<Int, BookListItem> {
+    var page = first
+    var response = load(page)
+    var fresh = unseenRows(page, response)
+    var skipped = 0
+    while (fresh.isEmpty() && response.pools.data.isNotEmpty() && skipped < MAX_REPEATED_PAGES) {
+      page++
+      response = load(page)
+      fresh = unseenRows(page, response)
+      skipped++
+    }
+    val ended = response.pools.data.isEmpty() || fresh.isEmpty()
+    return LoadResult.Page(fresh, prevKey = pageBefore(first), nextKey = if (ended) null else page + 1)
+  }
+
+  private suspend fun upTo(page: Int): LoadResult.Page<Int, BookListItem> =
+    LoadResult.Page(unseenRows(page, load(page)).pairedFromTheTop(), prevKey = pageBefore(page), nextKey = page + 1)
+
+  private fun pageBefore(page: Int): Int? = (page - 1).takeIf { it >= FIRST_BOOKS_PAGE }
+
+  private fun unseenRows(page: Int, response: BookListResponse): List<BookListItem> {
+    val series = if (page == FIRST_BOOKS_PAGE) {
+      response.series.data.mapNotNull { series -> series.firstPool?.let { BookListEntry.Series(series, it) } }
     } else {
       emptyList()
     }
-    return series + response.pools.data.map(BookListItem::Book)
+    return (series + response.pools.data.map(BookListEntry::Book))
+      .map { BookListItem(it, page) }
+      .filter { seen.add(it.key) }
   }
-
-  override fun getRefreshKey(state: PagingState<Int, BookListItem>): Int? = null
 
   companion object {
     const val MAX_REPEATED_PAGES = 5

@@ -388,7 +388,7 @@
     <ID>ReturnCount:WayBackPath.kt:WayBackPath$fun returnsToBlock: Boolean</ID>
     <ID>RunBlockingOutsideMain:SharedModule.kt:runBlocking { it.restore() }</ID>
     <ID>StateWrittenDuringLayout:ContinueReading.kt:state.hidden = 0f</ID>
-    <ID>StateWrittenDuringLayout:ContinueReading.kt:state.hidden = if (bodyAtTop()) 0f else topPlaceable.height.toFloat()</ID>
+    <ID>StateWrittenDuringLayout:ContinueReading.kt:state.hidden = if (state.startsShown()) 0f else topPlaceable.height.toFloat()</ID>
     <ID>StateWrittenDuringLayout:ReflowWhenSettled.kt:current.intValue = width</ID>
     <ID>StateWrittenDuringLayout:TabStrip.kt:available = constraints.maxWidth</ID>
     <ID>SwallowedException:GridViewModel.kt:GridViewModel$e: ApiError</ID>

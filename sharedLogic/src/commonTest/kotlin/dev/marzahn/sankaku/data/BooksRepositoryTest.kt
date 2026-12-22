@@ -130,6 +130,54 @@ class BookListPagingSourceTest {
     assertEquals(listOf("book-b3"), next.data.map { it.key })
     assertEquals(4, next.nextKey)
   }
+
+  @Test
+  fun aListOpenedMidwayGoesUpToPageOnePastAPageOfRepeats() = runTest {
+    val series = listOf(SeriesSummaryDto(id = "s1", poolCount = 3, firstPool = book("b9")))
+    val pager = TestPager(
+      config,
+      BookListPagingSource { page ->
+        when (page) {
+          1 -> response("b1", "b4", series = series)
+          2 -> response("b3", "b4")
+          3 -> response("b3", "b4")
+          else -> response()
+        }
+      },
+    )
+    val opened = assertIs<LoadResult.Page<Int, BookListItem>>(pager.refresh(initialKey = 3))
+    assertEquals(listOf(BooksPlace("book-b3", 3), BooksPlace("book-b4", 3)), opened.data.map { it.place })
+    val repeats = assertIs<LoadResult.Page<Int, BookListItem>>(pager.prepend())
+    assertTrue(repeats.data.isEmpty())
+    assertEquals(1, repeats.prevKey)
+    val top = assertIs<LoadResult.Page<Int, BookListItem>>(pager.prepend())
+    assertEquals(listOf("series-s1", "book-b1"), top.data.map { it.key })
+    assertNull(top.prevKey)
+  }
+
+  @Test
+  fun onlyAPageAboveWithAnOddNumberOfNewRowsLeavesItsLastRowUnpaired() = runTest {
+    val series = listOf(SeriesSummaryDto(id = "s1", poolCount = 3, firstPool = book("b9")))
+    val pager = TestPager(
+      config,
+      BookListPagingSource { page ->
+        when (page) {
+          1 -> response("b3", series = series)
+          2 -> response("b3", "b4", "b5", "b6")
+          3 -> response("b6")
+          4 -> response("b7")
+          else -> response()
+        }
+      },
+    )
+    suspend fun unpaired(load: suspend () -> LoadResult<Int, BookListItem>?) =
+      assertIs<LoadResult.Page<Int, BookListItem>>(load()).data.filter { it.unpaired }.map { it.key }
+
+    assertEquals(emptyList(), unpaired { pager.refresh(initialKey = 3) })
+    assertEquals(emptyList(), unpaired { pager.append() })
+    assertEquals(listOf("book-b5"), unpaired { pager.prepend() })
+    assertEquals(listOf("series-s1"), unpaired { pager.prepend() })
+  }
 }
 
 class BooksRepositoryFirstPagesTest {
