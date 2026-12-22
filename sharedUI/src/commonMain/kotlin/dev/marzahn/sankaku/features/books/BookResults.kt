@@ -14,7 +14,9 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.paging.compose.LazyPagingItems
 import dev.marzahn.sankaku.api.dto.BookDto
+import dev.marzahn.sankaku.data.BookListEntry
 import dev.marzahn.sankaku.data.BookListItem
+import dev.marzahn.sankaku.features.grid.peekOrNull
 
 data class ResultBook(val book: BookDto, val seriesId: String? = null) {
   val open: OpenBook get() = OpenBook(book.id, book.title)
@@ -27,6 +29,10 @@ abstract class BookResults {
   abstract fun bookAt(index: Int): ResultBook?
 
   abstract fun peek(index: Int): ResultBook?
+
+  open fun keyAt(index: Int): String? = peek(index)?.book?.id
+
+  fun indexOf(key: String): Int? = (0 until count).firstOrNull { keyAt(it) == key }
 
   abstract val locked: Boolean
 
@@ -60,7 +66,9 @@ internal class PagedBookResults(
 
   override fun bookAt(index: Int): ResultBook? = items.takeIf { index in 0 until it.itemCount }?.get(index)?.asResult()
 
-  override fun peek(index: Int): ResultBook? = items.takeIf { index in 0 until it.itemCount }?.peek(index)?.asResult()
+  override fun peek(index: Int): ResultBook? = items.peekOrNull(index)?.asResult()
+
+  override fun keyAt(index: Int): String? = items.peekOrNull(index)?.key
 
   override suspend fun reveal(index: Int) = listState.reveal(index)
 }
@@ -87,9 +95,9 @@ internal fun BookResults.coverTracker(bookId: String): Modifier {
   return Modifier.onGloballyPositioned { coverPlaced(bookId, it.boundsInWindow()) }
 }
 
-internal fun BookListItem.asResult(): ResultBook = when (this) {
-  is BookListItem.Book -> ResultBook(book)
-  is BookListItem.Series -> ResultBook(first, series.id)
+internal fun BookListItem.asResult(): ResultBook = when (val entry = entry) {
+  is BookListEntry.Book -> ResultBook(entry.book)
+  is BookListEntry.Series -> ResultBook(entry.first, entry.series.id)
 }
 
 private suspend fun LazyGridState.reveal(index: Int) {

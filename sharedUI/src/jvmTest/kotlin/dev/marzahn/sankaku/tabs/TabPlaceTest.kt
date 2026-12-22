@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.Route
+import dev.marzahn.sankaku.data.BooksPlace
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import kotlin.test.Test
@@ -13,6 +14,7 @@ class TabPlaceTest {
   private val file = InMemoryTextFile(null)
   private val store = FileTabStateStore(file)
   private val tabs = TabsController(store)
+  private val books = Route.Books()
   private val a = Route.Grid(listOf("artist_a"))
   private val deep = GridPlace("p9", cursor = "c5", page = 5, time = 1_761_739_200)
 
@@ -74,6 +76,37 @@ class TabPlaceTest {
     tabs.reopenClosed()
 
     assertEquals(deep, tabs.activeTab.place)
+  }
+
+  @Test
+  fun aBooksPlaceStaysThroughStartsThatDontShowIt() {
+    tabs.open(books, background = false)
+    tabs.activeTab.reportBooksPlace(books, BooksPlace("book-b50", 3))
+    openA()
+    store.save(tabs.saved())
+    val first = file.read()!!
+    assertTrue(first.contains(""""booksPlace":{"item":"book-b50","page":3}"""), first)
+
+    store.save(TabsController(store).saved())
+
+    val restored = TabsController(store).tabs.value.single { it.top == books }
+    assertEquals(BooksPlace("book-b50", 3), restored.booksPlaceFor(books))
+    assertNull(restored.place, "a grid's place is a grid's")
+  }
+
+  @Test
+  fun aBooksPlaceBelongsToTheListItWasReportedFor() {
+    tabs.open(books, background = false)
+    val tab = tabs.activeTab
+    tab.reportBooksPlace(books, BooksPlace("book-b50", 3))
+    val newest = Route.Books(listOf("order:date"))
+
+    tab.replaceTop(newest)
+    tab.reportBooksPlace(books, BooksPlace("book-b51", 3))
+    assertNull(tab.booksPlaceFor(books))
+    tab.replaceTop(books)
+
+    assertNull(tab.booksPlaceFor(books), "the list starts at its top again")
   }
 
   @Test

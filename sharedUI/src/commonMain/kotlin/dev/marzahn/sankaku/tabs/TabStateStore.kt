@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.Route
+import dev.marzahn.sankaku.data.BooksPlace
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.TextFile
@@ -81,6 +82,7 @@ data class SavedTab(
   val preview: SourcePreview? = null,
   val foundOn: FoundOn? = null,
   val later: Boolean? = null,
+  val booksPlace: BooksPlace? = null,
 )
 
 @Serializable

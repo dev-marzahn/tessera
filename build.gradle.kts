@@ -319,7 +319,6 @@ subprojects {
 
 val expectedHeavyHostTasks = setOf(
   "${projects.androidApp.path}:heavyTest",
-  "${projects.cli.path}:heavyTest",
   "${projects.demo.path}:heavyTest",
   "${projects.desktopApp.path}:heavyTest",
   "${projects.sharedLogic.path}:heavyTest",

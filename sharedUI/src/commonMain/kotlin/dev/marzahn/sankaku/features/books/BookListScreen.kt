@@ -11,12 +11,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridDefaults
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -53,9 +58,12 @@ import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.api.dto.BookDto
 import dev.marzahn.sankaku.data.SavedReading
 import dev.marzahn.sankaku.auth.AuthSession
+import dev.marzahn.sankaku.data.BookListEntry
 import dev.marzahn.sankaku.data.BookListItem
 import dev.marzahn.sankaku.data.BookSearch
 import dev.marzahn.sankaku.data.BookSort
+import dev.marzahn.sankaku.data.BooksPlace
+import dev.marzahn.sankaku.data.FIRST_BOOKS_PAGE
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.data.TagsRepository
 import dev.marzahn.sankaku.features.auth.SignInController
@@ -64,6 +72,7 @@ import dev.marzahn.sankaku.features.grid.EmptySearchContent
 import dev.marzahn.sankaku.features.grid.EmptySearchTokens
 import dev.marzahn.sankaku.features.grid.Rating
 import dev.marzahn.sankaku.features.grid.failedUnreachable
+import dev.marzahn.sankaku.features.grid.peekOrNull
 import dev.marzahn.sankaku.features.grid.ratingLocked
 import dev.marzahn.sankaku.features.grid.withoutRating
 import dev.marzahn.sankaku.platformCellGap
@@ -75,6 +84,7 @@ import dev.marzahn.sankaku.shell.LocalOpenSearch
 import dev.marzahn.sankaku.shell.RetryWhenBack
 import dev.marzahn.sankaku.shell.signedInName
 import dev.marzahn.sankaku.tabs.LocalTabEntry
+import dev.marzahn.sankaku.tabs.TabState
 import dev.marzahn.sankaku.tabs.queueSwipe
 import dev.marzahn.sankaku.ui.components.AppLoadingIndicator
 import dev.marzahn.sankaku.ui.components.BottomRowLayout
@@ -83,7 +93,9 @@ import dev.marzahn.sankaku.ui.components.GridOfflineState
 import dev.marzahn.sankaku.ui.components.KeyFocusHolder
 import dev.marzahn.sankaku.ui.components.LargeIndicatorSize
 import dev.marzahn.sankaku.ui.components.PullToRefresh
+import dev.marzahn.sankaku.ui.components.spatialSpec
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.compose.koinInject
@@ -97,9 +109,11 @@ fun BookListScreen(
   reader: BookReader = koinInject(),
   refresh: GridRefresh = koinInject(),
   session: AuthSession = koinInject(),
-  actions: BookActions = koinInject(),
 ) {
-  val viewModel = koinViewModel<BookListViewModel>(key = "books-${route.tags}") { parametersOf(route.tags) }
+  val tab = LocalTabEntry.current?.tab
+  val viewModel = koinViewModel<BookListViewModel>(key = "books-${route.tags}") {
+    parametersOf(BookListStart(route.tags, tab?.booksPlaceFor(route)))
+  }
   val items = viewModel.books.collectAsLazyPagingItems()
   val locked by viewModel.ratingLocked.collectAsStateWithLifecycle()
   val signedIn by session.isSignedIn.collectAsStateWithLifecycle()
@@ -107,6 +121,8 @@ fun BookListScreen(
   val listState = rememberLazyGridState()
   val lockedNow by rememberUpdatedState(locked)
   val results = remember(items, listState) { PagedBookResults(items, listState) { lockedNow } }
+  if (items.itemCount > 0) SideEffect { viewModel.openAtPlace(results, listState) }
+  if (tab != null) ReportBooksPlace(tab, route, viewModel, items, listState)
   val plain = BookSearch.isPlain(route.tags)
   val reading = koinViewModel<ContinueReadingViewModel>(key = "continue-reading")
   val readingBooks by reading.books.collectAsStateWithLifecycle()
@@ -116,7 +132,12 @@ fun BookListScreen(
     onPauseOrDispose { reading.shown(false) }
   }
   val shelf = rememberShelfResults { lockedNow }
-  val shelfScroll = remember { ScrollAway() }
+  val shelfScroll = remember(viewModel, items, listState) {
+    ScrollAway {
+      viewModel.placing.value !is Placing.Opening &&
+        listState.onFirstRowOfList(items) && listState.firstVisibleItemScrollOffset == 0
+    }
+  }
   val shelfOpen = reader.session.collectAsStateWithLifecycle().value?.results === shelf
   val onShelf = if (plain) shelfBooks(readingBooks, readingOf) else emptyList()
   SideEffect { if (!shelfOpen) shelf.books = onShelf }
@@ -130,6 +151,7 @@ fun BookListScreen(
       refresh.setRunning(true)
       try {
         reading.refresh()
+        viewModel.startOver()
         items.refresh()
         withTimeoutOrNull(REFRESH_START_TIMEOUT_MS) {
           snapshotFlow { items.loadState.refresh }.first { it is LoadState.Loading }
@@ -144,22 +166,23 @@ fun BookListScreen(
     }
   }
   val keeping = rememberBookKeeping()
+  val actions = koinInject<BookActions>()
   fun open(item: BookListItem, index: Int, inNewTab: Boolean) {
-    when (item) {
-      is BookListItem.Book -> if (inNewTab) keeping.keep(item.book) else reader.open(results, index)
-      is BookListItem.Series -> {
-        val series = Route.BookSeries(item.series.id, item.series.title, route.tags)
+    when (val entry = item.entry) {
+      is BookListEntry.Book -> if (inNewTab) keeping.keep(entry.book) else reader.open(results, index)
+      is BookListEntry.Series -> {
+        val series = Route.BookSeries(entry.series.id, entry.series.title, route.tags)
         if (inNewTab) navigator.openInNewTab(series) else navigator.goTo(series)
       }
     }
   }
   val listKey = { event: KeyEvent ->
-    cursor.onKey(event, items.itemCount) { key, index ->
+    cursor.onKey(event, results) { key, index ->
       val item = items.peek(index) ?: return@onKey false
       when (key) {
         BookKey.Open -> true.also { open(item, index, inNewTab = false) }
         BookKey.Keep -> true.also { open(item, index, inNewTab = true) }
-        BookKey.Favourite -> (item as? BookListItem.Book)?.let { actions.toggleFavourite(it.book) } != null
+        BookKey.Favourite -> (item.entry as? BookListEntry.Book)?.let { actions.toggleFavourite(it.book) } != null
       }
     }
   }
@@ -171,9 +194,10 @@ fun BookListScreen(
     reader = reader,
   ) {
     BookFilters(route.tags, onChange = { navigator.replaceTop(Route.Books(it)) })
+    val placing by viewModel.placing.collectAsStateWithLifecycle()
     val load = items.loadState.refresh
     ScrollAwayTop(
-      bodyAtTop = { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 },
+      state = shelfScroll,
       top = {
         if (shelf.books.isNotEmpty()) {
           ContinueReadingShelf(
@@ -188,17 +212,70 @@ fun BookListScreen(
       },
       body = {
         BookListBody(
-          load, items, route, listState, results, locked, signedIn, readingOf, keeping, cursor, listKey, ::open,
+          load, placing, items, route, listState, results, locked, signedIn, readingOf, keeping, cursor, listKey,
+          ::open,
         )
       },
-      state = shelfScroll,
     )
   }
+}
+
+private fun BookListViewModel.openAtPlace(results: BookResults, listState: LazyGridState) {
+  val opening = placing.value as? Placing.Opening ?: return
+  val lastRow = results.keyAt(results.count - 1) ?: return
+  listState.requestScrollToItem(results.indexOf(opening.place.item) ?: 0)
+  opened(lastRow)
+}
+
+private fun LazyPagingItems<BookListItem>.pageBelowIsDue(placing: Placing?): Boolean {
+  if (loadState.append.endOfPaginationReached) return false
+  return when (placing) {
+    null -> false
+    is Placing.Opening -> true
+    is Placing.Opened -> peekOrNull(itemCount - 1)?.key == placing.lastRow
+  }
+}
+
+@Composable
+private fun ReportBooksPlace(
+  tab: TabState,
+  route: Route.Books,
+  viewModel: BookListViewModel,
+  items: LazyPagingItems<BookListItem>,
+  listState: LazyGridState,
+) {
+  LaunchedEffect(tab, route, viewModel, items, listState) {
+    viewModel.placing.first { it !is Placing.Opening }
+    snapshotFlow { listState.firstRow(items) to listState.onFirstRowOfList(items) }
+      .filter { (row) -> row.isNotEmpty() }
+      .collect { (row, isTop) ->
+        tab.reportBooksPlace(route, if (isTop) null else placeOf(row, tab.booksPlaceFor(route)))
+      }
+  }
+}
+
+private fun placeOf(row: List<BookListItem>, saved: BooksPlace?): BooksPlace =
+  saved?.takeIf { place -> row.any { it.place == place } } ?: row.first().place
+
+private fun LazyGridState.firstRow(items: LazyPagingItems<BookListItem>): List<BookListItem> {
+  val shown = layoutInfo.visibleItemsInfo
+  val top = shown.firstOrNull { it.index == firstVisibleItemIndex } ?: return emptyList()
+  return shown.filter { it.row == top.row }
+    .mapNotNull { info -> items.peekOrNull(info.index)?.takeIf { it.key == info.key } }
+}
+
+private fun LazyGridState.onFirstRowOfList(items: LazyPagingItems<BookListItem>): Boolean =
+  firstVisibleItemIndex == 0 && items.nothingAbove()
+
+private fun LazyPagingItems<BookListItem>.nothingAbove(): Boolean {
+  val firstLoaded = peekOrNull(0)
+  return firstLoaded == null || firstLoaded.page == FIRST_BOOKS_PAGE || loadState.prepend.endOfPaginationReached
 }
 
 @Composable
 private fun BookListBody(
   load: LoadState,
+  placing: Placing?,
   items: LazyPagingItems<BookListItem>,
   route: Route.Books,
   listState: LazyGridState,
@@ -216,34 +293,41 @@ private fun BookListBody(
       load is LoadState.Loading && items.itemCount == 0 -> DelayedLoading()
       load is LoadState.Error && items.itemCount == 0 -> BooksMessage { LoadFailed(load.error, items::retry) }
       load is LoadState.NotLoading && items.itemCount == 0 -> BooksMessage { EmptyBooks(route) }
-      else -> BookRows(listState) {
-        items(count = items.itemCount, key = items.itemKey { it.key }) { index ->
+      else -> RowsUnderPagesAbove(items, listState, cursor) { rowsHeight ->
+        val pageBelowIsDue = items.pageBelowIsDue(placing)
+        items(
+          count = items.itemCount,
+          key = items.itemKey { it.key },
+          span = { index -> GridItemSpan(if (items.peekOrNull(index)?.unpaired == true) maxLineSpan else 1) },
+        ) { index ->
           val item = items[index] ?: return@items
           val pictures = item.asResult().book
           val cover = results.coverTracker(pictures.id)
           val coverHidden = results.hiddenCover == pictures.id
-          when (item) {
-            is BookListItem.Book -> BookRow(
-              pictures = item.book,
-              text = item.book.rowText(readingOf(item.book)),
+          val atCursor = cursor.row == item.key
+          val focus = Modifier.bookCursorFocus(cursor, item.key, listKey)
+          when (val entry = item.entry) {
+            is BookListEntry.Book -> BookRow(
+              pictures = entry.book,
+              text = entry.book.rowText(readingOf(entry.book)),
               locked = locked,
               signedIn = signedIn,
-              favourite = item.book,
+              favourite = entry.book,
               onOpen = { open(item, index, false) },
               onOpenInNewTab = { open(item, index, true) },
               coverHidden = coverHidden,
               coverModifier = cover,
-              marks = keeping.marks(item.book),
-              cursor = cursor.index == index,
-              modifier = Modifier.bookCursorFocus(cursor, index, listKey),
+              marks = keeping.marks(entry.book),
+              cursor = atCursor,
+              modifier = focus,
             )
-            is BookListItem.Series -> BookRow(
-              pictures = item.first,
+            is BookListEntry.Series -> BookRow(
+              pictures = entry.first,
               text = BookRowText(
-                title = item.series.title.ifBlank { item.first.title.ifBlank { UNTITLED } },
-                count = booksLabel(item.series.poolCount),
+                title = entry.series.title.ifBlank { entry.first.title.ifBlank { UNTITLED } },
+                count = booksLabel(entry.series.poolCount),
                 favCount = null,
-                rating = Rating.ofCode(item.series.rating),
+                rating = Rating.ofCode(entry.series.rating),
                 reading = null,
               ),
               locked = locked,
@@ -252,27 +336,68 @@ private fun BookListBody(
               onOpenInNewTab = { open(item, index, true) },
               coverHidden = coverHidden,
               coverModifier = cover,
-              cursor = cursor.index == index,
-              modifier = Modifier.bookCursorFocus(cursor, index, listKey),
+              cursor = atCursor,
+              modifier = focus,
             )
           }
         }
-        item(span = { GridItemSpan(maxLineSpan) }, key = "footer", contentType = "footer") {
-          when (val append = items.loadState.append) {
-            is LoadState.Loading -> Box(
-              Modifier.fillMaxWidth().padding(16.dp),
-              contentAlignment = Alignment.Center,
-            ) { AppLoadingIndicator() }
-            is LoadState.Error -> Box(
-              Modifier.fillMaxWidth(),
-              contentAlignment = Alignment.Center,
-            ) { LoadFailed(append.error, items::retry) }
-            is LoadState.NotLoading -> Unit
-          }
+        item(span = { GridItemSpan(maxLineSpan) }, contentType = "footer") {
+          PageBelow(
+            items,
+            minHeight = if (pageBelowIsDue) rowsHeight else 0.dp,
+            modifier = Modifier.bringIntoViewRequester(cursor.belowLastRow),
+          )
         }
       }
     }
   }
+}
+
+@Composable
+private fun RowsUnderPagesAbove(
+  items: LazyPagingItems<BookListItem>,
+  listState: LazyGridState,
+  cursor: BookCursor,
+  rows: LazyGridScope.(rowsHeight: Dp) -> Unit,
+) {
+  val above = items.loadState.prepend
+  val failure = remember(listState) { ScrollAway(startsHidden = true) { !listState.canScrollBackward } }
+  val spec by rememberUpdatedState(spatialSpec<Float>())
+  LaunchedEffect(failure, cursor) { cursor.stepsAboveFirstRow.collect { failure.reveal(spec) } }
+  LaunchedEffect(failure, listState) {
+    snapshotFlow { listState.canScrollBackward }.filter { it }.collect { failure.hide(spec) }
+  }
+  ScrollAwayTop(
+    state = failure,
+    top = { if (above is LoadState.Error) PageFailed(above, items::retry) },
+    body = {
+      BookRows(listState, firstRow = items.peekOrNull(0)?.key, content = rows)
+      if (above is LoadState.Loading && !listState.canScrollBackward) PageLoading()
+    },
+  )
+}
+
+@Composable
+private fun PageBelow(items: LazyPagingItems<BookListItem>, minHeight: Dp, modifier: Modifier) {
+  Box(Modifier.heightIn(min = minHeight)) {
+    Box(modifier) {
+      when (val append = items.loadState.append) {
+        is LoadState.Loading -> PageLoading()
+        is LoadState.Error -> PageFailed(append, items::retry)
+        is LoadState.NotLoading -> Unit
+      }
+    }
+  }
+}
+
+@Composable
+private fun PageLoading() {
+  AppLoadingIndicator(Modifier.fillMaxWidth().padding(16.dp).wrapContentWidth())
+}
+
+@Composable
+private fun PageFailed(failed: LoadState.Error, onRetry: () -> Unit) {
+  Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LoadFailed(failed.error, onRetry) }
 }
 
 @Composable
@@ -302,8 +427,8 @@ fun BookSeriesScreen(
     }
   }
   val seriesKey = { event: KeyEvent ->
-    cursor.onKey(event, loaded?.books?.size ?: 0) { key, index ->
-      val book = loaded?.books?.getOrNull(index)
+    results != null && cursor.onKey(event, results) { key, index ->
+      val book = results.peek(index)?.book
       when (key) {
         BookKey.Open -> open(index, false)
         BookKey.Keep -> open(index, true)
@@ -330,7 +455,7 @@ fun BookSeriesScreen(
         is SeriesState.Loaded -> if (shown.series.books.isEmpty()) {
           BooksMessage { NoBooksInSeries(locked) }
         } else if (results != null) {
-          BookRows(listState) {
+          BookRows(listState) { _ ->
             items(shown.series.books.size, key = { shown.series.books[it].id }) { index ->
               val book = shown.series.books[index]
               BookRow(
@@ -344,8 +469,8 @@ fun BookSeriesScreen(
                 coverHidden = results.hiddenCover == book.id,
                 coverModifier = results.coverTracker(book.id),
                 marks = keeping.marks(book),
-                cursor = cursor.index == index,
-                modifier = Modifier.bookCursorFocus(cursor, index, seriesKey),
+                cursor = cursor.row == book.id,
+                modifier = Modifier.bookCursorFocus(cursor, book.id, seriesKey),
               )
             }
           }
@@ -385,10 +510,15 @@ private fun BooksFrame(
 }
 
 @Composable
-private fun BookRows(state: LazyGridState, content: LazyGridScope.() -> Unit) {
+private fun BookRows(
+  state: LazyGridState,
+  firstRow: String? = null,
+  content: LazyGridScope.(rowsHeight: Dp) -> Unit,
+) {
   BoxWithConstraints(Modifier.fillMaxSize()) {
     val columns = booksColumns(maxWidth)
     val bottom = if (platformIsTouch) BottomRowLayout.WindowRoom + BottomRowLayout.Height else EDGE
+    val rowsHeight = (maxHeight - CURSOR_REACH - bottom).coerceAtLeast(0.dp)
     LazyVerticalGrid(
       columns = GridCells.Fixed(columns),
       state = state,
@@ -396,10 +526,14 @@ private fun BookRows(state: LazyGridState, content: LazyGridScope.() -> Unit) {
       horizontalArrangement = Arrangement.spacedBy(ROW_GAP),
       verticalArrangement = Arrangement.spacedBy(ROW_GAP),
       modifier = Modifier.fillMaxSize(),
-      content = content,
+      cacheWindow = CacheWindowOfIndicesCountedFrom(firstRow, LazyGridDefaults.cacheWindow(state)),
+      content = { content(rowsHeight) },
     )
   }
 }
+
+private data class CacheWindowOfIndicesCountedFrom(val firstRow: String?, val window: LazyLayoutCacheWindow) :
+  LazyLayoutCacheWindow by window
 
 internal fun booksColumns(width: Dp): Int = if (width >= TWO_COLUMNS) 2 else 1
 
