@@ -15,7 +15,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.isSelected
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -168,7 +168,7 @@ class GridFocusCursorTest {
     press(Key.Tab)
     press(Key.Spacebar)
     waitForIdle()
-    onAllNodesWithText(positionLabel(second!!, POSTS, hasMore = false)).fetchSemanticsNodes().single()
+    onNodeWithText(positionLabel(second!!, POSTS, hasMore = false)).assertExists()
   }
 
   @Test
@@ -187,7 +187,7 @@ class GridFocusCursorTest {
     assertNotEquals(next, back)
     press(Key.Spacebar)
     waitForIdle()
-    onAllNodesWithText(positionLabel(back!!, POSTS, hasMore = false)).fetchSemanticsNodes().single()
+    onNodeWithText(positionLabel(back!!, POSTS, hasMore = false)).assertExists()
     press(Key.D)
     press(Key.Escape)
     waitForIdle()
@@ -203,11 +203,11 @@ class GridFocusCursorTest {
     val at = selection()!!
     press(Key.Spacebar)
     waitForIdle()
-    onAllNodesWithText(positionLabel(at, POSTS, hasMore = false)).fetchSemanticsNodes().single()
+    onNodeWithText(positionLabel(at, POSTS, hasMore = false)).assertExists()
     assertNull(index(hasCursor), "the ring still outlines the cell the viewer lifted its post from")
     press(Key.D)
     waitForIdle()
-    onAllNodesWithText(positionLabel(at + 1, POSTS, hasMore = false)).fetchSemanticsNodes().single()
+    onNodeWithText(positionLabel(at + 1, POSTS, hasMore = false)).assertExists()
     assertNull(index(hasCursor), "a cell draws the ring behind the viewer after it stepped on")
     press(Key.Escape)
     waitForIdle()

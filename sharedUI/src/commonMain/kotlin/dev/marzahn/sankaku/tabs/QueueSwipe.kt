@@ -212,7 +212,7 @@ class QueueSwipeState internal constructor(
     val pending = pendingCommit
     pendingCommit = null
     if (pending != null) {
-      move(pending)
+      val _ = move(pending)
       landed()
     } else if (leaving != null) {
       landed()

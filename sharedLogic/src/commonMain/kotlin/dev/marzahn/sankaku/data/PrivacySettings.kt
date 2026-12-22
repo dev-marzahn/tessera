@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.data
 
+import dev.marzahn.sankaku.bestEffort
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,7 +71,7 @@ class PrivacySettings(private val file: TextFile, val gOnlyForced: Boolean = fal
   }
 
   private fun save() {
-    runCatching {
+    bestEffort {
       val state = SavedPrivacy(_hideInRecents.value, _gOnlySwitch.value, _startOn.value, _alwaysStartGOnly.value)
       file.write(json.encodeToString(SavedPrivacy.serializer(), state))
     }

@@ -3,6 +3,7 @@ package dev.marzahn.sankaku.log
 import dev.marzahn.sankaku.FixedClock
 import dev.marzahn.sankaku.Harness
 import dev.marzahn.sankaku.NOW
+import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.api.dto.UserSummary
 import dev.marzahn.sankaku.auth.InMemoryTokenStore
 import dev.marzahn.sankaku.auth.StoredTokens
@@ -11,6 +12,7 @@ import dev.marzahn.sankaku.json
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlin.test.Test
@@ -77,7 +79,7 @@ class DiagnosticsTest {
     h.posts.full(postId)
     h.posts.byId(postId)
     h.posts.favourite(postId)
-    runCatching { h.posts.vote(postId, 5) }
+    assertFailsWith<ApiError> { h.posts.vote(postId, 5) }
     h.mainClient.get("https://s.sankakucomplex.com/data/9f/8e/$md5.png?e=1&m=$signature")
     h.mainClient.get("https://v.sankakucomplex.com/data/sample/9f/8e/sample-$md5.jpg?e=1&m=$signature")
 

@@ -28,11 +28,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import dev.marzahn.sankaku.ui.requestScrollBy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -146,10 +146,10 @@ class SheetHandleTest {
     start()
     val sheetNode = onNodeWithTag("sheet")
     assertNotNull(sheetNode.fetchSemanticsNode().config.getOrNull(SemanticsProperties.VerticalScrollAxisRange))
-    sheetNode.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 500f) }
+    sheetNode.requestScrollBy(500f)
     waitForIdle()
     assertEquals(HALF, sheet.lift)
-    sheetNode.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -500f) }
+    sheetNode.requestScrollBy(-500f)
     waitForIdle()
     assertEquals(0f, sheet.lift)
   }
@@ -158,14 +158,14 @@ class SheetHandleTest {
   fun aScreenReadersScrollInTheDetailsLiftsTheSheetAStop() = runComposeUiTest {
     start()
     val details = onNodeWithTag("details")
-    details.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 300f) }
+    details.requestScrollBy(300f)
     waitForIdle()
     assertEquals(HALF, sheet.lift)
     assertEquals(0f, details.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value())
-    details.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 300f) }
+    details.requestScrollBy(300f)
     waitForIdle()
     assertEquals(FULL, sheet.lift)
-    details.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 300f) }
+    details.requestScrollBy(300f)
     waitForIdle()
     assertEquals(FULL, sheet.lift)
     assertTrue(details.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f)
@@ -176,7 +176,7 @@ class SheetHandleTest {
     start()
     runOnIdle { sheet.animateTo(FULL) }
     waitForIdle()
-    onNodeWithTag("details").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -300f) }
+    onNodeWithTag("details").requestScrollBy(-300f)
     waitForIdle()
     assertEquals(HALF, sheet.lift)
   }

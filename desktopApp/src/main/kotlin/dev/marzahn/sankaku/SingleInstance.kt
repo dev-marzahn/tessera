@@ -12,7 +12,7 @@ class SingleInstance private constructor(private val lock: FileLock, private val
   fun listen(onFocus: () -> Unit) {
     thread(isDaemon = true, name = "single-instance") {
       while (!server.isClosed && lock.isValid) {
-        runCatching {
+        bestEffort {
           server.accept().use { socket ->
             if (socket.getInputStream().bufferedReader().readLine() == "focus") onFocus()
           }
@@ -30,7 +30,7 @@ class SingleInstance private constructor(private val lock: FileLock, private val
         val port = file.readLine()?.trim()?.toIntOrNull()
         file.close()
         port?.let {
-          runCatching {
+          bestEffort {
             Socket(InetAddress.getLoopbackAddress(), it).use { s ->
               s.getOutputStream().write("focus\n".toByteArray())
             }

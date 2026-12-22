@@ -5,6 +5,7 @@ import dev.marzahn.sankaku.Fixtures
 import dev.marzahn.sankaku.Harness
 import dev.marzahn.sankaku.NOW
 import dev.marzahn.sankaku.TEST_USER
+import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.api.API_HOST
 import dev.marzahn.sankaku.api.LOGIN_BASE
 import dev.marzahn.sankaku.auth.AuthState.SignedOut.Reason
@@ -24,6 +25,7 @@ import io.ktor.http.headersOf
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.content.TextContent
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
@@ -115,7 +117,7 @@ class AuthSessionTest {
     }
 
     h.session.signOut()
-    runCatching { h.users.me() }
+    assertFailsWith<ApiError> { h.users.me() }
 
     assertEquals(true, signedInDuringCallback)
     assertFalse(h.session.isSignedIn.value)

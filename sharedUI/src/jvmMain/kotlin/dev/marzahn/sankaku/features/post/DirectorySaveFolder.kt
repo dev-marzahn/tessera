@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.features.post
 
+import dev.marzahn.sankaku.bestEffort
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.io.RawSink
@@ -33,5 +34,5 @@ class DirectorySaveFolder(private val dir: File, private val opener: (File) -> U
 }
 
 private fun openWithDesktop(file: File) {
-  Thread { runCatching { Desktop.getDesktop().open(file) } }.start()
+  Thread { bestEffort { Desktop.getDesktop().open(file) } }.start()
 }

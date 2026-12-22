@@ -61,6 +61,7 @@ import dev.marzahn.sankaku.shell.MenuBadge
 import dev.marzahn.sankaku.shell.menuDescription
 import dev.marzahn.sankaku.shell.rememberMenuBadge
 import dev.marzahn.sankaku.ui.components.rememberFullScreenSearchState
+import dev.marzahn.sankaku.ui.requestProgress
 import dev.marzahn.sankaku.update.UpdateCheck
 import dev.marzahn.sankaku.update.createGitHubClient
 import dev.marzahn.sankaku.data.InMemoryTextFile
@@ -222,10 +223,10 @@ class SettingsScreenTest {
         ProgressBarRangeInfo(110f, 80f..200f, 11),
       ),
     )
-    slider.performSemanticsAction(SemanticsActions.SetProgress) { it(80f) }
+    slider.requestProgress(80f)
     waitForIdle()
     assertEquals(80, grid.cellWidth.value)
-    slider.performSemanticsAction(SemanticsActions.SetProgress) { it(200f) }
+    slider.requestProgress(200f)
     waitForIdle()
     assertEquals(200, grid.cellWidth.value)
   }
@@ -243,7 +244,7 @@ class SettingsScreenTest {
         ProgressBarRangeInfo(220f, 160f..560f, 19),
       ),
     )
-    slider.performSemanticsAction(SemanticsActions.SetProgress) { it(409f) }
+    slider.requestProgress(409f)
     waitForIdle()
 
     assertEquals(400, grid.cellWidth.value)

@@ -31,7 +31,7 @@ internal object LaunchFocus {
   fun yieldFocus() {
     val app = previous ?: return
     previous = null
-    runCatching {
+    bestEffort {
       send(app, "activateWithOptions:", 0L)
       send(app, "release")
     }

@@ -178,7 +178,9 @@ fun TabSwitcher(
     }
   }
 
-  val focusRoot = { focus.requestFocus() }
+  fun focusRoot() {
+    focus.requestFocus()
+  }
 
   fun listKey(action: QueueListKey) {
     when (action) {

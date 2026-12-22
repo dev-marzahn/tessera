@@ -7,6 +7,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -15,6 +16,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun sliderStateAt(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int = 0): SliderState {
+  val state = remember(range, steps) { SliderState(value, steps, range) }
+  state.value = value
+  return state
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -30,10 +39,9 @@ fun MediaSlider(
 ) {
   val interaction = remember { MutableInteractionSource() }
   Slider(
-    value = value,
+    state = sliderStateAt(value, valueRange),
     onValueChange = onValueChange,
     onValueChangeFinished = onValueChangeFinished,
-    valueRange = valueRange,
     interactionSource = interaction,
     colors = colors,
     thumb = { SliderDefaults.Thumb(interaction, colors = colors, thumbSize = DpSize(4.dp, 16.dp)) },

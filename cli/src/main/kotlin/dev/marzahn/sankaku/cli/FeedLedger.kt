@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.cli
 
+import dev.marzahn.sankaku.bestEffort
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -38,7 +39,7 @@ class FeedLedger(private val file: File) {
   private fun load(): LedgerData {
     if (!file.exists()) return LedgerData()
     return runCatching { json.decodeFromString<LedgerData>(file.readText()) }.getOrElse {
-      runCatching { file.copyTo(File(file.path + ".unreadable"), overwrite = true) }
+      bestEffort { file.copyTo(File(file.path + ".unreadable"), overwrite = true) }
       LedgerData()
     }
   }
@@ -60,7 +61,7 @@ class FeedLedger(private val file: File) {
   fun save() {
     file.parentFile?.mkdirs()
     if (!file.exists()) {
-      runCatching {
+      bestEffort {
         java.nio.file.Files.createFile(
           file.toPath(),
           PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")),

@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -305,7 +306,7 @@ class QueuePageTransitionTest {
   }
 
   @Test
-  fun withAnimationsOffThePageOpensAndClosesAtOnce() = runComposeUiTest(effectContext = AnimationsOff) {
+  fun withAnimationsOffThePageOpensAndClosesAtOnce() = runComposeUiTest(animationsOff) {
     keep("g", "s")
     shell("g")
 
@@ -352,6 +353,8 @@ class QueuePageTransitionTest {
   private object AnimationsOff : MotionDurationScale {
     override val scaleFactor = 0f
   }
+
+  private val animationsOff = ComposeUiTestConfig(effectContext = AnimationsOff)
 
   private companion object {
     val PICTURE = DpSize(300.dp, 400.dp)

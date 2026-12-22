@@ -2,7 +2,9 @@ package dev.marzahn.sankaku.net
 
 import dev.marzahn.sankaku.Fixtures
 import dev.marzahn.sankaku.Harness
+import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.json
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlin.test.Test
@@ -17,7 +19,7 @@ class NetworkWatcherTest {
     var fail = true
     val h = Harness { if (fail) throw IOException("unreachable") else json(Fixtures.page()) }
     h.session.restore()
-    runCatching { h.posts.keyset(emptyList()) }
+    assertFailsWith<ApiError.Network> { h.posts.keyset(emptyList()) }
 
     fail = false
     h.posts.keyset(emptyList())

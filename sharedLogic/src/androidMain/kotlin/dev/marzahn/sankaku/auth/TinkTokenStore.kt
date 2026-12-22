@@ -15,6 +15,7 @@ import com.google.crypto.tink.RegistryConfiguration
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import dev.marzahn.sankaku.api.dto.UserSummary
+import dev.marzahn.sankaku.bestEffort
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -121,7 +122,7 @@ class TinkTokenStore(private val dataStore: DataStore<Preferences>, private val 
 
   private suspend fun dropKeyAndValue() {
     aead = null
-    runCatching { key.delete() }
+    bestEffort { key.delete() }
     try {
       dataStore.edit { it.remove(TOKENS) }
     } catch (_: IOException) {

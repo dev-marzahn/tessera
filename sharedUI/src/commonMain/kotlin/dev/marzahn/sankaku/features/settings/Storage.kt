@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.features.settings
 
 import coil3.ImageLoader
+import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.data.CacheSettings
 import dev.marzahn.sankaku.features.post.clearVideoCache
 import dev.marzahn.sankaku.features.post.resizeVideoCache
@@ -67,12 +68,12 @@ class ClearSavedTabs(
   private val clearExports: () -> Unit = ::platformClearExports,
 ) {
   fun run() {
-    runCatching(clearExports)
+    bestEffort(clearExports)
     tabs.clearAll()
     tabs.forgetClosed()
     tabs.forgetTitles()
-    runCatching { tabStore.clear() }
-    runCatching { tabStore.clearBackups() }
+    bestEffort { tabStore.clear() }
+    bestEffort { tabStore.clearBackups() }
   }
 }
 

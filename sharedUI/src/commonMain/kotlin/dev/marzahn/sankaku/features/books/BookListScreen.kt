@@ -296,7 +296,7 @@ fun BookSeriesScreen(
     loaded?.let { SeriesBookResults(it.books, it.id, listState) { lockedNow } }
   }
   val cursor = rememberBookCursor(listState, results, reader)
-  val open = { index: Int, inNewTab: Boolean ->
+  val open: (Int, Boolean) -> Unit = { index, inNewTab ->
     loaded?.books?.getOrNull(index)?.let { book ->
       if (inNewTab) keeping.keep(book) else results?.let { reader.open(it, index) }
     }

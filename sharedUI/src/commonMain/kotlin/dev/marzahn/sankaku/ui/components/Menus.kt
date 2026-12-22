@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CheckableDropdownMenuItem
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
@@ -14,8 +15,9 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.MenuItemColors
 import androidx.compose.material3.MenuItemShapes
+import androidx.compose.material3.SelectableDropdownMenuItem
+import androidx.compose.material3.SelectableMenuItemColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -202,7 +204,7 @@ fun MenuAction(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun itemColors(): MenuItemColors = MenuDefaults.selectableItemColors(
+private fun itemColors(): SelectableMenuItemColors = MenuDefaults.selectableItemColors(
   selectedContainerColor = Color.Transparent,
   selectedTextColor = MaterialTheme.colorScheme.primary,
   selectedLeadingIconColor = MaterialTheme.colorScheme.primary,
@@ -214,7 +216,7 @@ private val checkIcon: @Composable () -> Unit = { Icon(check, contentDescription
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MenuChoice(selected: Boolean, onClick: () -> Unit, text: @Composable () -> Unit) {
-  DropdownMenuItem(
+  SelectableDropdownMenuItem(
     selected = selected,
     onClick = onClick,
     text = text,
@@ -229,7 +231,7 @@ fun MenuChoice(selected: Boolean, onClick: () -> Unit, text: @Composable () -> U
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MenuCheck(checked: Boolean, onCheckedChange: (Boolean) -> Unit, text: @Composable () -> Unit) {
-  DropdownMenuItem(
+  CheckableDropdownMenuItem(
     checked = checked,
     onCheckedChange = onCheckedChange,
     text = text,

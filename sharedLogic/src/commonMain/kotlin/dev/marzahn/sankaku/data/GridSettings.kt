@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.data
 
+import dev.marzahn.sankaku.bestEffort
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +39,7 @@ class GridSettings(private val file: TextFile, val sizes: PostSizes = PostSizes.
     val snapped = sizes.snap(dp)
     if (_cellWidth.value == snapped) return
     _cellWidth.value = snapped
-    runCatching { file.write(json.encodeToString(SavedGrid.serializer(), SavedGrid(snapped))) }
+    bestEffort { file.write(json.encodeToString(SavedGrid.serializer(), SavedGrid(snapped))) }
   }
 
   private companion object {

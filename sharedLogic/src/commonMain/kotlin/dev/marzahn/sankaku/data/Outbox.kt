@@ -2,6 +2,7 @@ package dev.marzahn.sankaku.data
 
 import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.api.dto.TagDto
+import dev.marzahn.sankaku.bestEffort
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -85,9 +86,9 @@ class Outbox(private val file: TextFile, private val currentUser: () -> String?)
     _changes.value = changes
     owner = user.takeIf { changes.isNotEmpty() }
     if (changes.isEmpty()) {
-      runCatching { file.delete() }
+      bestEffort { file.delete() }
     } else {
-      runCatching { file.write(json.encodeToString(OutboxFile.serializer(), OutboxFile(VERSION, user, changes))) }
+      bestEffort { file.write(json.encodeToString(OutboxFile.serializer(), OutboxFile(VERSION, user, changes))) }
     }
   }
 

@@ -2,6 +2,7 @@ package dev.marzahn.sankaku.ui.components
 
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -68,7 +69,7 @@ class FavouriteBurstsTest {
   }
 
   @Test
-  fun withAnimationsOffNothingPlays() = runComposeUiTest(effectContext = AnimationsOff) {
+  fun withAnimationsOffNothingPlays() = runComposeUiTest(ComposeUiTestConfig(effectContext = AnimationsOff)) {
     show()
 
     hearts.tryEmit(true)

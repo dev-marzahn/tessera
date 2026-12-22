@@ -155,7 +155,7 @@ class TipAnchorTest {
     }
     awaitTip(Tip.KeepLoop.text)
 
-    val hovering = CoroutineScope(Dispatchers.Main).launch { runCatching { hover.show(MutatePriority.UserInput) } }
+    val hovering = CoroutineScope(Dispatchers.Main).launch { hover.show(MutatePriority.UserInput) }
     mainClock.advanceTimeBy(1_000)
     waitForIdle()
 

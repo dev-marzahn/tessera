@@ -3,6 +3,7 @@ package dev.marzahn.sankaku.queue
 import dev.marzahn.sankaku.api.Feed
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.AuthState
+import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.data.TextFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -82,7 +83,7 @@ class FeedMarksStore(
   }
 
   private fun write(feeds: Map<String, FeedMarks>) {
-    runCatching {
+    bestEffort {
       if (feeds.isEmpty()) {
         file.delete()
       } else {

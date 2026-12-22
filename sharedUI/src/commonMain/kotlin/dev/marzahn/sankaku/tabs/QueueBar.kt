@@ -78,8 +78,8 @@ fun QueueBar(
   val previous = controller.neighbour(forward = false)
   val cardUp = upNext.card != null
   val ahead = upNext.ahead()
-  val goPrevious = { if (cardUp) upNext.dismiss() else controller.previous() }
-  val goNext = {
+  val goPrevious: () -> Unit = { if (cardUp) upNext.dismiss() else controller.previous() }
+  val goNext: () -> Unit = {
     tips.used(Tip.QueueSwipe)
     upNext.forward()
   }
@@ -94,7 +94,7 @@ fun QueueBar(
     val keptStay = blockOffer.pending?.let(controller::keptPostsOf) ?: 0
     "${doneWithLabel(title)}${keptStaySuffix(keptStay)}"
   }
-  val takeDoneWith = { blockOffer?.take(undo) == true }
+  fun takeDoneWith() = blockOffer?.take(undo) == true
   val actions = if (openOnly) emptyList() else listOfNotNull(
     doneWithName?.let { CustomAccessibilityAction(it) { takeDoneWith() } },
     if (cardUp) {
@@ -186,8 +186,8 @@ fun QueueBar(
           onReopen = undo::reopenLatest,
           actions = actions,
           arrows = buttons,
-          onPrevious = { goPrevious() },
-          onNext = { goNext() },
+          onPrevious = goPrevious,
+          onNext = goNext,
           previousLabel = if (cardUp) {
             backToLabel(current?.title ?: PREVIOUS_ITEM)
           } else {

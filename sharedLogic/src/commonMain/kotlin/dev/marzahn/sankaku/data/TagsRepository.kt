@@ -4,6 +4,7 @@ import dev.marzahn.sankaku.api.TagsApi
 import dev.marzahn.sankaku.api.dto.TagAndWiki
 import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.api.dto.TagSuggestion
+import dev.marzahn.sankaku.bestEffort
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,7 +47,7 @@ class TagsRepository(private val api: TagsApi, private val file: TextFile = InMe
       missing.clear()
       _unknown.value = emptySet()
       _known.value = emptyMap()
-      withContext(Dispatchers.Default) { runCatching { file.write(json.encodeToString(emptyList<TagSuggestion>())) } }
+      save(emptyList())
     }
   }
 
@@ -78,8 +79,12 @@ class TagsRepository(private val api: TagsApi, private val file: TextFile = InMe
         added.entries.drop(added.size - KNOWN_SIZE).associate { it.toPair() }
       }
       _known.value = bounded
-      withContext(Dispatchers.Default) { runCatching { file.write(json.encodeToString(bounded.values.toList())) } }
+      save(bounded.values.toList())
     }
+  }
+
+  private suspend fun save(tags: List<TagSuggestion>) = withContext(Dispatchers.Default) {
+    bestEffort { file.write(json.encodeToString(tags)) }
   }
 
   private fun load(): Map<String, TagSuggestion> = runCatching {

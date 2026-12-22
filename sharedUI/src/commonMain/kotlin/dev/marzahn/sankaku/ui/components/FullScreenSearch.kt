@@ -3,6 +3,8 @@ package dev.marzahn.sankaku.ui.components
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.rememberSearchBarState
@@ -14,7 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.Color
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Stable
@@ -30,8 +32,19 @@ fun rememberFullScreenSearchState(): FullScreenSearchState {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-fun Modifier.fullScreenSearchAnchor(state: FullScreenSearchState): Modifier =
-  onGloballyPositioned { state.bar.collapsedCoords = it }
+@Composable
+fun CollapsedFullScreenSearch(
+  state: FullScreenSearchState,
+  inputField: @Composable () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  SearchBar(
+    state = state.bar,
+    inputField = inputField,
+    colors = SearchBarDefaults.colors(containerColor = Color.Transparent),
+    modifier = modifier,
+  )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
