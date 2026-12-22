@@ -4,7 +4,6 @@
 
 # Crash stack traces stay readable with the mapping file (androidApp/build/outputs/mapping/release/mapping.txt).
 -keepattributes SourceFile,LineNumberTable
--renamesourcefileattribute SourceFile
 
 # kotlinx-serialization: generated serializers are found through each @Serializable class's companion
 # (`serializer()`) or, for an `object` such as a route, its INSTANCE. Kept explicitly for our own classes, so the DTOs,
