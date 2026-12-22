@@ -2,6 +2,7 @@ package dev.marzahn.sankaku.features.books
 
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -38,6 +39,10 @@ import dev.marzahn.sankaku.ui.components.isCommand
 import dev.marzahn.sankaku.ui.components.tabStep
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -54,20 +59,20 @@ internal enum class BookKey {
 internal class BookCursor(
   private val listState: LazyGridState,
   private val scope: CoroutineScope,
-  private val saved: MutableState<Int?>,
+  private val saved: MutableState<String?>,
 ) {
-  val index: Int? get() = saved.value
+  val row: String? get() = saved.value
 
-  var pendingFocus: Int? by mutableStateOf(null)
+  var pendingFocus: String? by mutableStateOf(null)
     private set
 
-  private fun put(index: Int?) {
-    saved.value = index
-    pendingFocus = index
+  private fun put(row: String?) {
+    saved.value = row
+    pendingFocus = row
   }
 
-  fun focused(index: Int) {
-    saved.value = index
+  fun focused(row: String) {
+    saved.value = row
   }
 
   fun focusTaken() {
@@ -78,26 +83,35 @@ internal class BookCursor(
     pendingFocus = saved.value?.takeIf(::laidOut)
   }
 
-  private fun laidOut(index: Int) = listState.layoutInfo.visibleItemsInfo.any { it.index == index }
+  private fun laidOut(row: String) = listState.layoutInfo.visibleItemsInfo.any { it.key == row }
+
+  private val aboveFirstRow =
+    MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+  val stepsAboveFirstRow: SharedFlow<Unit> = aboveFirstRow.asSharedFlow()
+
+  val belowLastRow = BringIntoViewRequester()
 
   private var step: Job? by mutableStateOf(null)
 
   private val presses = OncePerPress()
 
-  private var opening: Int? = null
+  private var opening: String? = null
 
   fun letGo() {
     presses.letGo()
     opening = null
   }
 
-  fun onKey(event: KeyEvent, count: Int, act: (BookKey, Int) -> Boolean): Boolean {
+  fun onKey(event: KeyEvent, results: BookResults, act: (BookKey, Int) -> Boolean): Boolean {
     val newPress = presses.isNewPress(event)
+    fun at(): Int? = saved.value?.let(results::indexOf)
     if (event.type == KeyEventType.KeyUp && event.key == Shortcuts.OpenHere.key) {
-      val at = opening ?: return false
+      val pressed = opening ?: return false
       opening = null
-      if (at < count && saved.value == at) {
-        val _ = act(BookKey.Open, at)
+      val index = at()
+      if (index != null && saved.value == pressed) {
+        val _ = act(BookKey.Open, index)
       }
       return true
     }
@@ -106,13 +120,16 @@ internal class BookCursor(
     val move = gridMoveFor(event.key)
     if (move != null) {
       if (step?.isActive != true) {
-        val from = saved.value
         val page = event.isShiftPressed && (move == GridMove.Up || move == GridMove.Down)
-        step = scope.launch { put(listState.moveBookCursor(from, move, page, count)) }
+        step = scope.launch {
+          val before = row
+          put(listState.moveBookCursor(::at, move, page, results)?.let(results::keyAt))
+          if (row == before) showBeyondRows(move, results)
+        }
       }
       return true
     }
-    val at = saved.value?.takeIf { it < count } ?: return false
+    val at = at() ?: return false
     val key = when (event.key) {
       Shortcuts.OpenHere.key -> BookKey.Open
       Shortcuts.OpenInTab.key -> BookKey.Keep
@@ -121,10 +138,24 @@ internal class BookCursor(
     }
     if (!newPress && key != BookKey.Keep) return true
     if (key == BookKey.Open) {
-      opening = at
+      opening = saved.value
       return true
     }
     return act(key, at)
+  }
+
+  private suspend fun showBeyondRows(move: GridMove, results: BookResults) {
+    val at = row?.let(results::indexOf) ?: return
+    when (move) {
+      GridMove.Up -> if (!listState.canScrollBackward) aboveFirstRow.emit(Unit)
+      GridMove.Down -> if (results.keyAt(results.count - 1)?.let(::laidOut) == true) {
+        listState.showWhole(results.count - 1)
+        withFrameNanos {}
+        belowLastRow.bringIntoView()
+        listState.showWhole(at)
+      }
+      GridMove.Left, GridMove.Right -> Unit
+    }
   }
 
   fun hide() {
@@ -132,19 +163,19 @@ internal class BookCursor(
     opening = null
   }
 
-  internal fun readerClosedOn(index: Int) {
+  internal fun readerClosedOn(row: String) {
     if (saved.value == null) return
-    saved.value = index
-    pendingFocus = index.takeIf(::laidOut)
+    saved.value = row
+    pendingFocus = row.takeIf(::laidOut)
   }
 }
 
 @Composable
-internal fun Modifier.bookCursorFocus(cursor: BookCursor, index: Int, onKey: (KeyEvent) -> Boolean): Modifier {
+internal fun Modifier.bookCursorFocus(cursor: BookCursor, row: String, onKey: (KeyEvent) -> Boolean): Modifier {
   if (platformIsTouch) return this
   val focus = remember { FocusRequester() }
   var ownFocus by remember { mutableStateOf(false) }
-  if (cursor.pendingFocus == index) {
+  if (cursor.pendingFocus == row) {
     LaunchedEffect(Unit) {
       withFrameNanos {}
       focus.requestFocus()
@@ -154,24 +185,24 @@ internal fun Modifier.bookCursorFocus(cursor: BookCursor, index: Int, onKey: (Ke
   return focusRequester(focus)
     .onFocusChanged {
       ownFocus = it.isFocused
-      if (it.hasFocus) cursor.focused(index)
+      if (it.hasFocus) cursor.focused(row)
     }
-    .onPreviewKeyEvent { ownFocus && it.key == Shortcuts.OpenHere.key && onKey(it) }
+    .onPreviewKeyEvent { ownFocus && Shortcuts.OpenHere.matches(it.key) && onKey(it) }
 }
 
 @Composable
 internal fun rememberBookCursor(listState: LazyGridState, results: BookResults?, reader: BookReader): BookCursor {
-  val saved = rememberSaveable { mutableStateOf<Int?>(null) }
+  val saved = rememberSaveable { mutableStateOf<String?>(null) }
   val scope = rememberCoroutineScope()
   val cursor = remember(listState) { BookCursor(listState, scope, saved) }
   val keyReturns = LocalKeyFocus.current.returns
   LaunchedEffect(cursor, keyReturns) { if (reader.session.value == null) cursor.keysReturned() }
   LaunchedEffect(cursor, results) {
     if (results == null) return@LaunchedEffect
-    var last: Int? = null
+    var last: String? = null
     reader.session.filter { last != null || it?.results === results }.collect { session ->
       if (session?.results === results) {
-        last = session.index
+        last = results.keyAt(session.index)
       } else {
         last?.let(cursor::readerClosedOn)
         last = null
@@ -189,8 +220,14 @@ private fun LazyGridState.shownBottom(): Int =
 
 private fun LazyGridState.fullyShows(r: IntRect): Boolean = r.top >= 0 && r.bottom <= shownBottom()
 
-private suspend fun LazyGridState.moveBookCursor(from: Int?, move: GridMove, page: Boolean, count: Int): Int? {
-  val rows = rowBounds(count)
+private suspend fun LazyGridState.moveBookCursor(
+  cursorAt: () -> Int?,
+  move: GridMove,
+  page: Boolean,
+  results: BookResults,
+): Int? {
+  val from = cursorAt()
+  val rows = rowBounds(results.count)
   val at = from?.let(rows::get) ?: return firstShown(rows) { fullyShows(it) } ?: from
   val height = layoutInfo.viewportSize.height.toFloat()
   val down = if (move == GridMove.Down) 1 else -1
@@ -198,17 +235,26 @@ private suspend fun LazyGridState.moveBookCursor(from: Int?, move: GridMove, pag
   suspend fun rowsScrolled(share: Float): Map<Int, IntRect> {
     scrolled += scrollBy(down * height * share).roundToInt()
     withFrameNanos {}
-    return rowBounds(count) + (from to at.translate(0, -scrolled))
+    return rowBounds(results.count) + (from to at.translate(0, -scrolled))
   }
-  val next = when {
-    page -> cellNear(rowsScrolled(PAGE_JUMP), at.center.x, at.center.y)
-    move == GridMove.Left || move == GridMove.Right -> nextCell(rows, from, move)
-    else -> nextCell(rows, from, move)
-      ?: (1..LOOK_AHEAD_STEPS).firstNotNullOfOrNull { nextCell(rowsScrolled(0.5f), from, move) }
+  fun nextRow(shown: Map<Int, IntRect>): Int? = nextCell(shown.asTallAsTheirLines(), from, move)
+  val next = if (page) {
+    cellNear(rowsScrolled(PAGE_JUMP).asTallAsTheirLines(), at.center.x, at.center.y)
+  } else {
+    val stepsAhead = lookAheadSteps(move, lastRowShown = results.count - 1 in rows)
+    nextRow(rows) ?: (1..stepsAhead).firstNotNullOfOrNull { nextRow(rowsScrolled(0.5f)) }
   }
-  showWhole(next ?: from)
-  return next ?: from
+  return (next ?: cursorAt())?.also { showWhole(it) }
 }
+
+private fun lookAheadSteps(move: GridMove, lastRowShown: Boolean): Int = when (move) {
+  GridMove.Left, GridMove.Right -> 0
+  GridMove.Down -> if (lastRowShown) 0 else LOOK_AHEAD_STEPS
+  GridMove.Up -> LOOK_AHEAD_STEPS
+}
+
+private fun Map<Int, IntRect>.asTallAsTheirLines(): Map<Int, IntRect> =
+  mapValues { (_, row) -> row.copy(bottom = values.filter { it.top == row.top }.maxOf { it.bottom }) }
 
 private suspend fun LazyGridState.showWhole(index: Int) {
   if (layoutInfo.visibleItemsInfo.none { it.index == index }) scrollToItem(index)

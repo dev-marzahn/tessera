@@ -3,6 +3,7 @@ package dev.marzahn.sankaku.tabs
 import androidx.compose.runtime.snapshots.Snapshot
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.Feed
+import dev.marzahn.sankaku.data.BooksPlace
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.queue.SeenStore
@@ -395,8 +396,15 @@ class QueueSaveTest {
     assertTrue((coveredController intersect nonSavingController).isEmpty())
     assertEquals(coveredController + nonSavingController, publicMethodsOf(TabsController::class.java))
 
+    val books = Route.Books()
+    queue.open(books, background = false)
+    checkSaved("reportBooksPlace", tabState = true) {
+      queue.activeTab.reportBooksPlace(books, BooksPlace("book-b1", page = 3))
+    }
+
     val nonSavingTabState = setOf(
       "allContents",
+      "booksPlaceFor",
       "clear",
       "clearEntry",
       "coverChrome",

@@ -9,6 +9,7 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.Feed
+import dev.marzahn.sankaku.data.BooksPlace
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.isLone
 import dev.marzahn.sankaku.queue.QueueKind
@@ -87,6 +88,7 @@ internal data class TabData(
   val refines: List<String>? = null,
   val openedFrom: TabId? = null,
   val coveringRoutes: Set<Route> = emptySet(),
+  val booksPlaced: Pair<Route.Books, BooksPlace>? = null,
 ) : TabSlot {
   override val data: TabData get() = this
 
@@ -338,6 +340,12 @@ class TabState internal constructor(
 
   fun placeFor(route: Route.Grid): GridPlace? = slot.data.grid?.placed?.takeIf { it.first == route }?.second
 
+  fun booksPlaceFor(route: Route.Books): BooksPlace? = slot.data.booksPlaced?.takeIf { it.first == route }?.second
+
+  fun reportBooksPlace(route: Route.Books, place: BooksPlace?) {
+    if (top == route && updateData { it.copy(booksPlaced = place?.let { p -> route to p }) }) host.observer.onChange()
+  }
+
   val mosaic: QueueMosaic? get() = topGridValue(GridTabState::mosaicFor)
 
   fun reportMosaic(route: Route.Grid, mosaic: QueueMosaic) =
@@ -462,6 +470,7 @@ class TabState internal constructor(
 
   private fun forget(route: NavKey, remaining: List<NavKey>) {
     if (route == slot.data.grid?.touchedGrid && route !in remaining) updateGrid { it.copy(touchedGrid = null) }
+    if (route == slot.data.booksPlaced?.first && route !in remaining) updateData { it.copy(booksPlaced = null) }
     if (route == movedThroughGrid && route !in remaining) movedThroughGrid = null
     if (route in slot.data.coveringRoutes && route !in remaining) {
       updateData { it.copy(coveringRoutes = it.coveringRoutes - (route as Route)) }
@@ -561,6 +570,7 @@ class TabState internal constructor(
       preview = preview,
       foundOn = data.foundOn,
       later = true.takeIf { isLaterFor(currentTop) },
+      booksPlace = (currentTop as? Route.Books)?.let(::booksPlaceFor),
     )
   }
 }
