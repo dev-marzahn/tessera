@@ -34,12 +34,15 @@ Downloads folder with your regular installation. Other launch flags:
 
 - `-Dsankaku.sample=true` opens the compatibility sample for the Material 3 Expressive components.
 - `-Dsankaku.debug.expireAccessToken=true` substitutes an invalid access token when restoring a saved session
-  with an unexpired refresh token. To test refresh after a 401, launch without `dataDir`.
+  with an unexpired refresh token. It has no effect with `dataDir` or in demo mode, which start without a saved
+  session.
 - `-Dsankaku.debug.safeOnly=true` holds G only on for the run: `rating:s` replaces any rating tag in every search,
-  also when signed in. Use it for test runs and screenshots.
-- `-Dsankaku.debug.crash=ui` triggers a window error three seconds after you reach the main UI. To test the
-  [crash notice](README.md#report-a-bug), reuse the same data folder on the next run without the crash flag.
-  Use `-Dsankaku.debug.crash=thread` for a background error that leaves the app running.
+  also when signed in.
+- `-Dsankaku.debug.crash=ui` triggers a window error three seconds after you reach the main UI. The crash report
+  goes to `crash.txt` in the app data folder. Demo mode keeps it in memory, so no
+  [crash notice](README.md#report-a-bug) follows at the next launch.
+- `-Dsankaku.debug.crash=thread` triggers a background error at the same point. The app keeps running and writes no
+  crash report.
 
 ### Demo mode
 
@@ -224,8 +227,9 @@ Locally, run the narrowest tasks that cover your change: a fast test
 workflow runs `heavyHostTest` and `heavyDeviceTest`, and a heavy test you write or change is checked there.
 Set `BUILD_SLOT_CPUS` to size `:sharedUI`'s parallel test forks (up to 3); it defaults to 2 when unset.
 
-UI tests assert state, semantics and layout bounds. How a change looks and animates is checked in the running app,
-with screenshots or a recording in the PR. Pixel-capturing tests are slow on CI and break with any design change.
+UI tests assert state, semantics and layout bounds. Check how a change looks and animates in
+[demo mode](#demo-mode), with screenshots or a recording in the PR. Pixel-capturing tests are slow on CI and break
+with any design change.
 
 ### Reading a crash report
 
