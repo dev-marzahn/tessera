@@ -164,7 +164,7 @@ val authModule = module {
 val gridModule = module {
   single { ViewerPreferences() }
   single { GridCursorRequest() }
-  single { PreviewHashes(get(), get(), get()) }
+  single { PreviewHashes(get(), get(), get(), get(SNAPSHOT_THREAD)) }
   viewModel { p ->
     val followed = get<FollowedTagList>()
     GridViewModel(

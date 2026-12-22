@@ -15,7 +15,7 @@ internal fun waitsUnseen(post: TabState, seen: (TabState) -> Boolean): Boolean =
 internal class EndLeftovers(
   val kept: List<TabState>,
   val keptStart: TabState?,
-  val keptUnseen: Int,
+  val keptUnseen: Int?,
   val keptWhere: String?,
   val newSources: Int,
   val foundToday: Int,
@@ -33,19 +33,19 @@ internal fun endLeftovers(
   tabs: List<TabState>,
   gOnly: Boolean,
   post: (TabState) -> TabPost?,
-  seen: (TabState) -> Boolean,
+  seen: ((TabState) -> Boolean)?,
   foundToday: Int,
   now: Instant,
   zone: TimeZone,
 ): EndLeftovers {
   val rows = keptRunRows(tabs, gOnly, post)
-  val unseen = rows.filter { waitsUnseen(it.tab, seen) }
+  val unseen = seen?.let { isSeen -> rows.filter { waitsUnseen(it.tab, isSeen) } }
   val kept = rows.map { it.tab }
   return EndLeftovers(
     kept = kept,
-    keptStart = kept.takeIf { it.isNotEmpty() }?.let { keptRunStart(it, seen) },
-    keptUnseen = unseen.size,
-    keptWhere = keptWhere(unseen, tabs, now, zone),
+    keptStart = seen?.takeIf { kept.isNotEmpty() }?.let { keptRunStart(kept, it) },
+    keptUnseen = unseen?.size,
+    keptWhere = keptWhere(unseen.orEmpty(), tabs, now, zone),
     newSources = newSources(tabs, gOnly).size,
     foundToday = foundToday,
     later = laterPosts(tabs, gOnly, post),

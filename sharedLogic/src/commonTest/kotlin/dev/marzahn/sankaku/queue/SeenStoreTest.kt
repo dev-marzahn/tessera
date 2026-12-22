@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -131,6 +132,8 @@ class SeenStoreTest {
       """{"i":"p$it","m":"${it.toString().padStart(32, '0')}","t":${base.epochSeconds + it}}"""
     }
     val seen = SeenStore(InMemoryTextFile(text), clock, backgroundScope)
+    seen.known.first { it }
+    seen.revision.first { it > 0 }
     val startRevision = seen.revision.value
     var expectedRevision = startRevision
     val recordedOrder = mutableListOf<String>()

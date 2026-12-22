@@ -718,6 +718,20 @@ class TabsController(
     tabOf(id)?.keepAgain(clock.now())
   }
 
+  fun foldIntoKept(copy: TabId, kept: TabId) {
+    val extra = tabOf(copy) ?: return
+    val original = tabOf(kept) ?: return
+    mutate {
+      val rest = _tabs.value - extra
+      clearTab(extra)
+      wayBackPath.bridgeClosed(listOf(extra), rest)
+      endExhaustedRun(rest)
+      reorder(rest, keptNotToday = setOf(copy))
+      if (_active.value == copy) activate(kept)
+      original.keepAgain(clock.now())
+    }
+  }
+
   fun keptPostSeen(postId: String, seen: SeenStore): Boolean =
     indexOfPost(postId)?.let { _tabs.value[it].seenSinceKept(seen) } == true
 

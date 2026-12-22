@@ -71,6 +71,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import okio.Path
+import org.koin.core.KoinApplication
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.koin.dsl.onClose
@@ -165,4 +166,8 @@ val sharedModule = module {
       diskCacheBytes = get<CacheSettings>().imageBytes.value,
     )
   }
+}
+
+fun KoinApplication.startLoadingSeenHistory() {
+  koin.get<SeenStore>()
 }

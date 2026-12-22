@@ -307,7 +307,8 @@ class TabState internal constructor(
   fun seenSinceKept(seen: SeenStore, notBefore: Instant? = null): Boolean = seenSinceKept(top, seen, notBefore)
 
   internal fun seenSinceKept(top: Route?, seen: SeenStore, notBefore: Instant? = null): Boolean {
-    val kept = keptAtFor(top) ?: return false
+    val kept = keptAtFor(top)
+    if (kept == null || !seen.known.value) return false
     val at = if (notBefore != null && notBefore > kept) notBefore else kept
     return when (top) {
       is Route.Post -> seen.seenSince(top.id, top.md5, at)

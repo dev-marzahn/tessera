@@ -94,11 +94,8 @@ fun UpNextCardView(
 
 private class CardText(val label: String, val title: String, val detail: String, val spoken: String)
 
-private fun cardText(card: UpNextCard, kept: KeptEndCounts?, waiting: Boolean): CardText = when (card) {
-  UpNextCard.End -> {
-    val detail = if (waiting) END_WAITING else END_DETAIL
-    CardText(END_PANE, END_TITLE, detail, "$END_PANE. $END_TITLE. $detail")
-  }
+private fun cardText(card: UpNextCard, kept: KeptEndCounts?, endDetail: String): CardText = when (card) {
+  UpNextCard.End -> CardText(END_PANE, END_TITLE, endDetail, "$END_PANE. $END_TITLE. $endDetail".trim())
   UpNextCard.KeptEnd -> {
     val label = (kept?.kind ?: KeptRunKind.Kept).endPane
     val title = kept?.let { "${grouped(it.goneThrough)} gone through" } ?: KEPT_END_TITLE
@@ -144,7 +141,7 @@ private fun CardContent(card: UpNextCard, state: UpNextState, sources: EndLeftov
   val colors = MaterialTheme.colorScheme
   val keptCard = card == UpNextCard.KeptEnd
   val clearViewed = if (keptCard) koinInject<ClearViewed>() else null
-  val clearCount = clearViewed?.status()?.count ?: 0
+  val clearCount = clearViewed?.liveStatus()?.count ?: 0
   val tally = if (keptCard) state.keptTally() else null
   val later = if (keptCard) rememberLaterPosts() else emptyList()
   val liked = if (keptCard) rememberLiked(tally?.dropped.orEmpty()) else 0
@@ -166,7 +163,12 @@ private fun CardContent(card: UpNextCard, state: UpNextState, sources: EndLeftov
     EndLeftovers.NONE
   }
   val rows = leftoverRows(waiting, state, hasSortDeck)
-  val text = cardText(card, counts, rows.isNotEmpty())
+  val endDetail = when {
+    rows.isNotEmpty() -> END_WAITING
+    waiting.keptUnseen == null -> ""
+    else -> END_DETAIL
+  }
+  val text = cardText(card, counts, endDetail)
   val actions = rows.map { row -> CustomAccessibilityAction(row.spoken) { row.onClick(); true } } +
     cardActions(card, state, kept) + LocalQueueActions.current
   Surface(
@@ -351,7 +353,7 @@ private class KeptEndActions(
 )
 
 class EndLeftoverSources(
-  val seen: SeenStore?,
+  val seen: SeenStore,
   val posts: TabPosts = TabPosts.None,
   val today: TodayStore? = null,
 )
@@ -359,11 +361,13 @@ class EndLeftoverSources(
 @Composable
 internal fun endLeftoverSourcesOrNull(): EndLeftoverSources? = remember {
   KoinPlatform.getKoinOrNull()?.let { koin ->
-    EndLeftoverSources(
-      seen = koin.getOrNull<SeenStore>(),
-      posts = koin.getOrNull<TabPosts>() ?: TabPosts.None,
-      today = koin.getOrNull<TodayStore>(),
-    )
+    koin.getOrNull<SeenStore>()?.let { seen ->
+      EndLeftoverSources(
+        seen = seen,
+        posts = koin.getOrNull<TabPosts>() ?: TabPosts.None,
+        today = koin.getOrNull<TodayStore>(),
+      )
+    }
   }
 }
 
@@ -371,18 +375,17 @@ internal fun endLeftoverSourcesOrNull(): EndLeftoverSources? = remember {
 private fun rememberEndLeftovers(state: UpNextState, sources: EndLeftoverSources): EndLeftovers {
   val tabs by state.tabs.tabs.collectAsStateWithLifecycle()
   val gOnly by state.gOnly.collectAsStateWithLifecycle()
-  val seen = sources.seen
-  val seenRevision = seen?.revision?.collectAsStateWithLifecycle()?.value
+  val seenSince = rememberSeenSinceKept(sources.seen)
   val todayChange = sources.today?.changes?.collectAsStateWithLifecycle()?.value
   val postIds = state.tabs.openPosts(tabs)
   val known by remember(postIds, sources.posts) { sources.posts.of(postIds) }.collectAsStateWithLifecycle(emptyMap())
   val zone = remember { TimeZoneContext.System.currentTimeZone() }
-  return remember(tabs, gOnly, known, seenRevision, todayChange, sources) {
+  return remember(tabs, gOnly, known, seenSince, todayChange, sources) {
     endLeftovers(
       tabs = tabs,
       gOnly = gOnly,
       post = { tab -> (tab.top as? Route.Post)?.let { known[it.id] } },
-      seen = { tab -> seen != null && tab.seenSinceKept(seen) },
+      seen = seenSince,
       foundToday = sources.today?.counts()?.found ?: 0,
       now = Clock.System.now(),
       zone = zone,
@@ -400,9 +403,10 @@ private fun leftoverRows(
   hasSortDeck: Boolean,
 ): List<LeftoverRow> = buildList {
   val start = waiting.keptStart
-  if (waiting.keptUnseen > 0 && start != null) {
+  val unseen = waiting.keptUnseen ?: 0
+  if (unseen > 0 && start != null) {
     add(
-      LeftoverRow(bookmark, keptNotSeen(waiting.keptUnseen), waiting.keptWhere) {
+      LeftoverRow(bookmark, keptNotSeen(unseen), waiting.keptWhere) {
         state.goThroughKeptFromEndCard(waiting.kept, start)
       },
     )

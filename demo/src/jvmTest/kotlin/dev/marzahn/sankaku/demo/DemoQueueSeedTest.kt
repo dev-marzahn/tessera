@@ -21,6 +21,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.request.get
 import io.ktor.client.statement.readRawBytes
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.junit.jupiter.api.assertDoesNotThrow
@@ -172,6 +173,7 @@ class DemoQueueSeedTest {
       val koin = startKoin { modules(appModules(platform, listOf(demo))) }.koin
 
       val seen = koin.get<SeenStore>()
+      runBlocking { seen.known.first { it } }
       assertEquals(SeenStore.LIMIT, seen.size)
       assertNotNull(seen.picture(seen.posts.last().id))
       assertEquals(5_000, koin.get<TagsRepository>().known.value.size)

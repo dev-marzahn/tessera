@@ -10,13 +10,12 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
@@ -45,71 +44,52 @@ class SeenStore(
   private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
   private val lock = Any()
-  private val entries: SeenPosts
-  private val pictures = LinkedHashMap<String, HashedPost>()
-  private var pruned: Instant? = null
+  private var history = SeenHistory(SeenPosts(limit))
   private var mutation = 0
 
-  private val flushes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val flushes = Channel<Unit>(Channel.CONFLATED)
 
   private val _revision = MutableStateFlow(0)
 
   val revision: StateFlow<Int> get() = _revision
 
+  private val _known = MutableStateFlow(false)
+
+  val known: StateFlow<Boolean> get() = _known
+
   init {
-    val saved = file.read()?.let { text ->
-      runCatching { json.decodeFromString(SeenFile.serializer(), text) }.getOrNull()
-    }
-    val savedPosts = saved?.posts.orEmpty()
-    entries = SeenPosts(limit, minOf(savedPosts.size, limit))
-    savedPosts.sortedBy { it.at }.forEach { entry ->
-      entries.load(entry.id, entry.md5, toEpochNanos(Instant.fromEpochSeconds(entry.at)))
-    }
-    saved?.pictures.orEmpty().forEach { entry ->
-      val hash = PreviewHash.decode(entry.hash) ?: return@forEach
-      pictures.remove(entry.id)
-      pictures[entry.id] = HashedPost(entry.id, hash, entry.parentId, entry.created?.let(Instant::fromEpochSeconds))
-    }
-    trimPictures()
-    pruned = saved?.pruned?.let(Instant::fromEpochSeconds)
-    val prunedNow = prune()
-    if (prunedNow) write(snapshotLocked())
-    startSaving()
-  }
-
-  val size: Int get() = synchronized(lock) { entries.size }
-
-  val posts: List<SeenPost> get() = synchronized(lock) { entries.toList() }
-
-  fun record(postId: String, md5: String?) {
-    val nowNanos = toEpochNanos(clock.now())
-    mutate {
-      entries.record(postId, md5, nowNanos)
-      true
-    }
-  }
-
-  fun recordPicture(post: HashedPost) {
-    mutate {
-      if (pictures[post.id] == post) {
-        false
-      } else {
-        pictures.remove(post.id)
-        pictures[post.id] = post
-        trimPictures()
-        true
+    if (scope == null) {
+      load()
+    } else {
+      scope.launch(io) {
+        load()
+        saveChanges()
       }
     }
   }
 
-  fun picture(postId: String): HashedPost? = synchronized(lock) { pictures[postId] }
+  val size: Int get() = synchronized(lock) { history.posts.size }
+
+  val posts: List<SeenPost> get() = synchronized(lock) { history.posts.toList() }
+
+  fun record(postId: String, md5: String?) {
+    val nowNanos = toEpochNanos(clock.now())
+    mutate {
+      history.posts.record(postId, md5, nowNanos)
+      true
+    }
+  }
+
+  fun recordPicture(post: HashedPost) = mutate { history.recordPicture(post) }
+
+  fun picture(postId: String): HashedPost? = synchronized(lock) { history.picture(postId) }
 
   fun isSeen(postId: String, md5: String? = null): Boolean = synchronized(lock) {
-    entries.lastSeenNanos(postId, md5) != SeenPosts.NO_TIME
+    history.posts.lastSeenNanos(postId, md5) != SeenPosts.NO_TIME
   }
 
   fun lastSeen(postId: String, md5: String? = null): Instant? = synchronized(lock) {
-    val atNanos = entries.lastSeenNanos(postId, md5)
+    val atNanos = history.posts.lastSeenNanos(postId, md5)
     if (atNanos == SeenPosts.NO_TIME) null else fromEpochNanos(atNanos)
   }
 
@@ -117,22 +97,13 @@ class SeenStore(
     lastSeen(postId, md5)?.let { it > keptAt } == true
 
   fun countSeenSince(from: Instant): Int = synchronized(lock) {
-    entries.countSince(toEpochNanos(from), BOOK_PREFIX)
-  }
-
-  private fun prune(): Boolean {
-    val now = clock.now()
-    val last = pruned
-    if (last != null && now - last < PRUNE_EVERY) return false
-    entries.pruneBefore(toEpochNanos(now - KEPT_FOR))
-    pruned = now
-    return true
+    history.posts.countSince(toEpochNanos(from), BOOK_PREFIX)
   }
 
   fun clear() {
     mutate(flush = true) {
-      entries.clear()
-      pictures.clear()
+      history.clear()
+      _known.value = true
       true
     }
     bestEffort(onClear)
@@ -155,44 +126,55 @@ class SeenStore(
     var changed = false
     val snapshot = synchronized(lock) {
       changed = block()
-      if (!changed) {
-        null
-      } else {
-        ++mutation
-        if (scope == null) snapshotLocked() else null
-      }
+      if (changed) changedLocked() else null
     }
     if (!changed) return
     _revision.update { it + 1 }
     when {
       snapshot != null -> write(snapshot)
-      flush -> flushes.tryEmit(Unit)
+      flush -> flushes.trySend(Unit)
     }
   }
 
-  @OptIn(FlowPreview::class)
-  private fun startSaving() {
-    val scope = scope ?: return
-    scope.launch(io) {
-      var savedMutation = 0
-      merge(_revision.filter { it > 0 }.debounce(SAVE_DELAY), flushes).collect {
-        val snapshot = synchronized(lock) {
-          if (mutation == savedMutation) null else snapshotLocked()
-        } ?: return@collect
-        if (write(snapshot)) savedMutation = snapshot.mutation
+  private fun load() {
+    val stored = readStored()
+    val snapshot = synchronized(lock) {
+      if (!_known.value) {
+        stored.recordAll(history)
+        history = stored
+        _known.value = true
       }
+      if (history.prune(clock.now())) changedLocked() else null
     }
+    _revision.update { it + 1 }
+    snapshot?.let(::write)
+  }
+
+  private fun readStored(): SeenHistory = runCatching {
+    file.read()?.let { json.decodeFromString(SeenFile.serializer(), it).toHistory(limit) }
+  }.getOrNull() ?: SeenHistory(SeenPosts(limit))
+
+  @OptIn(FlowPreview::class)
+  private suspend fun saveChanges() {
+    var savedMutation = 0
+    merge(_revision.debounce(SAVE_DELAY), flushes.receiveAsFlow()).collect {
+      val snapshot = synchronized(lock) {
+        if (mutation == savedMutation) null else snapshotLocked()
+      } ?: return@collect
+      if (write(snapshot)) savedMutation = snapshot.mutation
+    }
+  }
+
+  private fun changedLocked(): WriteSnapshot? {
+    ++mutation
+    return if (scope == null) snapshotLocked() else null
   }
 
   private fun snapshotLocked(): WriteSnapshot =
-    WriteSnapshot(mutation, pruned, entries.snapshot(), ArrayList(pictures.values))
+    WriteSnapshot(mutation, history.pruned, history.posts.snapshot(), ArrayList(history.pictures))
 
   private fun write(snapshot: WriteSnapshot): Boolean =
     runCatching { file.writeJson(json, snapshotSerializer, snapshot) }.isSuccess
-
-  private fun trimPictures() {
-    while (pictures.size > PICTURES_LIMIT) pictures.remove(pictures.keys.first())
-  }
 
   private class StructureSerializer<T>(
     override val descriptor: SerialDescriptor,
@@ -286,7 +268,19 @@ private data class SeenFile(
   val pruned: Long? = null,
   val posts: List<SeenEntry> = emptyList(),
   val pictures: List<PictureEntry> = emptyList(),
-)
+) {
+  fun toHistory(limit: Int): SeenHistory {
+    val history = SeenHistory(SeenPosts(limit, minOf(posts.size, limit)), pruned?.let(Instant::fromEpochSeconds))
+    posts.sortedBy { it.at }.forEach { entry ->
+      history.posts.load(entry.id, entry.md5, toEpochNanos(Instant.fromEpochSeconds(entry.at)))
+    }
+    pictures.forEach { entry ->
+      val hash = PreviewHash.decode(entry.hash) ?: return@forEach
+      history.recordPicture(HashedPost(entry.id, hash, entry.parentId, entry.created?.let(Instant::fromEpochSeconds)))
+    }
+    return history
+  }
+}
 
 @Serializable
 private data class PictureEntry(

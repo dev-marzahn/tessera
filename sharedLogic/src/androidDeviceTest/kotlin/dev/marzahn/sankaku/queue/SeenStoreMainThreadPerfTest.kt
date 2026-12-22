@@ -7,6 +7,8 @@ import dev.marzahn.sankaku.data.DiskTextFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +48,7 @@ class SeenStoreMainThreadPerfTest {
     try {
       val loadStart = System.nanoTime()
       val store = SeenStore(DiskTextFile(file), scope = scope)
+      runBlocking { store.known.first { it } }
       val loadMs = (System.nanoTime() - loadStart) / 1_000_000.0
       assertEquals(SeenStore.LIMIT, store.size)
 

@@ -62,7 +62,7 @@ import dev.marzahn.sankaku.images.postImageRequest
 import dev.marzahn.sankaku.queue.TodayCounts
 
 @Composable
-internal fun TodayStrip(counts: TodayCounts, goneThrough: Int, seen: Int, modifier: Modifier = Modifier) {
+internal fun TodayStrip(counts: TodayCounts, goneThrough: Int?, seen: Int?, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   FlowRow(
     modifier
@@ -83,12 +83,20 @@ internal fun TodayStrip(counts: TodayCounts, goneThrough: Int, seen: Int, modifi
       modifier = Modifier.clearAndSetSemantics {},
     )
     TodayCount("+${grouped(counts.found)}", "found", spoken = "${counts.found} found today")
-    TodayCount(
-      grouped(goneThrough),
-      "gone through",
-      spoken = if (goneThrough == 1) "1 kept post gone through today" else "$goneThrough kept posts gone through today",
-    )
-    TodayCount(grouped(seen), "seen", spoken = if (seen == 1) "1 post seen today" else "$seen posts seen today")
+    if (goneThrough != null) {
+      TodayCount(
+        grouped(goneThrough),
+        "gone through",
+        spoken = if (goneThrough == 1) {
+          "1 kept post gone through today"
+        } else {
+          "$goneThrough kept posts gone through today"
+        },
+      )
+    }
+    if (seen != null) {
+      TodayCount(grouped(seen), "seen", spoken = if (seen == 1) "1 post seen today" else "$seen posts seen today")
+    }
     TodayCount(grouped(counts.liked), "liked", spoken = "${counts.liked} liked today")
   }
 }
@@ -282,7 +290,7 @@ internal fun FoldLine(fold: Fold, blurAdult: Boolean, onToggle: () -> Unit, modi
       buildAnnotatedString {
         fold.parts.forEachIndexed { at, part ->
           if (at > 0) append(" · ")
-          if (at == 0 && fold.later > 0) {
+          if (at == 0 && fold.startsWithLater) {
             withStyle(SpanStyle(color = primary, fontWeight = FontWeight.SemiBold)) { append(part) }
           } else append(part)
         }

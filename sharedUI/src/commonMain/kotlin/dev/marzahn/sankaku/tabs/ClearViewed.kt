@@ -1,5 +1,7 @@
 package dev.marzahn.sankaku.tabs
 
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
@@ -14,12 +16,22 @@ class ClearViewed(
     val suggested: Boolean,
   )
 
-  fun status() = Status(controller.viewedKeptPosts(seen).size, controller.everyKeptPostViewed(seen))
+  fun status(): Status? = if (seen.known.value) {
+    Status(controller.viewedKeptPosts(seen).size, controller.everyKeptPostViewed(seen))
+  } else {
+    null
+  }
+
+  @Composable
+  fun liveStatus(): Status? {
+    seen.revision.collectAsStateWithLifecycle().value
+    return status()
+  }
 
   operator fun invoke(): Int {
-    val cleared = controller.clearViewed(seen) ?: return 0
-    undo.offer(cleared)
-    return cleared.size
+    val cleared = if (seen.known.value) controller.clearViewed(seen) else null
+    cleared?.let(undo::offer)
+    return cleared?.size ?: 0
   }
 }
 
