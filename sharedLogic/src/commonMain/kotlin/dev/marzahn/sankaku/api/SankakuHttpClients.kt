@@ -20,15 +20,10 @@ import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import io.ktor.client.plugins.auth.providers.bearer
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.timeout
-import io.ktor.client.request.header
-import io.ktor.client.request.parameter
-import io.ktor.client.request.request
-import io.ktor.client.request.setBody
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.contentType
@@ -38,11 +33,7 @@ import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import kotlin.time.TimeSource
-
-class ImageRefusedException(val host: String) : Exception("Image refused by $host")
 
 internal val SankakuJson = Json {
   ignoreUnknownKeys = true
@@ -206,45 +197,4 @@ fun createMainClient(
   }
   authSession.onTokensChanged = { client.authProvider<BearerAuthProvider>()?.clearToken() }
   return client
-}
-
-data class RawResponse(
-  val status: Int,
-  val json: JsonElement?,
-  val hint: String,
-  val finalUrl: String,
-  val headerNames: Set<String>,
-  val headers: Map<String, String> = emptyMap(),
-)
-
-suspend fun HttpClient.probe(
-  method: HttpMethod,
-  base: String,
-  path: String,
-  headerSet: HeaderSet = HeaderSet.NONE,
-  extraHeaders: Map<String, String> = emptyMap(),
-  bearer: String? = null,
-  query: Map<String, String> = emptyMap(),
-  body: JsonObject? = null,
-): RawResponse {
-  val response = request(if (path.startsWith("http")) path else base + path) {
-    this.method = method
-    query.forEach { (key, value) -> parameter(key, value) }
-    headerSet.headers.forEach { (key, value) -> header(key, value) }
-    extraHeaders.forEach { (key, value) -> header(key, value) }
-    bearer?.let { header(HttpHeaders.Authorization, "Bearer $it") }
-    body?.let {
-      contentType(ContentType.Application.Json)
-      setBody(it)
-    }
-  }
-  val json = response.jsonOrNull()
-  return RawResponse(
-    status = response.status.value,
-    json = json,
-    hint = if (response.status.value >= 400) errorHint(json) else "",
-    finalUrl = response.call.request.url.toString(),
-    headerNames = response.headers.names().map { it.lowercase() }.toSet(),
-    headers = response.headers.names().associate { it.lowercase() to response.headers[it].orEmpty() },
-  )
 }
