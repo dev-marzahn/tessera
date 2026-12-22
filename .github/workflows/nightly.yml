@@ -58,7 +58,7 @@ jobs:
     if: github.event_name == 'pull_request' || needs.check.outputs.should_run == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@101.0.1
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@102.0.0
 
   lint:
     needs: check
@@ -141,7 +141,7 @@ jobs:
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@101.0.1
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@102.0.0
     with:
       channel: nightly
       assets-artifact: nightly-*
