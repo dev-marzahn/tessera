@@ -14,6 +14,7 @@ kotlin {
     commonMain.dependencies {
       implementation(projects.sharedUI)
       implementation(libs.androidx.navigation3.runtime)
+      implementation(conventions.coil.compose)
       implementation(conventions.ktor.client.mock)
       implementation(libs.okio)
     }

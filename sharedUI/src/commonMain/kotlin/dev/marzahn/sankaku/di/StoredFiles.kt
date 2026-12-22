@@ -22,7 +22,7 @@ import org.koin.dsl.module
 
 val storedFilesModule = module {
   mapOf(
-    KNOWN_TAGS_FILE to "tags.json",
+    KNOWN_TAGS_FILE to TAGS_FILE_NAME,
     PLAYER_FILE to "player.json",
     REOPEN_HINT_FILE to "reopen-hint.json",
     PRIVACY_FILE to "privacy.json",
@@ -51,3 +51,7 @@ val storedFilesModule = module {
 const val TABS_FILE_NAME = "tabs.json"
 
 const val SEEN_FILE_NAME = "seen.json"
+
+const val TAGS_FILE_NAME = "tags.json"
+
+const val IMAGE_CACHE_FOLDER = "images"

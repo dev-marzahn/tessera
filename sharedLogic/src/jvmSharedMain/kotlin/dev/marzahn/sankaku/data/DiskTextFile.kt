@@ -29,11 +29,13 @@ class DiskTextFile(private val file: File) : TextFile {
   private inline fun writeAtomically(write: (OutputStream) -> Unit) {
     file.parentFile?.mkdirs()
     val temp = File(file.parentFile, "${file.name}.tmp")
-    runCatching {
+    try {
       FileOutputStream(temp).use(write)
       Files.move(
         temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE,
       )
-    }.onFailure { temp.delete() }.getOrThrow()
+    } finally {
+      temp.delete()
+    }
   }
 }

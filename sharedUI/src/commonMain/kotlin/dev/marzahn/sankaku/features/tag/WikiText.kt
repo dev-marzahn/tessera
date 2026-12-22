@@ -66,7 +66,7 @@ internal fun wikiText(
               else -> {
                 val style = STYLES[name] ?: continue
                 if (!closing) {
-                  open.getOrPut(name) { length }
+                  if (name !in open) open[name] = length
                 } else {
                   open.remove(name)?.takeIf { it < length }?.let { addStyle(style, it, length) }
                 }

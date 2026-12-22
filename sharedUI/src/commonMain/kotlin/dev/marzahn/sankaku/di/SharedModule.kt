@@ -161,7 +161,7 @@ val sharedModule = module {
       get(),
       get(),
       get(),
-      get<Path>(CACHE_DIR) / "images",
+      get<Path>(CACHE_DIR) / IMAGE_CACHE_FOLDER,
       diskCacheBytes = get<CacheSettings>().imageBytes.value,
     )
   }

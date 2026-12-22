@@ -3,6 +3,7 @@ package dev.marzahn.sankaku.ui.components
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -12,7 +13,7 @@ import kotlin.test.assertTrue
 
 class ConnectedButtonLineTest {
   private val direction = LayoutDirection.Ltr
-  private val measurer = TextMeasurer(createFontFamilyResolver(), Density(1f), direction)
+  private val measurer = TextMeasurer(createFontFamilyResolver(), LocaleList("en"), Density(1f), direction)
   private val typography = Typography()
 
   private val labelSets = listOf(

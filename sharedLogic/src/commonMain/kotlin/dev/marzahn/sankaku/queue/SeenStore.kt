@@ -2,6 +2,7 @@ package dev.marzahn.sankaku.queue
 
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.AuthState
+import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.data.HashedPost
 import dev.marzahn.sankaku.data.PreviewHash
 import dev.marzahn.sankaku.data.TextFile
@@ -134,7 +135,7 @@ class SeenStore(
       pictures.clear()
       true
     }
-    runCatching(onClear)
+    bestEffort(onClear)
   }
 
   fun clearOnSignOut(session: AuthSession, scope: CoroutineScope) {
@@ -190,11 +191,7 @@ class SeenStore(
     runCatching { file.writeJson(json, snapshotSerializer, snapshot) }.isSuccess
 
   private fun trimPictures() {
-    while (pictures.size > PICTURES_LIMIT) {
-      val iterator = pictures.entries.iterator()
-      iterator.next()
-      iterator.remove()
-    }
+    while (pictures.size > PICTURES_LIMIT) pictures.remove(pictures.keys.first())
   }
 
   private class StructureSerializer<T>(

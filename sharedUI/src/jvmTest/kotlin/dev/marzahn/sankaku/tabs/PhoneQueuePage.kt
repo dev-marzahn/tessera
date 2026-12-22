@@ -13,11 +13,12 @@ import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.queue.TodayStore
 import dev.marzahn.sankaku.shell.MenuBadge
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.closeRow(title: String) {
-  onNodeWithText(title).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
-    .first { it.label == "Close" }.action()
+  val actions = onNodeWithText(title).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+  assertTrue(actions.first { it.label == "Close" }.action())
   waitForIdle()
 }
 

@@ -4,16 +4,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.data.merge
+import dev.marzahn.sankaku.ui.requestProgress
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import dev.marzahn.sankaku.api.AuthApi
 import dev.marzahn.sankaku.api.PostsApi
@@ -561,7 +560,7 @@ class PostActionsTest {
       }
     }
 
-    onNodeWithContentDescription("No votes").performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
+    onNodeWithContentDescription("No votes").requestProgress(3f)
 
     assertEquals(3, runBlocking { voted.await() }.getValue(post.id).vote?.userVote)
     val settled = runBlocking {

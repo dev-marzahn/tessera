@@ -2,6 +2,7 @@ package dev.marzahn.sankaku.queue
 
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.AuthState
+import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.data.TextFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -134,7 +135,7 @@ class TodayStore(
   }
 
   private fun write(day: TodayFile?) {
-    runCatching { if (day == null) file.delete() else file.write(json.encodeToString(TodayFile.serializer(), day)) }
+    bestEffort { if (day == null) file.delete() else file.write(json.encodeToString(TodayFile.serializer(), day)) }
   }
 
   private companion object {

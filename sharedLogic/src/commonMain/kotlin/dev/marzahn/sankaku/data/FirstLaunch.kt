@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.data
 
+import dev.marzahn.sankaku.bestEffort
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,7 +19,7 @@ class FirstLaunch(private val file: TextFile) {
 
   fun accept() {
     _accepted.value = true
-    runCatching { file.write(json.encodeToString(SavedFirstLaunch.serializer(), SavedFirstLaunch(accepted = true))) }
+    bestEffort { file.write(json.encodeToString(SavedFirstLaunch.serializer(), SavedFirstLaunch(accepted = true))) }
   }
 
   private companion object {

@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.update
 
 import dev.marzahn.sankaku.APP_VERSION
+import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.PUBLIC_REPO
 import dev.marzahn.sankaku.PUBLIC_REPO_URL
 import dev.marzahn.sankaku.data.TextFile
@@ -153,7 +154,7 @@ class UpdateCheck(
       val shown = saved.value
       _enabled.value = shown.enabled
       _available.value = availableIn(shown)
-      runCatching { file.write(json.encodeToString(SavedUpdates.serializer(), shown)) }
+      bestEffort { file.write(json.encodeToString(SavedUpdates.serializer(), shown)) }
     } while (saved.value !== shown)
   }
 

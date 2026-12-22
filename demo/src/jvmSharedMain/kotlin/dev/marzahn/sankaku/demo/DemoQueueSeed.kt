@@ -2,7 +2,9 @@ package dev.marzahn.sankaku.demo
 
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.DiskTextFile
+import dev.marzahn.sankaku.di.SEEN_FILE_NAME
 import dev.marzahn.sankaku.di.TABS_FILE_NAME
+import dev.marzahn.sankaku.di.TAGS_FILE_NAME
 import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.queue.SessionId
 import dev.marzahn.sankaku.tabs.FileTabStateStore
@@ -12,103 +14,101 @@ import java.io.File
 import kotlin.time.Clock
 
 internal object DemoQueueSeed {
-  private const val PREFIX = "demo-seed-"
-  private const val MEDIA_MARKER_FILE = "demo-seed-media.txt"
-  private const val POSTS_PER_BLOCK = 250
+  private const val MARKER_FILE = "demo-seed-media.txt"
   private const val VIDEO_EVERY = 4
 
-  private val defaultVideos: List<DemoPost> = DemoCatalogue.posts.filter { it.isVideo }
-  private val defaultNonVideos: List<DemoPost> = DemoCatalogue.posts.filterNot { it.isVideo }
-  private val realVideos: List<DemoPost> = DemoCatalogue.realPosts.filter { it.isVideo }
-  private val realNonVideos: List<DemoPost> = DemoCatalogue.realPosts.filterNot { it.isVideo }
   private val byMedia: Map<String, DemoPost> = (DemoCatalogue.posts + DemoCatalogue.realPosts).associateBy { it.media }
-  private val blockTagPool: List<List<String>> = listOf(emptyList<String>()) +
-    DemoCatalogue.tags.map { listOf(it.searchName) }
-
-  fun postId(index: Int, media: String): String = "$PREFIX$index-$media"
 
   fun resolve(id: String): DemoPost? {
-    if (!id.startsWith(PREFIX)) return null
-    val rest = id.removePrefix(PREFIX)
+    if (!id.startsWith(KeptPost.ID_PREFIX)) return null
+    val rest = id.removePrefix(KeptPost.ID_PREFIX)
     val sep = rest.indexOf('-')
     if (sep <= 0) return null
     val index = rest.substring(0, sep).toIntOrNull() ?: return null
     val post = byMedia[rest.substring(sep + 1)] ?: return null
-    return post.copy(id = id, seedIndex = index)
+    return KeptPost(index, post).post
   }
 
-  fun savedTabs(
-    keptCount: Int,
-    media: SeedMedia = SeedMedia.Bundled,
-    nowEpochSeconds: Long,
-  ): SavedTabs {
-    require(keptCount > 0) { "keptCount must be positive" }
-    val (videos, nonVideos) = when (media) {
-      SeedMedia.Bundled -> defaultVideos to defaultNonVideos
-      is SeedMedia.External -> realVideos to realNonVideos
-    }
-    val tabs = ArrayList<SavedTab>(keptCount + (keptCount + POSTS_PER_BLOCK - 1) / POSTS_PER_BLOCK)
-    var videoCursor = 0
-    var nonVideoCursor = 0
-    for (index in 0 until keptCount) {
-      val blockIndex = index / POSTS_PER_BLOCK
-      val blockId = "seed-block-$blockIndex"
-      val blockTags = blockTagPool[blockIndex % blockTagPool.size]
-      if (index % POSTS_PER_BLOCK == 0) {
-        tabs += SavedTab(
-          id = blockId,
-          routes = listOf(Route.Grid(tags = blockTags)),
-          block = blockId,
-          kind = QueueKind.Source,
-          touched = nowEpochSeconds - blockIndex * 1_000L,
-          addedIn = SessionId.EARLIER.value,
-        )
-      }
-      val post = if (index % VIDEO_EVERY == VIDEO_EVERY - 1) {
-        videos[videoCursor++ % videos.size]
-      } else {
-        nonVideos[nonVideoCursor++ % nonVideos.size]
-      }
-      val id = postId(index, post.media)
-      tabs += SavedTab(
-        id = "seed-post-$index",
-        routes = listOf(
-          Route.Post(
-            id = id,
-            md5 = fakeMd5Of(id),
-            originTags = blockTags,
-            label = post.media.replace('-', ' '),
-            rating = DemoCatalogue.RATING,
-          ),
-        ),
-        block = blockId,
-        kind = QueueKind.KeptPost,
-        touched = nowEpochSeconds - index,
-        addedIn = SessionId.EARLIER.value,
-        keptAt = nowEpochSeconds - index,
-      )
+  fun savedTabs(seed: QueueSeed, nowEpochSeconds: Long): SavedTabs =
+    savedTabs(seed.use, keptPosts(seed), nowEpochSeconds)
+
+  private fun savedTabs(use: SeedUse, kept: List<KeptPost>, nowEpochSeconds: Long): SavedTabs {
+    val tabs = use.sourcesOf(kept).flatMapIndexed { number, source ->
+      val block = "seed-block-$number"
+      val sourceTab = sourceTab(block, source, touched = nowEpochSeconds - number * 1_000L)
+      listOf(use.browsed(sourceTab, source)) +
+        source.kept.map { keptTab(it, block, source.tags, nowEpochSeconds - it.index) }
     }
     return SavedTabs(
-      activeIndex = 1,
+      activeIndex = use.openTab(tabs.size),
       tabs = tabs,
       version = SavedTabs.VERSION,
       session = SessionId.EARLIER.value,
     )
   }
 
+  private fun keptPosts(seed: QueueSeed): List<KeptPost> {
+    val (videos, stills) = when (seed.media) {
+      SeedMedia.Bundled -> DemoCatalogue.posts
+      is SeedMedia.External -> DemoCatalogue.realPosts
+    }.partition { it.isVideo }
+    return List(seed.keptCount) { index ->
+      val videosBefore = index / VIDEO_EVERY
+      val post = if (index % VIDEO_EVERY == VIDEO_EVERY - 1) {
+        videos[videosBefore % videos.size]
+      } else {
+        stills[(index - videosBefore) % stills.size]
+      }
+      KeptPost(index, post)
+    }
+  }
+
+  private fun sourceTab(block: String, source: SeedSource, touched: Long) = SavedTab(
+    id = block,
+    routes = listOf(Route.Grid(tags = source.tags)),
+    block = block,
+    kind = QueueKind.Source,
+    touched = touched,
+    addedIn = SessionId.EARLIER.value,
+  )
+
+  private fun keptTab(kept: KeptPost, block: String, sourceTags: List<String>, keptAt: Long) = SavedTab(
+    id = "seed-post-${kept.index}",
+    routes = listOf(
+      Route.Post(
+        id = kept.post.id,
+        md5 = kept.post.md5,
+        originTags = sourceTags,
+        label = kept.post.media.replace('-', ' '),
+        rating = DemoCatalogue.RATING,
+      ),
+    ),
+    block = block,
+    kind = QueueKind.KeptPost,
+    touched = keptAt,
+    addedIn = SessionId.EARLIER.value,
+    keptAt = keptAt,
+  )
+
   fun writeIfMissing(
     dir: File,
-    keptCount: Int,
-    media: SeedMedia = SeedMedia.Bundled,
+    seed: QueueSeed,
     nowEpochSeconds: Long = Clock.System.now().epochSeconds,
   ): Boolean {
     val tabsFile = File(dir, TABS_FILE_NAME)
-    val markerFile = File(dir, MEDIA_MARKER_FILE)
-    val marker = "${media.marker}:$keptCount"
-    if (tabsFile.exists() && markerFile.isFile && markerFile.readText() == marker) return false
+    val markerFile = File(dir, MARKER_FILE)
+    if (tabsFile.exists() && markerFile.isFile && markerFile.readText() == seed.marker) return false
+    val imageCache = imageCacheIn(dir)
+    require(!seed.media.isInside(imageCache)) {
+      "Seed media must not be inside ${imageCache.path}: a new seed empties it"
+    }
+    val seeded = listOf(markerFile, tabsFile, File(dir, SEEN_FILE_NAME), File(dir, TAGS_FILE_NAME), imageCache)
+    seeded.forEach { check(it.deleteRecursively()) { "Could not delete the earlier seed's ${it.path}" } }
     dir.mkdirs()
-    FileTabStateStore(DiskTextFile(tabsFile)).save(savedTabs(keptCount, media, nowEpochSeconds))
-    markerFile.writeText(marker)
+    val kept = keptPosts(seed)
+    FileTabStateStore(DiskTextFile(tabsFile)).save(savedTabs(seed.use, kept, nowEpochSeconds))
+    seed.use.writeHistory(HeavyUseFiles(dir, kept.map { it.post }, seed.media, nowEpochSeconds))
+    markerFile.writeText(seed.marker)
     return true
   }
 }

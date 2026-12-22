@@ -18,6 +18,7 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.queue.SeenStore
+import dev.marzahn.sankaku.ui.requestScrollBy
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import org.junit.jupiter.api.Tag
 import kotlin.test.Test
@@ -120,7 +121,7 @@ class QueuePageBehaviourTest {
     repeat(12) { keep("g$it", "s") }
     show()
 
-    onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 400f) }
+    onNode(hasScrollAction()).requestScrollBy(400f)
     waitForIdle()
 
     assertTrue(used)

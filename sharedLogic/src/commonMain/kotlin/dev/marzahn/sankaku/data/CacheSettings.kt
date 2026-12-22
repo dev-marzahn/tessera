@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.data
 
+import dev.marzahn.sankaku.bestEffort
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,7 +58,7 @@ class CacheSettings(private val file: TextFile) {
 
   private fun save() {
     val saved = SavedCache(imageBytes = chosenImage, videoBytes = chosenVideo)
-    runCatching { file.write(json.encodeToString(SavedCache.serializer(), saved)) }
+    bestEffort { file.write(json.encodeToString(SavedCache.serializer(), saved)) }
   }
 
   private companion object {

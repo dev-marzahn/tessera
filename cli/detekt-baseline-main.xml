@@ -14,9 +14,8 @@
     <ID>FallbackWithoutCause:BacklogDiscovery.kt:BacklogDiscovery$getOrDefault(emptyList())</ID>
     <ID>FallbackWithoutCause:BacklogDiscovery.kt:BacklogDiscovery$getOrNull()</ID>
     <ID>FallbackWithoutCause:FeedAnalysis.kt:getOrNull()</ID>
-    <ID>FallbackWithoutCause:FeedLedger.kt:FeedLedger$getOrElse { runCatching { file.copyTo(File(file.path + ".unreadable"), overwrite = true) } LedgerData() }</ID>
+    <ID>FallbackWithoutCause:FeedLedger.kt:FeedLedger$getOrElse { bestEffort { file.copyTo(File(file.path + ".unreadable"), overwrite = true) } LedgerData() }</ID>
     <ID>FallbackWithoutCause:PreviewHashDiscovery.kt:PreviewHashDiscovery$getOrNull()</ID>
-    <ID>FallbackWithoutCause:SmokeSteps.kt:SmokeSteps$getOrNull()</ID>
     <ID>ForbiddenMethodCall:PreviewHashDiscovery.kt:PreviewHashDiscovery$bodyAsBytes()</ID>
     <ID>InjectDispatcher:PreviewHashDiscovery.kt:PreviewHashDiscovery$IO</ID>
     <ID>LargeClass:BookSteps.kt:BookSteps</ID>

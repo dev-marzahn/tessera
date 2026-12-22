@@ -126,7 +126,7 @@ internal class DemoSankaku(private val media: DemoMedia) {
     val file = served(post.fileName, post.seedIndex)
     return PostDto(
       id = post.id,
-      md5 = fakeMd5Of(post.id),
+      md5 = post.md5,
       rating = DemoCatalogue.RATING,
       status = "active",
       fileType = post.fileType,

@@ -104,7 +104,7 @@ class ClosedBlockPageTest {
     show()
 
     assertTrue(actions("A").any { it.label == "Close A · 2 kept stay" })
-    actions("A").first { it.label == "Close A · 2 kept stay" }.action()
+    assertTrue(actions("A").first { it.label == "Close A · 2 kept stay" }.action())
     waitForIdle()
 
     onNodeWithText("Closed “A”").assertExists()

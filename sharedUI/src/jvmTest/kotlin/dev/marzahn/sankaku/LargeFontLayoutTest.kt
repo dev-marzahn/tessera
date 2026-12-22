@@ -28,7 +28,6 @@ import dev.marzahn.sankaku.tabs.UpNextCard
 import dev.marzahn.sankaku.tabs.UpNextCardView
 import dev.marzahn.sankaku.tabs.noUpNext
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,6 +51,7 @@ import dev.marzahn.sankaku.ui.components.TagBadge
 import dev.marzahn.sankaku.ui.components.TagChip
 import dev.marzahn.sankaku.ui.components.TagChipState
 import dev.marzahn.sankaku.ui.components.MediaBadge
+import dev.marzahn.sankaku.ui.textLayouts
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -77,9 +77,7 @@ class LargeFontLayoutTest {
       .fetchSemanticsNodes()
     assertTrue(texts.isNotEmpty())
     texts.forEach { node ->
-      val results = mutableListOf<TextLayoutResult>()
-      node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-      results.forEach {
+      node.textLayouts().forEach {
         assertFalse(
           it.multiParagraph.height > it.size.height + 0.5f,
           "cut off: \"${it.layoutInput.text}\" in ${it.size}",

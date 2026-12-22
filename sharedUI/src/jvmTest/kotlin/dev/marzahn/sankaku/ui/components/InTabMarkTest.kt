@@ -5,15 +5,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.sankaku.ui.textLayout
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -77,10 +75,8 @@ class InTabMarkTest {
       }
     }
 
-    val layouts = mutableListOf<TextLayoutResult>()
-    onNodeWithText("Kept", useUnmergedTree = true)
-      .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-    assertFalse(layouts.single().hasVisualOverflow, "the label isn't cut off")
+    val label = onNodeWithText("Kept", useUnmergedTree = true).textLayout()
+    assertFalse(label.hasVisualOverflow, "the label isn't cut off")
   }
 
   @Test

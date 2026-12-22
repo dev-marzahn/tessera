@@ -1,16 +1,22 @@
 package dev.marzahn.sankaku.demo
 
+import coil3.ImageLoader
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.PostsApi
 import dev.marzahn.sankaku.data.DiskTextFile
 import dev.marzahn.sankaku.data.InMemoryTextFile
+import dev.marzahn.sankaku.data.TagsRepository
 import dev.marzahn.sankaku.data.TextFiles
+import dev.marzahn.sankaku.data.Variant
 import dev.marzahn.sankaku.di.TABS_FILE_NAME
 import dev.marzahn.sankaku.di.appModules
 import dev.marzahn.sankaku.desktopPlatformModule
+import dev.marzahn.sankaku.images.PostImage
 import dev.marzahn.sankaku.log.CrashReports
 import dev.marzahn.sankaku.queue.QueueKind
+import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.tabs.FileTabStateStore
+import dev.marzahn.sankaku.tabs.TabsController
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.request.get
@@ -37,7 +43,7 @@ class DemoQueueSeedTest {
 
   @Test
   fun generatesFiveThousandDistinctKeptPostsWithEnoughVideos() {
-    val saved = DemoQueueSeed.savedTabs(5_000, nowEpochSeconds = 1_700_000_000L)
+    val saved = DemoQueueSeed.savedTabs(QueueSeed(5_000), nowEpochSeconds = 1_700_000_000L)
     val kept = saved.tabs.filter { it.kind == QueueKind.KeptPost }
     val sources = saved.tabs.filter { it.kind == QueueKind.Source }
     assertEquals(5_000, kept.size)
@@ -58,13 +64,13 @@ class DemoQueueSeedTest {
   fun writeIfMissingSeedsOnceAndLeavesExistingTabsUntouched() {
     val dir = Files.createTempDirectory("tessera-seed-dir-").toFile()
     try {
-      assertTrue(DemoQueueSeed.writeIfMissing(dir, keptCount = 12, nowEpochSeconds = 1_700_000_000L))
+      assertTrue(DemoQueueSeed.writeIfMissing(dir, QueueSeed(12), nowEpochSeconds = 1_700_000_000L))
       val tabsFile = dir.resolve(TABS_FILE_NAME)
       val firstBytes = tabsFile.readText()
       assertTrue(firstBytes.isNotEmpty())
 
       tabsFile.writeText("""{"sentinel":true}""")
-      assertEquals(false, DemoQueueSeed.writeIfMissing(dir, keptCount = 12, nowEpochSeconds = 1_700_000_100L))
+      assertEquals(false, DemoQueueSeed.writeIfMissing(dir, QueueSeed(12), nowEpochSeconds = 1_700_000_100L))
       assertEquals("""{"sentinel":true}""", tabsFile.readText())
     } finally {
       dir.deleteRecursively()
@@ -76,7 +82,7 @@ class DemoQueueSeedTest {
     val scratch = Files.createTempDirectory("tessera-seed-test-").toFile()
     try {
       val filesDir = scratch.resolve("files")
-      assertTrue(DemoQueueSeed.writeIfMissing(filesDir, keptCount = 24, nowEpochSeconds = 1_700_000_000L))
+      assertTrue(DemoQueueSeed.writeIfMissing(filesDir, QueueSeed(24), nowEpochSeconds = 1_700_000_000L))
       val files = TextFiles { name -> DiskTextFile(File(filesDir, name)) }
       val loaded = FileTabStateStore(files.named(TABS_FILE_NAME)).load()
       assertNotNull(loaded)
@@ -113,7 +119,7 @@ class DemoQueueSeedTest {
       val filesDir = scratch.resolve("files")
       val media = SeedMedia.External(mediaDir)
       assertTrue(
-        DemoQueueSeed.writeIfMissing(filesDir, keptCount = 300, media = media, nowEpochSeconds = 1_700_000_000L),
+        DemoQueueSeed.writeIfMissing(filesDir, QueueSeed(300, media), nowEpochSeconds = 1_700_000_000L),
       )
       val files = TextFiles { name -> DiskTextFile(File(filesDir, name)) }
       val loaded = FileTabStateStore(files.named(TABS_FILE_NAME)).load()
@@ -155,6 +161,73 @@ class DemoQueueSeedTest {
   }
 
   @Test
+  fun heavyUseSeedFillsTheAppsHistoryTagsAndImageCache() {
+    val scratch = Files.createTempDirectory("tessera-heavy-seed-test-").toFile()
+    try {
+      val filesDir = scratch.resolve("files")
+      assertTrue(DemoQueueSeed.writeIfMissing(filesDir, QueueSeed(24, use = SeedUse.Heavy)))
+      val files = TextFiles { name -> DiskTextFile(File(filesDir, name)) }
+      val platform = desktopPlatformModule(CrashReports(InMemoryTextFile())) { null }
+      val demo = demoModule(scratch.toOkioPath(), files, cacheHome = filesDir.toOkioPath())
+      val koin = startKoin { modules(appModules(platform, listOf(demo))) }.koin
+
+      val seen = koin.get<SeenStore>()
+      assertEquals(SeenStore.LIMIT, seen.size)
+      assertNotNull(seen.picture(seen.posts.last().id))
+      assertEquals(5_000, koin.get<TagsRepository>().known.value.size)
+
+      val tabs = koin.get<TabsController>().tabs.value
+      val keptPosts = tabs.filter { it.kind == QueueKind.KeptPost }.map { it.top as Route.Post }
+      assertEquals(24, keptPosts.size)
+      val cache = assertNotNull(koin.get<ImageLoader>().diskCache)
+      for (post in keptPosts) {
+        val key = PostImage.cacheKey(assertNotNull(post.md5), Variant.Preview)
+        assertNotNull(cache.openSnapshot(key), "no cached preview for ${post.id}").close()
+      }
+    } finally {
+      scratch.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun freshSeedAfterAHeavyOneKeepsNoneOfItsHistory() {
+    val dir = Files.createTempDirectory("tessera-seed-use-").toFile()
+    try {
+      assertTrue(DemoQueueSeed.writeIfMissing(dir, QueueSeed(8, use = SeedUse.Heavy)))
+      assertTrue(DemoQueueSeed.writeIfMissing(dir, QueueSeed(8)))
+      val files = dir.walk().filter { it.isFile }.map { it.toRelativeString(dir) }.toSet()
+      assertEquals(setOf(TABS_FILE_NAME, "demo-seed-media.txt"), files)
+    } finally {
+      dir.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun reseedKeepsMediaStoredInsideTheSeedFolder() {
+    val dir = Files.createTempDirectory("tessera-seed-own-media-").toFile()
+    try {
+      val media = SeedMedia.External(populateRealMedia(dir.resolve("real-media")))
+      assertTrue(DemoQueueSeed.writeIfMissing(dir, QueueSeed(8, use = SeedUse.Heavy)))
+      assertTrue(DemoQueueSeed.writeIfMissing(dir, QueueSeed(8, media)))
+      assertDoesNotThrow { SeedMedia.External(media.dir) }
+    } finally {
+      dir.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun reseedRefusesMediaInsideTheImageCacheItEmpties() {
+    val dir = Files.createTempDirectory("tessera-seed-cached-media-").toFile()
+    try {
+      val media = SeedMedia.External(populateRealMedia(dir.resolve("cache/images/real-media")))
+      assertFailsWith<IllegalArgumentException> { DemoQueueSeed.writeIfMissing(dir, QueueSeed(8, media)) }
+      assertDoesNotThrow { SeedMedia.External(media.dir) }
+    } finally {
+      dir.deleteRecursively()
+    }
+  }
+
+  @Test
   fun realPostsCarryNonNullTagCounts() {
     for (post in DemoCatalogue.realPosts) {
       for (tag in post.tags) {
@@ -170,13 +243,12 @@ class DemoQueueSeedTest {
     val mediaDir = populateRealMedia(Files.createTempDirectory("tessera-seed-media-").toFile())
     try {
       assertTrue(
-        DemoQueueSeed.writeIfMissing(dir, keptCount = 8, media = SeedMedia.Bundled, nowEpochSeconds = 1_700_000_000L),
+        DemoQueueSeed.writeIfMissing(dir, QueueSeed(8), nowEpochSeconds = 1_700_000_000L),
       )
       assertTrue(
         DemoQueueSeed.writeIfMissing(
           dir,
-          keptCount = 8,
-          media = SeedMedia.External(mediaDir),
+          QueueSeed(8, SeedMedia.External(mediaDir)),
           nowEpochSeconds = 1_700_000_100L,
         ),
       )
@@ -186,7 +258,7 @@ class DemoQueueSeedTest {
       assertTrue(realFirst.id.contains("real-"), "Expected real-* post after reseed, got ${realFirst.id}")
 
       assertTrue(
-        DemoQueueSeed.writeIfMissing(dir, keptCount = 8, media = SeedMedia.Bundled, nowEpochSeconds = 1_700_000_200L),
+        DemoQueueSeed.writeIfMissing(dir, QueueSeed(8), nowEpochSeconds = 1_700_000_200L),
       )
       val bundledLoaded = FileTabStateStore(DiskTextFile(dir.resolve(TABS_FILE_NAME))).load()
       assertNotNull(bundledLoaded)
@@ -194,7 +266,7 @@ class DemoQueueSeedTest {
       assertTrue(!bundledFirst.id.contains("real-"), "Expected bundled post after reseed, got ${bundledFirst.id}")
 
       assertTrue(
-        DemoQueueSeed.writeIfMissing(dir, keptCount = 16, media = SeedMedia.Bundled, nowEpochSeconds = 1_700_000_300L),
+        DemoQueueSeed.writeIfMissing(dir, QueueSeed(16), nowEpochSeconds = 1_700_000_300L),
       )
       val resizedLoaded = FileTabStateStore(DiskTextFile(dir.resolve(TABS_FILE_NAME))).load()
       assertNotNull(resizedLoaded)

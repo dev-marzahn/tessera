@@ -5,6 +5,7 @@ import dev.marzahn.sankaku.api.BooksApi
 import dev.marzahn.sankaku.api.dto.BookDto
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.AuthState
+import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.net.ConnectivityState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -174,7 +175,7 @@ class ReadingProgress(
       unsent.value = emptyMap()
       unreachable.value = emptySet()
       sent.value = emptyMap()
-      runCatching { file.delete() }
+      bestEffort { file.delete() }
     }
     changed()
   }
@@ -191,7 +192,7 @@ class ReadingProgress(
     val unsent = unsent.value.map { (id, u) ->
       UnsentEntry(id, u.place.sequence, u.place.page, u.place.pages, u.account)
     }
-    runCatching {
+    bestEffort {
       if (books.isEmpty() && read.isEmpty() && unsent.isEmpty()) {
         file.delete()
       } else {

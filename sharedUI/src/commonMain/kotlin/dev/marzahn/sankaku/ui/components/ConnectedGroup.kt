@@ -19,10 +19,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -118,7 +118,7 @@ private fun morphedShape(from: Shape, to: CornerBasedShape, fraction: Float): Sh
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun connectedToggleColors() = ToggleButtonDefaults.tonalToggleButtonColors(
+private fun connectedToggleColors() = FilledTonalToggleButtonDefaults.colors(
   containerColor = MaterialTheme.colorScheme.surfaceContainer,
   contentColor = MaterialTheme.colorScheme.onSurface,
   checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
