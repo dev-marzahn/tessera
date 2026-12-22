@@ -9,8 +9,8 @@ Run commands from the repository root.
 
 - A JDK. The Gradle 9.9.4 wrapper downloads JDK 27 for the daemon if needed (`gradle/gradle-daemon-jvm.properties`).
   The JVM target is 17.
-- Android SDK Platform 37, with the SDK path in `local.properties` (`sdk.dir=…`). The app compiles against and
-  targets API 37.
+- Android SDK Platform 37.1 (`platforms;android-37.1` in `sdkmanager`), with the SDK path in `local.properties`
+  (`sdk.dir=…`). The Android modules compile against API 37.1, and the app targets API 37.
 
 ## Running
 
@@ -93,7 +93,7 @@ Discovery steps `d16` and `d17` save a snapshot of the top of Following and curs
 
 - Keep `:sharedLogic` free of Compose dependencies. Both the app and `:cli` use its API client.
 - Put shared screens in `:sharedUI`. Only `ui/theme` and `ui/components` may opt in to
-  `ExperimentalMaterial3ExpressiveApi`; use those components in screens to isolate pre-release API changes.
+  `ExperimentalMaterial3ExpressiveApi`; use those components in screens to isolate changes to the experimental API.
 - `:desktopApp` and `:androidApp` host the UI and start Koin: they call `startKoin` with `:sharedUI`'s
   `appModules`. Both apps enable the Koin compiler's `strictSafety` graph checks. `:sharedUI` leaves `strictSafety`
   off and never starts Koin outside its tests.
@@ -160,10 +160,17 @@ and minor version. Tessera gets the change when you pin the conventions release 
 
 ## Checks
 
-`./gradlew check` runs the fast tests and detekt with type resolution. Its `NewApi` rule flags unguarded calls
+`./gradlew check` runs the fast tests and detekt with type resolution. Detekt's `NewApi` rule flags unguarded calls
 that require a higher API level than the [Android minimum](README.md#android).
 Kotlin warnings count as errors in every compilation. The fast tier excludes JUnit 5 tests tagged `e2e`, `ui` or
 `screenshot`.
+
+`check` leaves out detekt on `:androidApp`'s release variant and on the Android device tests. `detektNonDebug`
+covers both. If you change release-only code or a device test, run it before you push:
+
+```sh
+./gradlew detektNonDebug
+```
 
 `check` also runs `cpdCheck`, the [copy-paste check](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#copy-paste-check).
 It fails on repeated blocks of 17 or more Kotlin tokens in a module's main sources that aren't in its baseline.
@@ -176,18 +183,18 @@ build runs Android Lint. To run it locally, use `./gradlew lint`. It checks the 
 and the shared modules' Android targets. Look for existing findings in each Android module's `lint-baseline.xml`
 and in per-task detekt files such as `sharedLogic/detekt-baseline-mainAndroid.xml`.
 
-Only `nightly.yml` and `release.yml` call `android-lint.yml`. Lint must pass before either workflow builds the
-APK or DMG.
+Only `nightly.yml` and `release.yml` call `android-lint.yml`, which runs `./gradlew lint detektNonDebug`. Both tasks
+must pass before either workflow builds the APK or DMG.
 
 - **Canary (`canary.yml`):** publishes on pushes to `main` without waiting for heavy tests.
 - **Nightly:** runs `./gradlew heavyHostTest` for tagged JVM and Android host tests and `./gradlew heavyDeviceTest`
-  on an emulator. If either test task or Lint fails, the workflow leaves the last nightly in place. Scheduled and
-  manual runs skip heavy tests, Lint and packaging only if the `nightly` tag points to the run's commit and both
-  the uploaded APK and DMG carry that commit's SHA in their labels.
+  on an emulator. If either test task, Lint or `detektNonDebug` fails, the workflow leaves the last nightly in place.
+  Scheduled and manual runs skip heavy tests, Lint, `detektNonDebug` and packaging only if the `nightly` tag points
+  to the run's commit and both the uploaded APK and DMG carry that commit's SHA in their labels.
 
 A PR that changes a file listed under either workflow's `pull_request.paths` runs that workflow without publishing.
 For example, changing `package-prerelease.yml` triggers both. Canary tests concurrency and packages the apps;
-Nightly runs heavy tests and Lint before packaging.
+Nightly runs heavy tests, Lint and `detektNonDebug` before packaging.
 
 The shared `publish-prerelease.yml` workflow moves the channel's tag (`canary` or `nightly`) to the build commit and
 replaces that channel's GitHub prerelease. File names stay the same, for example `Tessera-canary.apk`. A title like

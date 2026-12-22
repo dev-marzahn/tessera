@@ -96,7 +96,9 @@ internal class BookCursor(
     if (event.type == KeyEventType.KeyUp && event.key == Shortcuts.OpenHere.key) {
       val at = opening ?: return false
       opening = null
-      if (at < count && saved.value == at) act(BookKey.Open, at)
+      if (at < count && saved.value == at) {
+        val _ = act(BookKey.Open, at)
+      }
       return true
     }
     if (event.type != KeyEventType.KeyDown) return false

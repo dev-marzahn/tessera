@@ -1096,7 +1096,7 @@ class SmokeSteps(
     }
     discover("d5 unfavourite without V2", "d5-unfavourite", requires = target, reason) { p ->
       val raw = authClient.probe(HttpMethod.Delete, API_BASE, "/posts/${p.id}/favorite", bearer = bearer, query = lang)
-      if (added && raw.status !in 200..299) runCatching { posts.unfavourite(p.id) }
+      if (added && raw.status !in 200..299) ignoringApiErrors { posts.unfavourite(p.id) }
       raw to "success=${raw.json.str("success")}"
     }
   }
@@ -1107,7 +1107,7 @@ class SmokeSteps(
       "${raw.status}/${raw.json.str("success")}" + if (raw.status in 200..299) "" else " ${raw.json.str("code")}"
     }
     val signedIn = anonPosts.firstOrNull()?.takeIf { bearer != null }
-    val full = signedIn?.let { runCatching { posts.full(it.id) }.getOrNull() }
+    val full = signedIn?.let { ignoringApiErrors { posts.full(it.id) } }
     val favouritable = post?.takeIf { bearer != null && env["SANKAKU_TRY_FAVOURITE"] != "false" && !it.isFavorited }
     discover(
       "d24 favourite twice, unfavourite twice", "d24-favourite-twice", requires = favouritable,
@@ -1116,7 +1116,7 @@ class SmokeSteps(
       val path = "/posts/${p.id}/favorite"
       val on = List(2) { authClient.probe(HttpMethod.Post, API_BASE, path, bearer = bearer, query = lang) }
       val off = List(2) { authClient.probe(HttpMethod.Delete, API_BASE, path, bearer = bearer, query = lang) }
-      if (off.none { it.status in 200..299 }) runCatching { posts.unfavourite(p.id) }
+      if (off.none { it.status in 200..299 }) ignoringApiErrors { posts.unfavourite(p.id) }
       off.last() to "favourite: ${statuses(on)}; unfavourite: ${statuses(off)}"
     }
     val votable = full?.takeIf { env["SANKAKU_TRY_VOTE"] != "false" && it.userVote == null }
@@ -1339,6 +1339,12 @@ class SmokeSteps(
 }
 
 internal fun fail(note: String): Nothing = throw StepFailure(note)
+
+internal suspend fun <T> ignoringApiErrors(call: suspend () -> T): T? = try {
+  call()
+} catch (_: ApiError) {
+  null
+}
 
 internal suspend fun <R> undoing(undo: suspend () -> Unit, block: suspend () -> R): R {
   val result = try {

@@ -183,7 +183,7 @@ class QueuePageTest {
     assertTrue(kept.seenSinceKept(seen))
 
     now += 1.minutes
-    actions().first { it.label == "Mark unseen" }.action()
+    assertTrue(actions().first { it.label == "Mark unseen" }.action())
     waitForIdle()
 
     assertFalse(kept.seenSinceKept(seen))
@@ -668,7 +668,7 @@ class QueuePageTest {
     listOf("Browse", "A", "B").forEach { assertEquals(listOf("Close"), actions(it).map { action -> action.label }) }
     onAllNodesWithContentDescription("Move").assertCountEquals(0)
 
-    actions("B").first { it.label == "Close" }.action()
+    assertTrue(actions("B").first { it.label == "Close" }.action())
     waitForIdle()
     assertEquals(listOf("Browse", "A"), titles())
   }

@@ -101,7 +101,7 @@ class TabStripAccessTest {
     assertEquals(listOf(title), node.config[SemanticsProperties.ContentDescription])
     assertTrue(SemanticsActions.RequestFocus in node.config, "the tab takes the focus")
     assertEquals(listOf(CLOSE_TAB), node.config[SemanticsActions.CustomActions].map { it.label })
-    node.config[SemanticsActions.CustomActions].single().action()
+    assertTrue(node.config[SemanticsActions.CustomActions].single().action())
     waitForIdle()
     assertEquals(listOf(Route.Grid(emptyList())), tabs.tabs.value.map { it.top })
   }

@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -76,6 +77,7 @@ fun SampleScreen() {
           for (tag in listOf("blue_hair", "smile", "rating:s", "original")) TagChip(tag, onClick = { tapped = tag })
         }
       }
+      Section("MenuCheck") { SampleCheckMenu() }
       Section("ErrorState") {
         ErrorState(
           message = "Too many requests at once. Try again in a moment.",
@@ -89,6 +91,25 @@ fun SampleScreen() {
         }
       }
       Text("Last tapped: $tapped", modifier = Modifier.padding(horizontal = 16.dp))
+    }
+  }
+}
+
+@Composable
+private fun SampleCheckMenu() {
+  var expanded by remember { mutableStateOf(false) }
+  var chosen by remember { mutableStateOf(setOf("Image")) }
+  Box {
+    MenuChip(selected = chosen.isNotEmpty(), onClick = { expanded = true }, label = { Text("Media types") })
+    GroupedMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+      MenuGroup(0, 1) {
+        for (type in listOf("Image", "Video", "GIF")) {
+          MenuCheck(
+            checked = type in chosen,
+            onCheckedChange = { chosen = if (it) chosen + type else chosen - type },
+          ) { Text(type) }
+        }
+      }
     }
   }
 }

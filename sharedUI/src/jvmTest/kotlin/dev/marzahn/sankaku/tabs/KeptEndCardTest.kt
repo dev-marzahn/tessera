@@ -18,7 +18,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.data.AccessibilitySettings
@@ -26,6 +25,7 @@ import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.ui.Messages
+import dev.marzahn.sankaku.ui.textLayout
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -129,9 +129,7 @@ class KeptEndCardTest {
           bounds.left >= card.left && bounds.right <= card.right,
           "$label at $scale× sticks out: $bounds of $card",
         )
-        val layout = mutableListOf<TextLayoutResult>()
-        button.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
-        val text = layout.single()
+        val text = button.textLayout()
         assertEquals(1, text.lineCount, "$label wraps at $scale×")
         assertTrue(text.multiParagraph.height <= text.size.height + 0.5f, "$label is cut at $scale×")
       }

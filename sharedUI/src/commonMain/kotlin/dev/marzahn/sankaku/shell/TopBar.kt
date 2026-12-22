@@ -49,9 +49,9 @@ import dev.marzahn.sankaku.features.grid.ratingLocked
 import dev.marzahn.sankaku.features.grid.withoutRating
 import dev.marzahn.sankaku.ui.components.BackButton
 import dev.marzahn.sankaku.ui.components.ButtonHint
+import dev.marzahn.sankaku.ui.components.CollapsedFullScreenSearch
 import dev.marzahn.sankaku.ui.components.Shortcuts
 import dev.marzahn.sankaku.ui.components.FullScreenSearchState
-import dev.marzahn.sankaku.ui.components.fullScreenSearchAnchor
 import dev.marzahn.sankaku.ui.components.ToggleIconButton
 import dev.marzahn.sankaku.ui.components.spatialSpec
 import org.koin.compose.koinInject
@@ -99,18 +99,22 @@ fun TopBar(
     MenuButton(open = menuOpen, badge = menuBadge, onClick = onMenu)
     Spacer(Modifier.width(4.dp))
     beforeSearch()
-    SearchSummary(
-      tags = tags,
-      ratings = ratings,
-      known = known,
-      me = session.signedInName(),
-      signedOut = !signedIn,
-      onOpen = onOpenSearch,
+    CollapsedFullScreenSearch(
+      state = fullScreenSearch,
+      inputField = {
+        SearchSummary(
+          tags = tags,
+          ratings = ratings,
+          known = known,
+          me = session.signedInName(),
+          signedOut = !signedIn,
+          onOpen = onOpenSearch,
+        )
+      },
       modifier = Modifier
         .weight(1f)
         .widthIn(max = 840.dp)
-        .onPlaced { onSearchPlaced(it.boundsInRoot()) }
-        .fullScreenSearchAnchor(fullScreenSearch),
+        .onPlaced { onSearchPlaced(it.boundsInRoot()) },
     )
     if (!platformIsTouch) {
       Spacer(Modifier.width(4.dp))

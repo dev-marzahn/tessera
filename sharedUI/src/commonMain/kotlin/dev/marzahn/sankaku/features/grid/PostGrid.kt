@@ -435,7 +435,7 @@ fun SharedTransitionScope.PostGrid(
             favourited = post.isFavorited,
             unfavourited = unfavourited,
             hovered = hovered,
-            onToggleFavourite = { onToggleFavourite(post, false) },
+            onToggleFavourite = { val _ = onToggleFavourite(post, false) },
             openInTab = openInTab,
             alreadyTab = alreadyTab,
             seen = seen,

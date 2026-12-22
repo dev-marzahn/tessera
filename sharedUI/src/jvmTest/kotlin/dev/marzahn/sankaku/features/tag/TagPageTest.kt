@@ -23,7 +23,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -34,7 +33,6 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.compose.ui.test.assert
@@ -45,6 +43,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.net.ConnectivityState
 import dev.marzahn.sankaku.ui.components.AppSnackbarHost
+import dev.marzahn.sankaku.ui.textLayout
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
@@ -421,9 +420,7 @@ class TagPageTest {
   }
 
   private fun at(node: SemanticsNodeInteraction, part: String): Offset {
-    val layouts = mutableListOf<TextLayoutResult>()
-    node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
-    val layout = layouts.first()
+    val layout = node.textLayout()
     val from = layout.layoutInput.text.text.indexOf(part)
     assertTrue(from >= 0, "no \"$part\" in the text")
     return layout.getBoundingBox(from + part.length / 2).center
@@ -452,9 +449,7 @@ class TagPageTest {
     ).assertExists()
     assertTrue(onAllNodesWithText("h4.", substring = true).fetchSemanticsNodes().isEmpty())
     assertTrue(onAllNodesWithText("[i]", substring = true).fetchSemanticsNodes().isEmpty())
-    val layouts = mutableListOf<TextLayoutResult>()
-    wiki("Characters").fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
-    assertEquals(4, layouts.first().lineCount)
+    assertEquals(4, wiki("Characters").textLayout().lineCount)
   }
 
   @Test

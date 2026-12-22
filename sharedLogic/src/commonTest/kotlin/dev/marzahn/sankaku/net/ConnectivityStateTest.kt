@@ -2,9 +2,11 @@ package dev.marzahn.sankaku.net
 
 import dev.marzahn.sankaku.Fixtures
 import dev.marzahn.sankaku.Harness
+import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.html
 import dev.marzahn.sankaku.json
 import io.ktor.http.HttpStatusCode
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -17,7 +19,7 @@ class ConnectivityStateTest {
     val h = Harness { if (forbidden) json("{}", HttpStatusCode.Forbidden) else json(Fixtures.page()) }
     h.session.restore()
 
-    runCatching { h.posts.keyset(emptyList()) }
+    assertFailsWith<ApiError.Rejected> { h.posts.keyset(emptyList()) }
     assertTrue(h.connectivity.rejected.value)
     assertFalse(h.connectivity.offline.value)
 
@@ -31,7 +33,7 @@ class ConnectivityStateTest {
     val h = Harness { html() }
     h.session.restore()
 
-    runCatching { h.posts.keyset(emptyList()) }
+    assertFailsWith<ApiError.Rejected> { h.posts.keyset(emptyList()) }
 
     assertTrue(h.connectivity.rejected.value)
     assertFalse(h.connectivity.offline.value)

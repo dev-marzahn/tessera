@@ -11,6 +11,7 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.Feed
 import dev.marzahn.sankaku.api.dto.TagSuggestion
 import dev.marzahn.sankaku.api.dto.TagType
+import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.data.BookSearch
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.PostTitle
@@ -459,7 +460,7 @@ class TabsController(
         if (post != null && tab.title != null) rememberTitle(post, tab.title)
         restoredTab(tab, interner)
       }
-    if (restored.isEmpty()) runCatching { store.clear() }
+    if (restored.isEmpty()) bestEffort { store.clear() }
     val tabs = headingBlocks(restored.ifEmpty { listOf(newTab(listOf(Route.Grid(emptyList())))) })
     _tabs = MutableStateFlow(tabs)
     val activeId = saved?.tabs?.getOrNull(saved.activeIndex)?.id

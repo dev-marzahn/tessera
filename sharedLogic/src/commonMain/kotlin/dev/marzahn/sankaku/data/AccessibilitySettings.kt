@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.data
 
+import dev.marzahn.sankaku.bestEffort
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +34,7 @@ class AccessibilitySettings(private val file: TextFile) {
 
   private fun save() {
     val saved = SavedAccessibility(showQueueButtons = _showQueueButtons.value, leftHanded = _leftHanded.value)
-    runCatching { file.write(json.encodeToString(SavedAccessibility.serializer(), saved)) }
+    bestEffort { file.write(json.encodeToString(SavedAccessibility.serializer(), saved)) }
   }
 
   private companion object {

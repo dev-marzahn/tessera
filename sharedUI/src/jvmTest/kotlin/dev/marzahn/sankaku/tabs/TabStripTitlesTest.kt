@@ -11,15 +11,14 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.ui.Messages
+import dev.marzahn.sankaku.ui.textLayout
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,8 +58,8 @@ class TabStripTitlesTest {
     val title = onAllNodesWithTag(TAB_TITLE_TAG, useUnmergedTree = true)[2]
     val twin = onNodeWithTag(TAB_TWIN_TAG, useUnmergedTree = true)
     assertEquals(" · 2", twin.fetchSemanticsNode().text())
-    assertTrue(title.layout().hasVisualOverflow, "the title fits, so this proves nothing")
-    twin.layout().let {
+    assertTrue(title.textLayout().hasVisualOverflow, "the title fits, so this proves nothing")
+    twin.textLayout().let {
       assertTrue(it.getLineRight(0) <= it.size.width, "the number is cut: ${it.getLineRight(0)} in ${it.size}")
     }
     val titleBounds = title.bounds()
@@ -69,12 +68,6 @@ class TabStripTitlesTest {
       twinBounds.width > 0f && twinBounds.left >= titleBounds.right,
       "the number at $twinBounds is after $titleBounds",
     )
-  }
-
-  private fun SemanticsNodeInteraction.layout(): TextLayoutResult {
-    val results = mutableListOf<TextLayoutResult>()
-    fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
-    return results.single()
   }
 
   @Test

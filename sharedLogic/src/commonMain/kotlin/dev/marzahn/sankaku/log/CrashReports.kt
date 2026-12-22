@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.log
 
 import dev.marzahn.sankaku.APP_VERSION
+import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.data.TextFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,11 +21,11 @@ class CrashReports(
   val pending: StateFlow<String?> = _pending.asStateFlow()
 
   fun record(error: Throwable) {
-    runCatching { file.write(report(error)) }
+    bestEffort { file.write(report(error)) }
   }
 
   fun deleteFile() {
-    runCatching { if (previous != null && file.read() == previous) file.delete() }
+    bestEffort { if (previous != null && file.read() == previous) file.delete() }
   }
 
   fun clear() {

@@ -63,4 +63,4 @@ fun rememberHideOnScroll(): HideOnScroll {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun Modifier.hidesOnScroll(hideOnScroll: HideOnScroll?): Modifier =
-  if (hideOnScroll == null) this else with(hideOnScroll.behavior) { this@hidesOnScroll.floatingScrollBehavior() }
+  if (hideOnScroll == null) this else then(hideOnScroll.behavior.floatingScrollBehaviorModifier)

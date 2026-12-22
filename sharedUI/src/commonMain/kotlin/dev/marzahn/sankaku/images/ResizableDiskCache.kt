@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.images
 
 import coil3.disk.DiskCache
+import dev.marzahn.sankaku.bestEffort
 import okio.FileSystem
 import okio.Path
 
@@ -52,7 +53,7 @@ class ResizableDiskCache(maxSize: Long, private val build: (maxSize: Long) -> Di
   }
 
   private fun trim(cache: DiskCache) {
-    runCatching {
+    bestEffort {
       cache.openEditor(TRIM_KEY)?.let { editor ->
         runCatching {
           cache.fileSystem.write(editor.metadata) {}

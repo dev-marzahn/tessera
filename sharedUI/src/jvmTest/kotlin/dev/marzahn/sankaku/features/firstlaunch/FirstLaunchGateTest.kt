@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.features.firstlaunch
 
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
@@ -36,6 +37,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class FirstLaunchGateTest {
   private val dispatcher = StandardTestDispatcher()
+  private val onDispatcher = ComposeUiTestConfig(effectContext = dispatcher)
   private val requests = AtomicInteger()
   private val hosts: MutableSet<String> = ConcurrentHashMap.newKeySet()
   private val firstLaunchFile = InMemoryTextFile()
@@ -66,7 +68,7 @@ class FirstLaunchGateTest {
   fun stop() = fixture.stop()
 
   @Test
-  fun nothingIsRequestedUntilContinue() = runComposeUiTest(effectContext = dispatcher) {
+  fun nothingIsRequestedUntilContinue() = runComposeUiTest(onDispatcher) {
     start()
     setContent { App(onQuit = {}) }
     settle()
@@ -87,7 +89,7 @@ class FirstLaunchGateTest {
   }
 
   @Test
-  fun aCrashNoticeWaitsForContinueThenDismissStartsTheApp() = runComposeUiTest(effectContext = dispatcher) {
+  fun aCrashNoticeWaitsForContinueThenDismissStartsTheApp() = runComposeUiTest(onDispatcher) {
     CrashReports(crashFile).record(IllegalStateException())
     start()
     setContent { App(onQuit = {}) }
@@ -111,7 +113,7 @@ class FirstLaunchGateTest {
   }
 
   @Test
-  fun quitExitsWithoutAcceptingOrLoading() = runComposeUiTest(effectContext = dispatcher) {
+  fun quitExitsWithoutAcceptingOrLoading() = runComposeUiTest(onDispatcher) {
     start()
     var quits = 0
     setContent { App(onQuit = { quits++ }) }
@@ -126,7 +128,7 @@ class FirstLaunchGateTest {
   }
 
   @Test
-  fun onceAcceptedTheNextLaunchGoesStraightToTheApp() = runComposeUiTest(effectContext = dispatcher) {
+  fun onceAcceptedTheNextLaunchGoesStraightToTheApp() = runComposeUiTest(onDispatcher) {
     FirstLaunch(firstLaunchFile).accept()
     start()
     setContent { App(onQuit = {}) }
@@ -136,7 +138,7 @@ class FirstLaunchGateTest {
   }
 
   @Test
-  fun continueLeavesTheGOnlyDefaultsAsTheyWere() = runComposeUiTest(effectContext = dispatcher) {
+  fun continueLeavesTheGOnlyDefaultsAsTheyWere() = runComposeUiTest(onDispatcher) {
     start()
     setContent { App(onQuit = {}) }
     onNodeWithTag(FirstLaunchContinueTag).performClick()
@@ -148,7 +150,7 @@ class FirstLaunchGateTest {
   }
 
   @Test
-  fun alwaysStartInGOnlyStillStartsInGOnlyPastTheScreen() = runComposeUiTest(effectContext = dispatcher) {
+  fun alwaysStartInGOnlyStillStartsInGOnlyPastTheScreen() = runComposeUiTest(onDispatcher) {
     val privacyFile = InMemoryTextFile().also { PrivacySettings(it).setAlwaysStartGOnly(true) }
     start(privacy = privacyFile)
     setContent { App(onQuit = {}) }

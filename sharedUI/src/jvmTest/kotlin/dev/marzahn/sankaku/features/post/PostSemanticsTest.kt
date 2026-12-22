@@ -22,6 +22,7 @@ import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.api.dto.TagType
 import dev.marzahn.sankaku.features.grid.Rating
 import dev.marzahn.sankaku.features.grid.ratingsDescription
+import dev.marzahn.sankaku.ui.requestProgress
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -144,9 +145,9 @@ class PostSemanticsTest {
     val actions = stars.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
     assertEquals(listOf("Vote 1", "Vote 3", "Vote 4", "Vote 5", "Take vote back"), actions)
 
-    stars.performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
-    stars.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
-    stars.performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+    stars.requestProgress(4f)
+    stars.requestProgress(0f)
+    stars.requestProgress(2f)
     assertEquals(listOf(4, null), votes)
 
     shown = shown.copy(userVote = null)

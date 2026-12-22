@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -18,8 +17,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.width
+import dev.marzahn.sankaku.ui.requestProgress
 import kotlin.math.abs
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -160,7 +159,7 @@ class PostStatsTest {
 
     onNodeWithContentDescription("Favourite, 1.2k (F)").performClick()
     onNodeWithContentDescription("Average 4.1 from 1234 votes")
-      .performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
+      .requestProgress(4f)
     assertEquals(1, toggled)
     assertEquals(4, voted)
   }

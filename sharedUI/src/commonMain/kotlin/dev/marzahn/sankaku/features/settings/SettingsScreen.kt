@@ -108,6 +108,7 @@ import dev.marzahn.sankaku.ui.components.LocalKeyFocus
 import dev.marzahn.sankaku.ui.components.ModalSideSheet
 import dev.marzahn.sankaku.ui.components.Shortcuts
 import dev.marzahn.sankaku.ui.components.isCommand
+import dev.marzahn.sankaku.ui.components.sliderStateAt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -441,10 +442,12 @@ private fun GridSettings(touch: Boolean, grid: GridSettings = koinInject()) {
     Text("Post size", style = MaterialTheme.typography.bodyLarge)
     Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Slider(
-      value = cellWidth.toFloat(),
+      state = sliderStateAt(
+        cellWidth.toFloat(),
+        range = sizes.min.toFloat()..sizes.max.toFloat(),
+        steps = (sizes.max - sizes.min) / sizes.step - 1,
+      ),
       onValueChange = { grid.setCellWidth(it.roundToInt()) },
-      valueRange = sizes.min.toFloat()..sizes.max.toFloat(),
-      steps = (sizes.max - sizes.min) / sizes.step - 1,
       modifier = Modifier.fillMaxWidth().testTag(PostSizeSliderTag).semantics {
         contentDescription = "Post size"
         stateDescription = columnsLabel(columns)
