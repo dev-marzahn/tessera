@@ -25,7 +25,7 @@ import dev.marzahn.sankaku.images.PostImage
 import dev.marzahn.sankaku.net.ConnectivityState
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.components.LoadBarDescription
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.io.IOException
 import org.jetbrains.skia.Bitmap
 import org.koin.core.context.startKoin
@@ -45,10 +45,21 @@ class MediaLoadTest {
     val hanging = mutableSetOf<Variant>()
     val calls = mutableListOf<Variant>()
 
+    @Volatile
+    private var hang = CompletableDeferred<Unit>()
+
+    fun failTheHanging(variant: Variant) {
+      failing += variant
+      val waiting = hang
+      hang = CompletableDeferred()
+      waiting.complete(Unit)
+    }
+
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
       val variant = (chain.request.data as PostImage).variant
+      val hangAtCall = hang
       calls += variant
-      if (variant in hanging) awaitCancellation()
+      if (variant in hanging) hangAtCall.await()
       if (variant in failing) return ErrorResult(null, chain.request, IOException("unreachable"))
       val (w, h) = if (variant == Variant.Sample) SAMPLE_WIDTH to SAMPLE_HEIGHT else 1 to 1
       val bitmap = Bitmap().apply { allocN32Pixels(w, h) }
@@ -79,14 +90,15 @@ class MediaLoadTest {
     waitForIdle()
   }
 
+  private fun ComposeUiTest.shows(description: String) =
+    onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+
   @Test
   fun aFullFileThatFailsShowsRetryWhichFetchesOnlyItAgain() = runComposeUiTest {
     gate.failing += Variant.File
     zoomPastTheSample()
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { gate.calls.count { it == Variant.File } == 1 }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
-      onAllNodesWithContentDescription("Retry loading the image").fetchSemanticsNodes().isNotEmpty()
-    }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shows("Retry loading the image") }
     val samples = gate.calls.count { it == Variant.Sample }
 
     gate.failing.clear()
@@ -189,6 +201,30 @@ class MediaLoadTest {
 
     onNodeWithContentDescription(LoadBarDescription).assertDoesNotExist()
     assertEquals(0, gate.calls.count { it == Variant.File })
+  }
+
+  @Test
+  fun retryingInTheFrameTheLoadBarLeavesTakesTheChipAwayAndBringsTheBarBack() = runComposeUiTest {
+    gate.hanging += Variant.Sample
+    mainClock.autoAdvance = false
+    setContent { PostImageView(gif, Modifier.size(400.dp, 300.dp)) }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { Variant.Sample in gate.calls }
+    mainClock.advanceTimeBy(700)
+    gate.failTheHanging(Variant.Sample)
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      mainClock.advanceTimeByFrame()
+      shows("Retry loading the image")
+    }
+    onNodeWithContentDescription(LoadBarDescription).assertExists()
+
+    onNodeWithContentDescription("Retry loading the image").performClick()
+    mainClock.advanceTimeByFrame()
+    onNodeWithContentDescription("Retry loading the image").assertDoesNotExist()
+    onNodeWithContentDescription(LoadBarDescription).assertDoesNotExist()
+
+    mainClock.advanceTimeBy(700)
+    onNodeWithContentDescription("Retry loading the image").assertDoesNotExist()
+    onNodeWithContentDescription(LoadBarDescription).assertExists()
   }
 
   private companion object {
