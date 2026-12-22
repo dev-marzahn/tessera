@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
@@ -43,8 +44,11 @@ import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.features.post.FakeVideoPlayers
 import dev.marzahn.sankaku.features.post.LocalVideoPlayback
 import dev.marzahn.sankaku.shell.PostHandoff
+import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.FileTabStateStore
+import dev.marzahn.sankaku.tabs.QueueSwipeHost
 import dev.marzahn.sankaku.tabs.TabsController
+import dev.marzahn.sankaku.tabs.noUpNext
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
@@ -308,6 +312,59 @@ class SharedKeptPostViewerTest {
     assertTrue(hasText("gamma tag"))
   }
 
+  @Test
+  fun draggingAKeptPostDownWithItsDetailsComposedShowsTheNextOne() = runDesktopComposeUiTest(
+    width = 412,
+    height = 915,
+  ) {
+    val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
+    val posts = listOf(
+      keptImage("kept-1", "alpha_tag", "alpha_detail"),
+      keptImage("kept-2", "beta_tag", "beta_detail"),
+      keptImage("kept-3", "gamma_tag", "gamma_detail"),
+    )
+    val byId = openKeptTabs(tabs, posts)
+    val navigator = TabsNavigator(tabs)
+    val handoff = PostHandoff()
+    val undo = ClosedTabUndo(tabs)
+    val upNext = noUpNext(tabs)
+    setContent {
+      val activeId by tabs.active.collectAsState()
+      QueueSwipeHost(
+        active = tabs.tabs.collectAsState().value.first { it.id == activeId },
+        tabs = tabs,
+        upNext = upNext,
+        undo = undo,
+        preload = { _, _ -> emptyMap() },
+        content = {
+          SharedKeptPostHost(
+            tabs,
+            navigator,
+            byId,
+            handoff,
+            onMount = {},
+            onDispose = {},
+            onDragClose = { undo.dragClose(tabs.activeTab.id, upNext) },
+          )
+        },
+      )
+    }
+    mainClock.advanceTimeBy(1_000)
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { hasText("alpha detail") }
+
+    onRoot().performTouchInput {
+      down(Offset(centerX, height / 3f))
+      repeat(12) { moveBy(Offset(0f, 40f)) }
+    }
+    waitForIdle()
+    onNodeWithText("Next: ", substring = true, useUnmergedTree = true).assertExists()
+    onRoot().performTouchInput { up() }
+    waitForIdle()
+
+    assertEquals("kept-2", (tabs.activeTab.top as? Route.Post)?.id)
+    assertCollapsedShowing("beta tag", absent = "alpha tag")
+  }
+
   @Composable
   private fun SharedKeptPostHost(
     tabs: TabsController,
@@ -316,6 +373,7 @@ class SharedKeptPostViewerTest {
     handoff: PostHandoff,
     onMount: () -> Unit,
     onDispose: () -> Unit,
+    onDragClose: (() -> Unit)? = null,
   ) {
     SankakuTheme {
       CompositionLocalProvider(LocalVideoPlayback provides players.playback) {
@@ -341,6 +399,7 @@ class SharedKeptPostViewerTest {
                       onClose = navigator::goBack,
                       opening = ViewerOpening.Post(post.id),
                       mode = ViewerMode.Tab,
+                      onDragClose = onDragClose,
                     )
                   }
                 }

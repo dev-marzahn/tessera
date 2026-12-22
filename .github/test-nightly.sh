@@ -39,12 +39,16 @@ expect_gate true "no nightly release yet"
 tag_at "$a"
 uploaded Tessera-nightly.apk "$a"
 uploaded Tessera-nightly.dmg "$a"
-expect_gate false "both assets uploaded for the tagged commit"
+expect_gate true "the APK and the DMG were published without the APK's mapping"
+
+uploaded Tessera-nightly-mapping.txt "$a"
+expect_gate false "every asset uploaded for the tagged commit"
 
 commit=$b
 tag_at "$b"
 uploaded Tessera-nightly.apk "$b"
+uploaded Tessera-nightly-mapping.txt "$b"
 expect_gate true "the tag moved but the DMG is still the previous commit's"
 
 uploaded Tessera-nightly.dmg "$b"
-expect_gate false "the retry uploaded both assets"
+expect_gate false "the retry uploaded every asset"
