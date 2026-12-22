@@ -65,7 +65,7 @@ fun missingProperties(names: List<String>) = names.filter { providers.gradleProp
 fun registerPropertyCheck(name: String, problem: Provider<String>) = tasks.register(name) {
   doLast {
     check(problem.get().isEmpty()) {
-      "release: ${problem.get()} in ~/.gradle/gradle.properties (see the README's Releases section)"
+      "release: ${problem.get()} in ~/.gradle/gradle.properties (see CONTRIBUTING.md's Releases section)"
     }
   }
 }
