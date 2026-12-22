@@ -47,7 +47,9 @@ internal sealed interface DemoRoute {
 
   data class Unhide(val ruleId: String) : DemoRoute
 
-  data object Books : DemoRoute
+  data class Books(val query: Parameters) : DemoRoute
+
+  data class Book(val id: String) : DemoRoute
 
   data object BooksOfPost : DemoRoute
 
@@ -93,7 +95,8 @@ internal sealed interface DemoRoute {
           body?.get("tags")?.jsonArray?.firstOrNull()?.jsonPrimitive?.contentOrNull.orEmpty(),
         )
         path.size == 3 && path[0] == "users" && path[1] == "blacklist" && removes -> Unhide(path[2])
-        get && path == listOf("poolseriesv2") -> Books
+        get && path == listOf("poolseriesv2") -> Books(query)
+        get && path.size == 2 && path[0] == "pools" -> Book(path[1])
         get && path.size == 3 && path[0] == "post" && path[2] == "pools" -> BooksOfPost
         else -> Unknown
       }
