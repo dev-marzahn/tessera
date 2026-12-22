@@ -116,6 +116,21 @@ probes. Cover an endpoint change with tests on Ktor's `MockEngine`, and check th
 - A network error, timeout, 403, 429 or 5xx never signs the user out, and a token refresh happens only inside
   `AuthSession`'s mutex.
 
+## Saved files
+
+The format of a file the app saves only expands:
+
+- Add optional fields with a default. Never remove or rename a field or a saved value, change what it means or raise
+  a format version. Without `@SerialName`, a field or an enum value is saved under its Kotlin name and a route type
+  under its class name with the package, so renaming one or moving a route type changes the file.
+- Put a new kind of value, such as a route type, a kind of unsent change or an enum value, in a new field too. An
+  older build can't decode a file with a value it doesn't know.
+- Don't add fields to the saved sign-in, which includes `UserSummary`. Its stores don't skip unknown fields, so an
+  older build would sign the user out.
+
+Someone can go back from a canary or nightly to the stable release it's based on, or to any older version on a Mac,
+and that build has to read the file. Its next save drops only the fields it doesn't know.
+
 ## Versions
 
 Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins

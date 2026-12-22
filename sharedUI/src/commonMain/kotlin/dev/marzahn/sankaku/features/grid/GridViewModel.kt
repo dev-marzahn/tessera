@@ -148,6 +148,19 @@ class GridViewModel(
 
   private val cursors = MutableStateFlow<Map<String, PageCursor>>(emptyMap())
 
+  private var givenUpSaid = false
+
+  private val topLock = Any()
+  private var pagers = 0
+  private var topPager = 0
+  private var topList = 0
+  private val topPages = mutableMapOf<Int, PreviewPage>()
+  private val _preview = MutableStateFlow<SourcePreview?>(null)
+
+  val preview: StateFlow<SourcePreview?> = _preview.asStateFlow()
+
+  val overrides: StateFlow<Map<String, PostOverride>> = store.overrides
+
   init {
     restartOnClear()
     readContext()
@@ -274,8 +287,6 @@ class GridViewModel(
     if (found.jump) _lookup.value = null else setGivenUp()
   }
 
-  private var givenUpSaid = false
-
   private fun setGivenUp() {
     givenUpSaid = false
     _lookup.value = PlaceLookup.GivenUp
@@ -388,15 +399,6 @@ class GridViewModel(
     cursors.update { known -> known + posts.associate { it.id to cursor } }
   }
 
-  private val topLock = Any()
-  private var pagers = 0
-  private var topPager = 0
-  private var topList = 0
-  private val topPages = mutableMapOf<Int, PreviewPage>()
-  private val _preview = MutableStateFlow<SourcePreview?>(null)
-
-  val preview: StateFlow<SourcePreview?> = _preview.asStateFlow()
-
   private fun onTopPage(searched: List<String>, pager: Int, page: TopPage) = synchronized(topLock) {
     val newer = compareValuesBy(pager to page.list, topPager to topList, { it.first }, { it.second })
     if (newer < 0) return@synchronized
@@ -409,8 +411,6 @@ class GridViewModel(
     if (1 !in topPages) return@synchronized
     SourcePreview.ofPages(topPages.entries.sortedBy { it.key }.map { it.value }, searched)?.let { _preview.value = it }
   }
-
-  val overrides: StateFlow<Map<String, PostOverride>> = store.overrides
 
   suspend fun forgetPages() = repository.forgetPages(searchTags())
 

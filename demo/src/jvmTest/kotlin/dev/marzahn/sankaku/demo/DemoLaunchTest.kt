@@ -40,6 +40,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Tag
 import java.util.concurrent.Executors
@@ -138,7 +139,7 @@ class DemoLaunchTest {
       val koin = launch()
       val start = koin.get<TabsController>().tabs.value.single().backStack.single()
       assertIs<Route.Grid>(start)
-      val grid = koin.get<GridViewModel> { parametersOf(start.tags, null) }
+      val grid = withContext(Dispatchers.Main) { koin.get<GridViewModel> { parametersOf(start.tags, null) } }
       assertEquals(GRID_ORDER, grid.posts.asSnapshot().map { it.id })
       grid.viewModelScope.cancel()
       stopKoin()
