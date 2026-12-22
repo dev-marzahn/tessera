@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import dev.marzahn.sankaku.di.appModules
+import dev.marzahn.sankaku.di.startLoadingTabs
 import dev.marzahn.sankaku.log.installUncaughtHandler
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -28,6 +29,7 @@ class SankakuApplication : Application() {
     startKoin {
       androidContext(this@SankakuApplication)
       modules(appModules(platform, launch.overrides))
+      startLoadingTabs()
     }
   }
 }

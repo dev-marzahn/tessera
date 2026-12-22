@@ -16,8 +16,10 @@ import dev.marzahn.sankaku.TIPS_FILE
 import dev.marzahn.sankaku.TODAY_FILE
 import dev.marzahn.sankaku.UPDATES_FILE
 import dev.marzahn.sankaku.data.TextFiles
+import dev.marzahn.sankaku.tabs.EarlyTabStateStore
 import dev.marzahn.sankaku.tabs.FileTabStateStore
 import dev.marzahn.sankaku.tabs.TabStateStore
+import org.koin.core.KoinApplication
 import org.koin.dsl.module
 
 val storedFilesModule = module {
@@ -40,12 +42,19 @@ val storedFilesModule = module {
   ).forEach { (file, name) -> single(file) { get<TextFiles>().named(name) } }
   single<TabStateStore> {
     val files = get<TextFiles>()
-    FileTabStateStore(
-      files.named(TABS_FILE_NAME),
-      backup = files.named("tabs.v1.bak"),
-      broken = files.named("tabs.json.broken"),
+    EarlyTabStateStore(
+      FileTabStateStore(
+        files.named(TABS_FILE_NAME),
+        backup = files.named("tabs.v1.bak"),
+        broken = files.named("tabs.json.broken"),
+      ),
+      worker = get(),
     )
   }
+}
+
+fun KoinApplication.startLoadingTabs() {
+  koin.get<TabStateStore>()
 }
 
 const val TABS_FILE_NAME = "tabs.json"
