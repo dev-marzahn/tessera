@@ -2,6 +2,7 @@ package dev.marzahn.sankaku.features.books
 
 import dev.marzahn.sankaku.api.dto.BookDto
 import dev.marzahn.sankaku.api.dto.SeriesSummaryDto
+import dev.marzahn.sankaku.data.BookListEntry
 import dev.marzahn.sankaku.data.BookListItem
 import dev.marzahn.sankaku.data.BookPlace
 import kotlin.test.Test
@@ -36,8 +37,8 @@ class BookResultsTest {
   @Test
   fun aSeriesRowIsTheBookItShowsInItsSeries() {
     val series = SeriesSummaryDto(id = "s", poolCount = 3)
-    assertEquals(ResultBook(one, "s"), BookListItem.Series(series, one, page = 1).asResult())
-    assertEquals(ResultBook(two), BookListItem.Book(two, page = 1).asResult())
+    assertEquals(ResultBook(one, "s"), BookListItem(BookListEntry.Series(series, one), page = 1).asResult())
+    assertEquals(ResultBook(two), BookListItem(BookListEntry.Book(two), page = 1).asResult())
   }
 
   @Test

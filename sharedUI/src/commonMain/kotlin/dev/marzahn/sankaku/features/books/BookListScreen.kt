@@ -58,6 +58,7 @@ import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.api.dto.BookDto
 import dev.marzahn.sankaku.data.SavedReading
 import dev.marzahn.sankaku.auth.AuthSession
+import dev.marzahn.sankaku.data.BookListEntry
 import dev.marzahn.sankaku.data.BookListItem
 import dev.marzahn.sankaku.data.BookSearch
 import dev.marzahn.sankaku.data.BookSort
@@ -167,10 +168,10 @@ fun BookListScreen(
   val keeping = rememberBookKeeping()
   val actions = koinInject<BookActions>()
   fun open(item: BookListItem, index: Int, inNewTab: Boolean) {
-    when (item) {
-      is BookListItem.Book -> if (inNewTab) keeping.keep(item.book) else reader.open(results, index)
-      is BookListItem.Series -> {
-        val series = Route.BookSeries(item.series.id, item.series.title, route.tags)
+    when (val entry = item.entry) {
+      is BookListEntry.Book -> if (inNewTab) keeping.keep(entry.book) else reader.open(results, index)
+      is BookListEntry.Series -> {
+        val series = Route.BookSeries(entry.series.id, entry.series.title, route.tags)
         if (inNewTab) navigator.openInNewTab(series) else navigator.goTo(series)
       }
     }
@@ -181,7 +182,7 @@ fun BookListScreen(
       when (key) {
         BookKey.Open -> true.also { open(item, index, inNewTab = false) }
         BookKey.Keep -> true.also { open(item, index, inNewTab = true) }
-        BookKey.Favourite -> (item as? BookListItem.Book)?.let { actions.toggleFavourite(it.book) } != null
+        BookKey.Favourite -> (item.entry as? BookListEntry.Book)?.let { actions.toggleFavourite(it.book) } != null
       }
     }
   }
@@ -294,35 +295,39 @@ private fun BookListBody(
       load is LoadState.NotLoading && items.itemCount == 0 -> BooksMessage { EmptyBooks(route) }
       else -> RowsUnderPagesAbove(items, listState, cursor) { rowsHeight ->
         val pageBelowIsDue = items.pageBelowIsDue(placing)
-        items(count = items.itemCount, key = items.itemKey { it.key }) { index ->
+        items(
+          count = items.itemCount,
+          key = items.itemKey { it.key },
+          span = { index -> GridItemSpan(if (items.peekOrNull(index)?.unpaired == true) maxLineSpan else 1) },
+        ) { index ->
           val item = items[index] ?: return@items
           val pictures = item.asResult().book
           val cover = results.coverTracker(pictures.id)
           val coverHidden = results.hiddenCover == pictures.id
           val atCursor = cursor.row == item.key
           val focus = Modifier.bookCursorFocus(cursor, item.key, listKey)
-          when (item) {
-            is BookListItem.Book -> BookRow(
-              pictures = item.book,
-              text = item.book.rowText(readingOf(item.book)),
+          when (val entry = item.entry) {
+            is BookListEntry.Book -> BookRow(
+              pictures = entry.book,
+              text = entry.book.rowText(readingOf(entry.book)),
               locked = locked,
               signedIn = signedIn,
-              favourite = item.book,
+              favourite = entry.book,
               onOpen = { open(item, index, false) },
               onOpenInNewTab = { open(item, index, true) },
               coverHidden = coverHidden,
               coverModifier = cover,
-              marks = keeping.marks(item.book),
+              marks = keeping.marks(entry.book),
               cursor = atCursor,
               modifier = focus,
             )
-            is BookListItem.Series -> BookRow(
-              pictures = item.first,
+            is BookListEntry.Series -> BookRow(
+              pictures = entry.first,
               text = BookRowText(
-                title = item.series.title.ifBlank { item.first.title.ifBlank { UNTITLED } },
-                count = booksLabel(item.series.poolCount),
+                title = entry.series.title.ifBlank { entry.first.title.ifBlank { UNTITLED } },
+                count = booksLabel(entry.series.poolCount),
                 favCount = null,
-                rating = Rating.ofCode(item.series.rating),
+                rating = Rating.ofCode(entry.series.rating),
                 reading = null,
               ),
               locked = locked,

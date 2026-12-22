@@ -14,6 +14,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.paging.compose.LazyPagingItems
 import dev.marzahn.sankaku.api.dto.BookDto
+import dev.marzahn.sankaku.data.BookListEntry
 import dev.marzahn.sankaku.data.BookListItem
 import dev.marzahn.sankaku.features.grid.peekOrNull
 
@@ -94,9 +95,9 @@ internal fun BookResults.coverTracker(bookId: String): Modifier {
   return Modifier.onGloballyPositioned { coverPlaced(bookId, it.boundsInWindow()) }
 }
 
-internal fun BookListItem.asResult(): ResultBook = when (this) {
-  is BookListItem.Book -> ResultBook(book)
-  is BookListItem.Series -> ResultBook(first, series.id)
+internal fun BookListItem.asResult(): ResultBook = when (val entry = entry) {
+  is BookListEntry.Book -> ResultBook(entry.book)
+  is BookListEntry.Series -> ResultBook(entry.first, entry.series.id)
 }
 
 private suspend fun LazyGridState.reveal(index: Int) {

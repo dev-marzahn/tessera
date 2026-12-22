@@ -154,6 +154,30 @@ class BookListPagingSourceTest {
     assertEquals(listOf("series-s1", "book-b1"), top.data.map { it.key })
     assertNull(top.prevKey)
   }
+
+  @Test
+  fun onlyAPageAboveWithAnOddNumberOfNewRowsLeavesItsLastRowUnpaired() = runTest {
+    val series = listOf(SeriesSummaryDto(id = "s1", poolCount = 3, firstPool = book("b9")))
+    val pager = TestPager(
+      config,
+      BookListPagingSource { page ->
+        when (page) {
+          1 -> response("b3", series = series)
+          2 -> response("b3", "b4", "b5", "b6")
+          3 -> response("b6")
+          4 -> response("b7")
+          else -> response()
+        }
+      },
+    )
+    suspend fun unpaired(load: suspend () -> LoadResult<Int, BookListItem>?) =
+      assertIs<LoadResult.Page<Int, BookListItem>>(load()).data.filter { it.unpaired }.map { it.key }
+
+    assertEquals(emptyList(), unpaired { pager.refresh(initialKey = 3) })
+    assertEquals(emptyList(), unpaired { pager.append() })
+    assertEquals(listOf("book-b5"), unpaired { pager.prepend() })
+    assertEquals(listOf("series-s1"), unpaired { pager.prepend() })
+  }
 }
 
 class BooksRepositoryFirstPagesTest {

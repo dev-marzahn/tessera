@@ -28,20 +28,23 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-sealed interface BookListItem {
-  val page: Int
+sealed interface BookListEntry {
+  data class Book(val book: BookDto) : BookListEntry
 
-  val key: String get() = when (this) {
-    is Book -> "book-${book.id}"
-    is Series -> "series-${series.id}"
+  data class Series(val series: SeriesSummaryDto, val first: BookDto) : BookListEntry
+}
+
+data class BookListItem(val entry: BookListEntry, val page: Int, val unpaired: Boolean = false) {
+  val key: String get() = when (entry) {
+    is BookListEntry.Book -> "book-${entry.book.id}"
+    is BookListEntry.Series ->"series-${entry.series.id}"
   }
 
   val place: BooksPlace get() = BooksPlace(key, page)
-
-  data class Book(val book: BookDto, override val page: Int) : BookListItem
-
-  data class Series(val series: SeriesSummaryDto, val first: BookDto, override val page: Int) : BookListItem
 }
+
+private fun List<BookListItem>.pairedFromTheTop(): List<BookListItem> =
+  if (size % 2 == 0) this else dropLast(1) + last().copy(unpaired = true)
 
 enum class BookSort(val tag: String, val label: String) {
   Popular("order:popularity", "Popular"),
@@ -267,17 +270,19 @@ class BookListPagingSource(
   }
 
   private suspend fun upTo(page: Int): LoadResult.Page<Int, BookListItem> =
-    LoadResult.Page(unseenRows(page, load(page)), prevKey = pageBefore(page), nextKey = page + 1)
+    LoadResult.Page(unseenRows(page, load(page)).pairedFromTheTop(), prevKey = pageBefore(page), nextKey = page + 1)
 
   private fun pageBefore(page: Int): Int? = (page - 1).takeIf { it >= FIRST_BOOKS_PAGE }
 
   private fun unseenRows(page: Int, response: BookListResponse): List<BookListItem> {
     val series = if (page == FIRST_BOOKS_PAGE) {
-      response.series.data.mapNotNull { series -> series.firstPool?.let { BookListItem.Series(series, it, page) } }
+      response.series.data.mapNotNull { series -> series.firstPool?.let { BookListEntry.Series(series, it) } }
     } else {
       emptyList()
     }
-    return (series + response.pools.data.map { BookListItem.Book(it, page) }).filter { seen.add(it.key) }
+    return (series + response.pools.data.map(BookListEntry::Book))
+      .map { BookListItem(it, page) }
+      .filter { seen.add(it.key) }
   }
 
   companion object {

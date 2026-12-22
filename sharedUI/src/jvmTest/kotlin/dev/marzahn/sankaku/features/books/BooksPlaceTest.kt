@@ -7,7 +7,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -32,10 +34,13 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.github.panpf.zoomimage.util.setMainThreadChecker
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.LOGIN_BASE
+import dev.marzahn.sankaku.api.RateLimiter
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.SignInResult
 import dev.marzahn.sankaku.data.BooksPlace
@@ -88,6 +93,11 @@ class BooksPlaceTest {
   @Volatile
   private var pageOneHasSeries = true
 
+  @Volatile
+  private var longTitles: Set<Int> = emptySet()
+
+  private var fontScale = 1f
+
   private val fixture = TestKoin {
     MockEngine { request ->
       val path = request.url.encodedPath
@@ -99,7 +109,8 @@ class BooksPlaceTest {
         path.endsWith("/sso/token-exchange") -> EXCHANGED_TOKENS
         path == "/poolseriesv2" && reading -> READING_JSON
         path == "/poolseriesv2" && page in failing -> return@MockEngine respondError(HttpStatusCode.InternalServerError)
-        path == "/poolseriesv2" -> listJson(pages[page].orEmpty(), withSeries = page == 1 && pageOneHasSeries)
+        path == "/poolseriesv2" ->
+          listJson(pages[page].orEmpty(), withSeries = page == 1 && pageOneHasSeries, longTitles)
         path.startsWith("/pools/") -> bookJson(path.removePrefix("/pools/"))
         else -> """{ "meta": {}, "data": [] }"""
       }
@@ -114,7 +125,10 @@ class BooksPlaceTest {
     setMainThreadChecker { true }
     fixture.start(
       tokens = if (signedIn) testTokens() else null,
-      overrides = { if (!restored) single(createdAtStart = true) { AuthSession(get(), get(), get()) } },
+      overrides = {
+        single { RateLimiter(limits = emptyMap()) }
+        if (!restored) single(createdAtStart = true) { AuthSession(get(), get(), get()) }
+      },
     )
   }
 
@@ -136,6 +150,7 @@ class BooksPlaceTest {
           CompositionLocalProvider(
             LocalTabEntry provides TabEntry(current, ENTRY),
             LocalViewModelStoreOwner provides remember { current.entryOwner(ENTRY) },
+            LocalDensity provides Density(LocalDensity.current.density, fontScale),
           ) {
             Box {
               BookListScreen(ROUTE, reader = reader)
@@ -174,12 +189,20 @@ class BooksPlaceTest {
   private fun SemanticsNode.title(): String =
     config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text }
       .first { it.startsWith("Book ") || it == SERIES }
+      .removeSuffix(LONG_TITLE_END)
 
-  private fun ComposeUiTest.rows(): List<Pair<String, Float>> =
+  private fun ComposeUiTest.shownRows(): List<SemanticsNode> =
     onAllNodesWithTag(BOOK_ROW_TAG).fetchSemanticsNodes()
       .filter { it.layoutInfo.isPlaced && it.boundsInRoot.height > ABOVE_THE_LIST }
-      .map { it.title() to it.positionInRoot.y }
-      .sortedBy { it.second }
+
+  private fun ComposeUiTest.rows(): List<Pair<String, Float>> =
+    shownRows().map { it.title() to it.positionInRoot.y }.sortedBy { it.second }
+
+  private fun ComposeUiTest.corners(): Map<String, Offset> = shownRows().associate { it.title() to it.positionInRoot }
+
+  private fun ComposeUiTest.lines(): List<List<String>> =
+    shownRows().groupBy { it.positionInRoot.y }.toSortedMap().values
+      .map { line -> line.sortedBy { it.positionInRoot.x }.map { it.title() } }
 
   private fun ComposeUiTest.firstRow(): String = rows().first().first
 
@@ -232,6 +255,11 @@ class BooksPlaceTest {
 
   private fun ComposeUiTest.press(key: Key) {
     onRoot().performKeyInput { pressKey(key) }
+    settle()
+  }
+
+  private fun ComposeUiTest.pressWithShift(key: Key) {
+    onRoot().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(key) } }
     settle()
   }
 
@@ -530,6 +558,95 @@ class BooksPlaceTest {
       assertEquals("Book 48", rows().last().first)
     }
 
+  @Test
+  fun oddPagesArrivingAboveInTwoColumnsMoveNoRowAndLeaveNoHalfEmpty() =
+    runDesktopComposeUiTest(width = TWO_COLUMNS_WIDTH, height = HEIGHT) {
+      pages = pages + ODD_PAGES
+      failing = setOf(3, 2, 1)
+      openAt(BooksPlace("book-b62", 4))
+      assertEquals(setOf("Book 61", "Book 62"), lines().first().toSet(), "the place is in the first row")
+
+      listOf(3, 2, 1).forEach { page ->
+        wheelUntil(-5f) { page in asked }
+        awaitRetry()
+        val before = corners()
+        failing = failing - page
+        onAllNodesWithText("Retry")[0].performSemanticsAction(SemanticsActions.OnClick)
+        awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("Retry").fetchSemanticsNodes().isEmpty() }
+        settle()
+        val after = corners()
+        assertEquals(before, after.filterKeys { it in before }, "page $page arrived")
+      }
+
+      wheelUntil(-20f) { firstRow() == SERIES }
+      val walked = mutableListOf<List<String>>()
+      wheelUntil(20f) {
+        walked += lines().filterNot { it in walked }
+        walked.any { "Book 62" in it }
+      }
+      val toThePlace = walked.takeWhile { "Book 63" !in it }
+      assertEquals(listOf(SERIES) + (1..62).filter { it != 40 && it != 60 }.map { "Book $it" }, toThePlace.flatten())
+      assertEquals(WIDE_ROWS, toThePlace.filter { it.size == 1 }.flatten())
+    }
+
+  @Test
+  fun stepsFromAWideRowGoToTheLeftColumnWhicheverRowIsTaller() =
+    runDesktopComposeUiTest(width = TWO_COLUMNS_WIDTH, height = HEIGHT) {
+      pages = pages + ODD_PAGES
+      fontScale = 2f
+      longTitles = setOf(58, 37, 15, 13)
+      openAt(BooksPlace("book-b61", 4))
+      press(Key.S)
+      assertEquals("Book 61", cursorRow())
+
+      stepsAroundAWideRow("Book 59", above = "Book 57" to "Book 58", below = "Book 61") { left, right -> left < right }
+      stepsAroundAWideRow("Book 39", above = "Book 37" to "Book 38", below = "Book 41") { left, right -> left > right }
+      stepsAroundAWideRow("Book 20", above = "Book 18" to "Book 19", below = "Book 21") { left, right -> left == right }
+
+      press(Key.S)
+      assertEquals("Book 20", cursorRow())
+      pressWithShift(Key.W)
+      assertEquals("Book 12", cursorRow())
+      assertHeights("Book 12" to "Book 13") { left, right -> left < right }
+    }
+
+  private fun ComposeUiTest.stepsAroundAWideRow(
+    wide: String,
+    above: Pair<String, String>,
+    below: String,
+    heightsAre: (left: Int, right: Int) -> Boolean,
+  ) {
+    stepUpTo(wide)
+    press(Key.A)
+    assertEquals(wide, cursorRow())
+    press(Key.D)
+    assertEquals(wide, cursorRow())
+    press(Key.S)
+    assertEquals(below, cursorRow())
+    press(Key.W)
+    assertEquals(wide, cursorRow())
+    press(Key.W)
+    assertEquals(above.first, cursorRow())
+    assertHeights(above, heightsAre)
+  }
+
+  private fun ComposeUiTest.assertHeights(
+    line: Pair<String, String>,
+    heightsAre: (left: Int, right: Int) -> Boolean,
+  ) {
+    val heights = onAllNodesWithTag(BOOK_ROW_TAG).fetchSemanticsNodes().associate { it.title() to it.size.height }
+    assertTrue(heightsAre(heights.getValue(line.first), heights.getValue(line.second)), "$heights")
+  }
+
+  private fun ComposeUiTest.stepUpTo(row: String) {
+    repeat(MAX_WHEELS) {
+      if (cursorRow() == row) return
+      awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { canScroll(-1f) }
+      press(Key.W)
+    }
+    assertEquals(row, cursorRow())
+  }
+
   private fun ComposeUiTest.retriesWhollyShown(): Int =
     onAllNodesWithText("Retry").fetchSemanticsNodes().count { retry ->
       retry.boundsInRoot.height > 0f && retry.boundsInRoot.height >= retry.size.height
@@ -545,18 +662,25 @@ class BooksPlaceTest {
     const val MAX_WHEELS = 80
     const val ENTRY = "books"
     const val SERIES = "Fixture series"
+    const val TWO_COLUMNS_WIDTH = 1200
+    val LONG_TITLE_END = " and the rest of its title".repeat(4)
     val ROUTE = Route.Books()
+
+    val ODD_PAGES = mapOf(2 to booksOf(2).dropLast(1), 3 to booksOf(3).dropLast(1))
+    val WIDE_ROWS = listOf("Book 20", "Book 39", "Book 59")
 
     fun booksOf(page: Int): List<Int> = ((page - 1) * PAGE_SIZE + 1..page * PAGE_SIZE).toList()
 
-    fun bookItem(n: Int) =
-      """{ "id": "b$n", "name_en": "Book $n", "rating": "s", "status": "active", "post_count": 2 }"""
+    fun bookItem(n: Int, titleEnd: String = "") =
+      """{ "id": "b$n", "name_en": "Book $n$titleEnd", "rating": "s", "status": "active", "post_count": 2 }"""
 
-    fun listJson(books: List<Int>, withSeries: Boolean): String {
+    fun listJson(books: List<Int>, withSeries: Boolean, longTitles: Set<Int>): String {
       val series =
         """{ "id": "s1", "name_en": "$SERIES", "rating": "s", "poolCount": 3, "firstPool": ${bookItem(900)} }"""
       return """{ "series": { "data": [ ${if (withSeries) series else ""} ] },
-        "pools": { "meta": {}, "data": [ ${books.joinToString { bookItem(it) }} ] } }"""
+        "pools": { "meta": {}, "data": [
+          ${books.joinToString { bookItem(it, titleEnd = if (it in longTitles) LONG_TITLE_END else "") }}
+        ] } }"""
     }
 
     const val LOGIN_OK = """{ "success": true, "access_token": "login-token", "refresh_token": "login-refresh",

@@ -228,11 +228,6 @@ private suspend fun LazyGridState.moveBookCursor(
 ): Int? {
   val from = cursorAt()
   val rows = rowBounds(results.count)
-  val nothingFurtherToFind = when (move) {
-    GridMove.Left, GridMove.Right -> true
-    GridMove.Down -> results.count - 1 in rows
-    GridMove.Up -> false
-  }
   val at = from?.let(rows::get) ?: return firstShown(rows) { fullyShows(it) } ?: from
   val height = layoutInfo.viewportSize.height.toFloat()
   val down = if (move == GridMove.Down) 1 else -1
@@ -242,14 +237,24 @@ private suspend fun LazyGridState.moveBookCursor(
     withFrameNanos {}
     return rowBounds(results.count) + (from to at.translate(0, -scrolled))
   }
-  val next = when {
-    page -> cellNear(rowsScrolled(PAGE_JUMP), at.center.x, at.center.y)
-    nothingFurtherToFind -> nextCell(rows, from, move)
-    else -> nextCell(rows, from, move)
-      ?: (1..LOOK_AHEAD_STEPS).firstNotNullOfOrNull { nextCell(rowsScrolled(0.5f), from, move) }
+  fun nextRow(shown: Map<Int, IntRect>): Int? = nextCell(shown.asTallAsTheirLines(), from, move)
+  val next = if (page) {
+    cellNear(rowsScrolled(PAGE_JUMP).asTallAsTheirLines(), at.center.x, at.center.y)
+  } else {
+    val stepsAhead = lookAheadSteps(move, lastRowShown = results.count - 1 in rows)
+    nextRow(rows) ?: (1..stepsAhead).firstNotNullOfOrNull { nextRow(rowsScrolled(0.5f)) }
   }
   return (next ?: cursorAt())?.also { showWhole(it) }
 }
+
+private fun lookAheadSteps(move: GridMove, lastRowShown: Boolean): Int = when (move) {
+  GridMove.Left, GridMove.Right -> 0
+  GridMove.Down -> if (lastRowShown) 0 else LOOK_AHEAD_STEPS
+  GridMove.Up -> LOOK_AHEAD_STEPS
+}
+
+private fun Map<Int, IntRect>.asTallAsTheirLines(): Map<Int, IntRect> =
+  mapValues { (_, row) -> row.copy(bottom = values.filter { it.top == row.top }.maxOf { it.bottom }) }
 
 private suspend fun LazyGridState.showWhole(index: Int) {
   if (layoutInfo.visibleItemsInfo.none { it.index == index }) scrollToItem(index)
