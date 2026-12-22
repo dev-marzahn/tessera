@@ -31,6 +31,8 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+    env:
+      MAPPING: build/${{ inputs.channel }}/Tessera-${{ inputs.channel }}-mapping.txt
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -59,10 +61,16 @@ jobs:
           -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
           -Pkotlin.compiler.execution.strategy=in-process
           -Ptessera.versionLabel="$VERSION_LABEL"
-      - name: Stage the signed APK
+      - name: Stage the signed APK and its mapping
         run: |
           mkdir -p "$(dirname "$APK")"
           cp build/release/Tessera-*.apk "$APK"
+          cp build/release/Tessera-*-mapping.txt "$MAPPING"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.channel }}-mapping
+          path: ${{ env.MAPPING }}
+          if-no-files-found: error
       - &upload-apk
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
