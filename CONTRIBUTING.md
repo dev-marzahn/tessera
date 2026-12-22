@@ -129,16 +129,29 @@ Discovery steps `d16` and `d17` save a snapshot of the top of Following and curs
 
 ## Versions
 
-Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins from JitPack
+Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins
 in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins and all shared workflow and signing action
 references in `.github/workflows/` on the same release. The Renovate preset in
 `renovate.json` groups those updates and the Gradle wrapper bump in one PR. CI's `drift` job fails if the
 oldest pin falls more than one release behind.
 
+Gradle downloads the conventions from their Maven repository on GitHub Pages and checks their signatures against
+the release key in `gradle/verification-keyring.keys`. If a signature is missing or wrong, the build stops with
+`Dependency verification failed`. [`gradle/verification-metadata.xml`](gradle/verification-metadata.xml) exempts all
+other dependencies from the check. Changing the pinned release needs no edit to either file.
+
+If GitHub Pages is down, use the
+[JitPack fallback](https://github.com/dev-marzahn/conventions/blob/main/docs/catalog.md#jitpack-fallback):
+
+```sh
+./gradlew <tasks> -PconventionsRepo=jitpack --dependency-verification=off
+```
+
+JitPack serves no signatures, so the build needs both flags. The second turns off verification for every dependency
+in that run. Use the fallback only during an outage.
+
 Keep Tessera-specific versions in `gradle/libs.versions.toml`. Run `./gradlew versionCatalogUpdate --interactive`,
-review the proposed changes, then run `./gradlew versionCatalogApplyUpdates`. Use stable releases except for
-`org.jetbrains.compose.material3:material3`: take its newest version, pre-release or not, that matches Compose
-Multiplatform's major and minor version.
+review the proposed changes, then run `./gradlew versionCatalogApplyUpdates`. Use stable releases.
 
 ## Checks
 
@@ -239,6 +252,12 @@ In CI, the `apk` job in `package-prerelease.yml` uses the `canary` environment f
 The `apk` job in `release.yml` uses `release`. PR jobs use neither environment. In each environment, set four secrets
 for the [shared Android signing action](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#signing):
 `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+
+Pass all four to the action in its step's `env`. The action decodes the keystore and exports only
+`ANDROID_KEYSTORE_FILE` to the steps after it. A step that builds a signed APK also needs
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` in its own `env`, set from the same
+secrets. Without them, the build fails and names the missing variables. Set these three only on the action's step and on
+the step that builds the signed APK, never on the job.
 
 To build locally, run `./gradlew releaseApk` for the APK, `./gradlew releaseMac` for the DMG or `./gradlew release`
 for both. Before building the APK, export `ANDROID_KEYSTORE_FILE` with the absolute path to the keystore instead of
