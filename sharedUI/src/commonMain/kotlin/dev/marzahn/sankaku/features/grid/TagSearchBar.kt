@@ -394,7 +394,7 @@ internal fun steppedHighlight(highlighted: Int, count: Int, by: Int): Int = when
   else -> if (highlighted < 0) count - 1 else highlighted - 1
 }
 
-private sealed interface Entry {
+internal sealed interface Entry {
   data class Tag(val suggestion: TagSuggestion) : Entry
   data class Recent(val tags: List<String>) : Entry
 }
@@ -702,7 +702,7 @@ private fun rememberSearchEditor(
 }
 
 @Stable
-private class SearchEditor(
+internal class SearchEditor(
   initial: List<String>,
   me: String?,
   private val highlightFirst: Boolean,
@@ -873,7 +873,7 @@ private class SearchEditor(
   }
 }
 
-private enum class SuggestStatus { Idle, Loading, NoMatch, HiddenByGOnly, Failed }
+internal enum class SuggestStatus { Idle, Loading, NoMatch, HiddenByGOnly, Failed }
 
 internal fun offeredSuggestions(found: List<TagSuggestion>, gOnly: Boolean): List<TagSuggestion> =
   if (gOnly) found.filterNot { Rating.ofCode(it.rating) in NOT_G } else found

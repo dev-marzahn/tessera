@@ -10,18 +10,12 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
-import dev.marzahn.sankaku.api.RateLimiter
-import dev.marzahn.sankaku.api.createAuthClient
-import dev.marzahn.sankaku.log.RequestLog
 import dev.marzahn.sankaku.net.ConnectivityState
 import dev.marzahn.sankaku.net.NetworkWatcher
+import dev.marzahn.sankaku.testing.loseConnection
 import dev.marzahn.sankaku.ui.components.BACK_ONLINE_SHOWN
 import dev.marzahn.sankaku.ui.components.ConnectivityBannerState
 import dev.marzahn.sankaku.ui.components.connectivityBannerState
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.request.get
-import kotlinx.coroutines.runBlocking
-import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -32,17 +26,6 @@ import org.junit.jupiter.api.Tag
 @Tag("ui")
 @Tag("shell")
 class BackOnlineTest {
-  private fun ConnectivityState.loseConnection() = apply {
-    val client = createAuthClient(
-      MockEngine { throw IOException("unreachable") },
-      RequestLog(),
-      RateLimiter(limits = emptyMap()),
-      this,
-    )
-    runBlocking { runCatching { client.get("https://sankakuapi.com/posts") } }
-    assertTrue(unreachable.value)
-  }
-
   @Test
   fun theNetworkComingBackRetriesAShownScreenOnce() = runComposeUiTest {
     val connectivity = ConnectivityState().loseConnection()

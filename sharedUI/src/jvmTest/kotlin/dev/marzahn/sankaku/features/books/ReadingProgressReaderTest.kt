@@ -22,8 +22,6 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.github.panpf.zoomimage.util.setMainThreadChecker
 import dev.marzahn.sankaku.READING_FILE
@@ -40,6 +38,7 @@ import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.ReadingProgress
 import dev.marzahn.sankaku.data.SavedReading
 import dev.marzahn.sankaku.data.TextFile
+import dev.marzahn.sankaku.testing.ResumedLifecycle
 import dev.marzahn.sankaku.testing.TestKoin
 import dev.marzahn.sankaku.testing.testTokens
 import dev.marzahn.sankaku.testing.mockEngine
@@ -75,10 +74,7 @@ class ReadingProgressReaderTest {
   private var barriers = 0
   private var bookJson = BookReaderTest.BOOK_JSON
 
-  private val lifecycle = object : LifecycleOwner {
-    val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-    override val lifecycle: Lifecycle get() = registry
-  }
+  private val window = ResumedLifecycle()
 
   private val fixture = TestKoin {
     mockEngine(Dispatchers.Unconfined) { request ->
@@ -127,7 +123,7 @@ class ReadingProgressReaderTest {
     bookJson = json
     startFixtureKoin(signedIn, readings)
     setContent {
-      CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) { BookReaderPage() }
+      CompositionLocalProvider(LocalLifecycleOwner provides window) { BookReaderPage() }
     }
     runOnIdle { reader().open(BookReaderTest.BOOK, "Fixture") }
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
@@ -166,11 +162,11 @@ class ReadingProgressReaderTest {
     press(Key.Spacebar, times = 6)
     assertTrue(flushOutbox().isEmpty(), "sent per page: $puts")
 
-    runOnIdle { lifecycle.registry.currentState = Lifecycle.State.CREATED }
+    runOnIdle { window.lifecycle.currentState = Lifecycle.State.CREATED }
     assertEquals(listOf(BookReaderTest.BOOK to 3), sent(1))
-    runOnIdle { lifecycle.registry.currentState = Lifecycle.State.RESUMED }
-    runOnIdle { lifecycle.registry.currentState = Lifecycle.State.CREATED }
-    runOnIdle { lifecycle.registry.currentState = Lifecycle.State.RESUMED }
+    runOnIdle { window.lifecycle.currentState = Lifecycle.State.RESUMED }
+    runOnIdle { window.lifecycle.currentState = Lifecycle.State.CREATED }
+    runOnIdle { window.lifecycle.currentState = Lifecycle.State.RESUMED }
     assertEquals(1, flushOutbox().size)
 
     press(Key.PageUp, times = 6)
@@ -187,7 +183,7 @@ class ReadingProgressReaderTest {
     startFixtureKoin()
     var shown by mutableStateOf(true)
     setContent {
-      CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
+      CompositionLocalProvider(LocalLifecycleOwner provides window) {
         if (shown) {
           val tabs = remember { TabsController() }
           val undo = remember { ClosedTabUndo(tabs) }
@@ -208,9 +204,9 @@ class ReadingProgressReaderTest {
     press(Key.Spacebar, times = 6)
     assertTrue(flushOutbox().isEmpty(), "sent per page: $puts")
 
-    runOnIdle { lifecycle.registry.currentState = Lifecycle.State.CREATED }
+    runOnIdle { window.lifecycle.currentState = Lifecycle.State.CREATED }
     assertEquals(listOf(BookReaderTest.BOOK to 3), sent(1))
-    runOnIdle { lifecycle.registry.currentState = Lifecycle.State.RESUMED }
+    runOnIdle { window.lifecycle.currentState = Lifecycle.State.RESUMED }
 
     press(Key.PageUp, times = 6)
     runOnIdle { shown = false }

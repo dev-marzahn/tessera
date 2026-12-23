@@ -18,6 +18,9 @@ fun postImageRequest(context: PlatformContext, image: PostImage, configure: Imag
 fun cachedPostImageRequest(context: PlatformContext, image: PostImage) =
   postImageRequest(context, image) { networkCachePolicy(CachePolicy.DISABLED) }
 
+internal fun linkedOrCachedImageRequest(context: PlatformContext, image: PostImage): ImageRequest =
+  if (image.url != null) postImageRequest(context, image) else cachedPostImageRequest(context, image)
+
 fun fittedRequestSize(ratio: Float, windowWidth: Int, windowHeight: Int): Size? {
   if (windowWidth <= 0 || windowHeight <= 0 || ratio <= 0f) return null
   val (width, height) = if (windowWidth.toFloat() / windowHeight > ratio) {
