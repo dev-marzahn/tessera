@@ -27,6 +27,7 @@ val appVersionCode = appVersion.split('.').map { it.toIntOrNull() ?: -1 }.let { 
 dependencies {
   implementation(projects.sharedUI)
   debugImplementation(projects.demo)
+  releaseImplementation(conventions.kotlinx.coroutines.swing)
   "smokeImplementation"(projects.demo)
 
   implementation(conventions.androidx.activity.compose)
