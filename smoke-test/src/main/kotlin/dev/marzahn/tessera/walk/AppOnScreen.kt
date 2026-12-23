@@ -2,7 +2,9 @@ package dev.marzahn.tessera.walk
 
 import android.content.Intent
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -29,6 +31,13 @@ internal class AppOnScreen {
   fun waitFor(expected: BySelector): UiObject2 =
     device.wait(Until.findObject(expected.pkg(APP)), STEP_TIMEOUT_MS)
       ?: throw AssertionError("$expected didn't show within $STEP_TIMEOUT_MS ms")
+
+  fun scrollDownTo(expected: BySelector, from: BySelector): UiObject2 {
+    waitFor(from)
+    val listThatOverflows = By.pkg(APP).scrollable(true).hasDescendant(from)
+    device.findObject(listThatOverflows)?.scrollUntil(Direction.DOWN, Until.findObject(expected))
+    return waitFor(expected)
+  }
 
   fun back() {
     device.pressBack()

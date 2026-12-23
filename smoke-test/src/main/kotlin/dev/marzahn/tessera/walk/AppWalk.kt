@@ -33,6 +33,9 @@ class AppWalk {
     openBrowse()
     openAPostInTheGrid()
     closeThePost()
+    openBooks()
+    openABook()
+    closeTheBook()
     openSettings()
   }
 
@@ -91,6 +94,24 @@ class AppWalk {
   private fun closeThePost() = step("Close the post") {
     back()
     waitFor(By.desc("landscape image"))
+  }
+
+  private fun openBooks() = step("Open Books") {
+    waitFor(By.desc("Menu")).click()
+    scrollDownTo(By.text("Books"), from = By.text("For you")).click()
+    waitFor(By.text("Fillers"))
+    waitFor(By.text("Portraits"))
+  }
+
+  private fun openABook() = step("Open a book") {
+    waitFor(By.text("Portraits")).click()
+    waitFor(By.desc("Page 1 of 3"))
+  }
+
+  private fun closeTheBook() = step("Close the book") {
+    back()
+    waitFor(By.text("Fillers"))
+    waitFor(By.text("Portraits"))
   }
 
   private fun openSettings() = step("Open Settings") {
