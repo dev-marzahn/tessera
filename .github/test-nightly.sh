@@ -44,7 +44,6 @@ expect_gate true "the APK and the DMG were published without the APK's mapping"
 uploaded Tessera-nightly-mapping.txt "$a"
 expect_gate false "every asset uploaded for the tagged commit"
 
-
 commit=$b
 tag_at "$b"
 uploaded Tessera-nightly.apk "$b"
