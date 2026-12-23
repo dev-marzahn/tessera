@@ -23,7 +23,7 @@ import dev.marzahn.sankaku.testing.awaitUntil
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("shell")
 class SidebarLargeFontTest {
   private val fixture = TestKoin()

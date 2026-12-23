@@ -400,7 +400,7 @@ class DormantTabsTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun queueSwipeCoordinatesSlotClearsOnDispose() = runComposeUiTest {
     var shown by mutableStateOf(true)
     var slot: CoordinatesSlot? = null

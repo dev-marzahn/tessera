@@ -15,7 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class WindowBackClosesViewerTest {
   private val fixture = GridScreenFixture()

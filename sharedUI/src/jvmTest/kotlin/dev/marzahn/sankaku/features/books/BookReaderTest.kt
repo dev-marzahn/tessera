@@ -89,7 +89,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("books")
 class BookReaderTest {
   private val opened = mutableListOf<Route>()

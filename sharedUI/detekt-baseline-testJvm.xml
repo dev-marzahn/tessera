@@ -25,7 +25,7 @@
     <ID>LargeClass:SortDeckPageTest.kt:SortDeckPageTest</ID>
     <ID>LargeClass:SortDeckTest.kt:SortDeckTest</ID>
     <ID>LongMethod:FeedBlocksRenderTest.kt:FeedBlocksRenderTest$@Test fun postsKeptFromAFeedAreNestedUnderIt</ID>
-    <ID>LongMethod:KeptPostEvictionTest.kt:KeptPostEvictionTest$@Test @Tag("ui") fun steppingBackOntoAnEvictedKeptPostLoadsItAgainWhileSourcesKeepState</ID>
+    <ID>LongMethod:KeptPostEvictionTest.kt:KeptPostEvictionTest$@Test @Tag("heavy") fun steppingBackOntoAnEvictedKeptPostLoadsItAgainWhileSourcesKeepState</ID>
     <ID>LongMethod:QueuePageBlurRenderTest.kt:QueuePageBlurRenderTest$@Test fun theBlurLastsUntilTheFirstUseInTheProcess</ID>
     <ID>LongMethod:QueuePageTest.kt:QueuePageTest$@Test fun rowsAndKeptListRecomputeWhenPostIsSeenMarkedLaterKeptAndClosed</ID>
     <ID>LongMethod:QueueRowsTest.kt:QueueRowsTest$@Test fun keptRowSecondLinesAndSpokenTextMatchScreens</ID>

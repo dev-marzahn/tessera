@@ -62,7 +62,7 @@ import kotlin.time.Instant
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class QueuePageTest {
   private var now = Instant.parse("2026-11-01T12:00:00Z")

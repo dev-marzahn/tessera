@@ -23,7 +23,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("shell")
 class BackOnlineTest {
   @Test

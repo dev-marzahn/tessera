@@ -83,7 +83,7 @@ private val UPRIGHT = DpSize(412.dp, 760.dp)
 private const val NOW_SECONDS = 1_794_657_600L
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class SortDeckPageTest {
   @Volatile private var requests = 0

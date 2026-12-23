@@ -66,7 +66,7 @@ class TipAnchorTest {
     awaitUntil { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aTapOnTheTipEndsItAndReachesWhatsUnderIt() = runDesktopComposeUiTest(width = 400, height = 800) {
     val tips = Tips(InMemoryTextFile(), touch = true).apply { offer(Tip.GridGestures) }
     var underTaps = 0
@@ -90,7 +90,7 @@ class TipAnchorTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aTapElsewhereEndsTheTipAndLands() = runDesktopComposeUiTest(width = 400, height = 800) {
     val tips = Tips(InMemoryTextFile(), touch = true).apply { offer(Tip.GridGestures) }
     var taps = 0
@@ -109,7 +109,7 @@ class TipAnchorTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun gotItAndTheTipsButtonStillWork() = runDesktopComposeUiTest(width = 400, height = 800) {
     val tips = Tips(InMemoryTextFile(), touch = true).apply { offer(Tip.OpenedInFront) }
     var shown = 0
@@ -132,7 +132,7 @@ class TipAnchorTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aTipThatAppearsMidGestureStaysPastItsEnd() = runDesktopComposeUiTest(width = 400, height = 800) {
     val tips = Tips(InMemoryTextFile(), touch = true).apply { offer(Tip.GridGestures) }
     window(tips) {
@@ -146,7 +146,7 @@ class TipAnchorTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aHoverTooltipDoesntTakeATipAway() = runDesktopComposeUiTest {
     val tips = Tips(InMemoryTextFile(), touch = false).apply { offer(Tip.KeepLoop) }
     val hover = TooltipState()
@@ -171,7 +171,7 @@ class TipAnchorTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theNextTipWaitsUntilTheGestureAfterOneEndsAndThatGestureStillLands() = runDesktopComposeUiTest {
     val tips = Tips(InMemoryTextFile(), touch = true).apply {
       offer(Tip.QueueSwipe)
@@ -194,7 +194,7 @@ class TipAnchorTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun noTipOverAPageThatCoversTheWindowAndOneShownGoes() = runDesktopComposeUiTest {
     val tips = Tips(InMemoryTextFile(), touch = false).apply { offer(Tip.KeepLoop) }
     tips.covered = true

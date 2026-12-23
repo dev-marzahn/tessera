@@ -65,7 +65,7 @@ class UnkeepPostTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun thePillsUndoStaysUntilTheNextAction() = runComposeUiTest {
     navigator.goTo(grid)
     keep("a")

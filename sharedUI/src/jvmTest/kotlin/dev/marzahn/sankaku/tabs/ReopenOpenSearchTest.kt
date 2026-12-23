@@ -142,7 +142,7 @@ class ReopenOpenSearchTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun queuePageKeepsReopenedSearchInRecentlyClosedAndJumpsOnTap() = runComposeUiTest {
     val messages = Messages()
     val shown = mutableListOf<String>()

@@ -64,7 +64,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@Tag("e2e")
+@Tag("heavy")
 @Tag("demo")
 class DemoLaunchTest {
   private var keyringOpened = false

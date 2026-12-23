@@ -21,7 +21,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("grid")
 class SignedOutNoticeTest {
   private fun run(fixture: GridScreenFixture, test: ComposeUiTest.() -> Unit) {

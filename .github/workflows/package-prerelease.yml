@@ -14,6 +14,7 @@ permissions: {}
 
 env:
   GRADLE_JVMARGS: -Xmx4096m -Dfile.encoding=UTF-8
+  ORG_GRADLE_PROJECT_conventionsChannel: ${{ inputs.channel }}
   VERSION_LABEL: ${{ inputs.version }}
   APK: build/${{ inputs.channel }}/Tessera-${{ inputs.channel }}.apk
   DMG: build/${{ inputs.channel }}/Tessera-${{ inputs.channel }}.dmg
@@ -21,11 +22,6 @@ env:
 jobs:
   apk:
     name: Build signed ${{ inputs.channel }} APK
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (inputs.channel == 'nightly' && github.event_name == 'schedule') ||
-       (inputs.channel == 'canary' && github.event_name == 'push'))
     environment: canary
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -45,7 +41,7 @@ jobs:
           java-version: 27
       - &gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
-      - uses: dev-marzahn/conventions/.github/android-signing@106.0.0
+      - uses: dev-marzahn/conventions/.github/android-signing@106.1.2
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -71,35 +67,11 @@ jobs:
           name: ${{ inputs.channel }}-mapping
           path: ${{ env.MAPPING }}
           if-no-files-found: error
-      - &upload-apk
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ inputs.channel }}-apk
           path: ${{ env.APK }}
           if-no-files-found: error
-
-  debug-apk:
-    name: Build debug ${{ inputs.channel }} APK
-    if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    steps:
-      - *checkout
-      - *java
-      - *gradle
-      - name: Build the debug APK
-        run: >-
-          ./gradlew :androidApp:assembleDebug --stacktrace
-          -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
-          -Pkotlin.compiler.execution.strategy=in-process
-          -Ptessera.versionLabel="$VERSION_LABEL"
-      - name: Stage the debug APK
-        run: |
-          mkdir -p "$(dirname "$APK")"
-          cp androidApp/build/outputs/apk/debug/androidApp-debug.apk "$APK"
-      - *upload-apk
 
   dmg:
     name: Build ${{ inputs.channel }} DMG

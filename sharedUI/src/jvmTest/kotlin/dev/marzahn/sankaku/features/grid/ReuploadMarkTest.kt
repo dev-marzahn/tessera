@@ -24,7 +24,7 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("grid")
 class ReuploadMarkTest {
   private val fixture = GridScreenFixture(images = true, pictures = mapOf(2 to 20, 5 to 20, 3 to 30))

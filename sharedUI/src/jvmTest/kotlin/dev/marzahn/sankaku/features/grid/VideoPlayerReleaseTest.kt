@@ -27,7 +27,7 @@ import dev.marzahn.sankaku.testing.awaitUntil
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class VideoPlayerReleaseTest {
   private val players = FakeVideoPlayers()

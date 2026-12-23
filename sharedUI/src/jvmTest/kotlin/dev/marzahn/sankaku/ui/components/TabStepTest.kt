@@ -26,7 +26,7 @@ import kotlin.test.assertEquals
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("components")
 class TabStepTest {
   @Test

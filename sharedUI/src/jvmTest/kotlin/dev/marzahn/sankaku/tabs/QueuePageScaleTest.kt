@@ -27,7 +27,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class QueuePageScaleTest {
   private val tabs = TabsController()

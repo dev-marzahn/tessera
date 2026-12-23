@@ -67,7 +67,7 @@ import kotlin.test.assertTrue
 private const val AROUND_THE_BAR = "aroundTheBar"
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class QueueBarTest {
   private val tabs = TabsController().apply {

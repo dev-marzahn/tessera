@@ -40,7 +40,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
-@Tag("screenshot")
+@Tag("heavy")
 @Tag("queue")
 class QueuePageBlurRenderTest {
   private val tabs = TabsController()

@@ -91,7 +91,7 @@ class ContinueReadingTest {
     }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theShelfListsTheStartedUnfinishedBooksInSankakusOrder() = runDesktopComposeUiTest(
     width = WIDTH,
     height = HEIGHT,
@@ -105,7 +105,7 @@ class ContinueReadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aBookOnTheShelfOpensAtItsSavedPage() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList()
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
@@ -122,7 +122,7 @@ class ContinueReadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun placesSavedWhileTheReaderIsOpenAskForTheShelfOnceItCloses() = runDesktopComposeUiTest(
     width = WIDTH,
     height = HEIGHT,
@@ -151,7 +151,7 @@ class ContinueReadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theShelfScrollsAwayWithTheRowsAndAWheelBringsItBack() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList()
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
@@ -174,7 +174,7 @@ class ContinueReadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aSignOutWhileTheShelfIsntShownForgetsItsBooks() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList()
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
@@ -188,7 +188,7 @@ class ContinueReadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun signedOutThereIsNoShelf() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList(signedIn = false)
     assertEquals(emptyList(), shelf())
@@ -196,7 +196,7 @@ class ContinueReadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aSearchHasNoShelf() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList(Route.Books(listOf("maid")))
     mainClock.advanceTimeBy(1_000)

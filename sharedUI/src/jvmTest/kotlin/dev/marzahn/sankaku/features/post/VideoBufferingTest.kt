@@ -61,7 +61,7 @@ class VideoBufferingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aBufferingVideoShowsASpinnerAndItsSeekRowsPauseCancelsTheAutoplay() = runComposeUiTest {
     val player = StalledPlayback()
     val preferences = PlayerPreferences(InMemoryTextFile())
@@ -94,7 +94,7 @@ class VideoBufferingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theSeekTrackIsNamedAndSaysWhereTheVideoIs() = runComposeUiTest {
     val player = StalledPlayback().apply {
       duration = 130.0
@@ -109,7 +109,7 @@ class VideoBufferingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theDesktopVolumeSliderIsNamed() = runComposeUiTest {
     val player = StalledPlayback()
     val preferences = PlayerPreferences(InMemoryTextFile())

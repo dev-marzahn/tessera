@@ -80,7 +80,7 @@ class PostHandoffTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aThumbnailOpensItsPostOverThePostItLeaves() = runComposeUiTest {
     tabs.openLone(FIRST)
     val from = tabs.active.value
@@ -127,7 +127,7 @@ class PostHandoffTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun anyOtherChangeOfItemCuts() = runComposeUiTest {
     tabs.openLone(FIRST)
     tabs.openLone(NEXT)

@@ -85,7 +85,7 @@ class KeptPostEvictionTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun openingThirtyKeptPostsEvictsOlderStoresAndDropsSaveableState() = runComposeUiTest {
     val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
     val navigator = TabsNavigator(tabs)
@@ -134,7 +134,7 @@ class KeptPostEvictionTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun steppingBackOntoAnEvictedKeptPostLoadsItAgainWhileSourcesKeepState() = runComposeUiTest {
     val scope = CoroutineScope(SupervisorJob())
     try {
@@ -242,7 +242,7 @@ class KeptPostEvictionTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun closingShownKeptPostsDoesNotShrinkRetainedWindow() = runComposeUiTest {
     val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
     val navigator = TabsNavigator(tabs)

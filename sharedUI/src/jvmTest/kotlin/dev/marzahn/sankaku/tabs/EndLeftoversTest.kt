@@ -135,7 +135,7 @@ class EndLeftoversTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun eachKindIsARowWithItsCountThatStartsItsRun() = runComposeUiTest {
     session()
     today.added(SourceKey.of(listOf("new_one"))!!)
@@ -163,7 +163,7 @@ class EndLeftoversTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun thePostsForLaterAreARowThatStartsGoingThroughLater() = runComposeUiTest {
     session()
     val p2 = tabs.tabs.value.first { (it.top as? Route.Post)?.id == "p2" }
@@ -183,7 +183,7 @@ class EndLeftoversTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun sortsRowStartsTheDeck() = runComposeUiTest {
     session()
     card()
@@ -195,7 +195,7 @@ class EndLeftoversTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun withNothingWaitingTheCardIsUnchanged() = runComposeUiTest {
     tabs.openSource("last", shown = true).started()
     card()
@@ -206,7 +206,7 @@ class EndLeftoversTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aRowWithNothingIsLeftOut() = runComposeUiTest {
     val a = tabs.openSource("artist_a")
     a.started()

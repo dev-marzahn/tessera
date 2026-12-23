@@ -545,7 +545,7 @@ class PostActionsTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun settingTheRatingsProgressVotesThroughTheUsualPath() = runComposeUiTest {
     val rig = Rig(signedIn = true)
     val voted = scope.async(start = CoroutineStart.UNDISPATCHED) {

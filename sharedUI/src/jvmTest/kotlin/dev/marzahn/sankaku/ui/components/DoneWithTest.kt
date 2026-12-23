@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("components")
 class DoneWithTest {
   @Test

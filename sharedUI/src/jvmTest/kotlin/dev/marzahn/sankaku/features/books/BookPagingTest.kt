@@ -73,7 +73,7 @@ import kotlinx.coroutines.Dispatchers
 import java.util.Collections
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("books")
 class BookPagingTest {
   private val placesSent = mutableListOf<String>()

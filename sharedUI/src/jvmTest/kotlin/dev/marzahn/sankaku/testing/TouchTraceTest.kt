@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class TouchTraceTest {
   private fun Modifier.consumingIn(pass: PointerEventPass, below: Float = Float.MAX_VALUE) = pointerInput(pass, below) {

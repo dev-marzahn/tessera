@@ -83,7 +83,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theQueuePageShowsKeptPostsBeforeItKnowsWhichWereSeen() = runComposeUiTest {
     keepTwo()
     val seen = historyStillLoading("p1")
@@ -105,7 +105,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aFoldWithLaterPostsStillSaysHowManyAreKept() = runComposeUiTest {
     keepTwo()
     tabs.tabs.value.last().markLater()
@@ -120,7 +120,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun goThroughKeptStaysInPlaceUntilItKnowsWhereToStart() = runComposeUiTest {
     keepTwo()
     val seen = historyStillLoading("p1")
@@ -136,7 +136,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun clearViewedLeavesThePageWhenNothingTurnsOutViewed() = runComposeUiTest {
     keepTwo()
     val seen = historyStillLoading()
@@ -149,7 +149,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theEndCardShowsLaterPostsBeforeItKnowsWhichWereSeen() = runComposeUiTest {
     keepTwo()
     tabs.tabs.value.last().markLater()
@@ -177,7 +177,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theEndCardSaysNothingAboutWhatWaitsUntilItKnows() = runComposeUiTest {
     keepTwo()
     val upNext = atTheEnd()
@@ -193,7 +193,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theDesktopChipSaysOnlyHowManyAreKeptUntilItKnows() = runComposeUiTest {
     val source = keepTwo()
     val seen = historyStillLoading("p1")
@@ -207,7 +207,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aQueueThatWasAlreadyDoneDoesntSaySoAgainAfterTheLoad() = runComposeUiTest {
     keepTwo()
     val seen = historyStillLoading("p1", "p2")
@@ -260,7 +260,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theSwitchersQueueListSaysNothingIsLeftToSeeUntilItKnows() = runComposeUiTest {
     val source = keepTwo()
     val seen = historyStillLoading("p1")

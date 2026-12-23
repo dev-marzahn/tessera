@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Tag
 @Tag("components")
 class InTabMarkTest {
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theChipSaysWhichTabForABitThenGoesBack() = runComposeUiTest {
     lateinit var already: AlreadyInTab
     setContent {
@@ -48,7 +48,7 @@ class InTabMarkTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aSeenKeptPostKeptAgainSaysKeptAgainForABit() = runComposeUiTest {
     lateinit var already: AlreadyInTab
     setContent {
@@ -69,7 +69,7 @@ class InTabMarkTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aSeenKeptCellAtThePhonesSmallestSizeFitsBothMarks() = runComposeUiTest {
     setContent {
       SankakuTheme {

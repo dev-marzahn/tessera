@@ -52,7 +52,7 @@ class DiagnosticsPaneTest {
   private val environment = AppEnvironment("1.2.3", "macOS", "macOS 26.1", "Mac15,12 (Apple M3)")
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun showsTheLogNewestFirstAndCopiesAndReports() = runComposeUiTest {
     val log = RequestLog(clock)
     log.record("GET", "sankakuapi.com", "/users/me", 200, 12, null)
@@ -116,7 +116,7 @@ class DiagnosticsPaneTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun anEmptyLogSaysSo() = runComposeUiTest {
     val log = RequestLog(clock)
     setContent {
@@ -135,7 +135,7 @@ class DiagnosticsPaneTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun exportQueueIsOfferedWhereThereIsAShareSheetAndRunsTheExport() = runComposeUiTest {
     var exports = 0
     setContent {
@@ -157,7 +157,7 @@ class DiagnosticsPaneTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun withoutAShareSheetThereIsNoExport() = runComposeUiTest {
     setContent {
       SankakuTheme {

@@ -211,7 +211,7 @@ class SortGoneInTest {
     assert(SemanticsMatcher("taps say $label") { it.config[SemanticsActions.OnClick].label == label })
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun goneInThePillShowsTheBlocksCountAndATapReturnsToTheSortPage() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")
@@ -225,7 +225,7 @@ class SortGoneInTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun onAKeptPostGoneIntoThePillShowsItsPlaceAndBacksToSort() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")
@@ -238,7 +238,7 @@ class SortGoneInTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun onTheLastKeptPostTheLineTheNextArrowAndTalkBackSayNextSort() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")
@@ -252,7 +252,7 @@ class SortGoneInTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun goneInDoneWithIsNotOfferedOnTheBar() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     blockOffer.show(LeavingBlock.Done(tabs.active.value, "Artist A", seen = 0))
@@ -264,7 +264,7 @@ class SortGoneInTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aRunOverABlocksFindsShowsTheBlocksPillAndReturnsToItsDeck() = runComposeUiTest {
     val a = tabs.openSource("artist_a")
     val b = tabs.openSource("artist_b")
@@ -301,7 +301,7 @@ class SortGoneInTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun onTheLastKeptPostTheClosePeekIsTheSortPage() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")
@@ -318,7 +318,7 @@ class SortGoneInTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun onTheLastKeptPostTheSwipePeekIsTheSortPage() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")

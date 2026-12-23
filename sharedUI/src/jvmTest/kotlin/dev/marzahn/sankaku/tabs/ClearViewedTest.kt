@@ -352,7 +352,7 @@ class ClearViewedTest {
   }
 
   @OptIn(ExperimentalTestApi::class)
-  @Tag("ui")
+  @Tag("heavy")
   @Tag("queue")
   @Test
   fun thePillsUndoOutlivesTheClearsOwnMoveAndEndsAtTheNextAction() = runComposeUiTest {

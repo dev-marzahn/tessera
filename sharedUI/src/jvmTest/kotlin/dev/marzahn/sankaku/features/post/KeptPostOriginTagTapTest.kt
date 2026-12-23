@@ -100,7 +100,7 @@ private fun ComposeUiTest.setContentCollectingMessages(shown: MutableList<String
 }
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class KeptPostOriginTagTapTest {
   private val postRoute =
@@ -274,7 +274,7 @@ class KeptPostOriginTagTapTest {
 }
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class GridViewerIncludedTagTapTest {
   private val shown = mutableListOf<String>()
