@@ -25,10 +25,13 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+import kotlin.time.TimeSource
 
 val NOW: Instant = Instant.parse("2026-10-29T12:00:00Z")
 
@@ -52,11 +55,16 @@ fun MockRequestHandleScope.json(body: String, status: HttpStatusCode = HttpStatu
 fun MockRequestHandleScope.html(status: HttpStatusCode = HttpStatusCode.OK): HttpResponseData =
   respond("<html>Just a moment</html>", status, headersOf(HttpHeaders.ContentType, ContentType.Text.Html.toString()))
 
+@OptIn(ExperimentalCoroutinesApi::class)
+fun TestScope.limiter(vararg limits: Pair<String, RateLimiter.Limit>) =
+  RateLimiter(testScheduler.timeSource, limits.toMap(), FixedClock)
+
 class Harness(
   val store: TokenStore = InMemoryTokenStore(),
   limiter: RateLimiter = RateLimiter(limits = emptyMap(), defaultPause = Duration.ZERO),
   fingerprint: BrowserFingerprint = BrowserFingerprint.Current,
   dispatcher: CoroutineDispatcher? = null,
+  timeSource: TimeSource = TimeSource.Monotonic,
   handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
 ) {
   private val recorded = mutableListOf<HttpRequestData>()
@@ -68,7 +76,7 @@ class Harness(
       handler(request)
     }
   }
-  val log = RequestLog(FixedClock)
+  val log = RequestLog(FixedClock, timeSource = timeSource)
   val connectivity = ConnectivityState()
   val authClient = createAuthClient(engine, log, limiter, connectivity, fingerprint)
   val authApi = AuthApi(authClient, FixedClock)
