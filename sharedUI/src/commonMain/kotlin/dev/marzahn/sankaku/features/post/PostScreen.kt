@@ -8,6 +8,8 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.AnimatedVisibilityScope
 import dev.marzahn.sankaku.shell.LocalHandoffEntering
 import dev.marzahn.sankaku.shell.LocalUnderQueuePage
+import dev.marzahn.sankaku.shell.MarkShown
+import dev.marzahn.sankaku.shell.ScreenShown
 import dev.marzahn.sankaku.shell.SharedTransitions
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.layout.Box
@@ -56,11 +58,11 @@ import dev.marzahn.sankaku.ui.components.AppLoadingIndicator
 import dev.marzahn.sankaku.ui.components.BottomRowLayout
 import dev.marzahn.sankaku.ui.components.ApiErrorState
 import dev.marzahn.sankaku.ui.components.KeyFocusHolder
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -83,22 +85,30 @@ class PostViewModel(
   store: PostStateStore,
   session: AuthSession,
 ) : ViewModel() {
+  val shown = ScreenShown()
+
   private val loaded = MutableStateFlow(repository.heldPost(id)?.let(PostUiState::Loaded) ?: PostUiState.Loading)
 
   val state: StateFlow<PostUiState> = combine(loaded, store.overrides, ::withOverrides)
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), withOverrides(loaded.value, store.overrides.value))
+    .stateIn(viewModelScope, SharingStarted.Eagerly, withOverrides(loaded.value, store.overrides.value))
+
+  private var loading: Job? = null
 
   private fun withOverrides(state: PostUiState, overrides: Map<String, PostOverride>) =
     if (state is PostUiState.Loaded) PostUiState.Loaded(state.post.merge(overrides[state.post.id])) else state
 
   init {
-    if (loaded.value !is PostUiState.Loaded) load()
-    viewModelScope.launch { session.isSignedIn.drop(1).collect { if (loaded.value is PostUiState.Failed) load() } }
+    viewModelScope.launch {
+      session.isSignedIn.collect { if (loaded.value !is PostUiState.Loaded) load() }
+    }
   }
 
   fun load() {
+    loading?.cancel()
     loaded.value = PostUiState.Loading
-    viewModelScope.launch {
+    loading = viewModelScope.launch {
+      shown.await()
+      repository.awaitCurrentAccount()
       loaded.value = try {
         PostUiState.Loaded(repository.cachedPost(id) ?: repository.fullPost(id))
       } catch (e: ApiError) {
@@ -148,6 +158,7 @@ fun PostScreen(
   if (route.label == null && loadedPost != null) LaunchedEffect(route.id, name) { tabs.loadedTitle(route, name) }
   val description = remember(route, viewModel) { postDescription(route, viewModel.state) }
   DescribeTab(route) { description }
+  MarkShown(viewModel.shown)
   val tab = LocalTabEntry.current?.tab
   val keptHere = tab?.takeIf { it.kind.isKept && it.backStackSize == 1 }
   val tabList by tabs.tabs.collectAsStateWithLifecycle()

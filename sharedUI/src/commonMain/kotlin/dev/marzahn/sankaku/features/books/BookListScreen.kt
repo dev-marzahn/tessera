@@ -80,6 +80,7 @@ import dev.marzahn.sankaku.searchTags
 import dev.marzahn.sankaku.shell.GridRefresh
 import dev.marzahn.sankaku.shell.LocalChromePadding
 import dev.marzahn.sankaku.shell.LocalOpenSearch
+import dev.marzahn.sankaku.shell.MarkShown
 import dev.marzahn.sankaku.shell.RetryWhenBack
 import dev.marzahn.sankaku.shell.signedInName
 import dev.marzahn.sankaku.tabs.LocalTabEntry
@@ -402,6 +403,7 @@ fun BookSeriesScreen(
   actions: BookActions = koinInject(),
 ) {
   val viewModel = koinViewModel<BookSeriesViewModel>(key = "series-${route.id}") { parametersOf(route.id) }
+  MarkShown(viewModel.shown)
   val state by viewModel.state.collectAsStateWithLifecycle()
   val locked by viewModel.ratingLocked.collectAsStateWithLifecycle()
   val signedIn by session.isSignedIn.collectAsStateWithLifecycle()

@@ -15,6 +15,7 @@ import dev.marzahn.sankaku.data.BooksRepository
 import dev.marzahn.sankaku.data.FIRST_BOOKS_PAGE
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.features.grid.ratingLocked
+import dev.marzahn.sankaku.shell.ScreenShown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -38,6 +39,13 @@ internal fun AuthSession.booksRatingLocked(privacy: PrivacySettings, scope: Coro
   combine(isSignedIn, privacy.gOnly) { signedIn, gOnly -> ratingLocked(signedIn, gOnly) }
     .stateIn(scope, SharingStarted.Eagerly, ratingLocked(isSignedIn.value, privacy.gOnly.value))
 
+private data class BooksSearchState(val signedIn: Boolean, val ratingLocked: Boolean)
+
+private fun AuthSession.bookSearches(privacy: PrivacySettings): Flow<BooksSearchState> =
+  combine(state.map { it is AuthState.SignedIn }, privacy.gOnly) { signedIn, gOnly ->
+    BooksSearchState(signedIn, ratingLocked(signedIn, gOnly))
+  }.distinctUntilChanged()
+
 data class BookListStart(val tags: List<String>, val place: BooksPlace?)
 
 sealed interface Placing {
@@ -59,14 +67,9 @@ class BookListViewModel(
 
   private val _placing = MutableStateFlow<Placing?>(start.place?.let(Placing::Opening))
 
-  private val searches: Flow<BooksSearchState> =
-    combine(session.state.map { it is AuthState.SignedIn }, privacy.gOnly) { signedIn, gOnly ->
-      BooksSearchState(signedIn, ratingLocked(signedIn, gOnly))
-    }.distinctUntilChanged()
-
   val books: Flow<PagingData<BookListItem>> = flow {
     if (start.place != null) session.state.first { it !is AuthState.Restoring }
-    emitAll(searches)
+    emitAll(session.bookSearches(privacy))
   }
     .withIndex()
     .flatMapLatest { (change, search) ->
@@ -83,8 +86,6 @@ class BookListViewModel(
   fun startOver() {
     _placing.value = null
   }
-
-  private data class BooksSearchState(val signedIn: Boolean, val ratingLocked: Boolean)
 }
 
 sealed interface SeriesState {
@@ -106,14 +107,17 @@ class BookSeriesViewModel(
   private val _state = MutableStateFlow<SeriesState>(SeriesState.Loading)
   val state: StateFlow<SeriesState> = _state.asStateFlow()
 
+  val shown = ScreenShown()
+
   private val retries = MutableStateFlow(0)
 
   init {
     viewModelScope.launch {
-      combine(ratingLocked, session.isSignedIn, retries) { locked, _, _ -> locked }.collectLatest { locked ->
+      combine(session.bookSearches(privacy), retries) { search, _ -> search }.collectLatest { search ->
         _state.value = SeriesState.Loading
+        shown.await()
         _state.value = try {
-          SeriesState.Loaded(repository.series(id, locked))
+          SeriesState.Loaded(repository.series(id, search.ratingLocked))
         } catch (e: ApiError) {
           SeriesState.Failed(e)
         }

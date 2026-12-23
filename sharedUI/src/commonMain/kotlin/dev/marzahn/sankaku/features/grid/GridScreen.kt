@@ -130,6 +130,7 @@ import dev.marzahn.sankaku.shell.GridRefresh
 import dev.marzahn.sankaku.shell.LocalChromePadding
 import dev.marzahn.sankaku.shell.LocalCoverChrome
 import dev.marzahn.sankaku.shell.LocalTabBarSlide
+import dev.marzahn.sankaku.shell.MarkShown
 import dev.marzahn.sankaku.shell.LocalUnderQueuePage
 import dev.marzahn.sankaku.shell.underQueuePageMoving
 import dev.marzahn.sankaku.ui.components.spatialSpec
@@ -169,6 +170,7 @@ fun GridScreen(
   val viewModel = koinViewModel<GridViewModel>(key = "grid-${route.tags}") {
     parametersOf(route.tags, tabEntry?.tab?.placeFor(route))
   }
+  MarkShown(viewModel.shown)
   val items = viewModel.posts.collectAsLazyPagingItems()
   var retryPending by remember { mutableStateOf(false) }
   RetryWhenBack {
