@@ -112,7 +112,7 @@ class KeptChipTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theChipShowsItsBlocksAndStaysUntilAStart() = runComposeUiTest {
     val a = source("artist_a")
     source("artist_none")
@@ -174,7 +174,7 @@ class KeptChipTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theChipsAreAllKeptUnseenAndLaterWithTheirCountsAndNoNewOrStarted() = runComposeUiTest {
     oneUnseenOneSeenOneLater()
     showPage()
@@ -195,7 +195,7 @@ class KeptChipTest {
       .map { it.tab.title }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun withGOnlyAnUnseenKeptPostItHidesIsNeitherCountedNorListed() = runComposeUiTest {
     privacy.setGOnly(true)
     val a = source("artist_a")
@@ -208,7 +208,7 @@ class KeptChipTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aKeptPostMovedOrDetachedFromItsBlockIsNeitherCountedNorListedUnderUnseen() = runComposeUiTest {
     val a = source("artist_a")
     keepInto(a, "p1")
@@ -223,7 +223,7 @@ class KeptChipTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun unseenAndLaterShowOnlyWhileTheyCountAPost() = runComposeUiTest {
     val a = source("artist_a")
     keepInto(a, "p1")
@@ -244,7 +244,7 @@ class KeptChipTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun anUnseenRowStartsAnUnseenRunAtThatPost() = runComposeUiTest {
     showUnseenAcrossTwoBlocks()
     onNodeWithContentDescription("2 not seen").performSemanticsAction(SemanticsActions.Expand)
@@ -259,7 +259,7 @@ class KeptChipTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun goingThroughUnseenVisitsOnlyTheUnseenPostsInTheChipsOrderThenEnds() = runComposeUiTest {
     showUnseenAcrossTwoBlocks()
     onNodeWithText("Go through unseen · 3").performClick()

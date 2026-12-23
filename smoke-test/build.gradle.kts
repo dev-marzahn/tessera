@@ -16,3 +16,9 @@ dependencies {
   implementation(conventions.androidx.test.runner)
   implementation(conventions.androidx.test.uiautomator)
 }
+
+tasks.register("fastCheck") {
+  group = "verification"
+  description = "Compiles the walk without running it."
+  dependsOn("compileSmokeSources")
+}

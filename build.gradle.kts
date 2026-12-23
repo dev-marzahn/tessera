@@ -1,13 +1,11 @@
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.Lint
-import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.DetektCreateBaselineTask
 import dev.detekt.gradle.extensions.DetektExtension
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
-import java.util.concurrent.Callable
 import kotlin.time.Duration.Companion.minutes
 
 plugins {
@@ -144,7 +142,7 @@ fun registerNoDemoCheck(app: Project, name: String, classpath: String, shipped: 
     }
     doLast { check(demo !in shippedProjects.get()) { "$demo is on the $shipped's classpath" } }
   }
-  app.tasks.named { it == "check" }.configureEach { dependsOn(guard) }
+  app.tasks.named { it == "check" || it == "fastCheck" }.configureEach { dependsOn(guard) }
   return guard
 }
 
@@ -212,25 +210,7 @@ fun resolveBuildSlotCpus(): Int {
 
 val buildSlotCpus = resolveBuildSlotCpus()
 
-val heavyTestKindTags = arrayOf("e2e", "ui", "screenshot")
-
-val heavyHostTest = tasks.register("heavyHostTest") {
-  group = "verification"
-  description = "Runs the JVM and Android host heavy tests across every module."
-}
-
-val heavyDeviceTest = tasks.register("heavyDeviceTest") {
-  group = "verification"
-  description = "Runs the Android device heavy tests across every module."
-}
-
-val heavyTest = tasks.register("heavyTest") {
-  group = "verification"
-  description = "Runs the heavy test tier (e2e, ui, screenshot, and Android device tests) across every module."
-  dependsOn(heavyHostTest, heavyDeviceTest)
-}
-
-fun Test.isHeavyTier() = name.startsWith("heavy")
+fun Test.isHeavyTier() = name == "heavyTest" || name.endsWith("Heavy")
 
 val fastTestTimeLimit = 2.minutes
 val runTestLimitAfterThreadDump = fastTestTimeLimit + 1.minutes
@@ -242,17 +222,6 @@ fun Test.failHangingTests() {
   systemProperty("junit.jupiter.execution.timeout.threaddump.enabled", true)
   systemProperty("kotlinx.coroutines.test.default_timeout", runTestLimitAfterThreadDump.toString())
   testLogging { events.add(TestLogEvent.STANDARD_OUT) }
-}
-
-fun registerHeavyAndroidHostTest(module: Project) {
-  val hostTests = "testAndroidHostTest"
-  val heavy = module.tasks.register<Test>("heavyAndroidHostTest") {
-    group = "verification"
-    description = "Runs tests tagged with ${heavyTestKindTags.joinToString()} from ${module.path}:$hostTests."
-    testClassesDirs = module.files(Callable { module.tasks.named<Test>(hostTests).get().testClassesDirs })
-    classpath = module.files(Callable { module.tasks.named<Test>(hostTests).get().classpath })
-  }
-  heavyHostTest.configure { dependsOn(heavy) }
 }
 
 val kotlinAnalysisApiIsThreadSafe = false
@@ -304,106 +273,22 @@ subprojects {
       jvmArgumentProviders += AppDataDir(dataDir.get().asFile)
       doFirst { dataDir.get().asFile.deleteRecursively() }
     }
-    if (isHeavyTier()) {
-      useJUnitPlatform {
-        includeTags(*heavyTestKindTags)
-      }
-      failOnNoDiscoveredTests = false
-    } else {
-      useJUnitPlatform {
-        excludeTags(*heavyTestKindTags)
-      }
-      failHangingTests()
-    }
+    if (!isHeavyTier()) failHangingTests()
   }
 
-  plugins.withId("conventions.test-tiers") {
-    heavyHostTest.configure { dependsOn("$modulePath:heavyTest") }
-  }
-
-  plugins.withId("com.android.kotlin.multiplatform.library") {
-    extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
-      onVariants { variant ->
-        if (variant.hostTests.isNotEmpty()) {
-          registerHeavyAndroidHostTest(this@subprojects)
-        }
-        if (variant.deviceTests.isNotEmpty()) {
-          heavyDeviceTest.configure { dependsOn("$modulePath:connectedAndroidDeviceTest") }
-        }
-      }
-    }
+  tasks.named { it == "fastCheck" }.configureEach {
+    dependsOn(tasks.withType<Test>().named { it == "testAndroidHostTest" })
   }
 }
 
-val expectedHeavyHostTasks = setOf(
-  "${projects.androidApp.path}:heavyTest",
-  "${projects.demo.path}:heavyTest",
-  "${projects.desktopApp.path}:heavyTest",
-  "${projects.sharedLogic.path}:heavyTest",
-  "${projects.sharedLogic.path}:heavyAndroidHostTest",
-  "${projects.sharedUI.path}:heavyTest",
-  "${projects.sharedUI.path}:heavyAndroidHostTest",
-)
-
-val expectedHeavyDeviceTasks = setOf(
-  "${projects.sharedLogic.path}:connectedAndroidDeviceTest",
-)
-
-fun dependencyPaths(task: Task) = task.taskDependencies.getDependencies(task).map { it.path }.toSet()
-
-val checkTestTierWiring = tasks.register("checkTestTierWiring") {
+val testCrashReportReader = tasks.register<Exec>("testCrashReportReader") {
   group = "verification"
-  description = "Fails if fast/heavy test tag filters or heavyTest task dependencies regress."
-  val expectedTags = heavyTestKindTags.toSet()
-  val problems = buildList {
-    val actualHostPaths = dependencyPaths(heavyHostTest.get())
-    if (actualHostPaths != expectedHeavyHostTasks) {
-      add(":heavyHostTest dependencies $actualHostPaths do not match expected $expectedHeavyHostTasks")
-    }
-    val actualDevicePaths = dependencyPaths(heavyDeviceTest.get())
-    if (actualDevicePaths != expectedHeavyDeviceTasks) {
-      add(":heavyDeviceTest dependencies $actualDevicePaths do not match expected $expectedHeavyDeviceTasks")
-    }
-    val tierPaths = setOf(heavyHostTest.get().path, heavyDeviceTest.get().path)
-    if (!dependencyPaths(heavyTest.get()).containsAll(tierPaths)) {
-      add(":heavyTest does not depend on $tierPaths")
-    }
-    for (module in subprojects) {
-      if ("check" in module.tasks.names) {
-        val checkTask = module.tasks.named("check").get()
-        val checkDeps = checkTask.taskDependencies.getDependencies(checkTask).map { it.name }.toSet()
-        val leakedHeavy = checkDeps.filter { it == "heavyTest" || it.startsWith("heavy") || it == "connectedAndroidDeviceTest" }
-        if (leakedHeavy.isNotEmpty()) {
-          add("${checkTask.path} depends on heavy tasks: $leakedHeavy")
-        }
-      }
-      module.tasks.withType<Test>().forEach { testTask ->
-        val options = testTask.options as? JUnitPlatformOptions
-        if (options == null) {
-          add("${testTask.path} does not use JUnit Platform")
-        } else if (testTask.isHeavyTier()) {
-          if (!options.includeTags.containsAll(expectedTags)) {
-            add("${testTask.path} includeTags ${options.includeTags} does not contain $expectedTags")
-          }
-          val excluded = options.excludeTags.intersect(expectedTags)
-          if (excluded.isNotEmpty()) {
-            add("${testTask.path} excludes heavy tags: $excluded")
-          }
-        } else {
-          if (!options.excludeTags.containsAll(expectedTags)) {
-            add("${testTask.path} excludeTags ${options.excludeTags} does not contain $expectedTags")
-          }
-        }
-      }
-    }
-  }
-  doLast {
-    check(problems.isEmpty()) {
-      "Test tier wiring check failed:\n" + problems.joinToString("\n") { " - $it" }
-    }
-  }
+  description = "Tests the script that translates an Android crash report."
+  commandLine("bash", ".github/test-read-crash-report.sh")
 }
 
-tasks.named("check") {
-  dependsOn(checkTestTierWiring)
+tasks.register("fastCheck") {
+  group = "verification"
+  description = "Runs the fast checks that belong to no module: the crash report script's tests."
+  dependsOn(testCrashReportReader)
 }

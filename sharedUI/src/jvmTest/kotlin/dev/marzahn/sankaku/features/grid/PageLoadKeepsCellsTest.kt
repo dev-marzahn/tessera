@@ -23,7 +23,7 @@ import dev.marzahn.sankaku.testing.awaitUntil
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, ExperimentalSharedTransitionApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("grid")
 class PageLoadKeepsCellsTest {
   private val fixture = GridScreenFixture()

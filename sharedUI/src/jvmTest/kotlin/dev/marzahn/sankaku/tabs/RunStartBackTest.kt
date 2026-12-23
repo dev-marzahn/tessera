@@ -84,7 +84,7 @@ class RunStartBackTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun backFromARunReturnsToTheEndCardOrTheQueuePageItStartedFrom() = runComposeUiTest {
     keptPosts()
     val last = onTheEndCard()
@@ -106,7 +106,7 @@ class RunStartBackTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun backFromALaterRunStartedOnTheEndCardReturnsToIt() = runComposeUiTest {
     keptPosts().forEach { it.markLater() }
     val last = onTheEndCard()
@@ -119,7 +119,7 @@ class RunStartBackTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aStartForgetsTheEndCardTheRunStartedOn() = runComposeUiTest {
     keptPosts()
     onTheEndCard()
@@ -134,7 +134,7 @@ class RunStartBackTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun backOnTheSortDeckStartedFromTheEndCardShowsTheTallyThenReturnsToTheEndCard() = runComposeUiTest {
     newSourcesForSort()
     val last = onTheEndCard()
@@ -173,7 +173,7 @@ class RunStartBackTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aNewSortRunFromTheQueuePageOrAStartForgetsTheEndCardOrigin() = runComposeUiTest {
     newSourcesForSort()
     onTheEndCard()
@@ -204,7 +204,7 @@ class RunStartBackTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun backOnTheSortTallyFallsBackToTheQueuePageWhenTheEndCardItemClosed() = runComposeUiTest {
     val last = newSourcesForSort()
     onTheEndCard()

@@ -59,7 +59,7 @@ import dev.marzahn.sankaku.testing.awaitUntil
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class QueuePageFollowingTest {
   private var now = Instant.parse("2026-11-15T17:00:00Z")

@@ -38,7 +38,7 @@ import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class KeptEndCardTest {
   private val tabs = TabsController()

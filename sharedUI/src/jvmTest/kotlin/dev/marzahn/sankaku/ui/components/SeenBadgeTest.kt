@@ -31,7 +31,7 @@ class SeenBadgeTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theBadgeSaysSeen() = runComposeUiTest {
     setContent { SankakuTheme { SeenBadge(Modifier.testTag("badge")) } }
 

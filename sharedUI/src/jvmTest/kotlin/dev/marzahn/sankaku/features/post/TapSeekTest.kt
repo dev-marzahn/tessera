@@ -54,7 +54,7 @@ class TapSeekTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aDoubleTapBeforeThePageSettlesDoesNothing() = runComposeUiTest {
     shownKeys = null
     start()
@@ -67,7 +67,7 @@ class TapSeekTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aDoubleTapOnceThePageHasSettledSeeks() = runComposeUiTest {
     shownKeys = null
     start()
@@ -88,7 +88,7 @@ class TapSeekTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aDoubleTapSeeksAndTouchesNoChrome() = runComposeUiTest {
     start()
     picture().performTouchInput { doubleClick(centerRight - Offset(10f, 0f)) }
@@ -100,7 +100,7 @@ class TapSeekTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aTapWhileTheSeekShowsSeeksAgainInsteadOfHidingTheChrome() = runComposeUiTest {
     start()
     picture().performTouchInput { doubleClick(centerRight - Offset(10f, 0f)) }
@@ -112,7 +112,7 @@ class TapSeekTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aSecondDoubleTapWhileTheSeekShowsSeeksTwice() = runComposeUiTest {
     start()
     picture().performTouchInput { doubleClick(centerLeft + Offset(10f, 0f)) }
@@ -125,7 +125,7 @@ class TapSeekTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aTapOnceTheSeekHasFadedTogglesTheChromeAgain() = runComposeUiTest {
     start()
     picture().performTouchInput { doubleClick(centerRight - Offset(10f, 0f)) }

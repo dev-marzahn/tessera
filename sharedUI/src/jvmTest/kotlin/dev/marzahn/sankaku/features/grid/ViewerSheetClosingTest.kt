@@ -17,7 +17,7 @@ import kotlin.test.assertFalse
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class ViewerSheetClosingTest {
   private lateinit var sheet: ViewerSheetState

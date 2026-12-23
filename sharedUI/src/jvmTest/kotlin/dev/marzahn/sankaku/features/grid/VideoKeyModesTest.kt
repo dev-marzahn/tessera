@@ -50,7 +50,7 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class VideoKeyModesTest {
   private val types = mapOf(4 to "video/mp4")

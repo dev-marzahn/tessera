@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("grid")
 class GridReadingOrderTest {
   private val aspects = Random(110).let { random -> List(300) { 0.3f + random.nextFloat() * 2.7f } }

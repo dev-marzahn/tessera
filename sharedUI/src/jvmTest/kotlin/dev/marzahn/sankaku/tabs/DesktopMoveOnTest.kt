@@ -168,7 +168,7 @@ class DesktopMoveOnTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun desktopShowsTheEndCardInPlaceOfTheTabAndBackLeavesIt() = runComposeUiTest {
     queueEndingOnAKeptPost()
     showDesktop()
@@ -186,7 +186,7 @@ class DesktopMoveOnTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theWindowsBackLeavesTheEndCardWithoutGoingBackInTheQueue() = runComposeUiTest {
     val last = queueEndingOnAKeptPost()
     val window = WindowBackInput()
@@ -205,7 +205,7 @@ class DesktopMoveOnTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theDesktopEndCardOffersNoSortRow() = runComposeUiTest {
     val seen = SeenStore(InMemoryTextFile())
     tabs.openSource("new_one")

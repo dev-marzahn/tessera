@@ -44,7 +44,7 @@ import kotlin.time.Duration.Companion.hours
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class LeavingBlockOffersTest {
   private val tabs = TabsController()

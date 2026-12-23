@@ -27,7 +27,7 @@ class VideoFailureTest {
     webm.copy(fileType = "video/mp4", sampleUrl = "https://v.example.test/data/sample/ab/sample-abc.mp4?token=t")
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aRetryThatFailsAgainStillResumesWhereItWasOnceANewerUrlWorks() = runComposeUiTest {
     val player = FailingPlayback()
     var post by mutableStateOf(mp4)
@@ -55,7 +55,7 @@ class VideoFailureTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aFailureWithANewerUrlWaitingReopensWithoutShowingTheError() = runComposeUiTest {
     val player = FailingPlayback()
     var post by mutableStateOf(mp4)
@@ -71,7 +71,7 @@ class VideoFailureTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aVideoThatCantPlayShowsAnErrorAndRetryOpensItAgain() = runComposeUiTest {
     val player = FailingPlayback()
     setContent { PostVideo(mp4, player = player, preferences = PlayerPreferences(InMemoryTextFile())) }

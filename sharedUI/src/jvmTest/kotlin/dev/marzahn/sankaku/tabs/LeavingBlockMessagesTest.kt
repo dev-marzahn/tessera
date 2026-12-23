@@ -25,7 +25,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class LeavingBlockMessagesTest {
   private val tabs = TabsController()

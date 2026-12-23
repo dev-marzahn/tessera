@@ -110,7 +110,7 @@ class GridScrollbarTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun scrollingToAnOffsetLandsOnIt() = runComposeUiTest {
     showGrid()
     val adapter = PostIndexScrollbarAdapter(grid) { POSTS }
@@ -123,7 +123,7 @@ class GridScrollbarTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun draggingTheThumbScrollsAllTheWay() = runComposeUiTest {
     showGrid()
 

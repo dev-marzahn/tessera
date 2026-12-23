@@ -73,7 +73,7 @@ class SystemBarRequestsTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aViewerLeavingAfterTheNextOneComposedDoesntUndoIt() = runComposeUiTest {
     val window = FakeWindow()
     val viewers = mutableStateListOf("post 1")

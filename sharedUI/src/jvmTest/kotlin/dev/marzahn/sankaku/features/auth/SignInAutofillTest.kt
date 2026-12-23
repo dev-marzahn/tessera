@@ -14,7 +14,7 @@ import kotlin.test.Test
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("auth")
 class SignInAutofillTest {
   private fun hasContentType(expected: ContentType) =

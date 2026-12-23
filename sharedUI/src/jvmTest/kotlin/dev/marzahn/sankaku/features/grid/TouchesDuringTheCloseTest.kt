@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class TouchesDuringTheCloseTest {
   @Test

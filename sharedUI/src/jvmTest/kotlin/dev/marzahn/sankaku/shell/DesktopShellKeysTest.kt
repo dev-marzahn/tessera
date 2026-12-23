@@ -50,7 +50,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("shell")
 class DesktopShellKeysTest {
   private val queueFile = InMemoryTextFile()

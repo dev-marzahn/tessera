@@ -15,7 +15,7 @@ import kotlin.test.Test
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class AnimatedImageDisposeTest {
   @Test

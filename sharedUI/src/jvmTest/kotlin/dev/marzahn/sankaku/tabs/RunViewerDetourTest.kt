@@ -16,7 +16,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 @OptIn(ExperimentalTestApi::class)
 class RunViewerDetourTest {

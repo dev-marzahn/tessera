@@ -18,7 +18,7 @@ import kotlin.test.assertNull
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class QueuePageUndoRowTest {
   private val tabs = TabsController().apply {

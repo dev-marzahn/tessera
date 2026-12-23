@@ -32,7 +32,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
-@Tag("screenshot")
+@Tag("heavy")
 @Tag("queue")
 class FeedBlocksRenderTest {
   private val tabs = TabsController()

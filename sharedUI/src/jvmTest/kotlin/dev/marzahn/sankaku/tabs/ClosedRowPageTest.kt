@@ -43,7 +43,7 @@ import kotlin.time.Instant
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class ClosedRowPageTest {
   private val requests = mutableListOf<Boolean>()

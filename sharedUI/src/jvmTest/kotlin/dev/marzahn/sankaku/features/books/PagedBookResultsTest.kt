@@ -18,7 +18,7 @@ import kotlin.test.assertEquals
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("books")
 class PagedBookResultsTest {
   private val ended = LoadState.NotLoading(endOfPaginationReached = true)
