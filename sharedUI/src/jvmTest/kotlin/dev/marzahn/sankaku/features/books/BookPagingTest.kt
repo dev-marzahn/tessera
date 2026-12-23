@@ -95,7 +95,12 @@ class BookPagingTest {
 
   private fun startFixtureKoin() {
     setMainThreadChecker { true }
-    fixture.start(overrides = { unconfinedAppScope() })
+    fixture.start(
+      overrides = {
+        unconfinedAppScope()
+        single { reader }
+      },
+    )
   }
 
   @AfterTest
@@ -582,7 +587,7 @@ class BookPagingTest {
     val books = showBooksInTheQueue()
     val single = FixtureResults(listOf(ResultBook(THREE[0])))
     val closes = listOf<() -> Unit>(
-      { onNodeWithContentDescription("Close").performClick() },
+      { onNodeWithContentDescription("Close").performTouchInput { click() } },
       { onRoot().performKeyInput { pressKey(Key.Escape) } },
     )
     for (close in closes) {
