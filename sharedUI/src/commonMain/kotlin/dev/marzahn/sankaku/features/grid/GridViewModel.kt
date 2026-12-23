@@ -24,11 +24,14 @@ import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.GridStart
 import dev.marzahn.sankaku.data.PageCursor
 import dev.marzahn.sankaku.data.TopPage
+import dev.marzahn.sankaku.shell.ScreenShown
 import dev.marzahn.sankaku.tabs.PreviewPage
 import dev.marzahn.sankaku.tabs.SourcePreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import dev.marzahn.sankaku.data.PostOverride
 import dev.marzahn.sankaku.data.PostStateStore
@@ -40,7 +43,6 @@ import dev.marzahn.sankaku.data.TagsRepository
 import dev.marzahn.sankaku.images.PostImage
 import dev.marzahn.sankaku.images.postImageRequest
 import dev.marzahn.sankaku.features.post.keptSampleRequest
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collectLatest
@@ -57,6 +59,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -78,6 +81,8 @@ sealed interface PlaceLookup {
   data object GivenUp : PlaceLookup
 }
 
+private data class ContextRead(val value: String?)
+
 private val CONTEXT_WAIT = 3.seconds
 
 private val ApiError.keepsPlacePending: Boolean
@@ -98,6 +103,8 @@ class GridViewModel(
   private val clock: Clock = Clock.System,
   private val followedTagIds: suspend () -> List<String>? = { null },
 ) : ViewModel() {
+  val shown = ScreenShown()
+
   val feed: Feed? = withoutRating(tags).singleOrNull()?.let(Feed::of)
 
   private val place = savedPlace?.takeUnless { feed != null && marksStore.expired(feed) }
@@ -110,11 +117,10 @@ class GridViewModel(
 
   val marks: StateFlow<FeedMarks?> = _marks.asStateFlow()
 
-  private val _context = MutableStateFlow<String?>(null)
+  private val contextRead = MutableStateFlow<ContextRead?>(null)
 
-  val feedContext: StateFlow<String?> = _context.asStateFlow()
-
-  private val firstContext = CompletableDeferred<String?>()
+  val feedContext: StateFlow<String?> = contextRead.map { it?.value }
+    .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
   private val contextReads = MutableStateFlow(0)
 
@@ -181,22 +187,26 @@ class GridViewModel(
         Triple(signedIn, searchedTags(tags, signedIn, gOnly), run)
       }
         .distinctUntilChanged()
-        .combine(jump) { search, to -> search to to }
-        .flatMapLatest { (search, to) ->
-          val (_, searched, run) = search
-          if (run == null) return@flatMapLatest flowOf(PagingData.empty())
-          if (to != null) return@flatMapLatest postsFrom(searched, jumpStart(searched, to.first))
-          val from = start?.takeIf { searched == startFor }
-          if (from == null && (start != null || _lookup.value is PlaceLookup.Found)) {
-            _midway.value = false
-            placeMissed()
-          }
-          start = null
-          postsFrom(searched, from)
+        .flatMapLatest { (_, searched, run) ->
+          if (run == null) flowOf(PagingData.empty()) else postsOf(searched)
         }
         .cachedIn(viewModelScope)
         .collect { shared.emit(it) }
     }
+  }
+
+  private fun postsOf(searched: List<String>): Flow<PagingData<PostDto>> = jump
+    .flatMapLatest { to -> postsFrom(searched, if (to != null) jumpStart(searched, to.first) else takeStart(searched)) }
+    .onStart { if (jump.value != null) emit(PagingData.empty()) }
+
+  private fun takeStart(searched: List<String>): GridStart? {
+    val from = start?.takeIf { searched == startFor }
+    if (from == null && (start != null || _lookup.value is PlaceLookup.Found)) {
+      _midway.value = false
+      placeMissed()
+    }
+    start = null
+    return from
   }
 
   private fun postsFrom(searched: List<String>, from: GridStart?): Flow<PagingData<PostDto>> {
@@ -231,28 +241,33 @@ class GridViewModel(
       if (pastCache) repository.forgetPages(searchTags())
       while (true) {
         _lookup.value = PlaceLookup.Looking
-        val searched = searchTags()
-        val found = try {
-          if (newPostsAbove(searched)) {
-            _lookup.value = null
-            return@launch
-          }
-          repository.locate(searched, place)
+        try {
+          return@launch shown.restartUntilDone { lookUp(place) }
         } catch (e: ApiError) {
-          if (!e.keepsPlacePending) null else {
-            retries.tryReceive()
-            _lookup.value = PlaceLookup.Unreachable(e)
-            retries.receive()
-            continue
-          }
+          retries.tryReceive()
+          _lookup.value = PlaceLookup.Unreachable(e)
+          retries.receive()
         }
-        start = found
-        startFor = searched
-        _midway.value = found?.midway == true
-        if (found != null) _lookup.value = PlaceLookup.Found(place.post) else setGivenUp()
-        return@launch
       }
     }.also { lookupJob = it }
+  }
+
+  private suspend fun lookUp(place: GridPlace) {
+    val searched = searchTags()
+    val found = try {
+      if (newPostsAbove(searched)) {
+        _lookup.value = null
+        return
+      }
+      repository.locate(searched, place)
+    } catch (e: ApiError) {
+      if (e.keepsPlacePending) throw e
+      null
+    }
+    start = found
+    startFor = searched
+    _midway.value = found?.midway == true
+    if (found != null) _lookup.value = PlaceLookup.Found(place.post) else setGivenUp()
   }
 
   fun retryPlace() {
@@ -306,34 +321,37 @@ class GridViewModel(
     _lookup.value = null
     jump.value = null
     val feed = feed ?: return
-    visit = FeedVisit(feed, visit?.marks ?: marksStore.get(feed), clock.now(), _context.value)
-    _marks.value = visit?.shown
+    startVisit(feed, visit?.marks ?: marksStore.get(feed))
     contextReads.update { it + 1 }
   }
 
+  private fun startVisit(feed: Feed, marks: FeedMarks?) {
+    val started = FeedVisit(feed, marks, clock.now(), contextRead.value?.value)
+    visit = started
+    _marks.value = started.shown
+  }
+
   private fun readContext() {
-    if (feed != Feed.Following) {
-      firstContext.complete(null)
-      return
-    }
+    if (feed != Feed.Following) return
     viewModelScope.launch {
       session.state.first { it !is AuthState.Restoring }
-      var last: List<String>? = null
-      combine(session.isSignedIn, privacy.gOnly, contextReads) { signedIn, gOnly, _ ->
-        searchedTags(tags, signedIn, gOnly)
+      combine(session.isSignedIn, privacy.gOnly) { signedIn, gOnly ->
+        signedIn to searchedTags(tags, signedIn, gOnly)
       }
-        .collectLatest { searched ->
-          if (searched != last) {
-            _context.value = null
-            visit?.context = null
+        .distinctUntilChanged()
+        .collectLatest { (_, searched) ->
+          setContext(null)
+          contextReads.collectLatest {
+            val followed = shown.restartUntilDone(followedTagIds)
+            setContext(ContextRead(followed?.let { ids -> FeedReading.context(searched, ids) }))
           }
-          last = searched
-          val context = followedTagIds()?.let { FeedReading.context(searched, it) }
-          visit?.context = context
-          _context.value = context
-          firstContext.complete(context)
         }
     }
+  }
+
+  private fun setContext(read: ContextRead?) {
+    visit?.context = read?.value
+    contextRead.value = read
   }
 
   private suspend fun newPostsAbove(searched: List<String>): Boolean {
@@ -347,14 +365,14 @@ class GridViewModel(
       feedPostsOf(page) { null },
       atTop = true,
       marks,
-      withTimeoutOrNull(CONTEXT_WAIT) { firstContext.await() },
+      withTimeoutOrNull(CONTEXT_WAIT) { contextRead.filterNotNull().first().value },
     ).isNotEmpty()
   }
 
   private suspend fun jumpStart(searched: List<String>, to: GridPlace): GridStart? {
     _lookup.value = PlaceLookup.Looking
     val located = try {
-      repository.locate(searched, to)
+      shown.restartUntilDone { repository.locate(searched, to) }
     } catch (e: ApiError) {
       null
     }
@@ -388,10 +406,7 @@ class GridViewModel(
   private fun restartOnClear() {
     val feed = feed ?: return
     viewModelScope.launch {
-      marksStore.clears.drop(1).collect {
-        visit = FeedVisit(feed, null, clock.now(), _context.value)
-        _marks.value = null
-      }
+      marksStore.clears.drop(1).collect { startVisit(feed, marks = null) }
     }
   }
 

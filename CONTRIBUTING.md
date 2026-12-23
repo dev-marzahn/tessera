@@ -208,8 +208,10 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
     again, and the shown Continue reading shelf unless you signed out. It also asks again for a shown post's “From the
     book” row, unless it's cached. If the change starts or stops limiting results to G posts, a shown post's Parent,
     Children and Recommended strips load again too, unless they're cached.
-  - Signing in or out also asks again for a shown post that failed to load and the first pages of each shown book row,
-    unless they're cached.
+  - Signing in or out also asks again for a shown post that failed to load or was still loading, and for the first
+    pages of each shown book row, unless they're cached.
+  - A tab that was hidden during one of these changes catches up once you go to it. Leaving a tab stops its search for
+    a saved place and Following's read of the followed tags. Going back starts them over, reusing cached pages of posts.
   - A grid opened at a saved place asks for the page it was on. If the post isn't there, the grid looks through up to
     5 pages from the post's upload time, or up to 20 from the start of a search it can't narrow by date. For you asks
     only for the saved page. A Books list opened at a saved place asks for the page it was on, then for the first page
@@ -229,7 +231,8 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
   - The tabs one swipe away preload by the screen on top of them. A grid on top, once the saved sign-in is
     restored, loads the page at its place, or its first page, and the previews that fill the first screen. A post
     on top loads its post and the image it shows first: the preview, plus the sample (or the file when it has
-    none) unless the post is a video, animation or Flash. A book screen on top preloads nothing.
+    none) unless the post is a video, animation or Flash. A book screen on top preloads nothing. If signing in or out,
+    or turning G only on or off, changes a grid's search, the grid preloads again.
   - On the queue page, a source's row on screen loads the first page of its search and the previews it shows, unless
     the source already has a preview for that search. Rows for Books searches load nothing, nor do rows for searches
     with nothing besides order, rating and `-fav:` tags, such as Popular, Top or an empty search.
