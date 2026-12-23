@@ -67,6 +67,43 @@ class DemoQueueSeedTest {
   }
 
   @Test
+  fun aSeededDesktopLaunchStartsWithTheKeptPostsAndTheirPictures() = runBlocking {
+    val platform = desktopPlatformModule(CrashReports(InMemoryTextFile())) { null }
+    val koin = startKoin { modules(appModules(platform, desktopDemoModules(QueueSeed(1_300)))) }.koin
+
+    val tabs = koin.get<TabsController>().tabs.value
+    val kept = tabs.filter { it.kind == QueueKind.KeptPost }
+    val sources = tabs.filter { it.kind == QueueKind.Source }
+    assertEquals(1_300, kept.size)
+    assertEquals(kept.map { it.block }.toSet(), sources.map { it.block }.toSet())
+    assertEquals(tabs.size, kept.size + sources.size)
+
+    val http = HttpClient(koin.get<HttpClientEngine>())
+    val media = koin.get<DemoMedia>()
+    val shown = kept.map { it.top as Route.Post }.distinctBy { it.label }
+    assertEquals(DemoCatalogue.posts.size, shown.size)
+    for (route in shown) {
+      val preview = http.get(requireNotNull(koin.get<PostsApi>().byId(route.id).previewUrl)).readRawBytes()
+      val bundled = media.find("${requireNotNull(route.label).replace(' ', '-')}-preview.jpg")
+      assertContentEquals(requireNotNull(bundled), preview)
+    }
+  }
+
+  @Test
+  fun aSeedQueuePropertyThatIsNoPositiveWholeNumberIsRefusedByName() {
+    val property = "sankaku.debug.seedQueue"
+    try {
+      for (value in listOf("0", "-5", "12.5", "many", "")) {
+        System.setProperty(property, value)
+        val error = assertFailsWith<IllegalArgumentException>("\"$value\" was accepted") { seedQueueFromProperty() }
+        assertTrue(error.message.orEmpty().contains(property))
+      }
+    } finally {
+      System.clearProperty(property)
+    }
+  }
+
+  @Test
   fun writeIfMissingSeedsOnceAndLeavesExistingTabsUntouched() {
     val dir = Files.createTempDirectory("tessera-seed-dir-").toFile()
     try {
