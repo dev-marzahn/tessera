@@ -44,6 +44,7 @@ import dev.marzahn.sankaku.api.createEngine
 import dev.marzahn.sankaku.api.createMainClient
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.AuthState
+import dev.marzahn.sankaku.data.FollowChanges
 import dev.marzahn.sankaku.data.Outbox
 import dev.marzahn.sankaku.data.OutboxSender
 import dev.marzahn.sankaku.data.PostStateStore
@@ -120,9 +121,11 @@ val sharedModule = module {
       clock = get(),
       outbox = get(),
       today = get(),
+      followChanges = get(),
     ).also { repository -> registerLowMemoryTrim(repository::trimMemory) }
   }
-  single { TagFollows(get(), get()) }
+  single { FollowChanges() }
+  single { TagFollows(get(), get(), get()) }
   single(createdAtStart = true) { OutboxSender(get(), get(), get(), get(), get(), get()).also { it.start() } }
   single { TagsRepository(get(), get(KNOWN_TAGS_FILE)) }
   single { TagPages(getOrNull()) }

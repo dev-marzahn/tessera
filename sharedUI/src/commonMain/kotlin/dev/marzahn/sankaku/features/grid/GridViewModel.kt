@@ -16,10 +16,12 @@ import dev.marzahn.sankaku.queue.FeedMarksStore
 import dev.marzahn.sankaku.queue.FeedPost
 import dev.marzahn.sankaku.queue.FeedReading
 import dev.marzahn.sankaku.queue.FeedVisit
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.AuthState
+import dev.marzahn.sankaku.data.FollowChanges
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.GridStart
 import dev.marzahn.sankaku.data.PageCursor
@@ -81,7 +83,9 @@ sealed interface PlaceLookup {
   data object GivenUp : PlaceLookup
 }
 
-private data class ContextRead(val value: String?)
+private data class ContextRead(val value: String?, val followsTaken: Int)
+
+private data class Search(val signedIn: Boolean, val tags: List<String>, val followsTaken: Int)
 
 private val CONTEXT_WAIT = 3.seconds
 
@@ -102,10 +106,27 @@ class GridViewModel(
   private val marksStore: FeedMarksStore = FeedMarksStore(InMemoryTextFile()),
   private val clock: Clock = Clock.System,
   private val followedTagIds: suspend () -> List<String>? = { null },
+  private val followChanges: FollowChanges,
 ) : ViewModel() {
   val shown = ScreenShown()
 
   val feed: Feed? = withoutRating(tags).singleOrNull()?.let(Feed::of)
+
+  @Volatile
+  private var firstPageFollowsTaken: Int? = null
+
+  private val followsTaken: Flow<Int> =
+    if (Feed.Following.isIn(tags)) {
+      shown.steadyWhileShown(followChanges.taken, beforeShowing = followChanges::awaitSent)
+        .distinctUntilChanged { started, taken -> taken == started || reloadedWith(taken) }
+    } else {
+      flowOf(0)
+    }
+
+  private val search: Flow<Search> =
+    combine(session.isSignedIn, privacy.gOnly) { signedIn, gOnly -> signedIn to searchedTags(tags, signedIn, gOnly) }
+      .distinctUntilChanged()
+      .flatMapLatest { (signedIn, searched) -> followsTaken.map { Search(signedIn, searched, it) } }
 
   private val place = savedPlace?.takeUnless { feed != null && marksStore.expired(feed) }
 
@@ -183,12 +204,9 @@ class GridViewModel(
         session.state.first { it !is AuthState.Restoring }
         startLookup(place).join()
       }
-      combine(session.isSignedIn, privacy.gOnly, pagerRun) { signedIn, gOnly, run ->
-        Triple(signedIn, searchedTags(tags, signedIn, gOnly), run)
-      }
-        .distinctUntilChanged()
-        .flatMapLatest { (_, searched, run) ->
-          if (run == null) flowOf(PagingData.empty()) else postsOf(searched)
+      combine(search, pagerRun, ::Pair)
+        .flatMapLatest { (search, run) ->
+          if (run == null) flowOf(PagingData.empty()) else postsOf(search.tags)
         }
         .cachedIn(viewModelScope)
         .collect { shared.emit(it) }
@@ -201,10 +219,8 @@ class GridViewModel(
 
   private fun takeStart(searched: List<String>): GridStart? {
     val from = start?.takeIf { searched == startFor }
-    if (from == null && (start != null || _lookup.value is PlaceLookup.Found)) {
-      _midway.value = false
-      placeMissed()
-    }
+    _midway.value = from?.midway == true
+    if (from == null) placeMissed()
     start = null
     return from
   }
@@ -335,19 +351,23 @@ class GridViewModel(
     if (feed != Feed.Following) return
     viewModelScope.launch {
       session.state.first { it !is AuthState.Restoring }
-      combine(session.isSignedIn, privacy.gOnly) { signedIn, gOnly ->
-        signedIn to searchedTags(tags, signedIn, gOnly)
-      }
-        .distinctUntilChanged()
-        .collectLatest { (_, searched) ->
-          setContext(null)
-          contextReads.collectLatest {
-            val followed = shown.restartUntilDone(followedTagIds)
-            setContext(ContextRead(followed?.let { ids -> FeedReading.context(searched, ids) }))
-          }
+      search.collectLatest { search ->
+        setContext(null)
+        contextReads.collectLatest {
+          setContext(shown.restartUntilDone { contextOf(search.tags) })
         }
+      }
     }
   }
+
+  private suspend fun contextOf(searched: List<String>): ContextRead {
+    followChanges.awaitSent()
+    val taken = followChanges.taken.value
+    return ContextRead(followedTagIds()?.let { ids -> FeedReading.context(searched, ids) }, taken)
+  }
+
+  private fun reloadedWith(taken: Int): Boolean =
+    firstPageFollowsTaken == taken && (feed != Feed.Following || contextRead.value?.followsTaken == taken)
 
   private fun setContext(read: ContextRead?) {
     visit?.context = read?.value
@@ -417,6 +437,7 @@ class GridViewModel(
   private fun onTopPage(searched: List<String>, pager: Int, page: TopPage) = synchronized(topLock) {
     val newer = compareValuesBy(pager to page.list, topPager to topList, { it.first }, { it.second })
     if (newer < 0) return@synchronized
+    if (page.isFirst) firstPageFollowsTaken = page.followsTaken
     if (newer > 0) {
       topPager = pager
       topList = page.list

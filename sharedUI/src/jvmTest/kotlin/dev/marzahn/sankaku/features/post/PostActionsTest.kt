@@ -28,6 +28,7 @@ import dev.marzahn.sankaku.auth.InMemoryTokenStore
 import dev.marzahn.sankaku.auth.SignInResult
 import dev.marzahn.sankaku.auth.StoredTokens
 import dev.marzahn.sankaku.api.ApiError
+import dev.marzahn.sankaku.data.FollowChanges
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.OutboxSender
 import dev.marzahn.sankaku.data.PendingChange
@@ -161,7 +162,7 @@ class PostActionsTest {
       signIn,
       messages,
       scope,
-      TagFollows(TagsApi(client)),
+      TagFollows(TagsApi(client), FollowChanges()),
       actedOn(seen, tabs),
       refusals,
       store,

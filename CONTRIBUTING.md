@@ -217,8 +217,18 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
     only for the saved page. A Books list opened at a saved place asks for the page it was on, then for the first page
     if that one is empty.
   - Following loads its first page before its saved place, to check for new posts. When it opens or reloads, it also
-    reads the list of followed tags, up to 50 pages of 40. At the top, it loads further pages until it reaches the
-    newest post from the last visit or holds 200 posts.
+    reads the list of followed tags, up to 50 pages of 40. “Try again” after it couldn't find the saved place
+    doesn't read them again. At the top, Following loads further pages until it reaches the newest post from the last
+    visit or holds 200 posts.
+  - Following or unfollowing a tag loads nothing for a Following you aren't looking at, even a preloaded one. Once
+    Sankaku accepts the change, the next load of Following asks for its pages again instead of using cached ones. A
+    Following you opened before loads its first page and reads the followed tags again when you go back to it. If
+    “Continue”, or “Catch up” on the queue page, had loaded it from the place you left off, it looks for that place
+    again, as for a saved one, and loads from there, or from the first page if it can't find the post. The change
+    itself doesn't reload a Following on screen. A Following on screen catches up the next time it reloads, or when
+    you leave it and come back. One under an open viewer counts as on screen. The same goes for any other search with
+    `feed:following` in it, except that it has neither button and never reads the followed tags. All these loads wait
+    while a follow or unfollow is being sent.
   - A grid fetches the preview of every post on the pages it loads, including those off screen. Keeping a post from a
     grid on a phone fetches its sample (or the file when it has none), unless it's a video, animation or Flash.
   - On a phone, the viewer loads the posts on either side: the preview, plus the sample (or the file when it has none)
