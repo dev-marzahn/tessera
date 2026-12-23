@@ -127,6 +127,7 @@ internal class PhoneViewerScreen(
   private var opening: Transition<EnterExitState>? = null
   private var mounted = false
   private var run by mutableIntStateOf(0)
+  private var openings by mutableIntStateOf(0)
   private var motionSpeed by mutableFloatStateOf(1f)
   private var posts by mutableStateOf<List<PostDto>>(emptyList())
   private var loadedCount = 0
@@ -226,6 +227,7 @@ internal class PhoneViewerScreen(
           visibilityScope = this,
           onShow = { shownIndex = it },
           onClose = { shown = false },
+          opening = ViewerOpening.Overlay(openings),
           queueFrom = queueFrom,
           barGrace = if (motionSpeed > 1f) Duration.ZERO else BAR_MOVE_GRACE,
         )
@@ -245,6 +247,12 @@ internal class PhoneViewerScreen(
   }
 
   fun reopen() {
+    shown = true
+  }
+
+  fun openAgainMidClose() {
+    check(!shown && opening?.isRunning == true) { "the viewer isn't closing" }
+    openings++
     shown = true
   }
 
