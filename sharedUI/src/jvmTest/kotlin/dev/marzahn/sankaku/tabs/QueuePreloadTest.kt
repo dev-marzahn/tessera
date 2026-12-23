@@ -4,9 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.IntSize
@@ -65,6 +63,7 @@ import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import dev.marzahn.sankaku.testing.FakeWindow
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 import org.junit.jupiter.api.Tag
@@ -179,11 +178,7 @@ class QueuePreloadTest {
 
   private fun grid(tag: String) = TabState(TabId("g$tag"), listOf(Route.Grid(listOf(tag))))
 
-  private val window = object : WindowInfo {
-    override val isWindowFocused = true
-    override val keyboardModifiers = PointerKeyboardModifiers(0)
-    override val containerSize = IntSize(WIDTH, HEIGHT)
-  }
+  private val window = FakeWindow(IntSize(WIDTH, HEIGHT))
 
   @AfterTest
   fun tearDown() = scope.cancel()
@@ -276,9 +271,7 @@ class QueuePreloadTest {
   fun aGridNeighbourLoadsItsFirstPageAndTheThumbnailsOfItsFirstScreen() = runComposeUiTest {
     val shown = lonePost("1")
     val next = grid("scenery")
-    val small = object : WindowInfo by window {
-      override val containerSize = IntSize(1080, 1200)
-    }
+    val small = FakeWindow(IntSize(1080, 1200))
     setContent {
       CompositionLocalProvider(LocalWindowInfo provides small) {
         PreloadNeighbours(shown, listOf(next), repository, loader, session, privacy, grid)

@@ -17,16 +17,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,7 +40,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import dev.marzahn.sankaku.Navigator
 import dev.marzahn.sankaku.Route
-import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.data.PostOverride
@@ -67,7 +62,6 @@ import dev.marzahn.sankaku.ui.components.FavouriteBadgeButton
 import dev.marzahn.sankaku.ui.components.InTabChip
 import dev.marzahn.sankaku.ui.components.rememberAlreadyInTab
 import dev.marzahn.sankaku.ui.openOnClick
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import kotlin.math.abs
@@ -84,8 +78,6 @@ fun RecommendedPosts(
     StripPosts(repository.recommended(postId, it))
   }
 }
-
-data class StripPosts(val posts: List<PostDto>, val more: Route? = null)
 
 enum class SheetStrip(val title: String, val failed: String, val label: String, val placeholders: Int) {
   Parent("Parent", "Couldn't load the parent post", "Parent post", 1),
@@ -109,20 +101,9 @@ internal fun PostStrip(
   val signedIn by session.isSignedIn.collectAsState()
   val gOnly by privacy.gOnly.collectAsState()
   val narrowedBy = if (ratingLocked(signedIn, gOnly)) listOf(Rating.G.tag) else emptyList()
-  val loader by rememberUpdatedState(load)
   var onScreen by remember { mutableStateOf(false) }
-  var attempt by remember { mutableIntStateOf(0) }
-  var state by remember(postId, narrowedBy) { mutableStateOf<StripState>(StripState.Loading) }
-  LaunchedEffect(postId, narrowedBy, attempt) {
-    snapshotFlow { onScreen }.first { it }
-    state = StripState.Loading
-    state = try {
-      StripState.Loaded(loader(narrowedBy))
-    } catch (_: ApiError) {
-      StripState.Failed
-    }
-  }
-  val current = state
+  val stripLoad = rememberStripLoad(postId, narrowedBy, { onScreen }, load)
+  val current = stripLoad.state
   if (current is StripState.Loaded && current.strip.posts.isEmpty()) return
 
   val row = remember(postId) { LazyListState() }
@@ -144,7 +125,7 @@ internal fun PostStrip(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = { attempt++ }) { Text("Retry") }
+        TextButton(onClick = stripLoad.retry) { Text("Retry") }
       }
       StripState.Loading -> LazyRow(
         horizontalArrangement = Arrangement.spacedBy(THUMB_GAP),
@@ -283,12 +264,6 @@ private fun Modifier.wheelScrollsSideways(row: LazyListState): Modifier = pointe
       if (row.dispatchRawDelta(delta.y * step) != 0f) change.consume()
     }
   }
-}
-
-private sealed interface StripState {
-  data object Loading : StripState
-  data object Failed : StripState
-  data class Loaded(val strip: StripPosts) : StripState
 }
 
 private val THUMB_WIDTH = 72.dp

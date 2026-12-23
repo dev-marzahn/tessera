@@ -108,6 +108,7 @@ kotlin {
       implementation(conventions.compose.ui.test)
     }
     getByName("androidHostTest").dependencies {
+      implementation(project.dependencies.platform(conventions.junit.bom))
       implementation(conventions.kotlin.test.junit5)
     }
     commonTest.dependencies {
