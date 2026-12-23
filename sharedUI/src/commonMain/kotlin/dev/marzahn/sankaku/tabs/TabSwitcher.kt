@@ -126,10 +126,7 @@ fun TabSwitcher(
   }
   LaunchedEffect(controller) { controller.reopened.collect { selected = controller.active.value } }
   val closed by controller.closed.collectAsStateWithLifecycle()
-  val seenRevision = seen?.revision?.collectAsStateWithLifecycle()?.value
-  val seenSince: (TabState) -> Boolean = remember(seen, seenRevision) {
-    { tab -> seen != null && tab.seenSinceKept(seen) }
-  }
+  val seenSince = rememberSeenSinceKept(seen)
   var query by remember { mutableStateOf<String?>(null) }
   var menuOpen by remember { mutableStateOf(false) }
   val known: (TabState) -> TabPost? = { tab -> (tab.top as? Route.Post)?.let { posts[it.id] } }
@@ -254,10 +251,10 @@ fun TabSwitcher(
       ) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
           if (list) {
-            val viewed = clearViewed?.status()?.count ?: 0
+            val viewed = clearViewed?.liveStatus()?.count ?: 0
             QueueListHeader(
               count = countedItems(tabs),
-              left = keptLeft(tabs, seenSince),
+              left = seenSince?.let { keptLeft(tabs, it) },
               viewed = viewed,
               query = query,
               onQuery = { query = it },

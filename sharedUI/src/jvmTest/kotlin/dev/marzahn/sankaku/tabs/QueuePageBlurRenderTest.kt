@@ -91,7 +91,6 @@ class QueuePageBlurRenderTest {
             controller = tabs,
             posts = TabPosts.None,
             privacy = PrivacySettings(InMemoryTextFile()),
-            seen = null,
             interacted = { false }, onInteract = {},
           )
         }
@@ -150,7 +149,6 @@ class QueuePageBlurRenderTest {
               controller = tabs,
               posts = TabPosts.None,
               privacy = privacy,
-              seen = null,
               interacted = current::interacted,
               onInteract = current::interact,
             )

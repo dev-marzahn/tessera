@@ -259,7 +259,7 @@ class TabState internal constructor(
 
   val sourceKey: SourceKey? get() = fromRoutes(::sourceKeyOf, ::sourceKeyOf)
 
-  val feed: Feed? get() = (top as? Route.Grid)?.takeIf { kind == QueueKind.Feed }?.let { QueueKind.feedOf(it.tags) }
+  val feed: Feed? get() = feedOf(top)
 
   val touched: Instant get() = slot.data.let { Instant.fromEpochSeconds(it.touchedSeconds, it.touchedNanos) }
 
@@ -307,7 +307,8 @@ class TabState internal constructor(
   fun seenSinceKept(seen: SeenStore, notBefore: Instant? = null): Boolean = seenSinceKept(top, seen, notBefore)
 
   internal fun seenSinceKept(top: Route?, seen: SeenStore, notBefore: Instant? = null): Boolean {
-    val kept = keptAtFor(top) ?: return false
+    val kept = keptAtFor(top)
+    if (kept == null || !seen.known.value) return false
     val at = if (notBefore != null && notBefore > kept) notBefore else kept
     return when (top) {
       is Route.Post -> seen.seenSince(top.id, top.md5, at)

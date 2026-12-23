@@ -80,12 +80,13 @@ fun LeavingBlockMessages(
   clearViewed: ClearViewed = koinInject(),
   messages: Messages = koinInject(),
 ) {
-  OnLeavingBlock(offer, controller, seen) { said ->
+  val history = onceKnown(seen) ?: return
+  OnLeavingBlock(offer, controller, history) { said ->
     when (said) {
       LeavingBlock.None -> Unit
       LeavingBlock.QueueDone -> {
         offer.clear()
-        val viewed = clearViewed.status().count
+        val viewed = clearViewed.status()?.count ?: 0
         val text = queueDoneText(controller.keptPostsForLater())
         messages.show(
           if (viewed > 0) {

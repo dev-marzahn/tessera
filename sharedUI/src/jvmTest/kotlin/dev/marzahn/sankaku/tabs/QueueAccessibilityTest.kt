@@ -43,7 +43,6 @@ class QueueAccessibilityTest {
               controller = tabs,
               posts = TabPosts.None,
               privacy = privacy,
-              seen = null,
               interacted = { false }, onInteract = {},
               onMenu = {},
             )

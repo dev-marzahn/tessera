@@ -1,8 +1,6 @@
 000fc9ccd9b8485e5104679fa28b457707ff43efb02bf7c8cea98bbacc2f36aa 19 src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt
 039c4b85d48bce4415b12d521310a279b4cc1b81e7bff15c8193cec641c34d02 25 src/commonMain/kotlin/dev/marzahn/sankaku/api/Request.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/Request.kt
-06eedd26896c18fce6f7087e76aac87d7134325f72a63993ecde3da8885d8769 17 src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt
 07d885497cb1ec896eed4c94c92390a2e30d99f3fdf3afd3798510d3029ffc7c 22 src/commonMain/kotlin/dev/marzahn/sankaku/data/Outbox.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/FeedMarksStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/TodayStore.kt
-086eec87a99db365dae6b769bec3d1dfc6909d3f8a829347e0a84c8bde1e0e6c 21 src/commonMain/kotlin/dev/marzahn/sankaku/queue/FeedMarksStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt
 0a0ec5ec70d90a282a159a71ee51938213e0fb8a2db7351b1d9830265f443543 17 src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt
 0af0d848b06d0c138b7a2f8c2adde909faa3dbcf3d0ccd7c6de321e93169fd43 38 src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt
 171f7ff966da83204936af7fc5f43d2e97f7b49001b7d42e277006113f925406 47 src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt
@@ -15,17 +13,14 @@
 255bd3ea0e090c335a502649946d0529d7a5739d366c71574a5a074896070063 21 src/commonMain/kotlin/dev/marzahn/sankaku/data/AccessibilitySettings.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/GridSettings.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/PrivacySettings.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/QueueSettings.kt
 255bd3ea0e090c335a502649946d0529d7a5739d366c71574a5a074896070063 21 src/commonMain/kotlin/dev/marzahn/sankaku/data/CacheSettings.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/GridSettings.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/PrivacySettings.kt
 256a1daa361b815ed408575edf125d708f2b944c4fe7abef0879544e16088c71 19 src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/Dtos.kt
-27fc3d296217faef6ececa22122e02bd820e4b96537b556179f8e2e764e64149 25 src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/TodayStore.kt
 2ddf2cb8afa2b46c83d6b2201bac438c3945a26bc59cd52ca2fe79cfb2a3a4d0 23 src/commonMain/kotlin/dev/marzahn/sankaku/api/BooksApi.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/BooksApi.kt
 31bff71228bbbd02660008d13c69f0fb4094eac76e881ce002386d983dccceaa 21 src/commonMain/kotlin/dev/marzahn/sankaku/api/Request.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/SankakuHttpClients.kt
 338c8651ab0b4c071e7577a9bc8994b2a6ce20b0eb9b01a54078cfb7270d393d 18 src/commonMain/kotlin/dev/marzahn/sankaku/data/OutboxSender.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/FeedMarksStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt
-34672983d011e7866fe41442a22ab1b7f36b250b1ec9420e82b5d5379021fa9c 22 src/commonMain/kotlin/dev/marzahn/sankaku/data/Outbox.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt
 3dba62c9bcc48997e775dc364502d1c2567ff38f567fd94166524f776eaad83b 33 src/commonMain/kotlin/dev/marzahn/sankaku/queue/FeedMarksStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/TodayStore.kt
 435e4e0a5e10a552b7ad9c62266c4412e4d8c1ae965bb4888e7344350675ed90 19 src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/Dtos.kt
 4457c693df31e33bb925ba1a12546e4cf23aa86a6ccccb9f62a776523aea55bb 41 src/commonMain/kotlin/dev/marzahn/sankaku/queue/FeedMarksStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/TodayStore.kt
 4aea51f82c409ab0114f89679e9ae13e40c864c6881759a746eac83f62efb213 17 src/commonMain/kotlin/dev/marzahn/sankaku/api/BooksApi.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/PostsApi.kt
 4b49047384bb052e57bec1fe139b00daccaba8bac882b6f68b27b1b94bf0ca52 20 src/commonMain/kotlin/dev/marzahn/sankaku/data/PostStateStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/PostStateStore.kt
-4b8204e6f5cc2495dfe70406b0051ef07d28fe4492b21c55ee51ebb38380ebac 19 src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/TodayStore.kt
 4ed4de0e743a27c18d94d82d116666dda4da542b9cc80c2b2e75832370e0820a 31 src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt
 509cded87d9b76985e7552b6e6d4e173c11fbbc5da0d88976853a5574a39578b 32 src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt
 522a56ab0da47b3621ce44415014500571a9b348eb3693d7c0487efb94409aeb 25 src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt
@@ -44,14 +39,13 @@
 682d8bffd1d52c23aefc96b5cae3fed03bb12f90e3b780a5f005906638b6dc7d 20 src/commonMain/kotlin/dev/marzahn/sankaku/data/BooksRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/QueueKind.kt
 6ac9f399dd7c97be2ab63b4db8c3ae21137fb072d3f7e8b5ed4a365f8d89796b 21 src/androidMain/kotlin/dev/marzahn/sankaku/auth/TinkTokenStore.kt, src/androidMain/kotlin/dev/marzahn/sankaku/auth/TinkTokenStore.kt
 6c1241612fe82b9253c4874a2f4a5853d991c35fcce345805f8f9eac2e020c2d 18 src/commonMain/kotlin/dev/marzahn/sankaku/api/PostsApi.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/PostsApi.kt
-7354802cd51f27afbed9cd6e6ba83651a4f77f6953a891c192514e8defab9d97 18 src/commonMain/kotlin/dev/marzahn/sankaku/data/Outbox.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/FeedMarksStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/TodayStore.kt
+7354802cd51f27afbed9cd6e6ba83651a4f77f6953a891c192514e8defab9d97 18 src/commonMain/kotlin/dev/marzahn/sankaku/data/Outbox.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/FeedMarksStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/TodayStore.kt
 773801ebd00ab20053a5a0fb35a39f978fca53ed36fff4a9bbb60fa5a6ab21b7 19 src/commonMain/kotlin/dev/marzahn/sankaku/api/SankakuHttpClients.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/SankakuHttpClients.kt
 775a18a214938a862671e63bd95264e0ffc8f1b0b9a218402da911e99dd6f99f 18 src/commonMain/kotlin/dev/marzahn/sankaku/data/BooksRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/GridPlace.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/QueueKind.kt
 79510646fe382cef11d15a24b3db57a5e4d77f0b223d494e0c9a0aa8f8a781a1 28 src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt
 7f87376fa53775c309e46d8a3ee2730a62bc0ad1f2bc09d8e274293a3c2c590b 19 src/commonMain/kotlin/dev/marzahn/sankaku/api/BooksApi.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/TagsApi.kt
 7f87376fa53775c309e46d8a3ee2730a62bc0ad1f2bc09d8e274293a3c2c590b 19 src/commonMain/kotlin/dev/marzahn/sankaku/api/BooksApi.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/TagsApi.kt
 81cf8a68b1abc316e6333104f7e465de57696af769d39e271aab139aa65e4e5b 36 src/commonMain/kotlin/dev/marzahn/sankaku/api/Request.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/SankakuHttpClients.kt
-82cc8799d906d5ff060df65e1f67e9165e63ac36757e2d1262e9e6128e1045e1 20 src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt
 8314828a15eea180f1950083b5faa615996b43960e1a87ef16be3746747f8f6d 26 src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt
 8f3141733179be06a5875f84da86f250f01df81872c1d0f88fd3411e8f7aea1b 25 src/commonMain/kotlin/dev/marzahn/sankaku/data/AccessibilitySettings.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/CacheSettings.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/QueueSettings.kt
 91233abd58ea715ab6d77bdc0619726a1f220a08ecf7ee32e344165881c68fd9 17 src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt
@@ -74,7 +68,6 @@ c27fa6f4c4704f2b55b4ae8ebf53d99aed86bcb0a37b8cded6fe76e5aaf8a231 25 src/commonMa
 cd12aa9193c622b6eb7142c0333dc52437fcc01cfae0d80ac786f62571356ff8 19 src/commonMain/kotlin/dev/marzahn/sankaku/data/CacheSettings.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/CacheSettings.kt
 d8439a24112057cce21b8c567f5ce994b400a3d07de31f8f534a5e7936022513 22 src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/FeedMarksStore.kt
 d9979a62731bd4b87a1d58f4f66a6a6f4699608aa5ec5bdc4a38b68fae27dd44 20 src/commonMain/kotlin/dev/marzahn/sankaku/api/AuthApi.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/Request.kt
-dba4fc08707f4cb45e1bc8a89bd73934672db000e1361b5a1c8e9a67b806cfe8 17 src/commonMain/kotlin/dev/marzahn/sankaku/data/TagsRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/TagsRepository.kt
 dbbe88d9acef567015850c2ed92eeca3b7f83f062fd43308bb5768890f50b69b 19 src/commonMain/kotlin/dev/marzahn/sankaku/data/BooksRepository.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/PostsRepository.kt
 dcaf2adfd80d65be389e1c3e6f494f8e794476a823c6e7bd302e7a510567eaae 21 src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/Dtos.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/Dtos.kt
 dcc23a323212a841f5ce4e03356dac6957b35501cb6818c2105102bfbebce9f4 21 src/androidMain/kotlin/dev/marzahn/sankaku/auth/TinkTokenStore.kt, src/jvmMain/kotlin/dev/marzahn/sankaku/auth/KeyringTokenStore.kt
@@ -85,7 +78,6 @@ e6a3ad1c0d17fc6a2f1e59385d0f31dd2957aff961dfebd38e79811facd85174 17 src/commonMa
 e6a3ad1c0d17fc6a2f1e59385d0f31dd2957aff961dfebd38e79811facd85174 17 src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/BookDtos.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/dto/Dtos.kt
 e6b3ed18a077c0973ca6187d80035acb2e8bdd5b4152a52cc7d336e3dfcc9f31 17 src/commonMain/kotlin/dev/marzahn/sankaku/api/SankakuHttpClients.kt, src/commonMain/kotlin/dev/marzahn/sankaku/api/SankakuHttpClients.kt
 e7a3e6cd03e86c97c9e854a83b64ba655287e1856d6e20c8066cc1040574c5d0 20 src/commonMain/kotlin/dev/marzahn/sankaku/queue/QueueKind.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/QueueKind.kt
-e7c432f0c1f1a6e12acc15222d5276fa3d48f968e4a9450d470c56ccf593054c 24 src/commonMain/kotlin/dev/marzahn/sankaku/queue/FeedMarksStore.kt, src/commonMain/kotlin/dev/marzahn/sankaku/queue/SeenStore.kt
 e7e2c7d01e7b58e36c5316d5bd1810894c0f0ab1edea562e2b2f6f0625d0436c 30 src/commonMain/kotlin/dev/marzahn/sankaku/data/BookFavourites.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/BooksRepository.kt
 eae67c252ccad6b844e54499773079b6dbe790d74e9ca2581fe417f5b7b58f3d 18 src/commonMain/kotlin/dev/marzahn/sankaku/api/Request.kt, src/commonMain/kotlin/dev/marzahn/sankaku/update/UpdateCheck.kt
 eb95509115490205bc2d7f9e863b62b2de62af0d49fa52c4f07a0d33be9e4a03 23 src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt, src/commonMain/kotlin/dev/marzahn/sankaku/data/ReadingProgress.kt

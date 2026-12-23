@@ -43,7 +43,6 @@ class QueuePageScaleTest {
           controller = tabs,
           posts = posts,
           privacy = privacy,
-          seen = null,
           interacted = { false },
           onInteract = {},
         )

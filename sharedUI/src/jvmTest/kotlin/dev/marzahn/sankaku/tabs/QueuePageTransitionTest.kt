@@ -105,7 +105,6 @@ class QueuePageTransitionTest {
               controller = tabs,
               posts = TabPosts.None,
               privacy = privacy,
-              seen = null,
               interacted = { interacted },
               onInteract = {},
               onListTop = onListTop,

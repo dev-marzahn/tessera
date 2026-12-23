@@ -168,7 +168,6 @@ class QueueMosaicTransitionTest {
                 controller = tabs,
                 posts = TabPosts.None,
                 privacy = koin.get<PrivacySettings>(),
-                seen = null,
                 interacted = { interacted },
                 onInteract = {},
                 onListTop = onListTop,
