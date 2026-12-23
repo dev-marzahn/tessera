@@ -16,6 +16,7 @@ import dev.marzahn.sankaku.api.createAuthClient
 import dev.marzahn.sankaku.api.createMainClient
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.InMemoryTokenStore
+import dev.marzahn.sankaku.data.FollowChanges
 import dev.marzahn.sankaku.data.FollowedTagList
 import dev.marzahn.sankaku.data.TagFollows
 import dev.marzahn.sankaku.features.tag.TagPages
@@ -80,7 +81,7 @@ class FollowedTagsPageTest {
   @Test
   fun aFollowOrUnfollowElsewhereShowsInTheListAtOnce() = runDesktopComposeUiTest(width = 600, height = 900) {
     val tags = tagsApi()
-    val follows = TagFollows(tags)
+    val follows = TagFollows(tags, FollowChanges())
     runBlocking {
       follows.toggle(TagDto(name = "rock", tagName = "rock", id = "t3", type = 0, postCount = 5000)).getOrThrow()
       follows.toggle(TagDto(name = "landscape", tagName = "landscape", id = "t2", isFollowing = true)).getOrThrow()
@@ -112,7 +113,7 @@ class FollowedTagsPageTest {
   @Test
   fun unfollowActsAtOnceAndFollowTakesItBack() = runDesktopComposeUiTest(width = 600, height = 900) {
     val tags = tagsApi()
-    val follows = TagFollows(tags)
+    val follows = TagFollows(tags, FollowChanges())
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     setContent {
       SankakuTheme {

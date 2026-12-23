@@ -24,14 +24,18 @@ internal const val DATE_PREFIX = "date:"
 
 private fun isDate(tag: String) = tag.removePrefix("-").startsWith(DATE_PREFIX, ignoreCase = true)
 
-data class TopPage(val list: Int, val cursor: PageCursor, val posts: List<PostDto>, val more: Boolean) {
+data class TopPage(
+  val list: Int,
+  val cursor: PageCursor,
+  val posts: List<PostDto>,
+  val more: Boolean,
+  val followsTaken: Int,
+) {
   val isFirst: Boolean get() = cursor == PageCursor()
 }
 
-internal fun isForYou(tags: List<String>): Boolean = tags.any { Feed.of(it) == Feed.ForYou }
-
 internal fun timeOrdered(tags: List<String>): Boolean =
-  !isForYou(tags) && tags.none { isDate(it) || it.removePrefix("-").startsWith("order:", ignoreCase = true) }
+  !Feed.ForYou.isIn(tags) && tags.none { isDate(it) || it.removePrefix("-").startsWith("order:", ignoreCase = true) }
 
 internal fun datedSearch(tags: List<String>, time: Long): List<String> {
   val end = Instant.fromEpochSeconds((time.floorDiv(SECONDS_PER_HOUR) + 1) * SECONDS_PER_HOUR)

@@ -3,10 +3,15 @@ package dev.marzahn.sankaku.features.grid
 import androidx.paging.PagingData
 import androidx.paging.PagingDataEvent
 import androidx.paging.PagingDataPresenter
+import dev.marzahn.sankaku.api.Feed
 import dev.marzahn.sankaku.api.LOGIN_BASE
 import dev.marzahn.sankaku.api.RateLimiter
+import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.SignInResult
+import dev.marzahn.sankaku.data.PostsRepository
+import dev.marzahn.sankaku.data.TagFollows
+import dev.marzahn.sankaku.net.ConnectivityState
 import dev.marzahn.sankaku.shell.ScreenShown
 import dev.marzahn.sankaku.testing.TestKoin
 import dev.marzahn.sankaku.testing.mockEngine
@@ -18,8 +23,10 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -36,18 +43,29 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.io.IOException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.assertEquals
 
 internal data class Asked(val path: String, val cursor: String?, val signedIn: Boolean)
+
+private class HeldAnswers(val path: String?) {
+  val given = CompletableDeferred<Unit>()
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class TabLoadsFixture {
   private val dispatcher = StandardTestDispatcher()
   private val scope = CoroutineScope(SupervisorJob() + dispatcher)
   private val requests = mutableListOf<Asked>()
-  private var held: CompletableDeferred<Unit>? = null
+  private var held: HeldAnswers? = null
+  private var followed = FOLLOWED_AT_START
 
   var postFails = false
+
+  var offline = false
 
   val koin = TestKoin(
     dispatcher = dispatcher,
@@ -79,17 +97,25 @@ internal class TabLoadsFixture {
     settle()
   }
 
-  fun holdAnswers() {
-    held = CompletableDeferred()
+  fun holdAnswers(path: String? = null) {
+    held = HeldAnswers(path)
   }
 
   fun answerHeld() {
-    held?.complete(Unit)
+    held?.given?.complete(Unit)
     held = null
     settle()
   }
 
+  fun comeBackOnline() {
+    offline = false
+    koin.get<ConnectivityState>().requestRetry()
+    settle()
+  }
+
   fun asked(path: String): List<Asked> = requests.filter { it.path == path }
+
+  fun askedPaths(): List<String> = requests.map { it.path }
 
   fun forgetAsked() = requests.clear()
 
@@ -98,10 +124,26 @@ internal class TabLoadsFixture {
     settle()
   }
 
-  fun signIn() {
-    val result = scope.async { session.signIn("tester", "password") }
+  fun signIn() = assertEquals(SignInResult.Ok, resultOf { session.signIn("tester", "password") })
+
+  fun followNothing() {
+    followed = emptyList()
+  }
+
+  fun toggleFollow(tag: TagDto) {
+    scope.launch { koin.get<TagFollows>().toggle(tag).getOrThrow() }
     settle()
-    assertEquals(SignInResult.Ok, result.getCompleted())
+  }
+
+  fun preload(tags: List<String>) {
+    scope.launch { koin.get<PostsRepository>().gridStart(tags) }
+    settle()
+  }
+
+  fun <T> resultOf(work: suspend () -> T): T {
+    val result = scope.async { work() }
+    settle()
+    return result.getCompleted()
   }
 
   fun <T : Any> list(pages: Flow<PagingData<T>>): ShownList<T> = ShownList(pages, scope).also { settle() }
@@ -110,18 +152,33 @@ internal class TabLoadsFixture {
     val path = request.url.encodedPath
     val cursor = request.url.parameters["next"]
     requests += Asked(path, cursor, signedIn = HttpHeaders.Authorization in request.headers)
-    held?.await()
+    if (offline) throw IOException("unreachable")
+    val followedWhenAsked = followed
+    held?.takeIf { it.path == null || it.path == path }?.given?.await()
     val body = when {
       request.url.host == Url(LOGIN_BASE).host -> LOGIN_OK
       path.endsWith("/sso/token-exchange") -> EXCHANGED_TOKENS
-      path == POSTS -> postsPage(cursor?.removePrefix("c")?.toInt() ?: 0)
-      path == FOLLOWED -> followedPage(request.url.parameters["page"]?.toInt() ?: 1)
+      path == POSTS -> {
+        val page = cursor?.removePrefix("c")?.toInt() ?: 0
+        if (Feed.Following.flag in request.url.parameters) followingPage(page, followedWhenAsked) else postsPage(page)
+      }
+      path == FOLLOWED -> followings(request, followedWhenAsked)
       path == SERIES -> SERIES_JSON
       path == BOOKS -> BOOKS_JSON
       path == POST && !postFails -> postJson("p1")
       else -> return respondError(HttpStatusCode.InternalServerError)
     }
     return respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+  }
+
+  private fun followings(request: HttpRequestData, followedWhenAsked: List<String>): String {
+    if (request.method == HttpMethod.Get) {
+      return followedPage(request.url.parameters["page"]?.toInt() ?: 1, followedWhenAsked)
+    }
+    val change = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+    val tag = change.getValue("following_id").jsonPrimitive.content
+    followed = if (request.method == HttpMethod.Post) followed + tag else followed - tag
+    return """{ "success": true }"""
   }
 
   companion object {
@@ -134,6 +191,7 @@ internal class TabLoadsFixture {
 
     private const val POST_PAGES = 6
     private const val FOLLOWED_PAGE_SIZE = 40
+    private val FOLLOWED_AT_START = (1..2 * FOLLOWED_PAGE_SIZE + 1).map { "tag-$it" }
 
     private const val LOGIN_OK = """{ "success": true, "access_token": "login-token", "refresh_token": "login-refresh",
       "token_type": "Bearer", "current_user": { "id": 42, "name": "tester" } }"""
@@ -148,21 +206,28 @@ internal class TabLoadsFixture {
     private const val BOOKS_JSON = """{ "series": { "data": [] }, "pools": { "meta": {}, "data": [
       { "id": "b1", "name_en": "Book", "rating": "s", "status": "active", "post_count": 2 } ] } }"""
 
+    fun newestOf(tag: String) = "newest-of-$tag"
+
     private fun postJson(id: String) =
       """{ "id": "$id", "md5": "md5-$id", "rating": "s", "status": "active", "file_type": "image/png", "tags": [] }"""
 
-    private fun postsPage(page: Int): String {
+    private fun postsPage(page: Int, newest: List<String> = emptyList()): String {
       val next = if (page < POST_PAGES) "\"c${page + 1}\"" else "null"
-      val posts = listOf("on-page-$page", "second-on-page-$page").joinToString(transform = ::postJson)
+      val posts = (newest + "on-page-$page" + "second-on-page-$page").joinToString(transform = ::postJson)
       return """{ "meta": { "next": $next, "prev": null }, "data": [$posts] }"""
     }
 
-    private fun followedPage(page: Int): String {
-      val tags = if (page < FOLLOWED_PAGES) FOLLOWED_PAGE_SIZE else 1
-      return (1..tags).joinToString(",", """{ "list": [""", "] }") {
-        """{ "id": "$page-$it", "name": "tag_${page}_$it", "tagName": "tag_${page}_$it", "type": 0 }"""
-      }
+    private fun followingPage(page: Int, followed: List<String>): String = when {
+      followed.isEmpty() -> """{ "meta": { "next": null, "prev": null }, "data": [] }"""
+      page == 0 -> postsPage(page, newest = (followed - FOLLOWED_AT_START).map(::newestOf))
+      else -> postsPage(page)
     }
+
+    private fun followedPage(page: Int, followed: List<String>): String =
+      followed.chunked(FOLLOWED_PAGE_SIZE).getOrElse(page - 1) { emptyList() }
+        .joinToString(",", """{ "list": [""", "] }") {
+          """{ "id": "$it", "name": "$it", "tagName": "$it", "type": 0 }"""
+        }
   }
 }
 
@@ -179,6 +244,8 @@ internal class ShownList<T : Any>(pages: Flow<PagingData<T>>, scope: CoroutineSc
   val items: List<T> get() = presenter.snapshot().items
 
   private val collecting: Job = scope.launch { pages.collectLatest(presenter::collectFrom) }
+
+  fun refresh() = presenter.refresh()
 
   fun leave() = collecting.cancel()
 }

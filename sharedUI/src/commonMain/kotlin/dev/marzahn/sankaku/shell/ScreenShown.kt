@@ -5,7 +5,9 @@ import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
@@ -26,6 +28,17 @@ class ScreenShown {
   @OptIn(ExperimentalCoroutinesApi::class)
   suspend fun <T> restartUntilDone(work: suspend () -> T): T =
     isShown.transformLatest { if (it) emit(work()) }.first()
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun <T> steadyWhileShown(latest: StateFlow<T>, beforeShowing: suspend () -> Unit): Flow<T> =
+    isShown.transformLatest { shown ->
+      if (shown) {
+        beforeShowing()
+        emit(latest.value)
+      } else {
+        emitAll(latest)
+      }
+    }
 }
 
 @Composable

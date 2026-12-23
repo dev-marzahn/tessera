@@ -4,6 +4,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import dev.marzahn.sankaku.api.ApiError
+import dev.marzahn.sankaku.api.Feed
 import dev.marzahn.sankaku.api.PostsApi
 import dev.marzahn.sankaku.api.dto.Page
 import dev.marzahn.sankaku.api.dto.PostDto
@@ -38,8 +39,9 @@ class PostsRepository(
   private val authSession: AuthSession,
   private val scope: CoroutineScope,
   private val clock: Clock = Clock.System,
-  private val outbox: Outbox = Outbox(InMemoryTextFile()) { null },
+  private val outbox: Outbox = outboxThatKeepsNothing(),
   private val today: TodayStore? = null,
+  private val followChanges: FollowChanges = FollowChanges(),
 ) {
   private val lock = Mutex()
   private val favouriteLocks = mutableMapOf<String, Mutex>()
@@ -141,8 +143,9 @@ class PostsRepository(
       val cursor = from?.cursor ?: PageCursor()
       from = null
       KeysetPagingSource(PostDto::id, cursor, onLoaded, hide = PostDto::redirectToSignup, onHidden = onLocked) { at ->
-        page(searched, at, onPage).also {
-          if (atTop) onTopPage?.invoke(TopPage(list, at, it.data, more = at.after(it) != null))
+        val key = keyOnceFollowsAreSent(searched, at)
+        page(key, onPage).also {
+          if (atTop) onTopPage?.invoke(TopPage(list, at, it.data, more = at.after(it) != null, key.followsTaken))
         }
       }
     }.flow
@@ -154,7 +157,7 @@ class PostsRepository(
     val time = place.time
     return when {
       timeOrdered(tags) && time != null -> find(datedSearch(tags, time), place.post, PLACE_DATED_PAGES)
-      !isForYou(tags) -> find(tags, place.post, PLACE_SCAN_PAGES)
+      !Feed.ForYou.isIn(tags) -> find(tags, place.post, PLACE_SCAN_PAGES)
       else -> null
     }
   }
@@ -186,7 +189,7 @@ class PostsRepository(
   fun cachedFirstPage(tags: List<String>): List<PostDto>? {
     if (!lock.tryLock()) return null
     try {
-      val cached = pages[PageKey(tags, PageCursor())]
+      val cached = pages[pageKey(tags, PageCursor())]
         ?.takeIf { clock.now() - it.loadedAt < PAGE_CACHE_TTL } ?: return null
       return cached.page.data.takeIf { it.isNotEmpty() }
     } finally {
@@ -203,8 +206,9 @@ class PostsRepository(
     tags: List<String>,
     cursor: PageCursor = PageCursor(),
     onPage: ((List<PostDto>) -> Unit)? = null,
-  ): Page<PostDto> {
-    val key = PageKey(tags, cursor)
+  ): Page<PostDto> = page(keyOnceFollowsAreSent(tags, cursor), onPage)
+
+  private suspend fun page(key: PageKey, onPage: ((List<PostDto>) -> Unit)?): Page<PostDto> {
     val (cached, fetch) = lock.withLock {
       val fresh = pages.remove(key)?.takeIf { clock.now() - it.loadedAt < PAGE_CACHE_TTL }
       if (fresh != null) {
@@ -269,7 +273,7 @@ class PostsRepository(
     val seen = mutableSetOf<String>()
     var index = 0
     repeat(PAGE_CACHE_SIZE) {
-      val cached = pages[PageKey(tags, cursor)]?.takeIf { clock.now() - it.loadedAt < PAGE_CACHE_TTL } ?: return null
+      val cached = pages[pageKey(tags, cursor)]?.takeIf { clock.now() - it.loadedAt < PAGE_CACHE_TTL } ?: return null
       for (post in cached.page.data) {
         if (!seen.add(post.id) || post.redirectToSignup) continue
         if (post.id == postId) return index
@@ -373,11 +377,8 @@ class PostsRepository(
 
   private suspend fun sendLocked(change: PendingChange.Favourite, generation: Long): ApiError? {
     if (change !in outbox.changes.value) return null
-    val error = try {
+    val error = errorOf {
       if (change.favourited) api.favourite(change.postId) else api.unfavourite(change.postId)
-      null
-    } catch (e: ApiError) {
-      e
     }
     if (error?.waits() == true) return error
     outbox.remove(change)
@@ -505,7 +506,15 @@ class PostsRepository(
 
   private suspend fun voteLock(id: String): Mutex = lock.withLock { voteLocks.getOrPut(id) { Mutex() } }
 
-  private data class PageKey(val tags: List<String>, val cursor: PageCursor)
+  private data class PageKey(val tags: List<String>, val cursor: PageCursor, val followsTaken: Int)
+
+  private suspend fun keyOnceFollowsAreSent(tags: List<String>, cursor: PageCursor): PageKey {
+    if (Feed.Following.isIn(tags)) followChanges.awaitSent()
+    return pageKey(tags, cursor)
+  }
+
+  private fun pageKey(tags: List<String>, cursor: PageCursor) =
+    PageKey(tags, cursor, followsTaken = if (Feed.Following.isIn(tags)) followChanges.taken.value else 0)
 
   private enum class Strip { Recommended, Parent, Children }
 
