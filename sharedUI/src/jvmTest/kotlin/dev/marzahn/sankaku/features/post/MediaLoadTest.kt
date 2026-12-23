@@ -17,6 +17,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import coil3.asImage
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
@@ -42,7 +44,7 @@ import kotlin.test.assertEquals
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
 @Tag("ui")
 @Tag("viewer")
 class MediaLoadTest {
@@ -136,8 +138,9 @@ class MediaLoadTest {
   }
 
   @BeforeTest
-  fun startFixtureKoin() {
+  fun startFixture() {
     val loader = ImageLoader.Builder(PlatformContext.INSTANCE).components { add(gate) }.build()
+    SingletonImageLoader.setUnsafe(loader)
     startKoin {
       modules(
         module {
@@ -150,7 +153,10 @@ class MediaLoadTest {
   }
 
   @AfterTest
-  fun stopFixtureKoin() = stopKoin()
+  fun stopFixture() {
+    SingletonImageLoader.reset()
+    stopKoin()
+  }
 
   @Test
   fun aGifWhoseSampleFailsShowsRetryAndRetryLoadsItAgain() = runComposeUiTest {
@@ -254,10 +260,11 @@ class MediaLoadTest {
     var loaded = false
     gate.failing += Variant.Preview
     setContent { PostImageView(still, Modifier.size(400.dp, 300.dp), onShown = { loaded = true }) }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { loaded && Variant.Preview in gate.calls }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS, "the sample is loaded") { loaded }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS, "the preview is requested") { Variant.Preview in gate.calls }
     val samples = gate.calls.count { it == Variant.Sample }
 
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS, "the preview is requested again after a retry") {
       connectivity.requestRetry()
       gate.calls.count { it == Variant.Preview } >= 2
     }
