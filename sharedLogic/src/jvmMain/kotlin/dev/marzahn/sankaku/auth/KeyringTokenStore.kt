@@ -13,10 +13,12 @@ class KeyringTokenStore(private val keyring: Keyring) : TokenStore {
   @Serializable
   private data class Meta(val accessExpiresAt: Long, val refreshExpiresAt: Long, val user: UserSummary)
 
+  private val json = Json { ignoreUnknownKeys = true }
+
   override suspend fun load(): StoredTokens? = withContext(Dispatchers.IO) {
     val refresh = read(REFRESH) ?: return@withContext null
     val access = read(ACCESS) ?: return@withContext null
-    val meta = read(META)?.let { runCatching { Json.decodeFromString<Meta>(it) }.getOrNull() }
+    val meta = read(META)?.let { runCatching { json.decodeFromString<Meta>(it) }.getOrNull() }
       ?: return@withContext null
     StoredTokens(
       accessToken = access,
@@ -33,7 +35,7 @@ class KeyringTokenStore(private val keyring: Keyring) : TokenStore {
     )
     keyring.setPassword(SERVICE, REFRESH, tokens.refreshToken)
     keyring.setPassword(SERVICE, ACCESS, tokens.accessToken)
-    keyring.setPassword(SERVICE, META, Json.encodeToString(meta))
+    keyring.setPassword(SERVICE, META, json.encodeToString(meta))
   }
 
   override suspend fun clear() = withContext(Dispatchers.IO) {
