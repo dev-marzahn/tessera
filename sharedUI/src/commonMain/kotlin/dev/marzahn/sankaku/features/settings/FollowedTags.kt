@@ -61,6 +61,7 @@ import dev.marzahn.sankaku.features.post.compactCount
 import dev.marzahn.sankaku.features.tag.TagPages
 import dev.marzahn.sankaku.platformBackKeys
 import dev.marzahn.sankaku.platformIsTouch
+import dev.marzahn.sankaku.runSuspendCatching
 import dev.marzahn.sankaku.ui.components.AppLoadingIndicator
 import dev.marzahn.sankaku.ui.components.AppTopBar
 import dev.marzahn.sankaku.ui.components.ApiErrorState
@@ -96,7 +97,7 @@ internal fun FollowedTagsPage(
   var attempt by remember { mutableIntStateOf(0) }
   val state by produceState<FollowedState>(FollowedState.Loading, attempt) {
     value = FollowedState.Loading
-    value = runCatching { list.all() }.fold(
+    value = runSuspendCatching { list.all() }.fold(
       onSuccess = { FollowedState.Loaded(it) },
       onFailure = { FollowedState.Failed(it) },
     )

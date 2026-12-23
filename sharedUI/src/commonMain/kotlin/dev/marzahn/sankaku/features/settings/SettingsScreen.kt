@@ -93,6 +93,7 @@ import dev.marzahn.sankaku.data.StartOn
 import dev.marzahn.sankaku.features.auth.AccountRow
 import dev.marzahn.sankaku.features.auth.SignInController
 import dev.marzahn.sankaku.platformIsTouch
+import dev.marzahn.sankaku.runSuspendCatching
 import dev.marzahn.sankaku.features.firstlaunch.QueueIntro
 import dev.marzahn.sankaku.features.firstlaunch.QueueIntroSettingsLabel
 import dev.marzahn.sankaku.tabs.SETTINGS_TITLE
@@ -486,9 +487,9 @@ private fun StorageSettings(
   val imageBytes by limits.imageBytes.collectAsStateWithLifecycle()
   val videoBytes by limits.videoBytes.collectAsStateWithLifecycle()
   LaunchedEffect(cleared) {
-    inUse = runCatching { cache.bytesInUse() }.getOrNull()
-    imagesInUse = runCatching { limits.imagesInUse() }.getOrNull()
-    videosInUse = runCatching { limits.videosInUse() }.getOrNull()
+    inUse = runSuspendCatching { cache.bytesInUse() }.getOrNull()
+    imagesInUse = runSuspendCatching { limits.imagesInUse() }.getOrNull()
+    videosInUse = runSuspendCatching { limits.videosInUse() }.getOrNull()
   }
   var confirming by remember { mutableStateOf<StorageWipe?>(null) }
   var choosing by remember { mutableStateOf<CacheKind?>(null) }
