@@ -63,7 +63,6 @@ import dev.marzahn.sankaku.data.BookListItem
 import dev.marzahn.sankaku.data.BookSearch
 import dev.marzahn.sankaku.data.BookSort
 import dev.marzahn.sankaku.data.BooksPlace
-import dev.marzahn.sankaku.data.FIRST_BOOKS_PAGE
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.data.TagsRepository
 import dev.marzahn.sankaku.features.auth.SignInController
@@ -266,11 +265,6 @@ private fun LazyGridState.firstRow(items: LazyPagingItems<BookListItem>): List<B
 
 private fun LazyGridState.onFirstRowOfList(items: LazyPagingItems<BookListItem>): Boolean =
   firstVisibleItemIndex == 0 && items.nothingAbove()
-
-private fun LazyPagingItems<BookListItem>.nothingAbove(): Boolean {
-  val firstLoaded = peekOrNull(0)
-  return firstLoaded == null || firstLoaded.page == FIRST_BOOKS_PAGE || loadState.prepend.endOfPaginationReached
-}
 
 @Composable
 private fun BookListBody(

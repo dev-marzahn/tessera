@@ -1,8 +1,39 @@
 package dev.marzahn.sankaku.features.books
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.click
+import androidx.compose.ui.unit.dp
+import dev.marzahn.sankaku.Route
+import dev.marzahn.sankaku.queue.SeenStore
+import dev.marzahn.sankaku.tabs.ClosedTabUndo
+import dev.marzahn.sankaku.tabs.LocalQueueSwipe
+import dev.marzahn.sankaku.tabs.QueueSwipeHost
+import dev.marzahn.sankaku.tabs.TabsController
+import dev.marzahn.sankaku.tabs.UpNextCard
+import dev.marzahn.sankaku.tabs.bookSeenId
+import dev.marzahn.sankaku.tabs.noUpNext
+import dev.marzahn.sankaku.tabs.queueSwipe
+import dev.marzahn.sankaku.tabs.rememberQueueSwipeState
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
 import org.junit.jupiter.api.Tag
@@ -45,7 +76,8 @@ import java.util.Collections
 @Tag("ui")
 @Tag("books")
 class BookPagingTest {
-  private val reader = BookReader { _, _ -> }
+  private val placesSent = mutableListOf<String>()
+  private val reader = BookReader { id, _ -> placesSent += id }
   private val seriesAsked = Collections.synchronizedList(mutableListOf<String>())
   private val booksAsked = Collections.synchronizedList(mutableListOf<String>())
 
@@ -70,9 +102,19 @@ class BookPagingTest {
   fun stop() = fixture.stop()
 
   private class FixtureResults(
-    private val books: List<ResultBook>,
+    books: List<ResultBook>,
     override val seriesId: String? = null,
+    moreComing: Boolean = false,
   ) : BookResults() {
+    private var books by mutableStateOf(books)
+    var revealed: Int? = null
+      private set
+
+    override var moreComingAbove by mutableStateOf(moreComing)
+      private set
+    override var moreComingBelow by mutableStateOf(moreComing)
+      private set
+
     override val count get() = books.size
     override val locked get() = false
 
@@ -80,7 +122,19 @@ class BookPagingTest {
 
     override fun peek(index: Int) = books.getOrNull(index)
 
-    override suspend fun reveal(index: Int) = Unit
+    override suspend fun reveal(index: Int) {
+      revealed = index
+    }
+
+    fun pagesArrive(above: ResultBook, below: ResultBook) {
+      books = listOf(above) + books + below
+      pagesFail()
+    }
+
+    fun pagesFail() {
+      moreComingAbove = false
+      moreComingBelow = false
+    }
   }
 
   private fun ComposeUiTest.open(results: BookResults, index: Int = 0) {
@@ -275,6 +329,283 @@ class BookPagingTest {
     waitForIdle()
     assertNull(reader.session.value)
     assertEquals(0, onAllNodesWithText("Book two").fetchSemanticsNodes().size)
+  }
+
+  private val tabs = TabsController()
+  private val upNext = noUpNext(tabs)
+  private var tapsUnderTheReader = 0
+
+  private val itemShown: String get() = tabs.activeTab.title
+
+  private fun ComposeUiTest.showBooksInTheQueue(
+    browseBefore: Boolean = true,
+    catAfter: Boolean = true,
+    list: @Composable () -> Unit = {},
+  ): String {
+    val browse = tabs.activeTab
+    tabs.open(Route.Books(emptyList()), background = true)
+    val books = tabs.tabs.value.last()
+    if (catAfter) tabs.open(Route.Grid(listOf("cat")), background = true)
+    tabs.activate(books.id)
+    if (!browseBefore) tabs.close(browse.id)
+    showTheQueue(list)
+    return books.title
+  }
+
+  private fun ComposeUiTest.showTheQueue(list: @Composable () -> Unit) {
+    startFixtureKoin()
+    setContent {
+      val activeId by tabs.active.collectAsState()
+      val tabList by tabs.tabs.collectAsState()
+      val active = tabList.first { it.id == activeId }
+      val undo = remember { ClosedTabUndo(tabs) }
+      val swipe = rememberQueueSwipeState(tabs, upNext, undo) { reader.close() }
+      CompositionLocalProvider(LocalQueueSwipe provides swipe) {
+        Box(Modifier.fillMaxSize()) {
+          list()
+          QueueSwipeHost(
+            active,
+            tabs = tabs,
+            upNext = upNext,
+            undo = undo,
+            state = swipe,
+            preload = { _, _ -> emptyMap() },
+            content = {
+              Box(
+                Modifier
+                  .fillMaxSize()
+                  .queueSwipe(enabled = true, from = active.id)
+                  .clickable { tapsUnderTheReader++ },
+              )
+            },
+          )
+          BookReaderPage(reader, over = active.id)
+        }
+      }
+    }
+  }
+
+  private fun ComposeUiTest.openOverTheQueue(results: BookResults, index: Int) {
+    runOnIdle { reader.open(results, index) }
+    waitForPages(results.peek(index)!!.book.id)
+  }
+
+  private fun ComposeUiTest.touch(gesture: TouchInjectionScope.() -> Unit) {
+    onRoot().performTouchInput(gesture)
+    mainClock.advanceTimeBy(1_000)
+    waitForIdle()
+  }
+
+  @Test
+  fun pastTheLastResultASwipeClosesTheBookOnTheNextQueueItem() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
+    val books = showBooksInTheQueue()
+    val results = FixtureResults(THREE.map { ResultBook(it) })
+    openOverTheQueue(results, index = 2)
+    key(Key.PageDown)
+
+    touch { swipeLeft() }
+
+    assertEquals("Cat", itemShown)
+    assertNull(reader.session.value)
+    assertEquals(listOf("b3"), placesSent)
+    assertTrue(fixture.get<SeenStore>().isSeen(bookSeenId("b3")))
+    assertEquals(2, results.revealed, "the list was left at the book's row")
+
+    touch { click() }
+    assertEquals(1, tapsUnderTheReader)
+    touch { swipeRight() }
+    assertEquals(books, itemShown)
+    assertNull(reader.session.value, "swiping back shows the list")
+  }
+
+  @Test
+  fun aSwipePastTheLastResultAtTheEndOfTheQueueShowsItsCard() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
+    val books = showBooksInTheQueue(catAfter = false)
+    openOverTheQueue(FixtureResults(THREE.map { ResultBook(it) }), index = 2)
+
+    touch { swipeLeft() }
+
+    assertEquals(UpNextCard.End, upNext.card)
+    assertEquals(books, itemShown)
+    assertNull(reader.session.value)
+  }
+
+  @Test
+  fun aSingleResultIsLeftBothWays() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+    showBooksInTheQueue()
+    val books = tabs.activeTab
+    val single = FixtureResults(listOf(ResultBook(THREE[0])))
+    openOverTheQueue(single, index = 0)
+    touch { swipeRight() }
+    assertEquals("Browse", itemShown)
+    assertNull(reader.session.value)
+
+    runOnIdle { tabs.activate(books.id) }
+    openOverTheQueue(single, index = 0)
+    touch { swipeLeft() }
+    assertEquals("Cat", itemShown)
+  }
+
+  private fun ComposeUiTest.assertLeftPastBothEnds(results: BookResults) {
+    val books = tabs.activeTab
+    val list = books.top
+    openOverTheQueue(results, index = 0)
+    touch { swipeRight() }
+    assertEquals("Browse", itemShown)
+    assertNull(reader.session.value)
+
+    runOnIdle { tabs.activate(books.id) }
+    openOverTheQueue(results, index = results.count - 1)
+    touch { swipeLeft() }
+    assertEquals("Cat", itemShown)
+    assertNull(reader.session.value)
+
+    touch { swipeRight() }
+    assertEquals(books.id, tabs.activeTab.id)
+    assertEquals(list, tabs.activeTab.top)
+    assertNull(reader.session.value)
+  }
+
+  @Test
+  fun pastTheEndsOfASeriesListTheQueueMovesAndTheSeriesStaysOpen() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
+    val grid = LazyGridState()
+    showBooksInTheQueue {
+      LazyVerticalGrid(GridCells.Fixed(1), state = grid) { items(THREE.size) { Box(Modifier.size(100.dp)) } }
+    }
+    runOnIdle { tabs.activeTab.backStack += Route.BookSeries("s1", "Fixture series") }
+
+    assertLeftPastBothEnds(SeriesBookResults(THREE, seriesId = "s1", grid) { false })
+  }
+
+  @Test
+  fun pastTheEndsOfTheContinueReadingShelfTheQueueMoves() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+    val row = LazyListState()
+    showBooksInTheQueue {
+      LazyRow(state = row) { items(THREE.size) { Box(Modifier.size(100.dp)) } }
+    }
+
+    assertLeftPastBothEnds(ShelfResults(row) { false }.also { it.books = THREE })
+  }
+
+  @Test
+  fun aSwipeBackWithNoItemBeforeStaysOnTheBook() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+    val books = showBooksInTheQueue(browseBefore = false)
+    openOverTheQueue(FixtureResults(THREE.map { ResultBook(it) }), index = 0)
+
+    touch { swipeRight() }
+
+    assertEquals(books, itemShown)
+    assertEquals("b1" to 0, where)
+  }
+
+  @Test
+  fun betweenTwoResultsTheQueueStaysAndAShortSlowDragPastTheLastSpringsBack() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
+    val books = showBooksInTheQueue()
+    openOverTheQueue(FixtureResults(THREE.map { ResultBook(it) }), index = 1)
+
+    touch { swipeLeft() }
+    waitForPages("b3")
+    assertEquals("b3" to 2, where)
+    assertEquals(books, itemShown)
+
+    touch { swipe(center, center - Offset(150f, 0f), durationMillis = 3000) }
+    assertEquals("b3" to 2, where)
+    assertEquals(books, itemShown)
+  }
+
+  @Test
+  fun aSwipeTowardsAPageStillLoadingWaitsForItsBook() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+    val books = showBooksInTheQueue()
+    val results = FixtureResults(listOf(ResultBook(THREE[1])), moreComing = true)
+    openOverTheQueue(results, index = 0)
+
+    touch { swipeLeft() }
+    touch { swipeRight() }
+    assertEquals("b2" to 0, where)
+    assertEquals(books, itemShown)
+
+    runOnIdle { results.pagesArrive(above = ResultBook(THREE[0]), below = ResultBook(THREE[2])) }
+    waitForIdle()
+    touch { swipeLeft() }
+    waitForPages("b3")
+    assertEquals(books, itemShown)
+  }
+
+  @Test
+  fun aSwipeTowardsAPageThatFailedMovesTheQueue() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+    showBooksInTheQueue()
+    val results = FixtureResults(listOf(ResultBook(THREE[1])), moreComing = true)
+    openOverTheQueue(results, index = 0)
+    runOnIdle { results.pagesFail() }
+
+    touch { swipeLeft() }
+
+    assertEquals("Cat", itemShown)
+  }
+
+  @Test
+  fun panningAZoomedStripOrScrollingItNeverMovesTheQueue() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+    val books = showBooksInTheQueue()
+    openOverTheQueue(FixtureResults(listOf(ResultBook(THREE[0]))), index = 0)
+
+    touch { swipe(center + Offset(20f, 150f), center - Offset(20f, 150f), durationMillis = 300) }
+    assertEquals("b1" to 0, where)
+
+    touch {
+      val c = center
+      pinch(c - Offset(20f, 0f), c - Offset(200f, 0f), c + Offset(20f, 0f), c + Offset(200f, 0f))
+    }
+    val zoomed = shownPage("Page 1 of 2")
+    touch { swipe(center, center - Offset(150f, 0f), durationMillis = 300) }
+    assertTrue(shownPage("Page 1 of 2").left < zoomed.left - 100f, "panned left")
+    repeat(4) {
+      touch { swipe(centerRight - Offset(20f, 0f), centerLeft + Offset(20f, 0f), durationMillis = 200) }
+    }
+    assertEquals("b1" to 0, where)
+    assertEquals(books, itemShown)
+  }
+
+  @Test
+  fun closeAndBackLeaveTheBookOnItsList() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+    val books = showBooksInTheQueue()
+    val single = FixtureResults(listOf(ResultBook(THREE[0])))
+    val closes = listOf<() -> Unit>(
+      { onNodeWithContentDescription("Close").performClick() },
+      { onRoot().performKeyInput { pressKey(Key.Escape) } },
+    )
+    for (close in closes) {
+      openOverTheQueue(single, index = 0)
+      close()
+      mainClock.advanceTimeBy(2_000, ignoreFrameDuration = true)
+      waitForIdle()
+      assertNull(reader.session.value)
+      assertEquals(books, itemShown)
+    }
+  }
+
+  @Test
+  fun aBookOpenedOnItsOwnKeepsItsSwipes() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+    val books = showBooksInTheQueue()
+    runOnIdle { reader.open("b1", "Book one") }
+    waitForPages("b1")
+
+    touch { swipeLeft() }
+    touch { swipeRight() }
+
+    assertEquals("b1", reader.shown.value?.id)
+    assertEquals(books, itemShown)
   }
 
   private companion object {

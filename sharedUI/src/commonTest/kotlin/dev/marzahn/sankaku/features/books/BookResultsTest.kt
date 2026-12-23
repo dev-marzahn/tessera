@@ -1,10 +1,13 @@
 package dev.marzahn.sankaku.features.books
 
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import dev.marzahn.sankaku.api.dto.BookDto
 import dev.marzahn.sankaku.api.dto.SeriesSummaryDto
 import dev.marzahn.sankaku.data.BookListEntry
 import dev.marzahn.sankaku.data.BookListItem
 import dev.marzahn.sankaku.data.BookPlace
+import dev.marzahn.sankaku.tabs.SwipeWays
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -75,6 +78,26 @@ class BookResultsTest {
     reader.report("3", BookPlace(sequence = 1, page = 2, pages = 10))
     reader.close()
     assertEquals(listOf("1" to 5, "3" to 1), sent)
+  }
+
+  @Test
+  fun aSeriesListAndTheContinueReadingShelfLeadOutOnlyPastTheirOwnEnds() {
+    val onlyBack = SwipeWays(back = true, forward = false)
+    val onlyForward = SwipeWays(back = false, forward = true)
+    val bothWays = SwipeWays(back = true, forward = true)
+    val waysOutOf = mapOf(
+      listOf(one, two, three) to listOf(onlyBack, SwipeWays.None, onlyForward),
+      listOf(one) to listOf(bothWays),
+    )
+    for ((books, waysOut) in waysOutOf) {
+      val series = SeriesBookResults(books, seriesId = "s", LazyGridState()) { false }
+      val shelf = ShelfResults(LazyListState()) { false }.also { it.books = books }
+      for (results in listOf(series, shelf)) {
+        assertEquals(waysOut, List(results.count, results::waysPast))
+        assertNull(results.bookAt(-1))
+        assertNull(results.bookAt(books.size))
+      }
+    }
   }
 
   @Test
