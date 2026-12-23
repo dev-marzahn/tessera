@@ -1,0 +1,15 @@
+name: Retry unacquired jobs
+
+on:
+  workflow_run:
+    workflows: [Canary, Nightly, release]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    permissions:
+      actions: write
+      checks: read
+    uses: dev-marzahn/conventions/.github/workflows/retry-unacquired-jobs.yml@104.0.0
