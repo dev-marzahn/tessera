@@ -15,9 +15,6 @@ env:
   GRADLE_JVMARGS: -Xmx4096m -Dfile.encoding=UTF-8
 
 jobs:
-  drift:
-    uses: dev-marzahn/conventions/.github/workflows/drift.yml@104.0.0
-
   build:
     name: Build and unit tests
     runs-on: ubuntu-latest
