@@ -361,6 +361,13 @@ A PR that changes a file listed under either workflow's `pull_request.paths` run
 without publishing. For example, changing `package-prerelease.yml` triggers both. Canary tests concurrency and packages
 the apps; Nightly runs heavy tests, Lint and `detektNonDebug` before packaging.
 
+When GitHub has no runner for a job of a Canary, Nightly or release run, it cancels the job and the run publishes
+nothing. `retry.yml` starts when such a run ends and reruns the failed jobs and the jobs that depend on them.
+[When GitHub has no runner](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-github-has-no-runner)
+lists when it leaves a run alone. To read whether a run was rerun, or why not, open the summary of the
+`Retry unacquired jobs` run that followed it, or its log if that run failed. `retry.yml` lists the three workflows by
+their `name:`, so rename one in both places.
+
 The shared `publish-prerelease.yml` workflow moves the channel's tag (`canary` or `nightly`) to the build commit and
 replaces that channel's GitHub prerelease. Each prerelease has the APK, the DMG and the APK's R8 mapping, which
 [translates its crash reports](#reading-a-crash-report). File names stay the same, for example `Tessera-canary.apk`
