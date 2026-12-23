@@ -206,6 +206,7 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
     ) {
       Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (grows) stripAlpha(progress.value) else 1f }) {
         ResultsPager(
+          reader = reader,
           pager = pager,
           session = session,
           results = results,
@@ -213,7 +214,6 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
           neighbours = bookShown,
           queueExit = { page -> results?.let { swipe?.exitPast(it, page) } },
           onClose = ::close,
-          onShowing = reader::showing,
           onLoaded = { bookShown = true },
         )
       }
@@ -250,6 +250,7 @@ private class SwipeOffItem(private val queue: QueueSwipeState, private val item:
 
 @Composable
 private fun ResultsPager(
+  reader: BookReader,
   pager: PagerState,
   session: ReaderSession,
   results: BookResults?,
@@ -257,7 +258,6 @@ private fun ResultsPager(
   neighbours: Boolean,
   queueExit: (page: Int) -> QueueExit?,
   onClose: () -> Unit,
-  onShowing: (index: Int, book: OpenBook) -> Unit,
   onLoaded: () -> Unit,
 ) {
   val scope = rememberCoroutineScope()
@@ -273,6 +273,7 @@ private fun ResultsPager(
     val seriesList = results?.seriesId != null
     val current = page == pager.settledPage && !closing
     ResultPage(
+      reader = reader,
       start = result?.open ?: session.book,
       seriesId = result?.seriesId?.takeUnless { seriesList },
       sheetSeries = result?.seriesId?.let { SheetSeries(it, listed = seriesList) },
@@ -285,7 +286,6 @@ private fun ResultsPager(
       onClose = onClose,
       onNextResult = { scope.launch { pager.animateScrollToPage(page + 1) } },
       page = page,
-      onShowing = { onShowing(page, it) },
       onLoaded = onLoaded,
     )
   }
@@ -305,6 +305,7 @@ private fun PagerState.hasNeared(page: Int): Boolean {
 
 @Composable
 private fun ResultPage(
+  reader: BookReader,
   start: OpenBook,
   seriesId: String?,
   sheetSeries: SheetSeries?,
@@ -317,14 +318,11 @@ private fun ResultPage(
   onClose: () -> Unit,
   onNextResult: () -> Unit,
   page: Int,
-  onShowing: (OpenBook) -> Unit,
   onLoaded: () -> Unit,
   books: BooksRepository = koinInject(),
-  reader: BookReader = koinInject(),
 ) {
   var book by remember(start.id) { mutableStateOf(start) }
-  val showing by rememberUpdatedState(onShowing)
-  LaunchedEffect(current, book, page) { if (current) showing(book) }
+  LaunchedEffect(reader, current, book, page) { if (current) reader.showing(page, book) }
   val series by produceState<List<BookDto>?>(null, seriesId, locked, current) {
     if (seriesId == null || value != null || !current) return@produceState
     value = try {
