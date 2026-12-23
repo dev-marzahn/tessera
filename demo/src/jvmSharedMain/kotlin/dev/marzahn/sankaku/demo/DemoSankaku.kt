@@ -1,6 +1,8 @@
 package dev.marzahn.sankaku.demo
 
 import dev.marzahn.sankaku.api.FILE_HOST
+import dev.marzahn.sankaku.api.dto.BookDto
+import dev.marzahn.sankaku.api.dto.BookListResponse
 import dev.marzahn.sankaku.api.dto.FollowedTags
 import dev.marzahn.sankaku.api.dto.Meta
 import dev.marzahn.sankaku.api.dto.Page
@@ -78,7 +80,10 @@ internal class DemoSankaku(private val media: DemoMedia) {
     is DemoRoute.Unhide -> json(
       DemoReplies.hiddenCount(update { it.copy(hidden = it.hidden - route.ruleId) }.hidden.size),
     )
-    DemoRoute.Books -> json("{}")
+    is DemoRoute.Books -> json(encode(BookListResponse.serializer(), BookListResponse(pools = books(route.query))))
+    is DemoRoute.Book -> DemoLibrary.find(route.id)
+      ?.let { json(encode(BookDto.serializer(), dto(it).copy(posts = pages(it)))) }
+      ?: notFound()
     DemoRoute.BooksOfPost -> json("[]")
     is DemoRoute.Media -> media.find(route.name)?.let {
       respond(it, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, mediaType(route.name)))
@@ -89,31 +94,52 @@ internal class DemoSankaku(private val media: DemoMedia) {
   private fun update(change: (Account) -> Account): Account = account.updateAndGet(change)
 
   private fun search(query: Parameters): Page<PostDto> {
-    val terms = query["tags"].orEmpty().split(' ').filter { it.isNotBlank() }
+    val terms = query.terms()
     val now = account.get()
-    val seeded = terms
-      .filter { it.startsWith("id:") }
-      .mapNotNull { DemoQueueSeed.resolve(it.substringAfter(':')) }
-    val candidates = if (seeded.isEmpty()) DemoCatalogue.posts else DemoCatalogue.posts + seeded
-    val matching = candidates.filter { post ->
-      terms.all { post.matches(it, now) } &&
+    val matching = candidates(terms).filter { post ->
+      terms.allMatch { post.matches(it, now) } &&
         post.tagNames.none { it in now.hidden.values } &&
         (query["is_following"] != "true" || post.tagNames.any { it in now.follows })
     }
     val from = query["next"]?.removePrefix(CURSOR)?.toIntOrNull() ?: 0
-    val limit = query["limit"]?.toIntOrNull() ?: matching.size
+    val limit = query.number("limit") ?: matching.size
     val next = (from + limit).takeIf { it < matching.size }?.let { "$CURSOR$it" }
     return Page(matching.drop(from).take(limit).map(::dto), Meta(next))
   }
 
+  private fun candidates(terms: List<String>): List<DemoPost> {
+    val bookId = terms.firstOrNull { it.startsWith("pool:") }?.substringAfter(':')
+    if (bookId != null) return DemoLibrary.find(bookId)?.pages.orEmpty()
+    return DemoCatalogue.posts +
+      terms.filter { it.startsWith("id:") }.mapNotNull { DemoQueueSeed.resolve(it.substringAfter(':')) }
+  }
+
+  private fun books(query: Parameters): Page<BookDto> {
+    val terms = query.terms()
+    if (CONTINUE_READING in terms) return Page(emptyList(), Meta())
+    val matching = DemoLibrary.books.filter { book -> terms.allMatch { book.tagNames.satisfy(it) } }
+    val page = query.number("page") ?: 1
+    val limit = query.number("limit") ?: matching.size
+    return Page(matching.drop((page - 1) * limit).take(limit).map(::dto), Meta())
+  }
+
+  private fun dto(book: DemoBook): BookDto = BookDto(
+    id = book.id,
+    name = book.title,
+    rating = DemoCatalogue.RATING,
+    status = "active",
+    postCount = book.pages.size,
+    coverPost = dto(book.pages.first()),
+  )
+
+  private fun pages(book: DemoBook): List<PostDto> =
+    book.pages.mapIndexed { sequence, post -> dto(post).copy(sequence = sequence) }
+
   private fun DemoPost.matches(term: String, now: Account): Boolean = when {
-    term.startsWith("-") -> !matches(term.drop(1), now)
-    term.startsWith("rating:") -> term.substringAfter(':') == DemoCatalogue.RATING
     term.startsWith("id:") -> term.substringAfter(':') == id
     term.startsWith("fav:") -> id in now.favourites
     term.startsWith("parent:") -> false
-    ':' in term -> true
-    else -> term in tagNames
+    else -> tagNames.satisfy(term)
   }
 
   private fun resolvePost(id: String): PostDto? =
@@ -181,12 +207,25 @@ internal class DemoSankaku(private val media: DemoMedia) {
   }.toString()
 
   private companion object {
+    const val CONTINUE_READING = "order:reading"
     const val CURSOR = "demo-after-"
     const val PREVIEW_WIDTH = 300
     const val SUGGESTIONS = 10
     const val NEVER_EXPIRES = 4_102_444_800L
     const val WIKI = "A tag on Tessera's demo posts."
     val USER = UserSummary(id = "demo-user", name = "Demo")
+
+    fun Parameters.terms(): List<String> = get("tags").orEmpty().split(' ').filter { it.isNotBlank() }
+
+    fun Parameters.number(name: String): Int? = get(name)?.toIntOrNull()
+
+    fun List<String>.satisfy(term: String): Boolean = when {
+      term.startsWith("rating:") -> term.substringAfter(':') == DemoCatalogue.RATING
+      else -> ':' in term || term in this
+    }
+
+    fun List<String>.allMatch(matches: (String) -> Boolean): Boolean =
+      all { term -> if (term.startsWith("-")) !matches(term.drop(1)) else matches(term) }
 
     fun served(name: String, seedIndex: Int?): String {
       val seed = seedIndex?.let { "&seed=$it" }.orEmpty()

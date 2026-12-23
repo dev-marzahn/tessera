@@ -2,9 +2,13 @@ package dev.marzahn.sankaku.tabs
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.SideEffect
@@ -165,6 +169,71 @@ class QueueSwipeTest {
       waitForIdle()
     }
     return tabs.tabs.value.indexOfFirst { it.id == tabs.active.value }
+  }
+
+  private fun itemAndPageAfter(
+    from: Int,
+    waysAt: (page: Int) -> SwipeWays = { page -> SwipeWays(back = page == 0, forward = page == 2) },
+    gesture: TouchInjectionScope.() -> Unit,
+  ): Pair<Int, Int> {
+    val tabs = TabsController()
+    repeat(2) { tabs.open(Route.Grid(listOf("t$it")), background = true) }
+    tabs.next()
+    lateinit var pager: PagerState
+    runComposeUiTest {
+      setContent {
+        val activeId by tabs.active.collectAsState()
+        val tabList by tabs.tabs.collectAsState()
+        val active = tabList.first { it.id == activeId }
+        pager = rememberPagerState(initialPage = from) { 3 }
+        Box(Modifier.size(400.dp).testTag("host")) {
+          QueueSwipeHost(
+            active,
+            tabs = tabs,
+            upNext = noUpNext(tabs),
+            undo = ClosedTabUndo(tabs),
+            preload = { _, _ -> emptyMap() },
+            content = {
+              HorizontalPager(pager) { page ->
+                Box(
+                  Modifier
+                    .fillMaxSize()
+                    .queueSwipe(enabled = true, from = active.id, claimSideways = true, ways = waysAt(page)),
+                )
+              }
+            },
+          )
+        }
+      }
+      onNodeWithTag("host").performTouchInput(gesture)
+      waitForIdle()
+    }
+    return tabs.tabs.value.indexOfFirst { it.id == tabs.active.value } to pager.currentPage
+  }
+
+  @Test
+  fun aSwipeMovesThePagesWhileThereIsOneThatWayAndTheQueuePastThem() {
+    val forward: TouchInjectionScope.() -> Unit = { swipe(Offset(width - 20f, centerY), Offset(20f, centerY), 300) }
+    val back: TouchInjectionScope.() -> Unit = { swipe(Offset(20f, centerY), Offset(width - 20f, centerY), 300) }
+
+    assertEquals(1 to 1, itemAndPageAfter(from = 0, gesture = forward))
+    assertEquals(1 to 2, itemAndPageAfter(from = 1, gesture = forward))
+    assertEquals(2 to 2, itemAndPageAfter(from = 2, gesture = forward))
+    assertEquals(1 to 1, itemAndPageAfter(from = 2, gesture = back))
+    assertEquals(0 to 0, itemAndPageAfter(from = 0, gesture = back))
+  }
+
+  @Test
+  fun pastTheLastPageAShortSlowDragOrAnEndThatWaitsMovesNothing() {
+    val shortDrag = itemAndPageAfter(from = 2) {
+      swipe(Offset(centerX, centerY), Offset(centerX - 100f, centerY), 3000)
+    }
+    assertEquals(1 to 2, shortDrag)
+
+    val waiting = itemAndPageAfter(from = 2, waysAt = { SwipeWays.None }) {
+      swipe(Offset(width - 20f, centerY), Offset(20f, centerY), 300)
+    }
+    assertEquals(1 to 2, waiting)
   }
 
   @Test

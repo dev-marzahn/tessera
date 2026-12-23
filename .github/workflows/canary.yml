@@ -17,14 +17,13 @@ on:
 
 concurrency:
   group: canary-${{ inputs.dry_run && github.run_id || github.ref }}
-  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
 jobs:
   test-concurrency:
-    name: Test that no canary build is dropped
+    name: Test that canary builds the newest main
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -39,7 +38,18 @@ jobs:
   version:
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@103.0.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@104.0.0
+
+  smoke:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@104.0.0
+    with:
+      channel: canary
+      application-id: dev.marzahn.tessera
+      smoke-task: ':smoke-test:connectedSmokeAndroidTest'
+      java-version: '27'
 
   package:
     needs: version
@@ -52,13 +62,13 @@ jobs:
     secrets: inherit
 
   publish:
-    needs: [version, package]
+    needs: [version, smoke, package]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@103.0.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@104.0.0
     with:
       channel: canary
       assets-artifact: canary-*

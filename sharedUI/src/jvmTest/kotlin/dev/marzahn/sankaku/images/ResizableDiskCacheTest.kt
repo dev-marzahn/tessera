@@ -1,10 +1,8 @@
 package dev.marzahn.sankaku.images
 
 import coil3.disk.DiskCache
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.yield
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import java.nio.file.Files
@@ -17,6 +15,7 @@ import kotlin.test.assertTrue
 
 class ResizableDiskCacheTest {
   private val dir = Files.createTempDirectory("resizable-disk-cache")
+  private val eviction = TestCoroutineScheduler()
   private var built = 0
 
   @AfterTest
@@ -29,7 +28,7 @@ class ResizableDiskCacheTest {
     DiskCache.Builder()
       .directory(dir.toOkioPath())
       .fileSystem(FileSystem.SYSTEM)
-      .cleanupCoroutineContext(Dispatchers.IO)
+      .cleanupCoroutineContext(StandardTestDispatcher(eviction))
       .maxSizeBytes(it)
       .build()
   }
@@ -42,8 +41,9 @@ class ResizableDiskCacheTest {
 
   private fun DiskCache.read(key: String) = openSnapshot(key)?.use { fileSystem.read(it.data) { readByteArray() } }
 
-  private fun awaitSize(cache: DiskCache, atMost: Long) = runBlocking {
-    withTimeout(5_000) { while (cache.size > atMost) yield() }
+  private fun assertEvictedTo(cache: DiskCache, atMost: Long) {
+    eviction.advanceUntilIdle()
+    assertTrue(cache.size <= atMost, "${cache.size} bytes are left of at most $atMost")
   }
 
   @Test
@@ -70,7 +70,7 @@ class ResizableDiskCacheTest {
     cache.read("a")
 
     cache.resize(250_000)
-    awaitSize(cache, 250_000)
+    assertEvictedTo(cache, 250_000)
 
     assertEquals(250_000, cache.maxSize)
     assertNull(cache.read("b"), "the least recently used goes first")
@@ -98,7 +98,7 @@ class ResizableDiskCacheTest {
     writing.commit()
 
     assertEquals(2, built)
-    awaitSize(cache, 150_000)
+    assertEvictedTo(cache, 150_000)
     assertNotNull(cache.read("c"), "the entry written across the swap is kept")
   }
 

@@ -46,12 +46,17 @@ Downloads folder with your regular installation. Other launch flags:
 
 ### Demo mode
 
-`./gradlew :desktopApp:runDemo`, or a debug APK launched with `--ez demo true`, shows generated posts for test runs
-and screenshots. The `:demo` module answers Sankaku requests inside the app and keeps sign-in,
-favourites, votes and follows in memory until you quit. Books and recommendations are empty, Save stores
-nothing, and “Open in browser” opens the real site. To regenerate the bundled media, run `demo/generate-media.sh`
-with the path to an OFL font such as Noto Sans as its argument. You need FFmpeg with `drawtext` support.
-The script deletes the contents of `demo/src/media/demo/` before generating the files.
+`./gradlew :desktopApp:runDemo`, or a debug APK launched with `--ez demo true`, shows generated posts and books for test
+runs and screenshots. The `:demo` module answers Sankaku requests inside the app and keeps sign-in, favourites, votes
+and follows in memory until you quit. Save stores nothing, and “Open in browser” opens the real site.
+
+The books are made of the generated images and GIF. A tag search in Books finds each book with a page that has the
+tag: `filler` finds all of them, `animated` only one. Recommended posts, book series, “Continue reading” and
+“From the book” are empty, and favouriting a book fails.
+
+To regenerate the bundled media, run `demo/generate-media.sh` with the path to an OFL font such as Noto Sans as its
+argument. You need FFmpeg with `drawtext` support. The script deletes the contents of `demo/src/media/demo/` before
+generating the files.
 
 To start the desktop app with a large queue, set `sankaku.debug.seedQueue` to the number of kept posts:
 
@@ -106,6 +111,28 @@ The app keeps the seed between launches. It replaces the seed when you change th
 writes the seed also puts its faded sources back at the end of the queue and saves them there as ordinary sources, so
 later launches have none to restore.
 
+### The smoke build
+
+`./gradlew :androidApp:assembleSmoke` builds `androidApp/build/outputs/apk/smoke/androidApp-smoke.apk`. It is shrunk
+with the release build's R8 rules, signed with the debug key and always in [demo mode](#demo-mode). It doesn't get the
+profile recorded for the [release APK](#baseline-profile). [The walk](#the-walk) runs on it.
+
+Like a debug APK, it can't be installed over a stable, nightly or canary build, or over a debug build made with
+`tessera.signedDebug`. Check [what uninstalling removes](README.md#privacy), then uninstall that build first.
+
+If you install the smoke build by hand, it differs from a debug APK in demo mode:
+
+- Links, “Open in browser” and Share open nothing, and the app has no internet permission.
+- `seedQueue` is the only extra it reads, and only at a cold start. It ignores `seedHeavyUse` and `seedMediaDir`.
+- Each cold start writes the seed again.
+
+`-S` stops the running app first. Without `seedQueue`, the queue starts empty:
+
+```sh
+adb install -r androidApp/build/outputs/apk/smoke/androidApp-smoke.apk
+adb shell am start -S -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity --ei seedQueue 40
+```
+
 ## Baseline profile
 
 The release APK contains a baseline profile, so Android can compile the code of a cold start to the queue page ahead
@@ -139,8 +166,9 @@ so the failure first shows in the canary build after the merge.
 
 ## No live checks
 
-Nothing in this repo runs automated requests against Sankaku's servers: no smoke tests, discovery runs, surveys or
-probes. Cover an endpoint change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
+Nothing in this repo runs automated requests against Sankaku's servers: no discovery runs, surveys or probes.
+[The walk](#the-walk) uses generated posts in an app without internet permission. Cover an endpoint
+change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
 
 ## Module boundaries
 
@@ -150,9 +178,9 @@ probes. Cover an endpoint change with tests on Ktor's `MockEngine`, and check th
 - `:desktopApp` and `:androidApp` host the UI and start Koin: they call `startKoin` with `:sharedUI`'s
   `appModules`. Both apps enable the Koin compiler's `strictSafety` graph checks. `:sharedUI` leaves `strictSafety`
   off and never starts Koin outside its tests.
-- Only the debug APK (`androidApp/src/debug`) and `:desktopApp:runDemo` can launch the app in demo mode.
-  Desktop tests also use the `demoLauncher` source set. `check` fails if the release APK's or the DMG's
-  classpath contains `:demo`.
+- [The smoke build](#the-smoke-build) (`androidApp/src/smoke`) and `:desktopApp:runDemo` are always in demo mode. The
+  debug APK (`androidApp/src/debug`) starts in it only with `--ez demo true`. The release APK and the DMG never do:
+  `check` fails if the classpath of either contains `:demo`. Desktop tests also use the `demoLauncher` source set.
 
 ## API rules
 
@@ -279,8 +307,9 @@ that require a higher API level than the [Android minimum](README.md#android).
 Kotlin warnings count as errors in every compilation. The fast tier excludes JUnit 5 tests tagged `e2e`, `ui` or
 `screenshot`.
 
-`check` leaves out detekt on `:androidApp`'s release variant and on the Android device tests. `detektNonDebug`
-covers both. If you change release-only code or a device test, run it before you push:
+`check` leaves out detekt on `:androidApp`'s release and smoke variants, on `:smoke-test` and on the Android device
+tests. `detektNonDebug` covers them all. If you change release-only or smoke-only code, the walk or a device test, run
+it before you push:
 
 ```sh
 ./gradlew detektNonDebug
@@ -300,15 +329,20 @@ and in per-task detekt files such as `sharedLogic/detekt-baseline-mainAndroid.xm
 Only `nightly.yml` and `release.yml` call `android-lint.yml`, which runs `./gradlew lint detektNonDebug`. Both tasks
 must pass before either workflow builds the APK or DMG.
 
-- **Canary (`canary.yml`):** publishes on pushes to `main` without waiting for heavy tests.
-- **Nightly:** runs `./gradlew heavyHostTest` for tagged JVM and Android host tests and `./gradlew heavyDeviceTest`
-  on an emulator. If either test task, Lint or `detektNonDebug` fails, the workflow leaves the last nightly in place.
-  Scheduled and manual runs skip heavy tests, Lint, `detektNonDebug` and packaging only if the `nightly` tag points
-  to the run's commit and the uploaded APK, DMG and R8 mapping all carry that commit's SHA in their labels.
+Canary and nightly publish only after [the walk](#the-walk) has passed on [the smoke build](#the-smoke-build). If the
+walk fails, or the app crashes or stops responding during it, the channel stays on its last published build.
 
-A PR that changes a file listed under either workflow's `pull_request.paths` runs that workflow without publishing.
-For example, changing `package-prerelease.yml` triggers both. Canary tests concurrency and packages the apps;
-Nightly runs heavy tests, Lint and `detektNonDebug` before packaging.
+- **Canary (`canary.yml`):** builds the newest `main` and doesn't wait for heavy tests. A push to `main` replaces the
+  build that is waiting and never cancels the one that is running, so some commits get no canary of their own.
+- **Nightly (`nightly.yml`):** also sends the app random events after the walk. It runs `./gradlew heavyHostTest`
+  for tagged JVM and Android host tests and `./gradlew heavyDeviceTest` on an emulator. If the random events, either
+  test task, Lint or `detektNonDebug` fails, the workflow leaves the last nightly in place. Scheduled and manual runs
+  skip the walk, heavy tests, Lint, `detektNonDebug` and packaging only if the `nightly` tag points to the run's
+  commit and the uploaded APK, DMG and R8 mapping all carry that commit's SHA in their labels.
+
+A PR that changes a file listed under either workflow's `pull_request.paths` runs that workflow without the walk and
+without publishing. For example, changing `package-prerelease.yml` triggers both. Canary tests concurrency and packages
+the apps; Nightly runs heavy tests, Lint and `detektNonDebug` before packaging.
 
 The shared `publish-prerelease.yml` workflow moves the channel's tag (`canary` or `nightly`) to the build commit and
 replaces that channel's GitHub prerelease. Each prerelease has the APK, the DMG and the APK's R8 mapping, which
@@ -326,10 +360,8 @@ Give each heavy JUnit 5 test class one kind tag from the fast-tier exclusions ab
 for example `@Tag("ui")` and `@Tag("queue")` as in `QueuePageBehaviourTest`. Never tag by release.
 Android device tests live in `src/androidDeviceTest` and run as part of `heavyTest`.
 
-CI doesn't run actionlint. For workflow changes, run `actionlint` locally. Version 1.7.12 doesn't recognize GitHub's
-[`queue` key](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency) in
-`canary.yml`. With that version, run `actionlint -ignore 'unexpected key "queue" for "concurrency" section'`
-and `bash .github/test-canary.sh`.
+CI doesn't run actionlint. For workflow changes, run `actionlint` locally. If you change `canary.yml`, also run
+`bash .github/test-canary.sh`, which checks its concurrency settings.
 
 Locally, run the narrowest tasks that cover your change: a fast test
 (`./gradlew :sharedUI:jvmTest --tests '*QueuePageTest'`) or the touched module's compile
@@ -340,6 +372,28 @@ Set `BUILD_SLOT_CPUS` to size `:sharedUI`'s parallel test forks (up to 3); it de
 UI tests assert state, semantics and layout bounds. Check how a change looks and animates in
 [demo mode](#demo-mode), with screenshots or a recording in the PR. Pixel-capturing tests are slow on CI and break
 with any design change.
+
+### The walk
+
+The walk opens the smoke build on an emulator and uses its main screens as a user would. Its steps are in
+[`AppWalk.kt`](smoke-test/src/main/kotlin/dev/marzahn/tessera/walk/AppWalk.kt) in `:smoke-test`. It runs in the `smoke`
+job of `canary.yml` and `nightly.yml`. A PR builds it but doesn't run it.
+
+The steps find things by the generated posts' names and by labels in the app, such as “Kept · 40” and “Details”. If
+you change one of those, or how a screen the walk uses is reached, change the walk in the same PR. No check on the PR
+fails if you forget. To run the walk before you merge, push your branch and start a canary dry run, which publishes
+nothing:
+
+```sh
+gh workflow run canary.yml --ref "$(git branch --show-current)" -f dry_run=true
+```
+
+If the job fails, its summary shows the failed step, such as “Open a kept post”, or the crash's stack trace, and lists
+the commits since the channel's last published build. The run's artifact `smoke-canary-api-37.0` or
+`smoke-nightly-api-37.0` has the logs, and the R8 mapping if the app was built. To read them, follow
+[When the smoke job fails](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-the-smoke-job-fails),
+with `androidApp` in place of `app` in the mapping's path. For how the smoke build and the walk are set up, see
+[The smoke build](https://github.com/dev-marzahn/conventions/blob/main/docs/plugins.md#the-smoke-build).
 
 ### Reading a crash report
 
