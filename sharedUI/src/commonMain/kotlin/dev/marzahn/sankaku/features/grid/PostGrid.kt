@@ -57,6 +57,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import dev.marzahn.sankaku.ui.components.Shortcuts
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -319,15 +320,7 @@ fun SharedTransitionScope.PostGrid(
           color = MaterialTheme.colorScheme.surfaceContainerHighest,
           modifier = Modifier
             .fillMaxSize()
-            .sharedBounds(
-              rememberSharedContentState(cardKey(post.id), sharing),
-              animatedVisibilityScope = this,
-              enter = EnterTransition.None,
-              exit = fadeOut(cellFade),
-              boundsTransform = bounds,
-              resizeMode = RemeasureToBounds,
-              clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(corner)),
-            )
+            .clipToBounds()
             .focusRequester(focus)
             .onFocusChanged {
               ownFocus = it.isFocused
@@ -364,7 +357,16 @@ fun SharedTransitionScope.PostGrid(
                   true
                 },
               ) + queueActions
-            },
+            }
+            .sharedBounds(
+              rememberSharedContentState(cardKey(post.id), sharing),
+              animatedVisibilityScope = this,
+              enter = EnterTransition.None,
+              exit = fadeOut(cellFade),
+              boundsTransform = bounds,
+              resizeMode = RemeasureToBounds,
+              clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(corner)),
+            ),
         ) {
           val sample = remember(post.md5, post.id == sharedId) {
             if (post.id == sharedId) decodedInMemory(imageLoader, post.md5, previewToo = false) else null

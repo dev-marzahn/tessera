@@ -408,13 +408,16 @@ fun SharedTransitionScope.PhoneViewer(
   val pager = rememberPagerState(initialPage = shownAt) { if (mode.steps) loadedCount + 1 else 1 }
   val currentIndex by rememberUpdatedState(index)
   val currentLoaded by rememberUpdatedState(loadedCount)
+  val stepTo by rememberUpdatedState { page: Int ->
+    stepped = true
+    onShow(page)
+  }
   if (mode.steps) {
     LaunchedEffect(pager) { snapshotFlow { pager.settledPage >= currentLoaded }.collect { onEndPage = it } }
     LaunchedEffect(pager) {
       snapshotFlow { pager.settledPage to currentLoaded }.collect { (page, loaded) ->
         if (page != currentIndex && page < loaded) {
-          stepped = true
-          onShow(page)
+          stepTo(page)
         }
       }
     }
@@ -515,7 +518,7 @@ fun SharedTransitionScope.PhoneViewer(
   }
   val pictureDragState = rememberDraggableState(pictureDrag::dragBy)
   val barDragAt: (Offset) -> ViewerDrag? = barDragAt@{ at ->
-    if (closing || !floatingBar || coords.inViewer(coords.bar)?.contains(at) != true) return@barDragAt null
+    if (coords.inViewer(coords.bar)?.contains(at) != true) return@barDragAt null
     val sheetTop = coords.inViewer(coords.sheet)?.top ?: return@barDragAt sheetDrag
     if (at.y < sheetTop) pictureDrag else sheetDrag
   }
@@ -530,9 +533,15 @@ fun SharedTransitionScope.PhoneViewer(
       .focusRequester(keyFocus)
       .focusable()
       .onGloballyPositioned { coords.viewer = it }
-      .pointerInput(opening) {
-        handOnBarDrags(dragAt = { currentBarDragAt(it) }, onDragging = { barDragging = it })
-      },
+      .then(
+        if (closing || !floatingBar) {
+          Modifier
+        } else {
+          Modifier.pointerInput(opening) {
+            handOnBarDrags(dragAt = { currentBarDragAt(it) }, onDragging = { barDragging = it })
+          }
+        },
+      ),
   ) {
     val height = constraints.maxHeight.toFloat()
     val seenBars = LocalBarInsets.current
