@@ -16,13 +16,17 @@ import dev.marzahn.sankaku.log.CrashReports
 import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.tabs.FileTabStateStore
+import dev.marzahn.sankaku.tabs.TabsBackground
 import dev.marzahn.sankaku.tabs.TabsController
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.request.get
 import io.ktor.client.statement.readRawBytes
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toOkioPath
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.koin.core.context.startKoin
@@ -37,6 +41,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class DemoQueueSeedTest {
   @AfterTest
@@ -189,6 +194,42 @@ class DemoQueueSeedTest {
     } finally {
       scratch.deleteRecursively()
     }
+  }
+
+  @Test
+  fun heavySeedHasItsLaterSearchesInTheOrderTheAppPlacesThem() {
+    val seeded = DemoQueueSeed.savedTabs(QueueSeed(24, use = SeedUse.Heavy), nowEpochSeconds = 1_700_000_000L).tabs
+    val laterSources = seeded.takeLast(SeedUse.Heavy.laterSearches.size)
+    val typed = laterSources.indices.filter { laterSources[it].foundOn == null }
+    val runs = (typed + laterSources.size).zipWithNext(laterSources::subList)
+    for (run in runs) {
+      val app = TabsController()
+      for (source in run) {
+        source.foundOn?.let { found -> app.activate(app.tabs.value.first { it.top == Route.Grid(found.search) }.id) }
+        app.open(source.routes, background = source.foundOn != null)
+      }
+      assertEquals(
+        run.map { it.routes.single() to it.foundOn?.search },
+        app.tabs.value.drop(1).map { it.top to it.foundOn?.search },
+      )
+    }
+  }
+
+  @Test
+  fun restoringTheHeavySeedChangesNothingInItAndAddsItsFadedSources() = runTest {
+    val seeded = DemoQueueSeed.savedTabs(QueueSeed(24, use = SeedUse.Heavy), nowEpochSeconds = 1_700_000_000L)
+    val store = FileTabStateStore(InMemoryTextFile()).apply { save(seeded) }
+    TabsController(store, TabsBackground(backgroundScope, StandardTestDispatcher(testScheduler)))
+    delay(TabsController.SAVE_DELAY + 1.milliseconds)
+
+    val saved = assertNotNull(store.load())
+    assertEquals(seeded.tabs, saved.tabs.take(seeded.tabs.size))
+    assertEquals(seeded.activeIndex, saved.activeIndex)
+    assertEquals(
+      seeded.faded.map { it.tabs.single().routes },
+      saved.tabs.drop(seeded.tabs.size).map { it.routes },
+    )
+    assertTrue(saved.faded.isEmpty())
   }
 
   @Test

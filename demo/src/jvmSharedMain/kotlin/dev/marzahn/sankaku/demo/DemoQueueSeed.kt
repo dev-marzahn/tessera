@@ -8,6 +8,8 @@ import dev.marzahn.sankaku.di.TAGS_FILE_NAME
 import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.queue.SessionId
 import dev.marzahn.sankaku.tabs.FileTabStateStore
+import dev.marzahn.sankaku.tabs.FoundOn
+import dev.marzahn.sankaku.tabs.SavedFaded
 import dev.marzahn.sankaku.tabs.SavedTab
 import dev.marzahn.sankaku.tabs.SavedTabs
 import java.io.File
@@ -16,6 +18,7 @@ import kotlin.time.Clock
 internal object DemoQueueSeed {
   private const val MARKER_FILE = "demo-seed-media.txt"
   private const val VIDEO_EVERY = 4
+  private const val SECONDS_BETWEEN_SEARCHES = 600L
 
   private val byMedia: Map<String, DemoPost> = (DemoCatalogue.posts + DemoCatalogue.realPosts).associateBy { it.media }
 
@@ -33,19 +36,32 @@ internal object DemoQueueSeed {
     savedTabs(seed.use, keptPosts(seed), nowEpochSeconds)
 
   private fun savedTabs(use: SeedUse, kept: List<KeptPost>, nowEpochSeconds: Long): SavedTabs {
-    val tabs = use.sourcesOf(kept).flatMapIndexed { number, source ->
+    val keptBlocks = use.sourcesOf(kept).flatMapIndexed { number, source ->
       val block = "seed-block-$number"
-      val sourceTab = sourceTab(block, source, touched = nowEpochSeconds - number * 1_000L)
+      val sourceTab = sourceTab(block, source.tags, touched = nowEpochSeconds - number * 1_000L)
       listOf(use.browsed(sourceTab, source)) +
         source.kept.map { keptTab(it, block, source.tags, nowEpochSeconds - it.index) }
     }
+    val laterSources = use.laterSearches.mapIndexed { number, search ->
+      val openedAt = searchTime(nowEpochSeconds, number, use.laterSearches.size)
+      sourceTab("seed-later-$number", search.tags, touched = openedAt)
+        .copy(foundOn = search.foundOn?.let { FoundOn(it, at = openedAt) })
+    }
+    val tabs = keptBlocks + laterSources
     return SavedTabs(
       activeIndex = use.openTab(tabs.size),
       tabs = tabs,
       version = SavedTabs.VERSION,
       session = SessionId.EARLIER.value,
+      faded = use.fadedSearches.mapIndexed { number, tags ->
+        val fadedAt = searchTime(nowEpochSeconds, number, use.fadedSearches.size)
+        SavedFaded(fadedAt, listOf(sourceTab("seed-faded-$number", tags, touched = fadedAt)))
+      },
     )
   }
+
+  private fun searchTime(nowEpochSeconds: Long, number: Int, count: Int): Long =
+    nowEpochSeconds - (count - number) * SECONDS_BETWEEN_SEARCHES
 
   private fun keptPosts(seed: QueueSeed): List<KeptPost> {
     val (videos, stills) = when (seed.media) {
@@ -63,9 +79,9 @@ internal object DemoQueueSeed {
     }
   }
 
-  private fun sourceTab(block: String, source: SeedSource, touched: Long) = SavedTab(
+  private fun sourceTab(block: String, tags: List<String>, touched: Long) = SavedTab(
     id = block,
-    routes = listOf(Route.Grid(tags = source.tags)),
+    routes = listOf(Route.Grid(tags = tags)),
     block = block,
     kind = QueueKind.Source,
     touched = touched,

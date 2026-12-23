@@ -74,8 +74,10 @@ Keep `seedMediaDir` outside the app's `cache/` directory; the app rejects paths 
 cache files under storage pressure, and it fails at launch if any generated file is missing or unreadable. Omit
 `--es seedMediaDir` to seed the queue with the bundled demo media instead.
 
-To test a cold start after heavy use, add `--ez seedHeavyUse true`. Beside the kept posts, it seeds a full seen
-history, thousands of learnt tags and an image cache with previews. With the debug APK installed, run:
+To test a cold start after heavy use, add `--ez seedHeavyUse true`. Beside the kept posts, it seeds 3,000 sources
+found on another search, 100 faded sources, a full seen history, thousands of learnt tags and an image cache with
+previews. Faded sources are ones an older version took out of the queue and saved separately; the app puts them back
+at launch. With the debug APK installed, run:
 
 ```sh
 adb shell am start -S -W -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity \
@@ -91,7 +93,9 @@ adb shell run-as dev.marzahn.tessera ls files/demo-files/demo-seed-media.txt
 
 Run the same `am start` command again to start cold with that data. `seedHeavyUse` does nothing without `seedQueue`.
 The app keeps the seed between launches. It replaces the seed when you change the number of posts, add or remove
-`seedMediaDir`, or add or remove `seedHeavyUse`.
+`seedMediaDir`, add or remove `seedHeavyUse`, or install a build with a newer version of the seed. The launch that
+writes the seed also puts its faded sources back at the end of the queue and saves them there as ordinary sources, so
+later launches have none to restore.
 
 ## Baseline profile
 

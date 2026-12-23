@@ -19,6 +19,8 @@ import okio.Path.Companion.toOkioPath
 import java.io.File
 import kotlin.time.Duration.Companion.days
 
+internal fun learntTagName(index: Int) = "learnt_tag_$index"
+
 internal class HeavyUseFiles(
   private val dir: File,
   private val kept: List<DemoPost>,
@@ -67,7 +69,7 @@ internal class HeavyUseFiles(
     }
     val others = List(LEARNT_TAGS - used.size) { index ->
       TagSuggestion(
-        tagName = "learnt_tag_$index",
+        tagName = learntTagName(index),
         name = "learnt tag $index",
         type = TagType.General.id,
         postCount = index,
