@@ -55,8 +55,8 @@ tag: `filler` finds all of them, `animated` only one. Recommended posts, book se
 “From the book” are empty, and favouriting a book fails.
 
 To regenerate the bundled media, run `demo/generate-media.sh` with the path to an OFL font such as Noto Sans as its
-argument. You need FFmpeg with `drawtext` support. The script deletes the contents of `demo/src/media/demo/` before
-generating the files.
+argument. You need FFmpeg with the `drawtext` filter and the `libx264` and `aac` encoders. The script deletes the
+contents of `demo/src/media/demo/` before generating the files.
 
 To start the desktop app with a large queue, set `sankaku.debug.seedQueue` to the number of kept posts:
 
@@ -193,14 +193,24 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
 - No load on Sankaku beyond what the user asked for: every request goes through the rate limiter each time it's sent,
   including resends and retries. Nothing polls, a background tab doesn't load, and API calls aren't retried
   automatically. The exceptions:
-  - When the network comes back, the shown tab retries once the loads that failed because Sankaku couldn't be
-    reached. On desktop, focusing the window after a request failed to connect does the same, even while still
-    offline.
+  - When the network comes back, the shown tab retries these loads once if they failed because Sankaku couldn't be
+    reached:
+    - a grid's pages, saved place and previews
+    - a post tab's post, and a post's preview, sample and file in the viewer, but not a video
+    - a Books list's pages, the Continue reading shelf, a book series, and the first pages of each shown book row
+    - the book in the reader, and each page's sample (or the file when there is none), or its preview for a video,
+      animation or Flash
+    - an open tag page
+
+    The tab's other loads don't retry. On desktop, focusing the window after a request failed to connect retries the
+    same loads, even while still offline.
   - The outbox's favourites, votes and follows are sent at launch and whenever the connection may be back, one round
     at a time that stops at the first that must wait.
-  - A book place that couldn't reach Sankaku is sent again whenever the connection may be back. Once the saved
-    sign-in is restored at launch, the places left unsent for the signed-in account are sent again. Each place that
-    reaches Sankaku loads the shown Continue reading shelf again.
+  - A book place that couldn't reach Sankaku is sent again when the network comes back or, on desktop, when you
+    focus the window after a request failed to connect. Once the saved sign-in is restored at launch, the places left
+    unsent for the signed-in account are sent again.
+  - While signed in, the Continue reading shelf loads each time it's shown, also when you close the reader or come
+    back to the app. The shown shelf loads again for each book place that reaches Sankaku.
   - A grid page that ran past Sankaku's search-time limit (408) is asked once more before it shows its error.
   - When the first or next page of a grid or Books list has nothing new to show, the same load asks for up to 5 more
     pages, until one does.
@@ -229,15 +239,25 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
     you leave it and come back. One under an open viewer counts as on screen. The same goes for any other search with
     `feed:following` in it, except that it has neither button and never reads the followed tags. All these loads wait
     while a follow or unfollow is being sent.
+  - A grid loads its next page when you're within 12 posts of the last loaded one, and a Books list when you're within
+    6 books.
+  - Each book row shown in a Books list or book series loads the book's first pages, unless they're cached or Sankaku
+    lists the book as pending.
+  - A post's details load the full post for its tags, unless it's cached. On a phone, they do so half a second after
+    the post is shown, even if you don't open them. The Parent, Children and Recommended strips load once they're on
+    screen, unless they're cached. So does the “From the book” row, but only for a post that Sankaku marks as being
+    in a visible book.
+  - The app looks up the tags it hasn't learnt yet, one at a time: those of the shown search, and those of all recent
+    searches when you open search. A tag isn't looked up again until the app restarts or you use “Clear everything”.
   - A grid fetches the preview of every post on the pages it loads, including those off screen. Keeping a post from a
     grid on a phone fetches its sample (or the file when it has none), unless it's a video, animation or Flash.
   - On a phone, the viewer loads the posts on either side: the preview, plus the sample (or the file when it has none)
-    unless the post is a video or Flash. Half a second after a post is shown, the viewer loads the full post for
-    its details.
+    unless the post is a video or Flash.
   - Once the current page of a book has loaded, the reader fetches the next 3 pages: the sample (or the file when there
     is none), or only the preview for a video, animation or Flash. For a book opened from a list, it also loads the
     books on either side, each with the pages it would show. For a series opened from the Books list, it loads the
-    series too, to offer the next volume.
+    series too, to offer the next volume. Opening the details of a book opened from a series loads the series to show
+    the book's place in it.
   - The tabs one swipe away preload by the screen on top of them. A grid on top, once the saved sign-in is
     restored, loads the page at its place, or its first page, and the previews that fill the first screen. A post
     on top loads its post and the image it shows first: the preview, plus the sample (or the file when it has
@@ -261,9 +281,9 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
     refresh for this call or for another one. Auth calls and calls to other hosts aren't resent this way.
   - When the signed link of an image or a file to save is missing, expired, refused with 401, 403, 404 or 410, or
     redirects to an unsigned link, the app asks the API for the post again and downloads once from the fresh link.
-  - When the device can't decode a post's preview, the app asks for the post if it isn't cached. If the post is a PNG,
-    JPEG or WebP image whose sample has a different URL from its file, the app loads the sample instead. Otherwise the
-    preview fails to load.
+  - When a post's preview is an AVIF with more bits per channel than the platform can decode, the app asks for the
+    post if it isn't cached. If the post is a PNG, JPEG or WebP image whose sample has a different URL from its file,
+    the app loads the sample instead. Otherwise the preview fails to load.
   - A request to the image hosts is retried up to 4 times after a connection timeout and up to twice after any other
     I/O error, with a growing delay.
   - Videos stream from the post's sample or file URL through the platform's player, outside the rate limiter.
@@ -330,6 +350,13 @@ A test that draws Compose UI, directly or through a helper, is a heavy test. PRs
 nightly does. The one exception is a PR that triggers `nightly.yml`, described below with the workflows. A change that
 breaks a screen can therefore reach a canary before a test catches it. [Tag heavy tests](#tagging-heavy-tests) to keep
 them out of the fast tier.
+
+A fast test fails with a `TimeoutException` once it, or one of its setup or teardown methods, has run for 2 minutes.
+Above its `FAILED` line, the log has a dump of all threads under the test's name (for `@BeforeAll`, only the class's)
+and `STANDARD_OUT`. The dump's first line names the test's thread, such as `junit-timeout-thread-1`. That thread's
+stack shows the line where the test is stuck, or the line that calls `runTest` if a coroutine inside it is suspended.
+The limit is off under a debugger. It doesn't cover heavy tests, or a hang in a test class's constructor or static
+initializer.
 
 `check` leaves out detekt on `:androidApp`'s release and smoke variants, on `:smoke-test` and on the Android device
 tests. `detektNonDebug` covers them all. If you change release-only or smoke-only code, the walk or a device test, run
