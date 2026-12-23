@@ -10,7 +10,6 @@ import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.Rem
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.scaleToBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
@@ -160,6 +159,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.testTag
 import dev.marzahn.sankaku.PlatformBackHandler
 import dev.marzahn.sankaku.PlatformPredictiveBackHandler
 import dev.marzahn.sankaku.PlatformSystemBars
@@ -273,7 +273,7 @@ sealed interface ViewerOpening {
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun SharedTransitionScope.PhoneViewer(
+internal fun SharedTransitionScope.PhoneViewer(
   index: Int,
   postAt: (Int) -> PostDto?,
   pageKey: ((Int) -> Any)? = null,
@@ -281,6 +281,7 @@ fun SharedTransitionScope.PhoneViewer(
   hasMore: Boolean,
   sharedId: String?,
   visibilityScope: AnimatedVisibilityScope,
+  card: ViewerCard = remember { ViewerCard(startOpen = true) },
   onShow: (Int) -> Unit,
   end: ViewerEnd = ViewerEnd.NoMore,
   onRetryEnd: () -> Unit = {},
@@ -329,7 +330,9 @@ fun SharedTransitionScope.PhoneViewer(
   var sampleKept by remember(opening) { mutableStateOf(false) }
   SideEffect { if (settled) sampleKept = true }
   val handoffLeaving = LocalHandoffLeaving.current
-  val aboveImage = Modifier.renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f) {
+  val replaced = card.replacedAs != null
+  if (mode != ViewerMode.Tab) card.Motion(visibilityScope)
+  val aboveImage = Modifier.renderInSharedTransitionScopeOverlay(zIndexInOverlay = card.layer(CHROME_Z)) {
     mode != ViewerMode.Tab && isTransitionActive && !handoffLeaving
   }
   val touchesPass = mode != ViewerMode.Tab &&
@@ -337,16 +340,9 @@ fun SharedTransitionScope.PhoneViewer(
     sharedId != null &&
     attachShared
 
-  val openSpec = spatialSpec<Float>(slow = true)
-  val openFadeSpec = effectsSpec<Float>(slow = true)
   val fadeSpec = effectsSpec<Float>()
   val cardFadeSpec = spatialFadeSpec<Float>()
-  val scrimAlpha by transition.animateFloat({ if (targetState == EnterExitState.Visible) openFadeSpec else fadeSpec }) {
-    if (it == EnterExitState.Visible) 1f else 0f
-  }
-  val progress by transition.animateFloat({ if (targetState == EnterExitState.Visible) openSpec else closeSpec }) {
-    if (it == EnterExitState.Visible) 1f else 0f
-  }
+  val progress by transition.viewerProgress()
   val sheet = key(opening) {
     rememberViewerSheetState(
       scope,
@@ -526,6 +522,7 @@ fun SharedTransitionScope.PhoneViewer(
   BoxWithConstraints(
     Modifier
       .fillMaxSize()
+      .then(if (replaced) Modifier.clearAndSetSemantics { testTag = LANDING_CARD } else Modifier)
       .onPreviewKeyEvent {
         if (it.type == KeyEventType.KeyDown) video.onVolumeKey(it.key)
         false
@@ -579,10 +576,12 @@ fun SharedTransitionScope.PhoneViewer(
     val dismissRange = height / 2f
     fun dismissFraction() = dismiss.fraction(dismissRange)
 
-    if (mode != ViewerMode.Tab) Box(
+    SideEffect { card.pulledShare = ::dismissFraction }
+
+    if (mode != ViewerMode.Tab && !replaced) Box(
       Modifier
         .fillMaxSize()
-        .graphicsLayer { alpha = scrimAlpha * (1f - dismissFraction()) }
+        .graphicsLayer { alpha = card.grid.dimming.value * (1f - dismissFraction()) }
         .background(MaterialTheme.colorScheme.scrim.copy(alpha = OVERLAY_SCRIM_ALPHA))
         .semantics { hideFromAccessibility() }
         .then(if (closing) Modifier else Modifier.pointerInput(Unit) { detectTapGestures {} }),
@@ -594,6 +593,10 @@ fun SharedTransitionScope.PhoneViewer(
       if (it == EnterExitState.Visible || mode == ViewerMode.Tab) 0.dp else CELL_CORNER
     }
     val cardShared = sharedId != null && mode != ViewerMode.Tab
+    val pulledCorner = max(cardCorner, lerp(0.dp, VIEWER_CORNER, dismissFraction()))
+    val cardShape = RoundedCornerShape(pulledCorner)
+    val cardClip = rememberCardClip(card, pulledCorner)
+    val sampleClip = rememberCardClip(card, cardCorner.coerceAtLeast(0.dp))
     Box(
       Modifier
         .layout { measurable, constraints ->
@@ -620,14 +623,12 @@ fun SharedTransitionScope.PhoneViewer(
               exit = fadeOut(cardFadeSpec),
               boundsTransform = bounds,
               resizeMode = RemeasureToBounds,
-              clipInOverlayDuringTransition = OverlayClip(
-                RoundedCornerShape(max(cardCorner, lerp(0.dp, VIEWER_CORNER, dismissFraction()))),
-              ),
-              zIndexInOverlay = CARD_Z,
-            )
+              clipInOverlayDuringTransition = cardClip,
+              zIndexInOverlay = card.layer(CARD_Z),
+            ).movesClip(this@PhoneViewer, cardClip).fadesWith(card)
           },
         )
-        .clip(RoundedCornerShape(max(cardCorner, lerp(0.dp, VIEWER_CORNER, dismissFraction()))))
+        .clip(cardShape)
         .background(Color.Black),
     ) {
       val cardShare = remember { floatArrayOf(1f) }
@@ -766,7 +767,9 @@ fun SharedTransitionScope.PhoneViewer(
                     alpha = if (leavingForRow) 0f else (size.height / IMAGE_FADE_HEIGHT.toPx()).coerceIn(0f, 1f)
                   },
                 imageBox = if (shown.id == sharedId && (attachShared || queuePageOpening)) {
-                  Modifier.sharedElement(pictureState, visibilityScope, bounds)
+                  Modifier
+                    .sharedElement(pictureState, visibilityScope, bounds, zIndexInOverlay = card.layer(0f))
+                    .fadesWith(card)
                 } else {
                   Modifier
                 },
@@ -778,9 +781,9 @@ fun SharedTransitionScope.PhoneViewer(
                     exit = ExitTransition.None,
                     boundsTransform = bounds,
                     resizeMode = scaleToBounds(ContentScale.Crop),
-                    zIndexInOverlay = SAMPLE_Z,
-                    clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(cardCorner.coerceAtLeast(0.dp))),
-                  )
+                    zIndexInOverlay = card.layer(SAMPLE_Z),
+                    clipInOverlayDuringTransition = sampleClip,
+                  ).movesClip(this@PhoneViewer, sampleClip).fadesWith(card)
                 } else {
                   Modifier
                 },
@@ -799,6 +802,14 @@ fun SharedTransitionScope.PhoneViewer(
             }
           }
         }
+      }
+      if (replaced) {
+        val coversTheCellToo = RoundedCornerShape(pulledCorner.coerceIn(0.dp, CELL_CORNER))
+        DarkeningWithTheGrid(
+          card,
+          coversTheCellToo,
+          Modifier.renderInSharedTransitionScopeOverlay(card.layer(DARKENING_Z)) { true },
+        )
       }
     }
 
@@ -1028,7 +1039,7 @@ fun SharedTransitionScope.PhoneViewer(
     }
     val pillAway by remember(pillRoom) { derivedStateOf { pillRoom() < 0.05f } }
     UndoHiddenWhile(!chromeShown || pillAway)
-    QueueBar(
+    if (!replaced) QueueBar(
       onOpenQueue = LocalOpenTabList.current,
       swipesQueue = mode.swipesQueue,
       overPicture = true,
@@ -1116,6 +1127,28 @@ private const val CLOSE_ACTION = "Close"
 private const val SAMPLE_Z = 0.5f
 
 private const val CARD_Z = -0.5f
+
+private const val DARKENING_Z = 0.8f
+
+private const val CHROME_Z = 1f
+
+internal const val LANDING_CARD = "landing card"
+
+@Composable
+private fun DarkeningWithTheGrid(card: ViewerCard, shape: Shape, modifier: Modifier) {
+  val gridDims = card.grid.viewerOpen
+  val strength = remember { TurningValue(0f) }
+  val spec = effectsSpec<Float>(slow = gridDims)
+  LaunchedEffect(gridDims) { strength.turnTo(if (gridDims) OVERLAY_SCRIM_ALPHA else 0f, spec) }
+  val scrim = MaterialTheme.colorScheme.scrim
+  Box(
+    modifier
+      .fillMaxSize()
+      .cutWith(card)
+      .clip(shape)
+      .drawBehind { drawRect(scrim, alpha = strength.value * card.alpha) },
+  )
+}
 
 class PostOrigin(val label: String, val tags: List<String>, val open: () -> Unit) {
   fun opens(route: Route): Boolean = route is Route.Grid && sameSearch(Route.Grid(tags), route)

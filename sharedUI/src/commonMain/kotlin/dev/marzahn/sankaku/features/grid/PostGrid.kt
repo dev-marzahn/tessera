@@ -68,6 +68,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -131,6 +133,7 @@ import dev.marzahn.sankaku.ui.Tip
 import dev.marzahn.sankaku.ui.Tips
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import dev.marzahn.sankaku.features.post.PostActions
 import dev.marzahn.sankaku.features.post.Rejection
 import dev.marzahn.sankaku.platformIsTouch
@@ -176,13 +179,12 @@ val CELL_SHAPE = RoundedCornerShape(CELL_CORNER)
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun SharedTransitionScope.PostGrid(
+internal fun SharedTransitionScope.PostGrid(
   items: LazyPagingItems<PostDto>,
   overrides: Map<String, PostOverride>,
   state: LazyStaggeredGridState,
-  hiddenId: String?,
+  viewer: ViewerOnScreen,
   sharedId: String?,
-  viewerClosing: Boolean,
   cursor: Int?,
   onOpen: (index: Int) -> Unit,
   onOpenInNewTab: (PostDto) -> Unit,
@@ -225,8 +227,8 @@ fun SharedTransitionScope.PostGrid(
       }
     }
   }
-  val bounds = spatialBoundsTransform(slow = !viewerClosing)
-  val cornerSpec = spatialSpec<Dp>(slow = !viewerClosing)
+  val openingBounds = spatialBoundsTransform(slow = true)
+  val closingBounds = spatialBoundsTransform(slow = false)
   val cellFade = effectsSpec<Float>()
   val postCell: @Composable (item: Int) -> Unit = cell@{ item ->
     val index = gridItems.postOf(item) ?: return@cell
@@ -245,7 +247,14 @@ fun SharedTransitionScope.PostGrid(
     }
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
-    val inViewer = post.id == hiddenId
+    val card = viewer.cardOver(post.id, sharedId)
+    val inViewer = viewer.grid.viewerOpen && post.id == sharedId
+    val closing = card != null && !inViewer
+    val flying = card?.takeIf { viewer.overTouchGrid && (!it.landed || isTransitionActive) }
+    if (flying != null && closing) {
+      KeepWhileScrolledAway()
+      CutWhileScrolling(flying, state)
+    }
     val atCursor = index == cursor
     val openInTab = post.id in openInTabs || isKeptCopy(post)
     val unkeeps = openInTab && canUnkeep(post)
@@ -311,10 +320,14 @@ fun SharedTransitionScope.PostGrid(
         .drawWithContent { clipAbove(state.clipLine(item)) { this@drawWithContent.drawContent() } },
     ) {
       AnimatedVisibility(visible = !inViewer, enter = EnterTransition.None, exit = ExitTransition.None) {
+        val cornerSpec = spatialSpec<Dp>(slow = !closing)
         val corner by transition.animateDp({ cornerSpec }) {
           if (it == EnterExitState.Visible) CELL_CORNER else VIEWER_CORNER
         }
-        val sharing = sharingConfig(post.id == sharedId)
+        val bounds = if (closing) closingBounds else openingBounds
+        val sharing = sharingConfig(card != null)
+        val cellPlace = remember { CellPlace() }
+        val cellClip = rememberCardClip(flying, corner)
         Surface(
           shape = RoundedCornerShape(cellCorner),
           color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -358,6 +371,9 @@ fun SharedTransitionScope.PostGrid(
                 },
               ) + queueActions
             }
+            .staysWhereItLeftTheGrid(this@PostGrid, flying, cellPlace) {
+              state.layoutInfo.visibleItemsInfo.any { it.index == item }
+            }
             .sharedBounds(
               rememberSharedContentState(cardKey(post.id), sharing),
               animatedVisibilityScope = this,
@@ -365,18 +381,33 @@ fun SharedTransitionScope.PostGrid(
               exit = fadeOut(cellFade),
               boundsTransform = bounds,
               resizeMode = RemeasureToBounds,
-              clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(corner)),
-            ),
+              zIndexInOverlay = card?.layer(CELL_Z) ?: CELL_Z,
+              clipInOverlayDuringTransition = cellClip,
+            )
+            .then(
+              if (flying == null) {
+                Modifier
+              } else {
+                Modifier.placedInOverlay(this@PostGrid) { flying.top = it.top }.movesClip(this@PostGrid, cellClip)
+              },
+            )
+            .fadesWith(flying),
         ) {
-          val sample = remember(post.md5, post.id == sharedId) {
-            if (post.id == sharedId) decodedInMemory(imageLoader, post.md5, previewToo = false) else null
+          val sample = remember(post.md5, card != null) {
+            if (card != null) decodedInMemory(imageLoader, post.md5, previewToo = false) else null
           }
           var attempt by remember(post.id) { mutableIntStateOf(0) }
           var failure by remember(post.id) { mutableStateOf<ImageFailure?>(null) }
           Box(
             Modifier
               .fillMaxSize()
-              .sharedElement(rememberSharedContentState(imageKey(post.id), sharing), this@AnimatedVisibility, bounds),
+              .sharedElement(
+                rememberSharedContentState(imageKey(post.id), sharing),
+                this@AnimatedVisibility,
+                bounds,
+                zIndexInOverlay = card?.layer(0f) ?: 0f,
+              )
+              .fadesWith(flying),
           ) {
             if (sample != null) {
               Image(
@@ -419,7 +450,7 @@ fun SharedTransitionScope.PostGrid(
               )
             }
           }
-          if (post.id == sharedId) {
+          if (card != null) {
             Box(
               Modifier.fillMaxSize().sharedBounds(
                 rememberSharedContentState(sampleKey(post.id), sharing),
@@ -427,12 +458,13 @@ fun SharedTransitionScope.PostGrid(
                 enter = EnterTransition.None,
                 exit = ExitTransition.None,
                 boundsTransform = bounds,
+                zIndexInOverlay = card.layer(0f),
               ),
             )
           }
-          val marksOnTop = Modifier.renderInSharedTransitionScopeOverlay(MARKS_Z) {
-            post.id == sharedId && viewerClosing && isTransitionActive
-          }
+          val marksOnTop = Modifier
+            .renderInSharedTransitionScopeOverlay(card?.layer(MARKS_Z) ?: MARKS_Z) { closing && isTransitionActive }
+            .then(if (flying == null) Modifier else Modifier.fadesWith(flying).cutWith(flying))
           CellOverlay(
             favourited = post.isFavorited,
             unfavourited = unfavourited,
@@ -473,6 +505,7 @@ fun SharedTransitionScope.PostGrid(
       }
     }
   }
+  val gridTopGap = with(LocalDensity.current) { GRID_TOP_GAP.toPx() }
   LazyVerticalStaggeredGrid(
     columns = StaggeredGridCells.Adaptive(gridMinCellWidth()),
     state = state,
@@ -484,7 +517,11 @@ fun SharedTransitionScope.PostGrid(
     ),
     verticalItemSpacing = platformCellGap,
     horizontalArrangement = Arrangement.spacedBy(platformCellGap),
-    modifier = modifier.reflowWhenSettled().padding(top = GRID_TOP_GAP - CURSOR_REACH).dragToScroll(state),
+    modifier = modifier
+      .placedInOverlay(this) { viewer.grid.top = it.top + gridTopGap }
+      .reflowWhenSettled()
+      .padding(top = GRID_TOP_GAP - CURSOR_REACH)
+      .dragToScroll(state),
   ) {
     val postKey = items.itemKey { it.id }
     items(
@@ -524,7 +561,23 @@ private const val POST_CONTENT = 0
 
 private data class Burst(val favourited: Boolean, val id: Int)
 
+private const val CELL_Z = -1f
+
 private const val MARKS_Z = 0.75f
+
+@Composable
+private fun KeepWhileScrolledAway() {
+  val item = LocalPinnableContainer.current
+  DisposableEffect(item) {
+    val pin = item?.pin()
+    onDispose { pin?.release() }
+  }
+}
+
+@Composable
+private fun CutWhileScrolling(card: ViewerCard, grid: LazyStaggeredGridState) {
+  if (grid.isScrollInProgress) SideEffect { card.cutAtGridTop() }
+}
 
 @Composable
 internal fun SignedOutNotice(onSignIn: () -> Unit, modifier: Modifier = Modifier) {

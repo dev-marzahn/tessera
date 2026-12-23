@@ -17,7 +17,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -217,11 +216,7 @@ fun SharedTransitionScope.PostViewer(
   val keep = onKeep?.let(viewing::keepingFrom)
   val aboveImage = Modifier.renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f)
 
-  val openSpec = spatialSpec<Float>(slow = true)
-  val closeSpec = spatialSpec<Float>()
-  val progress by transition.animateFloat({ if (targetState == EnterExitState.Visible) openSpec else closeSpec }) {
-    if (it == EnterExitState.Visible) 1f else 0f
-  }
+  val progress by transition.viewerProgress()
   val panelColor by transition.animateColor({ effectsSpec() }) {
     if (it == EnterExitState.Visible) {
       MaterialTheme.colorScheme.surfaceContainer
