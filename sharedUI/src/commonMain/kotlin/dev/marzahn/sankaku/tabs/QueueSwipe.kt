@@ -138,11 +138,16 @@ data class SwipeWays(val back: Boolean, val forward: Boolean) {
   internal fun within(towardsEnd: Float): Float =
     towardsEnd.coerceIn(if (forward) Float.NEGATIVE_INFINITY else 0f, if (back) Float.POSITIVE_INFINITY else 0f)
 
+  internal infix fun and(other: SwipeWays) = SwipeWays(back && other.back, forward && other.forward)
+
   companion object {
+    internal val None = SwipeWays(back = false, forward = false)
     val Both = SwipeWays(back = true, forward = true)
     val OnlyOn = SwipeWays(back = false, forward = true)
   }
 }
+
+internal data class QueueExit(val from: TabId, val ways: SwipeWays = SwipeWays.Both)
 
 internal fun swipeWays(cardUp: Boolean, previous: Boolean, ahead: Ahead): SwipeWays =
   if (cardUp) SwipeWays(back = true, forward = false) else SwipeWays(back = previous, forward = ahead != Ahead.Nothing)
@@ -184,8 +189,7 @@ class QueueSwipeState internal constructor(
     private set
 
   internal var width by mutableIntStateOf(0)
-  internal var hasPrevious = false
-  internal var hasNext = false
+  internal var ways by mutableStateOf(SwipeWays.None)
 
   internal var overscroll: OverscrollEffect? = null
 
@@ -202,6 +206,9 @@ class QueueSwipeState internal constructor(
     private set
 
   val active: Boolean get() = offset != 0f || job?.isActive == true
+
+  private val reach: ClosedFloatingPointRange<Float>
+    get() = (if (ways.forward) -width.toFloat() else 0f)..(if (ways.back || closing) width.toFloat() else 0f)
 
   internal val isSettlingCommit: Boolean get() = pendingCommit != null || leaving != null
 
@@ -223,24 +230,19 @@ class QueueSwipeState internal constructor(
   internal fun dragBy(towardsEnd: Float) {
     val effect = overscroll
     if (effect == null) {
-      offset = clamp(offset + towardsEnd)
+      offset = (offset + towardsEnd).coerceIn(reach)
       return
     }
     effect.applyToScroll(Offset(towardsEnd * direction, 0f), NestedScrollSource.UserInput) { available ->
       val before = offset
-      offset = clamp(before + available.x * direction)
+      offset = (before + available.x * direction).coerceIn(reach)
       Offset((offset - before) * direction, 0f)
     }
   }
 
-  private fun clamp(value: Float): Float {
-    val w = width.toFloat()
-    return value.coerceIn(if (hasNext) -w else 0f, if (hasPrevious || closing) w else 0f)
-  }
-
   internal fun release(velocity: Float, minFling: Float, from: TabId) {
-    val target = swipeTarget(offset, velocity, width.toFloat(), minFling, hasPrevious, hasNext)
-    val atEnd = offset == 0f && ((velocity > 0f && !hasPrevious) || (velocity < 0f && !hasNext))
+    val target = swipeTarget(offset, velocity, width.toFloat(), minFling, ways.back, ways.forward)
+    val atEnd = offset == 0f && ((velocity > 0f && !ways.back) || (velocity < 0f && !ways.forward))
     pendingCommit = target.takeIf { it != QueueMove.Stay }
     job = scope.launch {
       val effect = overscroll
@@ -257,7 +259,7 @@ class QueueSwipeState internal constructor(
 
   internal fun pullBack(progress: Float, move: QueueMove = QueueMove.Back) {
     start(move)
-    offset = clamp(progress * width * BACK_SHARE)
+    offset = (progress * width * BACK_SHARE).coerceIn(reach)
   }
 
   internal fun springBack() {
@@ -316,7 +318,50 @@ class QueueSwipeState internal constructor(
     offset = 0f
     closing = false
   }
+
+  internal fun abandon() {
+    job?.cancel()
+    pendingCommit = null
+    landed()
+  }
 }
+
+@Composable
+internal fun rememberQueueSwipeState(
+  tabs: TabsController,
+  upNext: UpNextState,
+  undo: ClosedTabUndo,
+  onMoved: (QueueMove) -> Unit = {},
+): QueueSwipeState {
+  val closeUndo by rememberUpdatedState(undo)
+  val moved by rememberUpdatedState(onMoved)
+  val scope = rememberCoroutineScope()
+  val spec = spatialSpec<Float>()
+  return remember(tabs) {
+    QueueSwipeState(scope, spec) { move ->
+      when (move) {
+        QueueMove.Previous -> if (upNext.card != null) {
+          upNext.dismiss()
+          false
+        } else {
+          tabs.previous()
+        }
+        QueueMove.Back -> if (upNext.card != null) {
+          upNext.dismiss()
+          false
+        } else {
+          tabs.backToPrevious(moves = !upNext.deckWaitsBehind(tabs.activeTab))
+        }
+        QueueMove.Next -> upNext.forward()
+        QueueMove.Stay -> false
+        QueueMove.Close -> closeUndo.closeBack(tabs.activeTab.id)
+        QueueMove.Return -> tabs.backReturn(tabs.activeTab.id, moves = !upNext.deckWaitsBehind(tabs.activeTab))
+      }.also { moved(move) }
+    }
+  }
+}
+
+private fun UpNextState.deckWaitsBehind(tab: TabState): Boolean = sortGoneInto != null && tab.backStackSize == 1
 
 private const val BACK_SHARE = 0.25f
 
@@ -386,17 +431,18 @@ fun Modifier.queueSwipe(
   if ((state == null || from == null) && !claimSideways) return@composed this
   val isEnabled by rememberUpdatedState(enabled && state != null && from != null)
   val tab by rememberUpdatedState(from)
+  val currentWays by rememberUpdatedState(ways)
   val insets by rememberUpdatedState(WindowInsets.systemGestures)
   val density = LocalDensity.current
   val direction = LocalLayoutDirection.current
   val placed = rememberCoordinatesSlot()
-  onGloballyPositioned { placed.coordinates = it }.pointerInput(state, density, direction, claimSideways, ways) {
+  onGloballyPositioned { placed.coordinates = it }.pointerInput(state, density, direction, claimSideways) {
     queueSwipeGesture(
       SwipeGestureConfig(
         env = SwipeEnvironment(placed, density, direction) { insets },
         canMove = { isEnabled },
         claimSideways = claimSideways,
-        ways = ways,
+        ways = { currentWays },
         state = { state },
         from = { tab },
       ),
@@ -423,11 +469,13 @@ private class SwipeGestureConfig(
   val env: SwipeEnvironment,
   val canMove: () -> Boolean,
   val claimSideways: Boolean,
-  val ways: SwipeWays,
+  val ways: () -> SwipeWays,
   val state: () -> QueueSwipeState?,
   val from: () -> TabId?,
-) {
-  fun travel(dx: Float): Float = ways.within(dx * env.towardsEnd)
+)
+
+private class SwipeTravel(private val ways: SwipeWays, private val towardsEnd: Float) {
+  fun of(dx: Float): Float = ways.within(dx * towardsEnd)
 }
 
 private class SwipeTouch(
@@ -436,6 +484,7 @@ private class SwipeTouch(
   val coordinates: LayoutCoordinates,
   val velocity: VelocityTracker,
   val initiallyMovable: Boolean,
+  val travel: SwipeTravel,
 )
 
 private fun trackWindowX(
@@ -476,16 +525,18 @@ private fun stepSwipeTake(
   val dx = fingerX - touch.downX
   val decision = swipeStart(dx, change.position.y - touch.down.position.y, slop)
   val taken = decision == SwipeStart.Take && state.movable
+  val leadsSomewhere = touch.travel.of(dx) != 0f
+  val claims = config.claimSideways && leadsSomewhere && abs(dx) >= slop
   return when {
     decision == SwipeStart.LetGo && !state.claimed -> TakeOutcome.Cancel
-    taken && config.travel(dx) == 0f -> TakeOutcome.Cancel
+    taken && !leadsSomewhere -> TakeOutcome.Cancel
     taken -> {
       change.consume()
       TakeOutcome.Taken(fingerX)
     }
     else -> {
       if (decision == SwipeStart.LetGo) state.movable = false
-      if (state.claimed || (config.claimSideways && abs(dx) >= slop)) {
+      if (state.claimed || claims) {
         state.claimed = true
         change.consume()
       }
@@ -518,24 +569,25 @@ private suspend fun PointerInputScope.queueSwipeGesture(config: SwipeGestureConf
     val allowed = config.canMove() && !config.env.inEdge(downX, coordinates.findRootCoordinates().size.width)
     if (!allowed && !config.claimSideways) return@awaitEachGesture
     val velocity = VelocityTracker().apply { addPosition(down.uptimeMillis, Offset(downX, 0f)) }
-    val touch = SwipeTouch(down, downX, coordinates, velocity, allowed)
+    val travel = SwipeTravel(config.ways(), config.env.towardsEnd)
+    val touch = SwipeTouch(down, downX, coordinates, velocity, allowed, travel)
     val fingerX = awaitSwipeTake(touch, config) ?: return@awaitEachGesture
     val swipe = config.state() ?: return@awaitEachGesture
     val origin = config.from() ?: return@awaitEachGesture
     swipe.start()
-    var travelled = config.travel(fingerX - downX)
+    var travelled = travel.of(fingerX - downX)
     swipe.dragBy(travelled)
     var fling = 0f
     try {
       val ended = horizontalDrag(down.id) { change ->
         if (coordinates.isAttached) {
-          val moved = config.travel(trackWindowX(coordinates, change, velocity) - downX)
+          val moved = travel.of(trackWindowX(coordinates, change, velocity) - downX)
           swipe.dragBy(moved - travelled)
           travelled = moved
         }
         change.consume()
       }
-      if (ended) fling = config.travel(velocity.calculateVelocity().x)
+      if (ended) fling = travel.of(velocity.calculateVelocity().x)
     } finally {
       swipe.release(fling, minFling, config.from() ?: origin)
     }
@@ -551,38 +603,12 @@ fun QueueSwipeHost(
   preload: @Composable (shown: TabState, neighbours: List<TabState>) -> Map<String, LoadedNeighbour> =
     { shown, near -> PreloadNeighbours(shown, near) },
   undo: ClosedTabUndo = koinInject(),
-  onMoved: () -> Unit = {},
+  state: QueueSwipeState = rememberQueueSwipeState(tabs, upNext, undo),
 ) {
-  val closeUndo by rememberUpdatedState(undo)
-  val moved by rememberUpdatedState(onMoved)
+  DisposableEffect(state) { onDispose { state.abandon() } }
   val goneInto = upNext.sortGoneInto
-  val deckWaiting = goneInto != null && active.backStackSize == 1
-  val deckWaitingNow by rememberUpdatedState(deckWaiting)
+  val deckWaiting = upNext.deckWaitsBehind(active)
   val gOnly by upNext.gOnly.collectAsStateWithLifecycle()
-  val scope = rememberCoroutineScope()
-  val spec = spatialSpec<Float>()
-  val state = remember(tabs) {
-    QueueSwipeState(scope, spec) { move ->
-      when (move) {
-        QueueMove.Previous -> if (upNext.card != null) {
-          upNext.dismiss()
-          false
-        } else {
-          tabs.previous()
-        }
-        QueueMove.Back -> if (upNext.card != null) {
-          upNext.dismiss()
-          false
-        } else {
-          tabs.backToPrevious(moves = !deckWaitingNow)
-        }
-        QueueMove.Next -> upNext.forward().also { moved() }
-        QueueMove.Stay -> false
-        QueueMove.Close -> closeUndo.closeBack(tabs.activeTab.id)
-        QueueMove.Return -> tabs.backReturn(tabs.activeTab.id, moves = !deckWaitingNow)
-      }
-    }
-  }
   val queueIndex = tabs.queueIndex()
   val index = queueIndex.indexOf(active.id)
   val previous = tabs.neighbour(forward = false)
@@ -596,8 +622,7 @@ fun QueueSwipeHost(
   val overscroll = rememberOverscrollEffect()
   val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
   SideEffect {
-    state.hasPrevious = ways.back
-    state.hasNext = ways.forward
+    state.ways = ways
     state.overscroll = overscroll
     state.direction = direction
   }
@@ -702,7 +727,7 @@ fun QueueSwipeHost(
             env = SwipeEnvironment(hostPlaced, hostDensity, hostDirection) { hostInsets },
             canMove = { state.isSettlingCommit },
             claimSideways = false,
-            ways = SwipeWays.Both,
+            ways = { SwipeWays.Both },
             state = { state },
             from = { tabs.active.value },
           ),

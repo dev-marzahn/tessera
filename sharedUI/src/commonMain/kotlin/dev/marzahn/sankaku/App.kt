@@ -148,7 +148,10 @@ import dev.marzahn.sankaku.tabs.QueueFeeds
 import dev.marzahn.sankaku.tabs.QueueStart
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import dev.marzahn.sankaku.tabs.LocalQueueSwipe
+import dev.marzahn.sankaku.tabs.QueueMove
 import dev.marzahn.sankaku.tabs.QueueSwipeHost
+import dev.marzahn.sankaku.tabs.rememberQueueSwipeState
 import dev.marzahn.sankaku.tabs.UpNextCardView
 import dev.marzahn.sankaku.tabs.EndLeftoverSources
 import dev.marzahn.sankaku.tabs.endLeftoverSourcesOrNull
@@ -423,6 +426,14 @@ private fun Shell(
   val density = LocalDensity.current
   val postHandoff = remember { if (platformIsTouch) PostHandoff() else null }
   LaunchedEffect(queuePageOpen) { if (queuePageOpen) postHandoff?.end() }
+  val queueSwipe = if (platformIsTouch) {
+    rememberQueueSwipeState(tabs, upNext, undo) { move ->
+      if (move == QueueMove.Next) tips.used(Tip.QueueSwipe)
+      reader.close()
+    }
+  } else {
+    null
+  }
 
   if (platformIsTouch) {
     EndUndoAtNextAction()
@@ -452,8 +463,8 @@ private fun Shell(
         LocalOpenSearch provides { searchOpen = true },
         LocalPostHandoff provides postHandoff,
       ) {
-        if (platformIsTouch) {
-          QueueSwipeHost(active, undo = undo, onMoved = { tips.used(Tip.QueueSwipe) }, content = {
+        if (queueSwipe != null) {
+          QueueSwipeHost(active, undo = undo, state = queueSwipe, content = {
             TouchTabHost(tabs, navigator, tabStates, postHandoff, active, tabList)
           })
         } else {
@@ -665,7 +676,9 @@ private fun Shell(
     ShortcutSheet(shortcutSheet)
   }
   Box(Modifier.underTagPage(tagPageShown, tagPages)) {
-    CompositionLocalProvider(LocalOpenTabList provides openQueuePage) { BookReaderPage(reader) }
+    CompositionLocalProvider(LocalOpenTabList provides openQueuePage, LocalQueueSwipe provides queueSwipe) {
+      BookReaderPage(reader, over = active.id)
+    }
   }
   TagPageHost(
     tagPages,

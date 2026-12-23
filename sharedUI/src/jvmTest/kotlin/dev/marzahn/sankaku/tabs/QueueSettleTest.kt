@@ -60,8 +60,7 @@ class QueueSettleTest {
       }
       runOnIdle {
         state.width = width
-        state.hasPrevious = true
-        state.hasNext = hasNext
+        state.ways = SwipeWays(back = true, forward = hasNext)
         state.overscroll = overscroll
         state.direction = direction
         state.start()
