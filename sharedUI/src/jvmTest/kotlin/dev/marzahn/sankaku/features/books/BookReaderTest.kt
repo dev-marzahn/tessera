@@ -42,6 +42,7 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.click
@@ -441,6 +442,17 @@ class BookReaderTest {
     waitForIdle()
 
     assertEquals(1, queueOpened)
+    assertEquals(1, closed)
+  }
+
+  @Test
+  fun aDragDownFromTheTopClosesTheBook() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+    showBook(touch = true)
+
+    onRoot().performTouchInput { swipe(center, center + Offset(0f, 300f), durationMillis = 600) }
+    mainClock.advanceTimeBy(1_000)
+    waitForIdle()
+
     assertEquals(1, closed)
   }
 

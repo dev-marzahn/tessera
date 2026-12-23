@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -62,11 +63,16 @@ import dev.marzahn.sankaku.api.dto.BookDto
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.data.BooksRepository
 import dev.marzahn.sankaku.features.post.aspectRatio
+import dev.marzahn.sankaku.tabs.LocalQueueSwipe
+import dev.marzahn.sankaku.tabs.QueueExit
+import dev.marzahn.sankaku.tabs.QueueSwipeState
+import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.ui.components.Shortcuts
 import dev.marzahn.sankaku.ui.components.effectsSpec
 import dev.marzahn.sankaku.ui.components.isCommand
 import dev.marzahn.sankaku.ui.components.tabStep
 import dev.marzahn.sankaku.ui.components.spatialSpec
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -75,7 +81,7 @@ import org.koin.core.parameter.parametersOf
 import kotlin.math.abs
 
 @Composable
-fun BookReaderPage(reader: BookReader = koinInject(), flags: DebugFlags = koinInject()) {
+fun BookReaderPage(reader: BookReader = koinInject(), over: TabId? = null, flags: DebugFlags = koinInject()) {
   var debugOpened by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(flags.openBook) {
     if (debugOpened) return@LaunchedEffect
@@ -85,12 +91,16 @@ fun BookReaderPage(reader: BookReader = koinInject(), flags: DebugFlags = koinIn
   LifecycleEventEffect(Lifecycle.Event.ON_STOP) { reader.sendInBackground() }
   val session by reader.session.collectAsStateWithLifecycle()
   val shown = session ?: return
-  key(shown.opening) { BookReaderFrame(shown, reader) }
+  key(shown.opening) {
+    val openedOver = remember { over }
+    BookReaderFrame(shown, reader, openedOver)
+  }
 }
 
 @Composable
-private fun BookReaderFrame(session: ReaderSession, reader: BookReader) {
+private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: TabId?) {
   val results = session.results
+  val queue = LocalQueueSwipe.current
   val scope = rememberCoroutineScope()
   val density = LocalDensity.current
   var frame by remember { mutableStateOf(Rect.Zero) }
@@ -118,19 +128,26 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader) {
     DisposableEffect(results) { onDispose { results.hiddenCover = null } }
   }
 
+  suspend fun revealRow(): BookDto? {
+    val index = pager.currentPage
+    val book = results?.peek(index)?.book?.takeIf { it.id == reader.session.value?.book?.id } ?: return null
+    results.reveal(index)
+    return book
+  }
+
+  val swipe = remember(queue, over) { if (queue == null || over == null) null else SwipeOffItem(queue, over) }
+  LaunchedEffect(swipe) { snapshotFlow { swipe?.moving == true }.filter { it }.collect { revealRow() } }
+
   fun close() {
     if (closing) return
     closing = true
     scope.launch {
-      val index = pager.currentPage
-      val result = results?.peek(index)
-      val rowShown = result != null && reader.session.value?.book?.id == result.book.id
-      if (results != null && result != null && rowShown) {
-        results.hiddenCover = result.book.id
-        results.reveal(index)
+      val book = revealRow()
+      if (results != null && book != null) {
+        results.hiddenCover = book.id
         repeat(2) { withFrameNanos {} }
-        cover = results.coverOf(result.book.id)?.takeIf { it.overlaps(frame) }
-        coverPost = result.book.coverPost
+        cover = results.coverOf(book.id)?.takeIf { it.overlaps(frame) }
+        coverPost = book.coverPost
       } else {
         cover = null
       }
@@ -159,6 +176,7 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader) {
     Modifier
       .fillMaxSize()
       .onGloballyPositioned { frame = it.boundsInWindow() }
+      .graphicsLayer { translationX = swipe?.translation ?: 0f }
       .onKeyEvent { event ->
         if (closing || results == null || event.isCommand || event.tabStep != null) return@onKeyEvent false
         val forward = when {
@@ -193,6 +211,7 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader) {
           results = results,
           closing = closing,
           neighbours = bookShown,
+          queueExit = { page -> results?.let { swipe?.exitPast(it, page) } },
           onClose = ::close,
           onShowing = reader::showing,
           onLoaded = { bookShown = true },
@@ -220,6 +239,15 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader) {
   }
 }
 
+@Stable
+private class SwipeOffItem(private val queue: QueueSwipeState, private val item: TabId) {
+  val moving: Boolean get() = translation != 0f
+
+  val translation: Float get() = queue.offsetFor(item) * queue.direction
+
+  fun exitPast(results: BookResults, index: Int) = QueueExit(item, results.waysPast(index) and queue.ways)
+}
+
 @Composable
 private fun ResultsPager(
   pager: PagerState,
@@ -227,6 +255,7 @@ private fun ResultsPager(
   results: BookResults?,
   closing: Boolean,
   neighbours: Boolean,
+  queueExit: (page: Int) -> QueueExit?,
   onClose: () -> Unit,
   onShowing: (index: Int, book: OpenBook) -> Unit,
   onLoaded: () -> Unit,
@@ -242,6 +271,7 @@ private fun ResultsPager(
     if (!pager.hasNeared(page)) return@HorizontalPager
     val result = if (results == null) null else results.bookAt(page) ?: return@HorizontalPager
     val seriesList = results?.seriesId != null
+    val current = page == pager.settledPage && !closing
     ResultPage(
       start = result?.open ?: session.book,
       seriesId = result?.seriesId?.takeUnless { seriesList },
@@ -249,7 +279,8 @@ private fun ResultsPager(
       nextResult = results?.peek(page + 1)?.book,
       seriesList = seriesList,
       listed = results != null,
-      current = page == pager.settledPage && !closing,
+      current = current,
+      queueExit = if (current) queueExit(page) else null,
       locked = results?.locked == true,
       onClose = onClose,
       onNextResult = { scope.launch { pager.animateScrollToPage(page + 1) } },
@@ -281,6 +312,7 @@ private fun ResultPage(
   seriesList: Boolean,
   listed: Boolean,
   current: Boolean,
+  queueExit: QueueExit?,
   locked: Boolean,
   onClose: () -> Unit,
   onNextResult: () -> Unit,
@@ -324,6 +356,7 @@ private fun ResultPage(
         active = current,
         series = sheetSeries,
         end = end,
+        queueExit = queueExit,
       )
     }
   }

@@ -139,6 +139,8 @@ import dev.marzahn.sankaku.features.tag.TagPages
 import dev.marzahn.sankaku.features.tag.rememberTagPageShown
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
 import dev.marzahn.sankaku.tabs.QueueBar
+import dev.marzahn.sankaku.tabs.QueueExit
+import dev.marzahn.sankaku.tabs.SwipeWays
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.queueSwipe
 import dev.marzahn.sankaku.ui.components.AppLoadingIndicator
@@ -178,6 +180,7 @@ internal fun BookReaderScreen(
   end: BookEnd = BookEnd(),
   series: SheetSeries? = null,
   tab: TabId? = null,
+  queueExit: QueueExit? = tab?.let { QueueExit(it) },
   touch: Boolean = platformIsTouch,
   navigator: Navigator = koinInject(),
   privacy: PrivacySettings = koinInject(),
@@ -273,7 +276,12 @@ internal fun BookReaderScreen(
         .focusable(enabled = active)
         .then(if (tab == null) Modifier.platformBackKeys(onClose) else Modifier)
         .onKeyEvent(onKey)
-        .queueSwipe(enabled = !zoomedIn(zoom), from = tab, claimSideways = tab != null),
+        .queueSwipe(
+          enabled = !zoomedIn(zoom),
+          from = queueExit?.from,
+          claimSideways = queueExit != null,
+          ways = queueExit?.ways ?: SwipeWays.None,
+        ),
     ) {
       when (val s = state) {
         BookUiState.Loading -> AppLoadingIndicator(Modifier.align(Alignment.Center), size = LargeIndicatorSize)
@@ -302,6 +310,7 @@ internal fun BookReaderScreen(
             videoPlayback = videoPlayback,
             end = { EndCard(title, s.pages.size, end, onBack = onClose) },
             active = active,
+            touch = touch,
           )
         }
       }
@@ -401,6 +410,7 @@ private fun Strip(
   videoPlayback: @Composable () -> VideoPlayback,
   end: @Composable () -> Unit,
   active: Boolean,
+  touch: Boolean,
 ) {
   LaunchedEffect(zoom) {
     zoom.setScalesCalculator(ScalesCalculator.fixed(DOUBLE_TAP_SCALE))
@@ -409,7 +419,7 @@ private fun Strip(
   var pointers by remember { mutableIntStateOf(0) }
   val tap by rememberUpdatedState(onTap)
   val zoomed by remember(zoom) { derivedStateOf { zoomedIn(zoom) } }
-  val dragEnabled = platformIsTouch && pointers < 2 && !zoomed
+  val dragEnabled = touch && pointers < 2 && !zoomed
   SideEffect { dragClose.enabled = dragEnabled }
   val visible by remember(listState) {
     derivedStateOf { listState.layoutInfo.visibleItemsInfo.mapTo(HashSet()) { it.index } }
