@@ -31,8 +31,10 @@ import dev.marzahn.sankaku.api.Feed
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("queue")
 class QueueSwipeTest {
   private val slop = 8f
 
@@ -105,6 +107,7 @@ class QueueSwipeTest {
   }
 
   @Test
+  @Tag("ui")
   fun startingARunOnTheShownPostChangesThePreviousPeek() = runComposeUiTest {
     val tabs = TabsController()
     val source = tabs.openSource("artist")
@@ -212,6 +215,7 @@ class QueueSwipeTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSwipeMovesThePagesWhileThereIsOneThatWayAndTheQueuePastThem() {
     val forward: TouchInjectionScope.() -> Unit = { swipe(Offset(width - 20f, centerY), Offset(20f, centerY), 300) }
     val back: TouchInjectionScope.() -> Unit = { swipe(Offset(20f, centerY), Offset(width - 20f, centerY), 300) }
@@ -224,6 +228,7 @@ class QueueSwipeTest {
   }
 
   @Test
+  @Tag("ui")
   fun pastTheLastPageAShortSlowDragOrAnEndThatWaitsMovesNothing() {
     val shortDrag = itemAndPageAfter(from = 2) {
       swipe(Offset(centerX, centerY), Offset(centerX - 100f, centerY), 3000)
@@ -237,16 +242,19 @@ class QueueSwipeTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSwipeTowardsTheStartMovesToTheNextItem() {
     assertEquals(2, landsOn { swipe(Offset(width - 20f, centerY), Offset(20f, centerY), 300) })
   }
 
   @Test
+  @Tag("ui")
   fun aSwipeTowardsTheEndMovesToThePreviousItem() {
     assertEquals(0, landsOn { swipe(Offset(20f, centerY), Offset(width - 20f, centerY), 300) })
   }
 
   @Test
+  @Tag("ui")
   fun fastSwipesReleasedFiftyMillisApartAllLand() {
     val pair = TabsController()
     repeat(12) { pair.open(Route.Grid(listOf("t$it")), background = true) }
@@ -270,6 +278,7 @@ class QueueSwipeTest {
   }
 
   @Test
+  @Tag("ui")
   fun fastSwipesStartingOnThePeekDuringASettleAllLand() {
     val pair = TabsController()
     repeat(12) { pair.open(Route.Grid(listOf("t$it")), background = true) }
@@ -293,6 +302,7 @@ class QueueSwipeTest {
   }
 
   @Test
+  @Tag("ui")
   fun aShortFlingRightAfterADragDownCloseMovesToTheNextItem() {
     val tabs = TabsController()
     tabs.open(Route.Grid(listOf("artist_x")), background = false)
@@ -312,6 +322,7 @@ class QueueSwipeTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSlowDragJustPastHalfTheWidthMoves() {
     assertEquals(2, landsOn {
       val half = width / 4 + viewConfiguration.touchSlop / 2
@@ -320,11 +331,13 @@ class QueueSwipeTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSlowShortDragSpringsBack() {
     assertEquals(1, landsOn { swipe(Offset(centerX, centerY), Offset(centerX - 100f, centerY), 3000) })
   }
 
   @Test
+  @Tag("ui")
   fun twentyDiagonalScrollsMoveNothing() {
     repeat(20) { i ->
       val sideways = (if (i % 2 == 0) 1f else -1f) * (120f + 4f * i)
@@ -338,11 +351,13 @@ class QueueSwipeTest {
   }
 
   @Test
+  @Tag("ui")
   fun aVerticalScrollMovesNothing() {
     assertEquals(1, landsOn { swipe(Offset(centerX, height - 20f), Offset(centerX, 20f), 300) })
   }
 
   @Test
+  @Tag("ui")
   fun aSidewaysDragShortOfTwiceTheSlopMovesNothing() {
     assertEquals(
       1,
@@ -351,6 +366,7 @@ class QueueSwipeTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSidewaysPinchMovesNothing() {
     assertEquals(1, landsOn {
       pinch(
@@ -362,11 +378,13 @@ class QueueSwipeTest {
   }
 
   @Test
+  @Tag("ui")
   fun aDoubleTapMovesNothing() {
     assertEquals(1, landsOn { doubleClick(Offset(centerX, centerY)) })
   }
 
   @Test
+  @Tag("ui")
   fun withOneItemASwipeMovesNothing() {
     assertEquals(0, landsOn(count = 1) { swipe(Offset(width - 20f, centerY), Offset(20f, centerY), 300) })
   }

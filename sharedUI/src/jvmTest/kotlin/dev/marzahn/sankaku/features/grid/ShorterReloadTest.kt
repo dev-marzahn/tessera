@@ -17,8 +17,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("grid")
 class ShorterReloadTest {
   private fun posts(count: Int) = List(count) { PostDto(id = "p$it", md5 = "m$it", rating = "s", status = "active") }
 

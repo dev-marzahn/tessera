@@ -34,8 +34,11 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class QueuePageTopLineTest {
   private val tabs = TabsController().apply {
     open(Route.Grid(listOf("a")), background = true)

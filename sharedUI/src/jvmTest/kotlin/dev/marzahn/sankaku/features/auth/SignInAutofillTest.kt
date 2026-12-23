@@ -11,8 +11,11 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlin.test.Test
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("auth")
 class SignInAutofillTest {
   private fun hasContentType(expected: ContentType) =
     SemanticsMatcher("has content type $expected") {

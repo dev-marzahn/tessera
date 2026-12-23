@@ -67,8 +67,10 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("queue")
 class QueuePreloadTest {
   private val now = Instant.parse("2026-11-02T12:00:00Z")
   private val clock = object : Clock {
@@ -231,6 +233,7 @@ class QueuePreloadTest {
   }
 
   @Test
+  @Tag("ui")
   fun movingOnCancelsWhatCanNoLongerBeLandedOnAndKeepsWhatItLandedOn() = runComposeUiTest {
     hanging = setOf("/data/sample/m1.png", "/data/sample/m3.png")
     val items = listOf("1", "2", "3", "4").map(::lonePost)
@@ -269,6 +272,7 @@ class QueuePreloadTest {
   }
 
   @Test
+  @Tag("ui")
   fun aGridNeighbourLoadsItsFirstPageAndTheThumbnailsOfItsFirstScreen() = runComposeUiTest {
     val shown = lonePost("1")
     val next = grid("scenery")
@@ -301,6 +305,7 @@ class QueuePreloadTest {
   }
 
   @Test
+  @Tag("ui")
   fun movingOnCancelsAGridsLoadAndAtMostThreeItemsLoad() = runComposeUiTest {
     hangingPages = true
     hanging = setOf("/data/sample/m1.png", "/data/sample/m3.png")
@@ -340,6 +345,7 @@ class QueuePreloadTest {
   }
 
   @Test
+  @Tag("ui")
   fun scrollingTheGridShownDoesNotRecomposeThePreloadsCaller() = runComposeUiTest {
     val shown = grid("scenery")
     val route = shown.top as Route.Grid

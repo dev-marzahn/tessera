@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import dev.marzahn.sankaku.queue.SeenStore
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -23,6 +24,8 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("grid")
 class ReuploadMarkTest {
   private val fixture = GridScreenFixture(images = true, pictures = mapOf(2 to 20, 5 to 20, 3 to 30))
 

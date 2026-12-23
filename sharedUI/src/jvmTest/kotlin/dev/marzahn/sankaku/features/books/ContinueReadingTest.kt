@@ -28,6 +28,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Tag
 import org.koin.mp.KoinPlatform
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
@@ -39,6 +40,7 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("books")
 class ContinueReadingTest {
   private val reader = BookReader { _, _ -> }
 
@@ -89,6 +91,7 @@ class ContinueReadingTest {
     }
 
   @Test
+  @Tag("ui")
   fun theShelfListsTheStartedUnfinishedBooksInSankakusOrder() = runDesktopComposeUiTest(
     width = WIDTH,
     height = HEIGHT,
@@ -102,6 +105,7 @@ class ContinueReadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun aBookOnTheShelfOpensAtItsSavedPage() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList()
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
@@ -118,6 +122,7 @@ class ContinueReadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun placesSavedWhileTheReaderIsOpenAskForTheShelfOnceItCloses() = runDesktopComposeUiTest(
     width = WIDTH,
     height = HEIGHT,
@@ -146,6 +151,7 @@ class ContinueReadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun theShelfScrollsAwayWithTheRowsAndAWheelBringsItBack() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList()
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
@@ -168,6 +174,7 @@ class ContinueReadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSignOutWhileTheShelfIsntShownForgetsItsBooks() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList()
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shelf().isNotEmpty() }
@@ -181,6 +188,7 @@ class ContinueReadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun signedOutThereIsNoShelf() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList(signedIn = false)
     assertEquals(emptyList(), shelf())
@@ -188,6 +196,7 @@ class ContinueReadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSearchHasNoShelf() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
     showList(Route.Books(listOf("maid")))
     mainClock.advanceTimeBy(1_000)

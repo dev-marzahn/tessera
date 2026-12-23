@@ -5,7 +5,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
+@Tag("ui")
+@Tag("viewer")
 class BarPlaceTapTest {
   @Test
   fun aTapOnTheGridBarsPlaceAsTheViewerOpensNeverReachesTheVotes() = phoneViewerTest {

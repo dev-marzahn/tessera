@@ -29,8 +29,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("viewer")
 class PostSemanticsTest {
   private val id = "98765432"
   private val md5 = "0123456789abcdef0123456789abcdef"
@@ -129,6 +131,7 @@ class PostSemanticsTest {
   }
 
   @Test
+  @Tag("ui")
   fun theStarsAreOneAdjustableNode() = runComposeUiTest {
     var shown by mutableStateOf(post.copy(voteCount = 12, totalScore = 50, userVote = 2))
     val votes = mutableListOf<Int?>()
@@ -157,6 +160,7 @@ class PostSemanticsTest {
   }
 
   @Test
+  @Tag("ui")
   fun signedOutActivatingTheStarsOpensSignIn() = runComposeUiTest {
     var signIns = 0
     setContent {
@@ -177,6 +181,7 @@ class PostSemanticsTest {
   }
 
   @Test
+  @Tag("ui")
   fun theFavouriteIsAToggleNamedWithItsCount() = runComposeUiTest {
     setContent {
       SankakuTheme {

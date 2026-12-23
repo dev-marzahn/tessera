@@ -22,8 +22,11 @@ import dev.marzahn.sankaku.tabs.FileTabStateStore
 import dev.marzahn.sankaku.tabs.TabsController
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class VideoPlayerPoolBindingTest {
   private class PooledFakePlayback(
     private val lease: PlayerLease<Int>,

@@ -14,8 +14,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("viewer")
 class VideoFailureTest {
   private val webm = PostDto(
     id = "1", md5 = "abc", rating = "g", status = "active", fileType = "video/webm",
@@ -57,6 +59,7 @@ class VideoFailureTest {
   }
 
   @Test
+  @Tag("ui")
   fun aRetryThatFailsAgainStillResumesWhereItWasOnceANewerUrlWorks() = runComposeUiTest {
     val player = FailingPlayback()
     var post by mutableStateOf(mp4)
@@ -84,6 +87,7 @@ class VideoFailureTest {
   }
 
   @Test
+  @Tag("ui")
   fun aFailureWithANewerUrlWaitingReopensWithoutShowingTheError() = runComposeUiTest {
     val player = FailingPlayback()
     var post by mutableStateOf(mp4)
@@ -99,6 +103,7 @@ class VideoFailureTest {
   }
 
   @Test
+  @Tag("ui")
   fun aVideoThatCantPlayShowsAnErrorAndRetryOpensItAgain() = runComposeUiTest {
     val player = FailingPlayback()
     setContent { PostVideo(mp4, player = player, preferences = PlayerPreferences(InMemoryTextFile())) }

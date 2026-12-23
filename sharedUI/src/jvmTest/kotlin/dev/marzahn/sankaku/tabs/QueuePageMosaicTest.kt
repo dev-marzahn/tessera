@@ -33,8 +33,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
+@Tag("ui")
+@Tag("queue")
 class QueuePageMosaicTest {
   private val requests = mutableListOf<Boolean>()
 

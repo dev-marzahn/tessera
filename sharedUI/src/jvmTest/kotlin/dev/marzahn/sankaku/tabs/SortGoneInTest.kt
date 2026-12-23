@@ -33,8 +33,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("queue")
 class SortGoneInTest {
   private val tabs = TabsController()
   private val undo = ClosedTabUndo(tabs)
@@ -209,6 +211,7 @@ class SortGoneInTest {
     assert(SemanticsMatcher("taps say $label") { it.config[SemanticsActions.OnClick].label == label })
 
   @Test
+  @Tag("ui")
   fun goneInThePillShowsTheBlocksCountAndATapReturnsToTheSortPage() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")
@@ -222,6 +225,7 @@ class SortGoneInTest {
   }
 
   @Test
+  @Tag("ui")
   fun onAKeptPostGoneIntoThePillShowsItsPlaceAndBacksToSort() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")
@@ -234,6 +238,7 @@ class SortGoneInTest {
   }
 
   @Test
+  @Tag("ui")
   fun onTheLastKeptPostTheLineTheNextArrowAndTalkBackSayNextSort() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")
@@ -247,6 +252,7 @@ class SortGoneInTest {
   }
 
   @Test
+  @Tag("ui")
   fun goneInDoneWithIsNotOfferedOnTheBar() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     blockOffer.show(LeavingBlock.Done(tabs.active.value, "Artist A", seen = 0))
@@ -258,6 +264,7 @@ class SortGoneInTest {
   }
 
   @Test
+  @Tag("ui")
   fun aRunOverABlocksFindsShowsTheBlocksPillAndReturnsToItsDeck() = runComposeUiTest {
     val a = tabs.openSource("artist_a")
     val b = tabs.openSource("artist_b")
@@ -294,6 +301,7 @@ class SortGoneInTest {
   }
 
   @Test
+  @Tag("ui")
   fun onTheLastKeptPostTheClosePeekIsTheSortPage() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")
@@ -310,6 +318,7 @@ class SortGoneInTest {
   }
 
   @Test
+  @Tag("ui")
   fun onTheLastKeptPostTheSwipePeekIsTheSortPage() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")

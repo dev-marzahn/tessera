@@ -20,8 +20,11 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, ExperimentalSharedTransitionApi::class)
+@Tag("ui")
+@Tag("grid")
 class PageLoadKeepsCellsTest {
   private val fixture = GridScreenFixture()
 

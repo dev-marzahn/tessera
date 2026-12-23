@@ -28,8 +28,11 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+@Tag("ui")
+@Tag("crash")
 class CrashNoticeTest {
   private val clock = object : Clock {
     override fun now(): Instant = Instant.parse("2026-10-29T12:00:00Z")

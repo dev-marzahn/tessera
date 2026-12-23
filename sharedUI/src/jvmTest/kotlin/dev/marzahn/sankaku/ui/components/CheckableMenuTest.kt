@@ -12,8 +12,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("components")
 class CheckableMenuTest {
   private val checked = mutableStateMapOf("Image" to true, "Video" to false, "GIF" to false)
 
