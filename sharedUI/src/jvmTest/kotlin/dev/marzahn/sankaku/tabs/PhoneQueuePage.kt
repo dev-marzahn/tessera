@@ -30,10 +30,10 @@ internal fun PhoneQueuePage(
   menuBadge: MenuBadge = MenuBadge.None,
   posts: TabPosts = TabPosts.None,
   privacy: PrivacySettings = remember { PrivacySettings(InMemoryTextFile()) },
-  seen: SeenStore? = null,
+  seen: SeenStore = remember { SeenStore(InMemoryTextFile()) },
   undo: ClosedTabUndo = remember(controller) { ClosedTabUndo(controller) },
   clearViewed: ClearViewed = remember(controller, seen, undo) {
-    ClearViewed(controller, seen ?: SeenStore(InMemoryTextFile()), ClearedUndo { undo.opened(it, Closing.Cleared) })
+    ClearViewed(controller, seen, ClearedUndo { undo.opened(it, Closing.Cleared) })
   },
   interacted: () -> Boolean = { false },
   onInteract: () -> Unit = {},

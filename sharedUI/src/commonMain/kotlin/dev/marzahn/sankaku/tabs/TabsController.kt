@@ -311,6 +311,12 @@ class TabsController(
     return before != stored
   }
 
+  private fun rememberTitle(tab: SavedTab) {
+    val title = tab.title ?: return
+    val post = tab.routes.last() as? Route.Post ?: return
+    rememberTitle(post, title)
+  }
+
   fun loadedTitle(route: Route.Post, title: String?) {
     if (rememberTitle(route, title)) _tabs.value.forEach { it.titleChanged(route.id) }
   }
@@ -456,8 +462,7 @@ class TabsController(
     val interner = TabDataInterner()
     val restored = loneAtLaunch(saved?.tabs.orEmpty().filter { it.routes.isNotEmpty() }.distinctBy { it.id })
       .map { tab ->
-        val post = tab.routes.last() as? Route.Post
-        if (post != null && tab.title != null) rememberTitle(post, tab.title)
+        rememberTitle(tab)
         restoredTab(tab, interner)
       }
     if (restored.isEmpty()) bestEffort { store.clear() }
@@ -471,10 +476,7 @@ class TabsController(
     saved?.returns.orEmpty().forEach { (head, item) -> wayBackPath.record(TabId(head), TabId(item)) }
     laterOpens.rebuild(tabs) { placer.openSource(searchSource(it.search)) }
     jumps.restore(saved?.jumps.orEmpty())
-    saved?.faded.orEmpty()
-      .sortedBy { it.at }
-      .filter { f -> tabs.none { it.id.value == f.tabs.firstOrNull()?.id } }
-      .forEach(::restoreFaded)
+    restoreFaded(saved?.faded.orEmpty())
     _closed.value = restoredClosed(saved?.closed.orEmpty())
     syncLiveTabs()
     val restoredFadedItems = !saved?.faded.isNullOrEmpty()
@@ -526,10 +528,7 @@ class TabsController(
   }
 
   private fun takeBack(taken: TakenBack, by: TabState) {
-    taken.posts.forEach {
-      it.block = by.id
-      it.closedSource = null
-    }
+    taken.posts.forEach { it.joinBlockOf(by) }
     taken.from?.let { from ->
       _closed.value.forEach { it.adopt(from, by.id) }
     }
@@ -716,6 +715,20 @@ class TabsController(
 
   fun keepAgain(id: TabId) {
     tabOf(id)?.keepAgain(clock.now())
+  }
+
+  fun foldIntoKept(copy: TabId, kept: TabId) {
+    val extra = tabOf(copy) ?: return
+    val original = tabOf(kept) ?: return
+    mutate {
+      val rest = _tabs.value - extra
+      clearTab(extra)
+      wayBackPath.bridgeClosed(listOf(extra), rest)
+      endExhaustedRun(rest)
+      reorder(rest, keptNotToday = setOf(copy))
+      if (_active.value == copy) activate(kept)
+      original.keepAgain(clock.now())
+    }
   }
 
   fun keptPostSeen(postId: String, seen: SeenStore): Boolean =
@@ -1363,37 +1376,42 @@ class TabsController(
   var clearedTo: TabId? = null
     private set
 
-  private fun restoreFaded(faded: SavedFaded) {
-    val members = faded.tabs.filter { it.routes.isNotEmpty() }.distinctBy { it.id }
-    val head = members.firstOrNull() ?: return
-    members.forEach { tab ->
-      val post = tab.routes.last() as? Route.Post
-      if (post != null && tab.title != null) loadedTitle(post, tab.title)
+  private fun restoreFaded(faded: List<SavedFaded>) {
+    if (faded.isEmpty()) return
+    val open = _tabs.value.mapTo(HashSet()) { it.id.value }
+    val queue = QueueDraft(_tabs.value)
+    faded.sortedBy { it.at }
+      .filter { it.tabs.firstOrNull()?.id !in open }
+      .map { block -> block.tabs.filter { it.routes.isNotEmpty() }.distinctBy { it.id } }
+      .filter { it.isNotEmpty() }
+      .forEach { block ->
+        block.forEach(::rememberTitle)
+        placeFaded(block.first(), block.drop(1), queue)
+      }
+    order = queue.tabs
+  }
+
+  private fun placeFaded(head: SavedTab, kept: List<SavedTab>, queue: QueueDraft) {
+    fun keptIn(source: TabState) = kept.map { tab ->
+      newTab(
+        tab.routes,
+        block = blockUnder(source, tab.routes.last()),
+        keptAt = tab.keptAt?.let(Instant::fromEpochSeconds),
+      )
     }
-    fun kept(block: TabId) = members.drop(1).map { tab ->
-      newTab(tab.routes, block = block, keptAt = tab.keptAt?.let(Instant::fromEpochSeconds))
-    }
-    val all = _tabs.value
-    val open = sourceKeyOf(head.routes.last())?.let(::sourceFor)
+    val open = sourceKeyOf(head.routes.last())?.let(queue::sourceFor)
     if (open != null) {
-      order = all.toMutableList().apply { addAll(blockEndAt(all, all.indexOf(open)) + 1, kept(open.id)) }
-      return
+      queue.addToBlockOf(open, keptIn(open))
+    } else {
+      val source = newTab(
+        head.routes,
+        place = head.place,
+        gridTouched = head.gridTouched == true,
+        mosaic = QueueMosaic.restored(head.mosaic, head.posts),
+        preview = head.preview,
+      )
+      queue.addSource(source, keptIn(source))
     }
-    val source = newTab(
-      head.routes,
-      place = head.place,
-      gridTouched = head.gridTouched == true,
-      mosaic = QueueMosaic.restored(head.mosaic, head.posts),
-      preview = head.preview,
-    )
-    val back = closedBlockIn(_tabs.value, source.top)
-    back.forEach {
-      it.block = source.id
-      it.closedSource = null
-    }
-    insert(back.firstOrNull()?.let(all::indexOf) ?: all.size, source)
-    val at = _tabs.value.indexOf(source) + 1
-    order = _tabs.value.toMutableList().apply { addAll(at, kept(source.id)) }
   }
 
   fun backToStart(gOnly: Boolean) {

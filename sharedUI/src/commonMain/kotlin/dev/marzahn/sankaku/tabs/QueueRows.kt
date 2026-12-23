@@ -51,22 +51,27 @@ internal sealed interface QueueRow {
 
 internal enum class BlockLine { Head, Through, End }
 
+internal class FoldMarks(val later: Int, val seen: Int, val notSeen: Int)
+
 internal class Fold(
   val head: TabId,
   val kept: Int,
-  val seen: Int,
+  val marks: FoldMarks?,
   val pictures: List<Route>,
   val open: Boolean,
-  val later: Int = 0,
 ) {
-  val notSeen: Int get() = (kept - later - seen).coerceAtLeast(0)
+  val startsWithLater: Boolean get() = marks != null && marks.later > 0
 
   val parts: List<String>
-    get() = listOfNotNull(
-      later.takeIf { it > 0 }?.let { "${grouped(it)} later" },
-      seen.takeIf { it > 0 }?.let { "${grouped(it)} seen" },
-      notSeen.takeIf { it > 0 }?.let { "${grouped(it)} not seen" },
-    )
+    get() = if (marks == null) {
+      listOf("${grouped(kept)} kept")
+    } else {
+      listOfNotNull(
+        marks.later.takeIf { it > 0 }?.let { "${grouped(it)} later" },
+        marks.seen.takeIf { it > 0 }?.let { "${grouped(it)} seen" },
+        marks.notSeen.takeIf { it > 0 }?.let { "${grouped(it)} not seen" },
+      )
+    }
 
   val label: String get() = parts.joinToString(" · ")
 }
@@ -85,7 +90,7 @@ internal class QueueListing(
   val keptCounts: Map<TabId, Int>,
   val followingTab: TabState?,
   val followingKept: Int,
-  val clearStatus: ClearViewed.Status,
+  val clearStatus: ClearViewed.Status?,
   val keptSeenToday: Int,
   val postIds: Set<String>,
 )
@@ -202,10 +207,25 @@ private class PendingBlock(
   val open: Boolean,
 ) {
   var keptCount: Int = 0
-  var seenCount: Int = 0
-  var laterCount: Int = 0
+    private set
+  private var seenCount: Int = 0
+  private var laterCount: Int = 0
   val pictures = ArrayList<Route>(FOLD_PICTURES)
   val under = mutableListOf<QueueRow>()
+
+  fun count(facts: TabFacts) {
+    keptCount++
+    if (facts.isLater) laterCount++
+    if (facts.isSeen) seenCount++
+  }
+
+  fun fold(marksKnown: Boolean): Fold = Fold(
+    head = head,
+    kept = keptCount,
+    marks = if (marksKnown) FoldMarks(laterCount, seenCount, keptCount - laterCount - seenCount) else null,
+    pictures = pictures,
+    open = open,
+  )
 }
 
 private fun QueueRow.withFold(fold: Fold): QueueRow = when (this) {
@@ -233,7 +253,7 @@ private class BlockStepper {
     index: Int,
     tab: TabState,
     gOnly: Boolean,
-    seenCheck: (TabState, Route?) -> Boolean,
+    seenCheck: ((TabState, Route?) -> Boolean)?,
     postLookup: (TabState, Route?) -> TabPost?,
   ): TabFacts {
     val top = tab.top
@@ -271,7 +291,7 @@ private class BlockStepper {
     val adult = isAdult(top) { knownPost }
     val hiddenByGOnly = gOnly && adult
     val isLater = kind.isKept && tab.isLaterFor(top)
-    val isSeen = kind.isKept && !isLater && seenCheck(tab, top)
+    val isSeen = kind.isKept && !isLater && seenCheck?.invoke(tab, top) == true
     val keptAt = if (kind.isKept) tab.keptAtFor(top) else null
     return TabFacts(
       index = index,
@@ -301,6 +321,7 @@ private class RowBuilder(
   private val query: String?,
   private val listing: Listing,
   private val open: Set<TabId>?,
+  private val marksKnown: Boolean,
 ) {
   private val reordersByKept = listing is Listing.KeptBlocks
   private val liftsSources = !reordersByKept && query != null
@@ -400,10 +421,7 @@ private class RowBuilder(
     }
     val current = pending
     if (current != null) {
-      current.keptCount++
-      if (kind.isKept) {
-        if (facts.isLater) current.laterCount++ else if (facts.isSeen) current.seenCount++
-      }
+      current.count(facts)
       if (current.pictures.size < FOLD_PICTURES && top != null) current.pictures += top
       if (open == null || current.open) {
         current.under += QueueRow.Item(
@@ -461,16 +479,7 @@ private class RowBuilder(
     val header = if (current.keptCount == 0 || open == null) {
       current.header
     } else {
-      current.header.withFold(
-        Fold(
-          head = current.head,
-          kept = current.keptCount,
-          seen = current.seenCount,
-          pictures = current.pictures,
-          open = current.open,
-          later = current.laterCount,
-        ),
-      )
+      current.header.withFold(current.fold(marksKnown))
     }
     if (reordersByKept) {
       val blockHeadId = when (header) {
@@ -509,7 +518,7 @@ internal fun queueListing(
   gOnly = gOnly,
   filter = filter,
   open = open,
-  seenCheck = if (seen != null) ({ tab, top -> tab.seenSinceKept(top, seen) }) else ({ _, _ -> false }),
+  seenCheck = if (seen != null) ({ tab, top -> tab.seenSinceKept(top, seen) }) else null,
   seenToday = if (seen != null && startOfToday != null) {
     { tab, top -> tab.seenSinceKept(top, seen, startOfToday) }
   } else {
@@ -549,13 +558,14 @@ private fun buildQueueListing(
   gOnly: Boolean,
   filter: QueueFilter,
   open: Set<TabId>?,
-  seenCheck: (TabState, Route?) -> Boolean,
+  seenCheck: ((TabState, Route?) -> Boolean)?,
   seenToday: ((TabState, Route?) -> Boolean)?,
   postLookup: (TabState, Route?) -> TabPost?,
 ): QueueListing {
+  val marksKnown = seenCheck != null
   val inlineAt = inline?.let { closed.first { c -> c == it }.index } ?: 0
   val inlineBuilder = if (filter == QueueFilter.All) {
-    RowBuilder(inlineAt, inline, query = query, listing = Listing.Everything, open = open)
+    RowBuilder(inlineAt, inline, query, Listing.Everything, open, marksKnown)
   } else {
     null
   }
@@ -590,6 +600,7 @@ private fun buildQueueListing(
     }
   }
 
+  val unseenKept = if (marksKnown) kept.unseenPosts else emptyList()
   val rows = inlineBuilder?.finish() ?: buildFilteredRows(
     tabs = tabs,
     facts = deferredFacts.orEmpty(),
@@ -599,10 +610,11 @@ private fun buildQueueListing(
     listing = when (filter) {
       QueueFilter.All -> Listing.Everything
       QueueFilter.Kept -> Listing.KeptBlocks(kept.lastKeptByBlock())
-      QueueFilter.Unseen -> Listing.OnlyPosts(kept.unseenPosts)
+      QueueFilter.Unseen -> Listing.OnlyPosts(unseenKept)
       QueueFilter.Later -> Listing.OnlyPosts(later.posts)
     },
     open = open,
+    marksKnown = marksKnown,
   )
   if (closed.isNotEmpty()) {
     for (entry in closed) {
@@ -614,14 +626,14 @@ private fun buildQueueListing(
   return QueueListing(
     rows = rows,
     keptPosts = kept.posts(),
-    unseenKept = kept.unseenPosts,
+    unseenKept = unseenKept,
     later = later.posts,
     newSources = newSources,
     counted = stepper.blocks,
     keptCounts = kept.counts,
     followingTab = following.tab,
     followingKept = following.tab?.let { kept.visibleInBlock(it.id) } ?: 0,
-    clearStatus = clear.status(),
+    clearStatus = if (marksKnown) clear.status() else null,
     keptSeenToday = today.keptSeenToday,
     postIds = postIds,
   )
@@ -635,8 +647,9 @@ private fun buildFilteredRows(
   query: String?,
   listing: Listing,
   open: Set<TabId>?,
+  marksKnown: Boolean,
 ): List<QueueRow> {
-  val builder = RowBuilder(inlineAt, inline, query, listing, open)
+  val builder = RowBuilder(inlineAt, inline, query, listing, open, marksKnown)
   for (item in facts) builder.onTab(tabs, item)
   return builder.finish()
 }

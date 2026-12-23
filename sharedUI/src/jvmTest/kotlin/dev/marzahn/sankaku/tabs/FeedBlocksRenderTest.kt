@@ -85,7 +85,6 @@ class FeedBlocksRenderTest {
             controller = tabs,
             posts = TabPosts.None,
             privacy = PrivacySettings(InMemoryTextFile()),
-            seen = null,
             interacted = { false },
             onInteract = {},
             folding = false,

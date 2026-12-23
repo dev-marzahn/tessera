@@ -44,6 +44,18 @@ class BlockProgressTest {
   }
 
   @Test
+  fun withoutTheSeenHistoryItSaysOnlyWhatsKept() {
+    queue()
+    val source = blockProgress(tabs.tabs.value, id("Landscape"), seen = null)!!
+    val kept = blockProgress(tabs.tabs.value, id("l2"), seen = null)!!
+
+    assertEquals("Landscape · 3 kept", blockChipText(source))
+    assertEquals("Landscape, 3 kept", blockChipSpoken(source))
+    assertEquals("2 / 3 · from Landscape", blockChipText(kept))
+    assertEquals("Kept item 2 of 3 from Landscape", blockChipSpoken(kept))
+  }
+
+  @Test
   fun aClosedSourcesKeptPostsAreABlockOfTheirOwn() {
     queue()
     tabs.close(id("Landscape"))

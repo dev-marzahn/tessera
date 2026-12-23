@@ -91,7 +91,7 @@ internal class QueueIndex(val tabs: List<TabState>, val version: Int = 0) {
   val keptTabs: List<TabState> get() = keptItems
 
   val queuePositions: (Route) -> Int? = { route ->
-    val feedIndex = (route as? Route.Grid)?.let { QueueKind.feedOf(it.tags) }?.let(feeds::get)
+    val feedIndex = feedOf(route)?.let(feeds::get)
     val found = feedIndex ?: sourceKeyOf(route)?.let(sources::get)
     found?.let { countedPosition(it).coerceAtLeast(1) }
   }
@@ -106,9 +106,7 @@ internal class QueueIndex(val tabs: List<TabState>, val version: Int = 0) {
       indexById[tab.id.value] = i
       countedPrefix[i + 1] = countedPrefix[i] + if (kind != QueueKind.Feed) 1 else 0
       tab.sourceKey?.let { sources.putIfAbsent(it, i) }
-      if (top is Route.Grid && kind == QueueKind.Feed) {
-        QueueKind.feedOf(top.tags)?.let { feeds.putIfAbsent(it, i) }
-      }
+      feedOf(top)?.let { feeds.putIfAbsent(it, i) }
       val block = tab.block
       if (block != null && block != tab.id) {
         childrenCountByBlock[block] = (childrenCountByBlock[block] ?: 0) + 1

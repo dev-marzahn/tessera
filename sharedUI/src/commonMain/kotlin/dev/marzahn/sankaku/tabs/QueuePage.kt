@@ -153,7 +153,7 @@ fun QueuePage(
   controller: TabsController = koinInject(),
   posts: TabPosts = koinInject(),
   privacy: PrivacySettings = koinInject(),
-  seen: SeenStore? = koinInject<SeenStore>(),
+  seen: SeenStore = koinInject(),
   clearViewed: ClearViewed = koinInject(),
   undo: ClosedTabUndo = koinInject(),
   interacted: () -> Boolean = koinInject<QueueStart>()::interacted,
@@ -188,10 +188,9 @@ fun QueuePage(
   if (!leaving && reopened != null) SideEffect { reopened = null }
   val revision by controller.revision.collectAsStateWithLifecycle()
   val tagNamesRevision by controller.tagNamesRevision.collectAsStateWithLifecycle()
-  val seenRevision = seen?.revision?.collectAsStateWithLifecycle()?.value
-  val seenSince: (TabState) -> Boolean = remember(seen, seenRevision) {
-    { tab -> seen != null && tab.seenSinceKept(seen) }
-  }
+  val seenRevision by seen.revision.collectAsStateWithLifecycle()
+  val knownSeen = onceKnown(seen)
+  val seenSince = rememberSeenSinceKept(seen)
   var known by remember { mutableStateOf<Map<String, TabPost>>(emptyMap()) }
   val post: (TabState) -> TabPost? = remember(known) { { tab -> (tab.top as? Route.Post)?.let { known[it.id] } } }
   val closedListed = remember(closed, gOnly, known) { closedRows(closed, gOnly) { known[it.id] } }
@@ -209,8 +208,8 @@ fun QueuePage(
   val counts = today?.counts()
   val hasTodayCounts = counts != null
   val startOfToday = remember(today, todayChange) { today?.startOfToday() }
-  val seenToday = remember(seen, seenRevision, startOfToday) {
-    if (seen != null && startOfToday != null) seen.countSeenSince(startOfToday) else 0
+  val seenToday = remember(knownSeen, seenRevision, startOfToday) {
+    startOfToday?.let { knownSeen?.countSeenSince(it) }
   }
   val listing = remember(
     tabs,
@@ -222,7 +221,7 @@ fun QueuePage(
     gOnly,
     filter,
     folds,
-    seen,
+    knownSeen,
     seenRevision,
     known,
     startOfToday,
@@ -237,7 +236,7 @@ fun QueuePage(
         gOnly = gOnly,
         filter = filter,
         open = folds,
-        seen = seen,
+        seen = knownSeen,
         startOfToday = startOfToday.takeIf { hasTodayCounts },
         known = known,
       )
@@ -250,8 +249,8 @@ fun QueuePage(
   val newSources = listing.newSources
   val keptPosts = listing.keptPosts
   val unseenKept = listing.unseenKept
-  val goThroughKept = { at: TabState? ->
-    controller.goThroughKept(keptPosts, at, seenSince)
+  val goThroughKept = { at: TabState ->
+    controller.startKeptRun(keptPosts.map { it.id }, at.id)
     dismiss()
   }
   val goThroughUnseen = { at: TabState? ->
@@ -263,7 +262,7 @@ fun QueuePage(
     controller.startLaterRun(later.map { it.id }, at?.id)
     dismiss()
   }
-  val goneThrough = if (counts == null) 0 else counts.dropped + listing.keptSeenToday
+  val goneThrough = if (counts == null || knownSeen == null) null else counts.dropped + listing.keptSeenToday
   val currentRows by rememberUpdatedState(rows)
   val counted = listing.counted
   val keptCounts = listing.keptCounts
@@ -330,6 +329,7 @@ fun QueuePage(
           undo.undo()
         },
       )
+      clearStatus == null -> if (liveTabs.any { it.kind.isKept }) add(clearViewedNotYetKnownButton())
       clearStatus.count > 0 -> add(clearViewedButton(clearStatus) { clearViewed() })
     }
     if (later.isNotEmpty()) add(goThroughLaterButton(later.size) { goThroughLater(null) })
@@ -376,7 +376,9 @@ fun QueuePage(
       )
       when {
         filter == QueueFilter.Kept && keptPosts.isNotEmpty() ->
-          GoThroughButton("Go through kept", keptPosts.size) { goThroughKept(null) }
+          GoThroughButton("Go through kept", keptPosts.size, enabled = seenSince != null) {
+            seenSince?.let { goThroughKept(keptRunStart(keptPosts, it)) }
+          }
         filter == QueueFilter.Unseen && unseenKept.isNotEmpty() ->
           GoThroughButton("Go through unseen", unseenKept.size) { goThroughUnseen(null) }
       }
@@ -557,11 +559,6 @@ private val TabIdSetSaver = Saver<Set<TabId>, ArrayList<String>>(
 internal fun QueueRow.isTab(id: TabId) =
   (this is QueueRow.Item && tab.id == id) || (this is QueueRow.ClosedBlock && head == id)
 
-internal fun TabsController.goThroughKept(posts: List<TabState>, at: TabState?, seen: (TabState) -> Boolean) {
-  if (posts.isEmpty()) return
-  startKeptRun(posts.map { it.id }, (at ?: keptRunStart(posts, seen)).id)
-}
-
 private class BulkClose(val label: String, val ids: List<TabId>)
 
 private data class ShownQueue(
@@ -722,8 +719,19 @@ private fun sortButton(count: Int, onClick: () -> Unit) =
     onClick = onClick,
   )
 
+private const val CLEAR_VIEWED_ID = "clear viewed"
+
+private fun clearViewedNotYetKnownButton() = LineButton(
+  id = CLEAR_VIEWED_ID,
+  label = "Clear viewed",
+  icon = check,
+  style = LineButtonStyle.Tonal,
+  onClick = {},
+  enabled = false,
+)
+
 private fun clearViewedButton(status: ClearViewed.Status, onClick: () -> Unit) = LineButton(
-  id = "clear viewed",
+  id = CLEAR_VIEWED_ID,
   label = "Clear viewed · ${status.count}",
   icon = check,
   style = if (status.suggested) LineButtonStyle.Emphasized else LineButtonStyle.Tonal,
@@ -791,12 +799,13 @@ private fun MoreAbove(count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun GoThroughButton(label: String, count: Int, onClick: () -> Unit) {
+private fun GoThroughButton(label: String, count: Int, enabled: Boolean = true, onClick: () -> Unit) {
   PrimaryIconButton(
     "$label · ${grouped(count)}",
     play_arrow,
     onClick,
     Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+    enabled = enabled,
   )
 }
 
@@ -848,7 +857,7 @@ private fun QueueItems(
   bottomRoom: Dp,
   onAnnounce: (String) -> Unit,
   controller: TabsController,
-  seenSince: (TabState) -> Boolean,
+  seenSince: ((TabState) -> Boolean)?,
   rating: (TabState) -> Rating?,
   blurAdult: Boolean,
   onClose: (TabId) -> Unit,
@@ -915,7 +924,7 @@ private fun QueueItems(
             total = total,
             selected = tab.id == active,
             sharing = tab.id == active && reopened == null,
-            seen = tab.kind.isKept && (tab.later || seenSince(tab)),
+            seen = tab.kind.isKept && (tab.later || seenSince?.invoke(tab) == true),
             onMarkUnseen = {
               controller.keepAgain(tab.id)
               onAnnounce("${tab.title} marked unseen")
