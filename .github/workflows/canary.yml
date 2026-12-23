@@ -38,13 +38,13 @@ jobs:
   version:
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@104.0.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@106.0.0
 
   smoke:
     if: github.event_name != 'pull_request'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@104.0.0
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@106.0.0
     with:
       channel: canary
       application-id: dev.marzahn.tessera
@@ -68,7 +68,7 @@ jobs:
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@104.0.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@106.0.0
     with:
       channel: canary
       assets-artifact: canary-*

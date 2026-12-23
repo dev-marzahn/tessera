@@ -45,7 +45,7 @@ jobs:
           java-version: 27
       - &gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
-      - uses: dev-marzahn/conventions/.github/android-signing@104.0.0
+      - uses: dev-marzahn/conventions/.github/android-signing@106.0.0
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
