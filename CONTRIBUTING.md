@@ -53,6 +53,15 @@ nothing, and “Open in browser” opens the real site. To regenerate the bundle
 with the path to an OFL font such as Noto Sans as its argument. You need FFmpeg with `drawtext` support.
 The script deletes the contents of `demo/src/media/demo/` before generating the files.
 
+To start the desktop app with a large queue, set `sankaku.debug.seedQueue` to the number of kept posts:
+
+```sh
+./gradlew :desktopApp:runDemo -Dsankaku.debug.seedQueue=5000
+```
+
+The kept posts use the bundled demo media and are spread over several sources. The seed is gone when you quit the
+app, whereas Android keeps it between launches.
+
 To seed a large queue of kept posts on an Android emulator with real-size images, an animated GIF, and 1080p/4K
 videos, generate the media with `demo/generate-real-media.sh` (needs FFmpeg with `libx264`, `aac`, `libvpx-vp9` and
 `libopus` encoders; defaults to `/tmp/tessera-real-media`), copy it into the app's `files/` directory, and launch the
