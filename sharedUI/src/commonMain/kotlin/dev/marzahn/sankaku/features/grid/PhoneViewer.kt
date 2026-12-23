@@ -426,20 +426,26 @@ fun SharedTransitionScope.PhoneViewer(
   val viewing = rememberViewing(post)
   val keep = onKeep?.let(viewing::keepingFrom)
 
-  fun close() {
-    if (mode == ViewerMode.Tab) return onClose()
-    if (leaving) return
-    leaving = true
-    if (attachedReady[0]) return onClose()
-    val closingOpening = currentOpening
-    scope.launch {
-      repeat(2) { withFrameNanos {} }
-      if (currentOpening == closingOpening) onClose()
+  val close: () -> Unit = {
+    when {
+      mode == ViewerMode.Tab -> onClose()
+      !leaving -> {
+        leaving = true
+        if (attachedReady[0]) {
+          onClose()
+        } else {
+          val closingOpening = currentOpening
+          scope.launch {
+            repeat(2) { withFrameNanos {} }
+            if (currentOpening == closingOpening) onClose()
+          }
+        }
+      }
     }
   }
 
-  fun toggleChrome() {
-    if (zoom.zoomed) return
+  val toggleChrome: () -> Unit = toggleChrome@{
+    if (zoom.zoomed) return@toggleChrome
     tapHidden = !tapHidden
     if (tapHidden) sheet.animateTo(0f)
   }
@@ -456,7 +462,7 @@ fun SharedTransitionScope.PhoneViewer(
         enabled = !closing,
         onProgress = { dismiss.pullTo(it * windowHeight * BACK_SHARE) },
         onCancel = dismiss::springBack,
-        onBack = ::close,
+        onBack = close,
       )
     }
     PlatformBackHandler(enabled = !closing && !sheet.atPeek) { sheet.animateTo(0f) }
@@ -475,7 +481,7 @@ fun SharedTransitionScope.PhoneViewer(
   val keyFocus = remember { FocusRequester() }
   LaunchedEffect(video.player) { keyFocus.requestFocus() }
   val coords = remember { ViewerCoordinates() }
-  val currentClose by rememberUpdatedState(::close)
+  val currentClose by rememberUpdatedState(close)
   val currentDragClose by rememberUpdatedState(onDragClose)
   val pictureDrag = remember(sheetDrag, dismiss, mode, density) {
     PictureDrag(
@@ -508,12 +514,12 @@ fun SharedTransitionScope.PhoneViewer(
     )
   }
   val pictureDragState = rememberDraggableState(pictureDrag::dragBy)
-  fun barDragAt(at: Offset): ViewerDrag? {
-    if (barSpot != BarSpotTaker.Bar || coords.inViewer(coords.bar)?.contains(at) != true) return null
-    val sheetTop = coords.inViewer(coords.sheet)?.top ?: return sheetDrag
-    return if (at.y < sheetTop) pictureDrag else sheetDrag
+  val barDragAt: (Offset) -> ViewerDrag? = barDragAt@{ at ->
+    if (closing || !floatingBar || coords.inViewer(coords.bar)?.contains(at) != true) return@barDragAt null
+    val sheetTop = coords.inViewer(coords.sheet)?.top ?: return@barDragAt sheetDrag
+    if (at.y < sheetTop) pictureDrag else sheetDrag
   }
-  val currentBarDragAt by rememberUpdatedState(::barDragAt)
+  val currentBarDragAt by rememberUpdatedState(barDragAt)
   BoxWithConstraints(
     Modifier
       .fillMaxSize()
@@ -642,7 +648,7 @@ fun SharedTransitionScope.PhoneViewer(
           emptyList()
         } else {
           queueActions + listOfNotNull(
-            onDragClose?.let { close -> CustomAccessibilityAction(CLOSE_ACTION) { close(); true } },
+            onDragClose?.let { dragClose -> CustomAccessibilityAction(CLOSE_ACTION) { dragClose(); true } },
           )
         }
         val pictureSwipe = LocalQueuePictureSwipe.current.takeIf { mode == ViewerMode.Tab }
@@ -713,7 +719,7 @@ fun SharedTransitionScope.PhoneViewer(
           val fullInsetPx = with(density) { inset.toPx() }
           val insetPx = { fullInsetPx * imageLayout * cardShare[0] }
           Box(Modifier.fillMaxSize()) {
-            val bandTap by rememberUpdatedState(::toggleChrome)
+            val bandTap by rememberUpdatedState(toggleChrome)
             val bandKeys by rememberUpdatedState(video.takeIf { page == pager.settledPage })
             Box(
               Modifier
@@ -771,7 +777,7 @@ fun SharedTransitionScope.PhoneViewer(
                 },
                 showSample = settled || sampleKept,
                 playing = settled,
-                onTap = ::toggleChrome,
+                onTap = toggleChrome,
                 onLongPress = {
                   tips.used(Tip.LongPressFavourite)
                   favouriteFromPicture(shown)
