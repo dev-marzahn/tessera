@@ -33,8 +33,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("grid")
 class CellOverlayTest {
   @Test
   fun onlyFavouritesSearchesDimUnfavouritedPosts() {
@@ -44,6 +46,7 @@ class CellOverlayTest {
   }
 
   @Test
+  @Tag("ui")
   fun anUnfavouritedPostIsDimmedWithUndoThatFavouritesItAgain() = runComposeUiTest {
     var favourited by mutableStateOf(true)
     var overridden by mutableStateOf(false)
@@ -72,6 +75,7 @@ class CellOverlayTest {
   }
 
   @Test
+  @Tag("ui")
   fun undoFitsOnOneLineInsideAnyCell() {
     data class Case(val width: Int, val height: Int, val fontScale: Float, val label: Boolean)
     val cases = listOf(
@@ -121,6 +125,7 @@ class CellOverlayTest {
   }
 
   @Test
+  @Tag("ui")
   fun theFavouriteButtonIsThereOnlyWhileHovered() = runComposeUiTest {
     var toggles = 0
     var opened = 0
@@ -147,6 +152,7 @@ class CellOverlayTest {
   }
 
   @Test
+  @Tag("ui")
   fun aPostThatIsNotFavouritedShowsItsHeartOnlyWhileHovered() = runComposeUiTest {
     var favourited by mutableStateOf(false)
     setContent {

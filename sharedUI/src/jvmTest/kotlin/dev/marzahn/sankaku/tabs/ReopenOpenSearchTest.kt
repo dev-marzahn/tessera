@@ -32,8 +32,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+@Tag("queue")
 class ReopenOpenSearchTest {
   private val demo = Route.Grid(listOf("tessera_demo"))
   private val demoKey = SourceKey.of(listOf("tessera_demo"))!!
@@ -140,6 +142,7 @@ class ReopenOpenSearchTest {
   }
 
   @Test
+  @Tag("ui")
   fun queuePageKeepsReopenedSearchInRecentlyClosedAndJumpsOnTap() = runComposeUiTest {
     val messages = Messages()
     val shown = mutableListOf<String>()

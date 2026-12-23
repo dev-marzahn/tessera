@@ -25,8 +25,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("auth")
 class SessionExpiredMessageTest {
   private val me = AuthState.SignedIn(UserSummary("1", "me"))
   private val expired = AuthState.SignedOut(Reason.Expired)

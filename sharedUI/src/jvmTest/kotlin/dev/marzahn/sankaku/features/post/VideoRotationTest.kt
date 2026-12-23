@@ -14,8 +14,10 @@ import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("viewer")
 class VideoRotationTest {
   private val post = PostDto(
     id = "1", md5 = "abc", rating = "g", status = "active", fileType = "video/mp4",
@@ -102,6 +104,7 @@ class VideoRotationTest {
   }
 
   @Test
+  @Tag("ui")
   fun aVideoShownAgainAfterItWentStartsAfresh() = runComposeUiTest {
     var shown by mutableStateOf(true)
     setContent {
@@ -135,6 +138,7 @@ class VideoRotationTest {
   }
 
   @Test
+  @Tag("ui")
   fun aPlayingVideoPlaysOnFromWhereItWas() = runComposeUiTest {
     start()
     runOnIdle { player.position = 0.4f }
@@ -148,6 +152,7 @@ class VideoRotationTest {
   }
 
   @Test
+  @Tag("ui")
   fun aPausedVideoStaysPausedWhereItWas() = runComposeUiTest {
     start()
     runOnIdle {
@@ -164,6 +169,7 @@ class VideoRotationTest {
   }
 
   @Test
+  @Tag("ui")
   fun aVideoPausedOnlyByTheRotationsStopPlaysOn() = runComposeUiTest {
     start()
     runOnIdle {
@@ -180,6 +186,7 @@ class VideoRotationTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSecondRotationBeforeItLoadedKeepsThePlace() = runComposeUiTest {
     start()
     runOnIdle {

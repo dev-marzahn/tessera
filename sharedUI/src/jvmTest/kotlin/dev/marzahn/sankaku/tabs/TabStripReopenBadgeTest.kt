@@ -31,8 +31,10 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+@Tag("queue")
 class TabStripReopenBadgeTest {
   private val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
   private val navigator = TabsNavigator(tabs)
@@ -58,6 +60,7 @@ class TabStripReopenBadgeTest {
   private fun ComposeUiTest.assertNoBadge() = onNodeWithContentDescription(REOPEN_TAB_LABEL).assertDoesNotExist()
 
   @Test
+  @Tag("ui")
   fun noBadgeWhileNothingIsClosed() = runComposeUiTest {
     tabs.open(artist, background = false)
     strip()
@@ -67,6 +70,7 @@ class TabStripReopenBadgeTest {
   }
 
   @Test
+  @Tag("ui")
   fun xOrCmdWShowsItAndZTakesItAwayOnceRecentlyClosedIsEmpty() = runComposeUiTest {
     tabs.open(artist, background = false)
     strip()
@@ -81,6 +85,7 @@ class TabStripReopenBadgeTest {
   }
 
   @Test
+  @Tag("ui")
   fun escOnAGridOpenedFromAnItemShowsIt() = runComposeUiTest {
     tabs.open(artist, background = false)
     navigator.openInNewTab(Route.Post("k1", "mk1", artist.tags, label = "k1"))
@@ -95,6 +100,7 @@ class TabStripReopenBadgeTest {
   }
 
   @Test
+  @Tag("ui")
   fun itIsANamedButtonOnThePlusTopRightCornerThatReopens() = runComposeUiTest {
     tabs.open(artist, background = false)
     tabs.close(tabs.active.value)

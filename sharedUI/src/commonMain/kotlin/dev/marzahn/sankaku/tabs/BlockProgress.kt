@@ -97,16 +97,6 @@ internal fun blockIds(tabs: List<TabState>, head: TabId): List<TabId> {
   return block.indices.map { tabs[it].id }
 }
 
-internal fun TabsController.closeBlock(id: TabId): Pair<ClosedTab, String>? {
-  val all = tabs.value
-  val head = blockHeadOf(all, id) ?: id
-  val ids = blockIds(all, head)
-  val title = all.firstOrNull { it.id == head }?.title
-    ?: all.firstOrNull { it.id in ids }?.let { kept -> kept.closedSource?.let { closedSourceName(it, kept.tagNames) } }
-    ?: return null
-  return closeAll(ids)?.let { it to title }
-}
-
 internal data class StripBlock(
   val block: Int,
   val underlined: Boolean,

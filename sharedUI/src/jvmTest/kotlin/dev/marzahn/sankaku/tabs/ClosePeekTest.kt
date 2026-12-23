@@ -12,8 +12,11 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.Route
 import kotlin.test.Test
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class ClosePeekTest {
   private val tabs = TabsController()
 

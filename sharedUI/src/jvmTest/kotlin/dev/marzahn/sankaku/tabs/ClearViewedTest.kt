@@ -12,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Tag
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -278,19 +279,19 @@ class ClearViewedTest {
   @Test
   fun everyKeptPostSeenSuggestsClearingAndAnUnseenOneDoesNot() {
     queue()
-    assertEquals(ClearViewed.Status(count = 0, suggested = false), clearViewed.status())
+    assertEquals(ClearViewedStatus(count = 0, suggested = false), clearViewed.status())
     see("p1")
     see("p2")
-    assertEquals(ClearViewed.Status(count = 2, suggested = false), clearViewed.status())
+    assertEquals(ClearViewedStatus(count = 2, suggested = false), clearViewed.status())
 
     see("p3")
 
-    assertEquals(ClearViewed.Status(count = 3, suggested = true), clearViewed.status())
+    assertEquals(ClearViewedStatus(count = 3, suggested = true), clearViewed.status())
   }
 
   @Test
   fun noKeptPostsSuggestsNothing() {
-    assertEquals(ClearViewed.Status(count = 0, suggested = false), clearViewed.status())
+    assertEquals(ClearViewedStatus(count = 0, suggested = false), clearViewed.status())
   }
 
   @Test
@@ -301,7 +302,7 @@ class ClearViewedTest {
     see("p3")
     tabs.activate(tabs.tabs.value.single { it.top == post("p3") }.id)
 
-    assertEquals(ClearViewed.Status(count = 3, suggested = true), clearViewed.status())
+    assertEquals(ClearViewedStatus(count = 3, suggested = true), clearViewed.status())
   }
 
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -351,6 +352,8 @@ class ClearViewedTest {
   }
 
   @OptIn(ExperimentalTestApi::class)
+  @Tag("ui")
+  @Tag("queue")
   @Test
   fun thePillsUndoOutlivesTheClearsOwnMoveAndEndsAtTheNextAction() = runComposeUiTest {
     queue()

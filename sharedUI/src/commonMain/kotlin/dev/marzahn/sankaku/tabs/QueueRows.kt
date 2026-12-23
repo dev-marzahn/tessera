@@ -90,7 +90,7 @@ internal class QueueListing(
   val keptCounts: Map<TabId, Int>,
   val followingTab: TabState?,
   val followingKept: Int,
-  val clearStatus: ClearViewed.Status?,
+  val clearStatus: ClearViewedStatus?,
   val keptSeenToday: Int,
   val postIds: Set<String>,
 )
@@ -198,7 +198,7 @@ private class ClearAccumulator {
     if (isViewed) viewed++
   }
 
-  fun status(): ClearViewed.Status = ClearViewed.Status(viewed, total > 0 && viewed == total)
+  fun status() = ClearViewedStatus(viewed, total > 0 && viewed == total)
 }
 
 private class PendingBlock(

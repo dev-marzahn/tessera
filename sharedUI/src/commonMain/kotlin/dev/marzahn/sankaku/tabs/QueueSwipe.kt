@@ -79,7 +79,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.sankaku.PlatformPredictiveBackHandler
 import dev.marzahn.sankaku.Route
-import dev.marzahn.sankaku.isLone
 import dev.marzahn.sankaku.features.grid.BarInsets
 import dev.marzahn.sankaku.features.grid.LocalBarInsets
 import dev.marzahn.sankaku.features.grid.LonePostPeek
@@ -173,9 +172,6 @@ internal fun queueBack(
   deckWaiting -> QueueBack.Deck
   else -> QueueBack.Tab
 }
-
-internal val TabState.backsLikeALonePost: Boolean
-  get() = backStackSize == 1 && top.let { it?.isLone == true || it is Route.BookSeries }
 
 internal val MIN_FLING = 400.dp
 

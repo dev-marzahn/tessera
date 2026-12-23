@@ -10,6 +10,7 @@ import dev.marzahn.sankaku.shell.GridRefresh
 import dev.marzahn.sankaku.tabs.SourcePreview
 import dev.marzahn.sankaku.tabs.SourceSize
 import dev.marzahn.sankaku.tabs.isNewSource
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,6 +22,8 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("grid")
 class GridPreviewTest {
   private fun run(fixture: GridScreenFixture, test: ComposeUiTest.(GridScreenFixture) -> Unit) {
     fixture.start()

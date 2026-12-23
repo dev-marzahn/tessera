@@ -42,8 +42,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("queue")
 class TabStripAccessTest {
   private val tabs = TabsController()
   private val seen = SeenStore(InMemoryTextFile())
@@ -75,6 +77,7 @@ class TabStripAccessTest {
   private val isTab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
 
   @Test
+  @Tag("ui")
   fun eachTabIsATabNamedByItsTitleAndSelectedWhenActive() = runComposeUiTest {
     tabs.open(grid("landscape"), background = true)
     tabs.open(grid("sky"), background = false)
@@ -92,6 +95,7 @@ class TabStripAccessTest {
   }
 
   @Test
+  @Tag("ui")
   fun aTabIsOneStopForTabAndItsCloseIsAnActionOfIt() = runComposeUiTest {
     tabs.open(grid("landscape"), background = false)
     strip(width = 1600)
@@ -107,6 +111,7 @@ class TabStripAccessTest {
   }
 
   @Test
+  @Tag("ui")
   fun tabGoesFromTabToTabPastTheirCloseButtons() = runComposeUiTest {
     tabs.open(grid("landscape"), background = true)
     tabs.open(grid("sky"), background = true)
@@ -122,6 +127,7 @@ class TabStripAccessTest {
   }
 
   @Test
+  @Tag("ui")
   fun tabIntoTheStripLandsOnTheActiveTab() = runComposeUiTest {
     (1..3).forEach { tabs.open(grid("tag_$it"), background = true) }
     tabs.activate(tabs.tabs.value[2].id)
@@ -133,6 +139,7 @@ class TabStripAccessTest {
   }
 
   @Test
+  @Tag("ui")
   fun aPlusNCountIsAButtonThatShowsEveryTab() = runComposeUiTest {
     (1..12).forEach { tabs.open(grid("tag_$it"), background = true) }
     strip(width = 700)
@@ -147,6 +154,7 @@ class TabStripAccessTest {
   }
 
   @Test
+  @Tag("ui")
   fun iconButtonsShowTheirNameAndKeyOnHover() = runComposeUiTest {
     tabs.open(grid("landscape"), background = false)
     strip(width = 1600)
@@ -162,6 +170,7 @@ class TabStripAccessTest {
   }
 
   @Test
+  @Tag("ui")
   fun tabsShrinkBeforeTheStripOverflows() = runComposeUiTest {
     (1..4).forEach { tabs.open(grid("a_rather_long_search_tag_number_$it"), background = true) }
     strip(width = 900)
@@ -175,6 +184,7 @@ class TabStripAccessTest {
   }
 
   @Test
+  @Tag("ui")
   fun theActiveTabStaysInViewAfterAResize() = runComposeUiTest {
     (1..12).forEach { tabs.open(grid("tag_$it"), background = true) }
     tabs.activate(tabs.tabs.value[7].id)
@@ -196,6 +206,7 @@ class TabStripAccessTest {
   }
 
   @Test
+  @Tag("ui")
   fun moreOpensTheKeyboardShortcuts() = runComposeUiTest {
     var opened = 0
     setContent {
@@ -236,6 +247,7 @@ class TabStripAccessTest {
   }
 
   @Test
+  @Tag("ui")
   fun aLaterTabThatWasSeenIsNotDimmedWhileASeenTabStillIs() = runComposeUiTest {
     tabs.open(grid("landscape"), background = false)
     tabs.openInBlock(listOf(Route.Post("p1", null, listOf("landscape"), label = "Seen post", rating = "s")))

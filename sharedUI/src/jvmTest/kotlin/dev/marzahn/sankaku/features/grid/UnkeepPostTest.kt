@@ -20,7 +20,9 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import org.junit.jupiter.api.Tag
 
+@Tag("grid")
 class UnkeepPostTest {
   private var now = Instant.parse("2026-11-16T12:00:00Z")
   private val clock = object : Clock {
@@ -63,6 +65,7 @@ class UnkeepPostTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
+  @Tag("ui")
   fun thePillsUndoStaysUntilTheNextAction() = runComposeUiTest {
     navigator.goTo(grid)
     keep("a")

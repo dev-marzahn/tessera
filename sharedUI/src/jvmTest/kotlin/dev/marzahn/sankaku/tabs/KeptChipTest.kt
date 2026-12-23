@@ -24,8 +24,10 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("queue")
 class KeptChipTest {
   private var now = Instant.parse("2026-11-14T12:00:00Z")
   private val clock = object : Clock {
@@ -110,6 +112,7 @@ class KeptChipTest {
   }
 
   @Test
+  @Tag("ui")
   fun theChipShowsItsBlocksAndStaysUntilAStart() = runComposeUiTest {
     val a = source("artist_a")
     source("artist_none")
@@ -171,6 +174,7 @@ class KeptChipTest {
   }
 
   @Test
+  @Tag("ui")
   fun theChipsAreAllKeptUnseenAndLaterWithTheirCountsAndNoNewOrStarted() = runComposeUiTest {
     oneUnseenOneSeenOneLater()
     showPage()
@@ -191,6 +195,7 @@ class KeptChipTest {
       .map { it.tab.title }
 
   @Test
+  @Tag("ui")
   fun withGOnlyAnUnseenKeptPostItHidesIsNeitherCountedNorListed() = runComposeUiTest {
     privacy.setGOnly(true)
     val a = source("artist_a")
@@ -203,6 +208,7 @@ class KeptChipTest {
   }
 
   @Test
+  @Tag("ui")
   fun aKeptPostMovedOrDetachedFromItsBlockIsNeitherCountedNorListedUnderUnseen() = runComposeUiTest {
     val a = source("artist_a")
     keepInto(a, "p1")
@@ -217,6 +223,7 @@ class KeptChipTest {
   }
 
   @Test
+  @Tag("ui")
   fun unseenAndLaterShowOnlyWhileTheyCountAPost() = runComposeUiTest {
     val a = source("artist_a")
     keepInto(a, "p1")
@@ -237,6 +244,7 @@ class KeptChipTest {
   }
 
   @Test
+  @Tag("ui")
   fun anUnseenRowStartsAnUnseenRunAtThatPost() = runComposeUiTest {
     showUnseenAcrossTwoBlocks()
     onNodeWithContentDescription("2 not seen").performSemanticsAction(SemanticsActions.Expand)
@@ -251,6 +259,7 @@ class KeptChipTest {
   }
 
   @Test
+  @Tag("ui")
   fun goingThroughUnseenVisitsOnlyTheUnseenPostsInTheChipsOrderThenEnds() = runComposeUiTest {
     showUnseenAcrossTwoBlocks()
     onNodeWithText("Go through unseen · 3").performClick()

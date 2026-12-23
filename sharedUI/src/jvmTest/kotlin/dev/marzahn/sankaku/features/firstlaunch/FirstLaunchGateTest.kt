@@ -24,6 +24,7 @@ import dev.marzahn.sankaku.testing.settleWith
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.StandardTestDispatcher
+import org.junit.jupiter.api.Tag
 import org.koin.mp.KoinPlatform
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -35,6 +36,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("first-launch")
 class FirstLaunchGateTest {
   private val dispatcher = StandardTestDispatcher()
   private val onDispatcher = ComposeUiTestConfig(effectContext = dispatcher)

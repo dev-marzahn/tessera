@@ -730,7 +730,7 @@ private fun clearViewedNotYetKnownButton() = LineButton(
   enabled = false,
 )
 
-private fun clearViewedButton(status: ClearViewed.Status, onClick: () -> Unit) = LineButton(
+private fun clearViewedButton(status: ClearViewedStatus, onClick: () -> Unit) = LineButton(
   id = CLEAR_VIEWED_ID,
   label = "Clear viewed · ${status.count}",
   icon = check,

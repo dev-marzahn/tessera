@@ -12,6 +12,7 @@ import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.queue.Viewing
 import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.keptLeft
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -24,6 +25,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class KeptFromViewerUnseenTest {
   private val fixture = GridScreenFixture(images = true)
 

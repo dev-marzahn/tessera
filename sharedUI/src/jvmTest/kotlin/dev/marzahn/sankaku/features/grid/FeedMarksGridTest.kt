@@ -49,6 +49,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import java.util.concurrent.atomic.AtomicInteger
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
@@ -60,6 +61,8 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("grid")
 class FeedMarksGridTest {
   private val now = Clock.System.now().epochSeconds
   private val ids = List(12) { "n$it" } + List(68) { "p$it" }

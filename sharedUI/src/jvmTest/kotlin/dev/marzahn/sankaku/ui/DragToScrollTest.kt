@@ -18,8 +18,11 @@ import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("components")
 class DragToScrollTest {
   private val list = LazyListState()
   private val clicked = mutableListOf<Int>()

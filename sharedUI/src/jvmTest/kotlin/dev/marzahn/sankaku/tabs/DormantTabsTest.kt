@@ -30,7 +30,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
+import org.junit.jupiter.api.Tag
 
+@Tag("queue")
 class DormantTabsTest {
   @Test
   fun aTabLeftLongEnoughToReturnToPlainDataKeepsItsRouteScrollBackStackAndMarks() {
@@ -398,6 +400,7 @@ class DormantTabsTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
+  @Tag("ui")
   fun queueSwipeCoordinatesSlotClearsOnDispose() = runComposeUiTest {
     var shown by mutableStateOf(true)
     var slot: CoordinatesSlot? = null

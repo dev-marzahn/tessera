@@ -20,20 +20,19 @@ import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import io.ktor.client.plugins.auth.providers.bearer
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.timeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.statement.readRawBytes
-import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
-import io.ktor.http.contentType
 import io.ktor.http.encodedPath
+import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
-import kotlin.time.TimeSource
 
 internal val SankakuJson = Json {
   ignoreUnknownKeys = true
@@ -49,21 +48,19 @@ internal const val IMAGE_CONNECT_RETRIES = 4
 
 internal const val IMAGE_RETRIES = 2
 
-private fun HttpClientConfig<*>.baseConfig(
-  log: RequestLog,
-  limiter: RateLimiter,
-  connectivity: ConnectivityState,
-  fingerprint: BrowserFingerprint,
-) {
+private fun HttpClientConfig<*>.installOncePerCall(connectivity: ConnectivityState, fingerprint: BrowserFingerprint) {
   expectSuccess = false
+  install(ContentNegotiation) { json(SankakuJson) }
+  install(fingerprintPlugin(fingerprint))
+  install(connectivityPlugin(connectivity))
+}
+
+private fun HttpClientConfig<*>.installTimeoutAndLog(log: RequestLog) {
   install(HttpTimeout) {
     connectTimeoutMillis = CONNECT_TIMEOUT_MS
     socketTimeoutMillis = SOCKET_TIMEOUT_MS
   }
-  install(ContentNegotiation) { json(SankakuJson) }
-  install(fingerprintPlugin(fingerprint))
-  install(rateLimiterPlugin(limiter))
-  install(responseHook(log, connectivity))
+  install(requestLogPlugin(log))
 }
 
 private fun fingerprintPlugin(fingerprint: BrowserFingerprint): ClientPlugin<Unit> = createClientPlugin("Fingerprint") {
@@ -75,35 +72,59 @@ private fun fingerprintPlugin(fingerprint: BrowserFingerprint): ClientPlugin<Uni
   }
 }
 
-private fun responseHook(log: RequestLog, connectivity: ConnectivityState): ClientPlugin<Unit> =
-  createClientPlugin("ResponseHook") {
+private fun connectivityPlugin(connectivity: ConnectivityState): ClientPlugin<Unit> =
+  createClientPlugin("Connectivity") {
+    on(Send) { request ->
+      val call = try {
+        proceed(request)
+      } catch (e: IOException) {
+        connectivity.setOffline(true)
+        throw e
+      }
+      connectivity.setOffline(false)
+      if (request.url.host == API_HOST) {
+        val status = call.response.status
+        val isJson = call.response.isJson()
+        when {
+          status == HttpStatusCode.Forbidden || (!isJson && status != HttpStatusCode.NoContent) ->
+            connectivity.setRejected(true)
+          isJson && status.isSuccess() -> connectivity.setRejected(false)
+        }
+      }
+      call
+    }
+  }
+
+private fun requestLogPlugin(log: RequestLog): ClientPlugin<Unit> =
+  createClientPlugin("RequestLog") {
     on(Send) { request ->
       val host = request.url.host
       val method = request.method.value
       val path = request.url.encodedPath
-      val start = TimeSource.Monotonic.markNow()
+      val start = log.timeSource.markNow()
+      fun record(status: Int?, errorClass: String?) =
+        log.record(method, host, path, status, start.elapsedNow().inWholeMilliseconds, errorClass)
       try {
-        val call = proceed(request)
-        val status = call.response.status.value
-        log.record(method, host, path, status, start.elapsedNow().inWholeMilliseconds, null)
-        connectivity.setOffline(false)
-        if (host == API_HOST) {
-          val isJson = call.response.contentType()?.match(ContentType.Application.Json) == true
-          when {
-            status == 403 || (!isJson && status != 204) -> connectivity.setRejected(true)
-            isJson && status in 200..299 -> connectivity.setRejected(false)
-          }
-        }
-        call
+        proceed(request).also { record(it.response.status.value, errorClass = null) }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Throwable) {
-        log.record(method, host, path, null, start.elapsedNow().inWholeMilliseconds, e::class.simpleName)
-        if (e is IOException) connectivity.setOffline(true)
+        record(status = null, e::class.simpleName)
         throw e
       }
     }
   }
+
+private val CurrentToken: ClientPlugin<Unit> = createClientPlugin("CurrentToken") {
+  on(Send) { request ->
+    if (request.url.host == API_HOST) {
+      val authorized = HttpRequestBuilder().also { client.authProvider<BearerAuthProvider>()?.addRequestHeaders(it) }
+      request.headers.remove(HttpHeaders.Authorization)
+      request.headers.appendAll(authorized.headers.build())
+    }
+    proceed(request)
+  }
+}
 
 private val ImageRefusal: ClientPlugin<Unit> = createClientPlugin("ImageRefusal") {
   on(Send) { request ->
@@ -161,7 +182,11 @@ fun createAuthClient(
   limiter: RateLimiter,
   connectivity: ConnectivityState,
   fingerprint: BrowserFingerprint = BrowserFingerprint.Current,
-): HttpClient = HttpClient(engine) { baseConfig(log, limiter, connectivity, fingerprint) }
+): HttpClient = HttpClient(engine) {
+  installOncePerCall(connectivity, fingerprint)
+  install(rateLimiterPlugin(limiter))
+  installTimeoutAndLog(log)
+}
 
 fun createMainClient(
   engine: HttpClientEngine,
@@ -172,17 +197,8 @@ fun createMainClient(
   fingerprint: BrowserFingerprint = BrowserFingerprint.Current,
 ): HttpClient {
   val client = HttpClient(engine) {
-    baseConfig(log, limiter, connectivity, fingerprint)
-    install(ImageRefusal)
+    installOncePerCall(connectivity, fingerprint)
     install(ImageConnectTimeout)
-    install(HttpRequestRetry) {
-      noRetry()
-      retryOnExceptionIf(maxRetries = IMAGE_CONNECT_RETRIES) { request, cause ->
-        request.url.host in IMAGE_HOSTS && cause is IOException &&
-          (cause is ConnectTimeoutException || retryCount <= IMAGE_RETRIES)
-      }
-      exponentialDelay(baseDelayMs = 250, maxDelayMs = 2_000, randomizationMs = 250)
-    }
     install(ApiHostOnlyAuth)
     install(Auth) {
       bearer {
@@ -194,6 +210,18 @@ fun createMainClient(
       }
     }
     install(ApiUnauthorizedHeader)
+    install(HttpRequestRetry) {
+      noRetry()
+      retryOnExceptionIf(maxRetries = IMAGE_CONNECT_RETRIES) { request, cause ->
+        request.url.host in IMAGE_HOSTS && cause is IOException &&
+          (cause is ConnectTimeoutException || retryCount <= IMAGE_RETRIES)
+      }
+      exponentialDelay(baseDelayMs = 250, maxDelayMs = 2_000, randomizationMs = 250)
+    }
+    install(rateLimiterPlugin(limiter))
+    install(CurrentToken)
+    installTimeoutAndLog(log)
+    install(ImageRefusal)
   }
   authSession.onTokensChanged = { client.authProvider<BearerAuthProvider>()?.clearToken() }
   return client

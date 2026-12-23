@@ -56,8 +56,11 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class QueuePageFollowingTest {
   private var now = Instant.parse("2026-11-15T17:00:00Z")
   private val clock = object : Clock {

@@ -21,8 +21,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class TouchTraceTest {
   private fun Modifier.consumingIn(pass: PointerEventPass, below: Float = Float.MAX_VALUE) = pointerInput(pass, below) {
     awaitPointerEventScope {

@@ -17,8 +17,10 @@ import dev.marzahn.sankaku.data.InMemoryTextFile
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("viewer")
 class VideoBufferingTest {
   private val mp4 = PostDto(
     id = "1", md5 = "abc", rating = "g", status = "active", fileType = "video/mp4",
@@ -59,6 +61,7 @@ class VideoBufferingTest {
   }
 
   @Test
+  @Tag("ui")
   fun aBufferingVideoShowsASpinnerAndItsSeekRowsPauseCancelsTheAutoplay() = runComposeUiTest {
     val player = StalledPlayback()
     val preferences = PlayerPreferences(InMemoryTextFile())
@@ -91,6 +94,7 @@ class VideoBufferingTest {
   }
 
   @Test
+  @Tag("ui")
   fun theSeekTrackIsNamedAndSaysWhereTheVideoIs() = runComposeUiTest {
     val player = StalledPlayback().apply {
       duration = 130.0
@@ -105,6 +109,7 @@ class VideoBufferingTest {
   }
 
   @Test
+  @Tag("ui")
   fun theDesktopVolumeSliderIsNamed() = runComposeUiTest {
     val player = StalledPlayback()
     val preferences = PlayerPreferences(InMemoryTextFile())

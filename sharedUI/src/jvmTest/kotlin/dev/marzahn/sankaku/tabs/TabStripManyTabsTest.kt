@@ -42,6 +42,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 private const val TABS = 1_300
 
@@ -50,6 +51,8 @@ private const val MOST_COMPOSED = 20
 private const val ROUNDING = 0.1f
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class TabStripManyTabsTest {
   private val tabs = TabsController()
   private val seen = SeenStore(InMemoryTextFile())

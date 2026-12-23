@@ -24,8 +24,11 @@ import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("components")
 class HeldKeysTest {
   @OptIn(InternalComposeUiApi::class)
   private fun ComposeUiTest.down(key: Key) =

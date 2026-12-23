@@ -55,8 +55,10 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("queue")
 class KeptPostEvictionTest {
   private class TrackedPostViewModel(val postId: String, private val onClear: (String) -> Unit) : ViewModel() {
     override fun onCleared() {
@@ -83,6 +85,7 @@ class KeptPostEvictionTest {
   }
 
   @Test
+  @Tag("ui")
   fun openingThirtyKeptPostsEvictsOlderStoresAndDropsSaveableState() = runComposeUiTest {
     val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
     val navigator = TabsNavigator(tabs)
@@ -131,6 +134,7 @@ class KeptPostEvictionTest {
   }
 
   @Test
+  @Tag("ui")
   fun steppingBackOntoAnEvictedKeptPostLoadsItAgainWhileSourcesKeepState() = runComposeUiTest {
     val scope = CoroutineScope(SupervisorJob())
     try {
@@ -238,6 +242,7 @@ class KeptPostEvictionTest {
   }
 
   @Test
+  @Tag("ui")
   fun closingShownKeptPostsDoesNotShrinkRetainedWindow() = runComposeUiTest {
     val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
     val navigator = TabsNavigator(tabs)

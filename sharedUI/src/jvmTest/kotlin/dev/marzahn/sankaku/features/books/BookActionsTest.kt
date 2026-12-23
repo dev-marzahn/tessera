@@ -29,6 +29,7 @@ import dev.marzahn.sankaku.features.auth.SignInController
 import dev.marzahn.sankaku.log.RequestLog
 import dev.marzahn.sankaku.net.ConnectivityState
 import dev.marzahn.sankaku.ui.Messages
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -62,6 +63,7 @@ import kotlin.time.Instant
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
+@Tag("books")
 class BookActionsTest {
   private val now = Instant.parse("2026-11-06T12:00:00Z")
   private val clock = object : Clock {
@@ -246,6 +248,7 @@ class BookActionsTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
+  @Tag("ui")
   fun aRowsHeartFavouritesAtOnceWithoutOpeningTheBook() = runComposeUiTest {
     val rig = Rig(signedIn = true)
     var opened = 0

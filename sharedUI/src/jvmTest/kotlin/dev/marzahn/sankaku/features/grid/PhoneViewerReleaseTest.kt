@@ -38,8 +38,11 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class PhoneViewerReleaseTest {
   private val players = FakeVideoPlayers()
   private val fixture = GridScreenFixture(playback = players.playback)

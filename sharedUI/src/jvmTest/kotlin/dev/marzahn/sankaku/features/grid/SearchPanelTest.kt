@@ -22,8 +22,11 @@ import dev.marzahn.sankaku.data.RecentSearches
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("grid")
 class SearchPanelTest {
   private val asked = mutableListOf<String>()
   private val submitted = mutableListOf<List<String>>()

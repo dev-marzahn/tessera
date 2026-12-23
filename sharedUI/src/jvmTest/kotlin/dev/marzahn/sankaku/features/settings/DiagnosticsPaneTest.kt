@@ -38,8 +38,10 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+@Tag("settings")
 class DiagnosticsPaneTest {
   private val noFiles = TextFiles { InMemoryTextFile() }
 
@@ -50,6 +52,7 @@ class DiagnosticsPaneTest {
   private val environment = AppEnvironment("1.2.3", "macOS", "macOS 26.1", "Mac15,12 (Apple M3)")
 
   @Test
+  @Tag("ui")
   fun showsTheLogNewestFirstAndCopiesAndReports() = runComposeUiTest {
     val log = RequestLog(clock)
     log.record("GET", "sankakuapi.com", "/users/me", 200, 12, null)
@@ -113,6 +116,7 @@ class DiagnosticsPaneTest {
   }
 
   @Test
+  @Tag("ui")
   fun anEmptyLogSaysSo() = runComposeUiTest {
     val log = RequestLog(clock)
     setContent {
@@ -131,6 +135,7 @@ class DiagnosticsPaneTest {
   }
 
   @Test
+  @Tag("ui")
   fun exportQueueIsOfferedWhereThereIsAShareSheetAndRunsTheExport() = runComposeUiTest {
     var exports = 0
     setContent {
@@ -152,6 +157,7 @@ class DiagnosticsPaneTest {
   }
 
   @Test
+  @Tag("ui")
   fun withoutAShareSheetThereIsNoExport() = runComposeUiTest {
     setContent {
       SankakuTheme {

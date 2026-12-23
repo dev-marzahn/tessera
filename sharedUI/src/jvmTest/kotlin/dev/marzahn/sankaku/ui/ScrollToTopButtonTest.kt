@@ -15,8 +15,11 @@ import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("components")
 class ScrollToTopButtonTest {
   @Test
   fun onAPhoneTopIsA48DpIconLabelledTopForScreenReaders() = runComposeUiTest {
