@@ -57,7 +57,7 @@ class OutboxSenderTest {
     }
     val store = PostStateStore()
     val repository = PostsRepository(h.posts, store, h.session, scope, outbox = outbox)
-    val follows = TagFollows(h.tags, outbox)
+    val follows = TagFollows(h.tags, FollowChanges(), outbox)
     val sender = OutboxSender(outbox, repository, follows, h.session, h.connectivity, scope)
 
     fun changes(path: String) = h.requests.filter { it.url.encodedPath == path && it.method != HttpMethod.Get }

@@ -7,10 +7,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
-class TagFollows(private val api: TagsApi, private val outbox: Outbox = Outbox(InMemoryTextFile()) { null }) {
+class TagFollows(
+  private val api: TagsApi,
+  private val changes: FollowChanges,
+  private val outbox: Outbox = outboxThatKeepsNothing(),
+) {
   private val _overrides = MutableStateFlow(pending())
 
   val overrides: StateFlow<Map<String, Boolean>> = _overrides.asStateFlow()
@@ -18,8 +20,6 @@ class TagFollows(private val api: TagsApi, private val outbox: Outbox = Outbox(I
   private val _changed = MutableStateFlow<Map<String, TagDto>>(emptyMap())
 
   val changed: StateFlow<Map<String, TagDto>> = _changed.asStateFlow()
-
-  private val lock = Mutex()
 
   fun withChanges(
     listed: List<TagDto>,
@@ -40,15 +40,12 @@ class TagFollows(private val api: TagsApi, private val outbox: Outbox = Outbox(I
     val was = isFollowing(tag)
     _overrides.update { it + (id to !was) }
     _changed.update { it - id + (id to tag) }
-    val error = lock.withLock {
-      try {
-        if (was) api.unfollow(id, tag.searchName) else api.follow(id, tag.searchName)
+    val error = changes.oneAtATime {
+      errorOf {
+        setFollowing(id, tag.searchName, follow = !was)
         outbox.settled(Outbox.Kind.Follow, id)
-        null
-      } catch (e: ApiError) {
-        e.takeUnless {
-          it is ApiError.Network && outbox.add(PendingChange.Follow(id, tag.name, tag.tagName, following = !was))
-        }
+      }?.takeUnless {
+        it is ApiError.Network && outbox.add(PendingChange.Follow(id, tag.name, tag.tagName, following = !was))
       }
     }
     if (error == null) return Result.success(Unit)
@@ -56,19 +53,15 @@ class TagFollows(private val api: TagsApi, private val outbox: Outbox = Outbox(I
     return Result.failure(error)
   }
 
-  suspend fun send(change: PendingChange.Follow): ApiError? = lock.withLock {
-    if (change !in outbox.changes.value) return@withLock null
-    val error = try {
-      if (change.following) {
-        api.follow(change.tagId, change.tag.searchName)
-      } else {
-        api.unfollow(change.tagId, change.tag.searchName)
-      }
-      null
-    } catch (e: ApiError) {
-      e
-    }
-    if (error?.waits() == true) return@withLock error
+  private suspend fun setFollowing(id: String, tagName: String, follow: Boolean) {
+    if (follow) api.follow(id, tagName) else api.unfollow(id, tagName)
+    changes.sankakuTookOne()
+  }
+
+  suspend fun send(change: PendingChange.Follow): ApiError? = changes.oneAtATime {
+    if (change !in outbox.changes.value) return@oneAtATime null
+    val error = errorOf { setFollowing(change.tagId, change.tag.searchName, follow = change.following) }
+    if (error?.waits() == true) return@oneAtATime error
     outbox.remove(change)
     if (error != null) {
       _overrides.update {

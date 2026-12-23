@@ -46,9 +46,7 @@ class ReopenedPhoneViewerTest {
   private fun reopenedMidClose(gesture: PhoneViewerScreen.() -> Unit) = phoneViewerTest {
     showViewer(ViewerPosts.unzoomablePicture)
     openToPeek()
-    dragDownOnThePicture()
-    framesUntil(SETTLE_FRAMES) { !shown }
-    frames(FRAMES_INTO_THE_CLOSE)
+    closeWithADragDown()
     openAgainMidClose()
     gesture()
   }
@@ -72,14 +70,7 @@ class ReopenedPhoneViewerTest {
     assertTrue(positionPillTop() >= 0f, "the second tap didn't bring the controls back")
   }
 
-  private fun PhoneViewerScreen.dragDownOnThePicture() {
-    val finger = press(pictureAboveTheSheet())
-    repeat(DRAG_MOVES) { finger.moveBy(Offset(0f, DRAG_STEP)) }
-    finger.lift()
-  }
-
   private companion object {
-    const val FRAMES_INTO_THE_CLOSE = 12
     const val DRAG_MOVES = 20
     const val DRAG_STEP = 16f
     const val SETTLE_FRAMES = 60

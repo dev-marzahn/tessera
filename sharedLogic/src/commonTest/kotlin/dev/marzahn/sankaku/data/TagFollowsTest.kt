@@ -16,7 +16,7 @@ class TagFollowsTest {
   @Test
   fun aTagFollowedHereIsListedFirstBeforeSankakusListHasIt() = runTest {
     val h = Harness { json("""{ "success": true }""") }
-    val follows = TagFollows(h.tags)
+    val follows = TagFollows(h.tags, FollowChanges())
     val listed = listOf(TagDto(name = "Tree", tagName = "tree", id = "t9", isFollowing = true))
 
     follows.toggle(tag).getOrThrow()
@@ -33,7 +33,7 @@ class TagFollowsTest {
         HttpStatusCode.NotFound,
       )
     }
-    val follows = TagFollows(h.tags)
+    val follows = TagFollows(h.tags, FollowChanges())
 
     assertTrue(follows.toggle(tag.copy(isFollowing = true)).isSuccess)
     assertFalse(follows.isFollowing(tag.copy(isFollowing = true)))
@@ -42,7 +42,7 @@ class TagFollowsTest {
   @Test
   fun signingInOrOutForgetsTheTagsChangedHere() = runTest {
     val h = Harness { json("""{ "success": true }""") }
-    val follows = TagFollows(h.tags)
+    val follows = TagFollows(h.tags, FollowChanges())
     follows.toggle(tag).getOrThrow()
 
     follows.clear()

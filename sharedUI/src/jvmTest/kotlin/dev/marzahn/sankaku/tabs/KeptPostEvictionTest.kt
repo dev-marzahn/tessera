@@ -36,6 +36,7 @@ import dev.marzahn.sankaku.features.post.PostViewModel
 import dev.marzahn.sankaku.log.RequestLog
 import dev.marzahn.sankaku.net.ConnectivityState
 import dev.marzahn.sankaku.queue.QueueKind
+import dev.marzahn.sankaku.shell.MarkShown
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
@@ -186,6 +187,7 @@ class KeptPostEvictionTest {
             is Route.Post -> {
               val vm = viewModelIn(owner, "post-${key.id}") { PostViewModel(key.id, repository, store, session) }
               val state by vm.state.collectAsState()
+              MarkShown(vm.shown)
               shownPostVm = vm
               shownPostState = state
             }

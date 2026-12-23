@@ -128,6 +128,15 @@ private fun PendingChange.after(earlier: PendingChange): PendingChange? = when (
   is PendingChange.Follow -> takeIf { following == (earlier as PendingChange.Follow).following }
 }
 
+internal fun outboxThatKeepsNothing() = Outbox(InMemoryTextFile()) { null }
+
+internal inline fun errorOf(send: () -> Unit): ApiError? = try {
+  send()
+  null
+} catch (e: ApiError) {
+  e
+}
+
 internal fun ApiError.waits(): Boolean = when (this) {
   is ApiError.Network, is ApiError.RateLimited, is ApiError.Rejected, is ApiError.Unauthorized -> true
   is ApiError.Http -> status >= 500 || status == 408

@@ -18,7 +18,7 @@ import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowExceptionHandler
 import androidx.compose.ui.window.WindowExceptionHandlerFactory
-import androidx.compose.ui.window.application
+import androidx.compose.ui.window.awaitApplication
 import androidx.compose.ui.window.rememberWindowState
 import dev.marzahn.sankaku.data.FirstLaunch
 import dev.marzahn.sankaku.di.appModules
@@ -38,13 +38,16 @@ import dev.marzahn.sankaku.ui.components.isCommand
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.koin.core.context.startKoin
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.system.exitProcess
 
-fun main() = runApp(DesktopLaunch.Installed())
+fun main() = runBlocking { runApp(DesktopLaunch.Installed()) }
 
 @OptIn(ExperimentalComposeUiApi::class)
-fun runApp(launch: DesktopLaunch) {
+suspend fun runApp(launch: DesktopLaunch) {
   val mainThread = Thread.currentThread()
   launch.crashReports.installUncaughtHandler(closesApp = { Thread.currentThread() === mainThread })
   LaunchFocus.remember()
@@ -67,37 +70,40 @@ fun runApp(launch: DesktopLaunch) {
   val controlPort = ControlPort.fromProperty()?.also { it.requestLog = koin.get() }
 
   keepAccessibleFocusInBackground()
-  application {
-    val windowState = rememberWindowState(width = 1280.dp, height = 860.dp)
-    CompositionLocalProvider(
-      LocalWindowExceptionHandlerFactory provides recordingWindowCrashes(launch.crashReports),
-    ) {
-      Window(
-        onCloseRequest = ::exitApplication,
-        title = "Tessera",
-        icon = @Suppress("DEPRECATION") painterResource("icon.png"),
-        state = windowState,
-        onPreviewKeyEvent = {
-          firstLaunch.accepted.value && tabShortcuts(it, tabs, upNext, newTab, refresh, clearViewed, messages)
-        },
+  withContext(controlPort?.animationSlowdown ?: EmptyCoroutineContext) {
+    awaitApplication {
+      val windowState = rememberWindowState(width = 1280.dp, height = 860.dp)
+      CompositionLocalProvider(
+        LocalWindowExceptionHandlerFactory provides recordingWindowCrashes(launch.crashReports),
       ) {
-        val accepted by firstLaunch.accepted.collectAsState()
-        WindowBackHandler(enabled = accepted, goBack = navigator::goBack)
-        LaunchedEffect(Unit) {
-          delay(300)
-          LaunchFocus.yieldFocus()
-        }
-        LaunchedEffect(Unit) { controlPort?.attach(window) }
-        LaunchedEffect(Unit) {
-          focusRequests.receiveAsFlow().collect {
-            windowState.isMinimized = false
-            window.toFront()
+        Window(
+          onCloseRequest = ::exitApplication,
+          title = "Tessera",
+          icon = @Suppress("DEPRECATION") painterResource("icon.png"),
+          state = windowState,
+          onPreviewKeyEvent = {
+            firstLaunch.accepted.value && tabShortcuts(it, tabs, upNext, newTab, refresh, clearViewed, messages)
+          },
+        ) {
+          val accepted by firstLaunch.accepted.collectAsState()
+          WindowBackHandler(enabled = accepted, goBack = navigator::goBack)
+          LaunchedEffect(Unit) {
+            delay(300)
+            LaunchFocus.yieldFocus()
           }
+          LaunchedEffect(Unit) { controlPort?.attach(window) }
+          LaunchedEffect(Unit) {
+            focusRequests.receiveAsFlow().collect {
+              windowState.isMinimized = false
+              window.toFront()
+            }
+          }
+          App(onQuit = ::exitApplication)
         }
-        App(onQuit = ::exitApplication)
       }
     }
   }
+  exitProcess(0)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)

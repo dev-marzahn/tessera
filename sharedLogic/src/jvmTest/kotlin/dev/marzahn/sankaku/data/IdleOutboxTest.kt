@@ -34,7 +34,8 @@ class IdleOutboxTest {
     val outbox = Outbox(InMemoryTextFile()) { (h.session.state.value as? AuthState.SignedIn)?.user?.id }
     val store = PostStateStore()
     val posts = PostsRepository(h.posts, store, h.session, backgroundScope, outbox = outbox)
-    val sender = OutboxSender(outbox, posts, TagFollows(h.tags, outbox), h.session, h.connectivity, backgroundScope)
+    val follows = TagFollows(h.tags, FollowChanges(), outbox)
+    val sender = OutboxSender(outbox, posts, follows, h.session, h.connectivity, backgroundScope)
     InterfaceWatcher(h.connectivity, backgroundScope, connected = { interfaces }).start()
     h.session.restore()
     sender.start()

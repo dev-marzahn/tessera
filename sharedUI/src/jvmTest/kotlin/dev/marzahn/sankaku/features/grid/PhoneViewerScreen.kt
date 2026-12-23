@@ -1,13 +1,12 @@
 package dev.marzahn.sankaku.features.grid
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -16,6 +15,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -29,6 +29,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -45,7 +46,11 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.toSize
+import androidx.paging.PagingData
+import androidx.paging.compose.collectAsLazyPagingItems
 import dev.marzahn.sankaku.api.dto.PostDto
+import dev.marzahn.sankaku.data.GridSettings
+import dev.marzahn.sankaku.data.PostSizes
 import dev.marzahn.sankaku.features.auth.SignInController
 import dev.marzahn.sankaku.features.post.FakeVideoPlayers
 import dev.marzahn.sankaku.features.post.LocalVideoPlayback
@@ -62,6 +67,7 @@ import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import dev.marzahn.sankaku.ui.theme.WithMotionSpeed
 import kotlin.math.abs
 import kotlin.time.Duration
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.core.context.GlobalContext
 
 internal object ViewerPosts {
@@ -76,6 +82,7 @@ internal object ViewerPosts {
   )
   val nextPicture = picture.copy(id = "p2", md5 = "cc33")
   val unzoomablePicture = picture.copy(id = "g1", md5 = "dd44", fileType = "image/gif")
+  val gridful = List(40) { unzoomablePicture.copy(id = "g${it + 1}", md5 = "dd${it + 1}") }
   val landscapeVideo = PostDto(
     id = "v1", md5 = "bb22", rating = "s", status = "active", fileType = "video/mp4", fileWidth = 400, fileHeight = 300,
     sampleUrl = "https://v.sankakucomplex.com/data/v1.mp4",
@@ -130,6 +137,9 @@ internal class PhoneViewerScreen(
   private var openings by mutableIntStateOf(0)
   private var motionSpeed by mutableFloatStateOf(1f)
   private var posts by mutableStateOf<List<PostDto>>(emptyList())
+  private var grid by mutableStateOf<LazyStaggeredGridState?>(null)
+  private var viewerOnScreen by mutableStateOf(ViewerOnScreen(startOpen = false))
+  private var cells = emptyList<Rect>()
   private var loadedCount = 0
   private var nextPointer = 0
   private var aParentTookOver = false
@@ -149,6 +159,20 @@ internal class PhoneViewerScreen(
   fun showViewer(vararg posts: PostDto = arrayOf(ViewerPosts.picture)) = showViewer(queue = null, *posts)
 
   fun showViewer(queue: TabsController?, vararg posts: PostDto) {
+    show(posts.toList(), queue)
+    shown = true
+  }
+
+  fun openFromGrid(cell: Int) {
+    GlobalContext.get().get<GridSettings>().setCellWidth(PostSizes.Desktop.min)
+    show(ViewerPosts.gridful, grid = LazyStaggeredGridState())
+    framesUntil(MAX_GRID_FRAMES) { shownCells().isNotEmpty() }
+    cells = shownCells()
+    tap(onCell(cell))
+    check(shown) { "the tap on cell $cell didn't open its post" }
+  }
+
+  private fun show(posts: List<PostDto>, queue: TabsController? = null, grid: LazyStaggeredGridState? = null) {
     signIn.close()
     aParentTookOver = false
     queueOpened = 0
@@ -156,8 +180,10 @@ internal class PhoneViewerScreen(
     shown = false
     opening = null
     motionSpeed = 1f
+    viewerOnScreen = ViewerOnScreen(startOpen = false)
     this.queue = queue
-    this.posts = posts.toList()
+    this.grid = grid
+    this.posts = posts
     loadedCount = posts.size
     if (!mounted) {
       mounted = true
@@ -183,6 +209,27 @@ internal class PhoneViewerScreen(
       run++
       test.mainClock.advanceTimeByFrame()
     }
+  }
+
+  private fun shownCells(): List<Rect> = skiko.runWithoutImplicitWait {
+    posts.indices.mapNotNull { index ->
+      test.onAllNodesWithTag(gridCellTag(index)).fetchSemanticsNodes().singleOrNull()?.boundsInRoot
+    }
+  }
+
+  fun onCell(index: Int): Offset = cells[index].let { Offset(it.center.x, it.top + it.height / 4) }
+
+  fun card(): Rect = skiko.runWithoutImplicitWait {
+    val pager = test.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.PageRight)).fetchSemanticsNode()
+    Rect(pager.positionInRoot, pager.size.toSize())
+  }
+
+  fun firstVisibleCell(): Int = checkNotNull(grid) { "the viewer isn't over a grid" }.firstVisibleItemIndex
+
+  private fun openPost(index: Int) {
+    openings++
+    viewerOnScreen.open(posts[index].id, closingId = posts[shownIndex].id)
+    shownIndex = index
     shown = true
   }
 
@@ -216,14 +263,16 @@ internal class PhoneViewerScreen(
   @Composable
   private fun Viewer(posts: List<PostDto>, queueFrom: TabId?) {
     SharedTransitionLayout {
-      AnimatedVisibility(shown, enter = EnterTransition.None, exit = ExitTransition.None) {
+      val grid = grid
+      if (grid != null) Grid(posts, grid)
+      ViewerVisibility(viewerOnScreen, visible = shown) {
         opening = transition
         PhoneViewer(
           index = shownIndex,
           postAt = { posts.getOrNull(it) },
           loadedCount = posts.size,
           hasMore = false,
-          sharedId = null,
+          sharedId = if (grid == null) null else posts[shownIndex].id,
           visibilityScope = this,
           onShow = { shownIndex = it },
           onClose = { shown = false },
@@ -233,6 +282,24 @@ internal class PhoneViewerScreen(
         )
       }
     }
+  }
+
+  @Composable
+  private fun SharedTransitionScope.Grid(posts: List<PostDto>, state: LazyStaggeredGridState) {
+    val pages = remember(posts) { MutableStateFlow(PagingData.from(posts)) }
+    val sharedId = posts[shownIndex].id
+    PostGrid(
+      items = pages.collectAsLazyPagingItems(),
+      overrides = emptyMap(),
+      state = state,
+      hiddenId = sharedId.takeIf { shown },
+      sharedId = sharedId,
+      viewerClosing = !shown,
+      cursor = null,
+      onOpen = ::openPost,
+      onOpenInNewTab = {},
+      onToggleFavourite = { _, _ -> false },
+    )
   }
 
   private suspend fun PointerInputScope.giveTheGestureToAParentWhenItTakesOver() = awaitPointerEventScope {
@@ -251,10 +318,11 @@ internal class PhoneViewerScreen(
   }
 
   fun openAgainMidClose() {
-    check(!shown && opening?.isRunning == true) { "the viewer isn't closing" }
-    openings++
-    shown = true
+    check(stillClosing()) { "the viewer isn't closing" }
+    openPost(shownIndex)
   }
+
+  fun stillClosing(): Boolean = !shown && opening?.isRunning == true
 
   fun stillOpening(): Boolean = opening?.let { it.currentState != it.targetState } == true
 
@@ -442,6 +510,19 @@ internal class PhoneViewerScreen(
     test.onRoot().performTouchInput { click(at) }
   }
 
+  fun dragDownOnThePicture() {
+    val finger = press(pictureAboveTheSheet())
+    repeat(CLOSING_DRAG_MOVES) { finger.moveBy(Offset(0f, CLOSING_DRAG_STEP)) }
+    finger.lift()
+  }
+
+  fun closeWithADragDown(framesIn: Int = FRAMES_INTO_THE_CLOSE) {
+    dragDownOnThePicture()
+    framesUntil(MAX_SETTLE_FRAMES) { !shown }
+    frames(framesIn)
+    check(stillClosing()) { "the viewer isn't closing" }
+  }
+
   fun press(at: Offset): Finger = Finger(nextPointer++, at)
 
   private fun SemanticsNode.hasDescendant(matcher: SemanticsMatcher): Boolean =
@@ -529,6 +610,10 @@ internal class PhoneViewerScreen(
     const val FRAMES_TO_TAKE_EFFECT = 3
     const val DOCKED_DRIFT = 0.1f
     const val FRAME_MS = 16L
+    const val MAX_GRID_FRAMES = 60
+    const val FRAMES_INTO_THE_CLOSE = 12
+    const val CLOSING_DRAG_MOVES = 20
+    const val CLOSING_DRAG_STEP = 16f
     const val SETUP_MOTION_SPEED = 50f
   }
 }

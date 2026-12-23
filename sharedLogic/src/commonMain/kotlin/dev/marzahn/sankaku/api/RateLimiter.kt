@@ -27,10 +27,8 @@ class RateLimiter(
 ) {
   data class Limit(val perSecond: Double, val burst: Int)
 
-  private class Bucket(var tokens: Double, var last: ComparableTimeMark)
-
   private val mutex = Mutex()
-  private val buckets = mutableMapOf<String, Bucket>()
+  private val bucketFullAt = mutableMapOf<String, ComparableTimeMark>()
   private val pausedUntil = mutableMapOf<String, ComparableTimeMark>()
 
   suspend fun acquire(host: String) {
@@ -43,15 +41,14 @@ class RateLimiter(
         } else {
           pausedUntil.remove(host)
           val limit = limits[host] ?: return
-          val bucket = buckets.getOrPut(host) { Bucket(limit.burst.toDouble(), now) }
-          val refill = (now - bucket.last).inWholeNanoseconds / 1e9 * limit.perSecond
-          bucket.tokens = (bucket.tokens + refill).coerceAtMost(limit.burst.toDouble())
-          bucket.last = now
-          if (bucket.tokens >= 1.0) {
-            bucket.tokens -= 1.0
+          val timePerToken = 1.seconds / limit.perSecond
+          val fullAt = maxOf(bucketFullAt[host] ?: now, now)
+          val untilNextToken = fullAt - now - timePerToken * (limit.burst - 1)
+          if (untilNextToken <= Duration.ZERO) {
+            bucketFullAt[host] = fullAt + timePerToken
             return
           }
-          ((1.0 - bucket.tokens) / limit.perSecond).seconds
+          untilNextToken
         }
       }
       delay(wait)

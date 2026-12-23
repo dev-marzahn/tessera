@@ -131,21 +131,19 @@ fun PostImageView(
   }
   val context = LocalPlatformContext.current
   val imageLoader = koinInject<ImageLoader>()
-  var sampleLoaded by remember(post.id) { mutableStateOf(false) }
   var videoShown by remember(post.id) { mutableStateOf(false) }
   val shown by rememberUpdatedState(onShown)
   val window = LocalWindowInfo.current.containerSize
   val requestSize = remember(post.id, window) { fittedRequestSize(aspectRatio(post), window.width, window.height) }
-  var attempt by remember(post.id) { mutableIntStateOf(0) }
-  var previewFailure by remember(post.id, attempt) { mutableStateOf<ImageFailure?>(null) }
-  var previewShown by remember(post.id, attempt) { mutableStateOf(false) }
-  var sampleFailure by remember(post.id, attempt) { mutableStateOf<ImageFailure?>(null) }
-  var fullAttempt by remember(post.id) { mutableIntStateOf(0) }
-  var fullLoading by remember(post.id) { mutableStateOf(false) }
-  var fullFailure by remember(post.id, attempt, fullAttempt) { mutableStateOf<ImageFailure?>(null) }
+  var previewAttempt by remember(post.id) { mutableIntStateOf(0) }
+  var previewFailure by remember(post.id, previewAttempt) { mutableStateOf<ImageFailure?>(null) }
+  var previewShown by remember(post.id, previewAttempt) { mutableStateOf(false) }
+  var sampleAttempt by remember(post.id) { mutableIntStateOf(0) }
+  val sample = remember(post.id, sampleAttempt, showSample) { SampleState() }
   RetryWhenBack {
-    if (previewFailure == ImageFailure.Unreachable || sampleFailure == ImageFailure.Unreachable) attempt++
-    if (fullFailure == ImageFailure.Unreachable) fullAttempt++
+    if (previewFailure == ImageFailure.Unreachable) previewAttempt++
+    if (sample.failure == ImageFailure.Unreachable) sampleAttempt++
+    if (sample.fullFailure == ImageFailure.Unreachable) sample.retryFull()
   }
   val picture = Modifier.semantics {
     contentDescription = pictureDescription(post)
@@ -154,9 +152,9 @@ fun PostImageView(
   BoxWithConstraints(modifier.then(tapModifier).then(picture), contentAlignment = Alignment.Center) {
     val ratio = aspectRatio(post)
     val (width, height) = fittedBox(maxWidth, maxHeight, ratio)
-    val covered = zoomable && sampleLoaded
-    val inMemory = remember(post.md5, sampleLoaded) { decodedInMemory(imageLoader, post.md5) }
-    key(attempt) {
+    val covered = zoomable && sample.loaded
+    val inMemory = remember(post.md5, sample.loaded) { decodedInMemory(imageLoader, post.md5) }
+    key(previewAttempt) {
       Box(Modifier.size(width, height).graphicsLayer { alpha = if (covered) 0f else 1f }.then(imageBox)) {
         if (inMemory != null) {
           Image(
@@ -199,12 +197,12 @@ fun PostImageView(
         AnimatedSample(
           post,
           Modifier.size(width, height).then(sampleBox ?: Modifier),
-          onShown = { sampleLoaded = true },
-          attempt = attempt,
-          onFailed = { sampleFailure = it },
+          onShown = { sample.loaded = true },
+          attempt = sampleAttempt,
+          onFailed = { sample.failure = it },
         )
       }
-      showSample -> key(post.id, attempt) {
+      showSample -> key(post.id, sampleAttempt) {
         ZoomableSample(
           post,
           requestSize,
@@ -212,42 +210,60 @@ fun PostImageView(
           onTap,
           onLongPress,
           zoom,
-          onLoaded = { sampleLoaded = true },
-          onFailed = { sampleFailure = imageFailure(it) },
-          fullAttempt = fullAttempt,
-          onFullLoading = { fullLoading = it },
-          onFullFailed = { fullFailure = it },
+          onLoaded = { sample.loaded = true },
+          onFailed = { sample.failure = imageFailure(it) },
+          fullAttempt = sample.fullAttempt,
+          onFullLoading = { sample.fullLoading = it },
+          onFullFailed = { sample.fullFailure = it },
         )
       }
     }
-    val sampleLoading = showSample && (zoomable || isAnimated(post)) && !sampleLoaded && sampleFailure == null
+    val sampleLoading = showSample && (zoomable || isAnimated(post)) && !sample.loaded && sample.failure == null
     Box(Modifier.size(width, height)) {
       LoadBar(sampleLoading, Modifier.align(Alignment.BottomCenter))
     }
-    LoadBar(fullLoading, Modifier.align(Alignment.BottomCenter))
-    val nothingShown = inMemory == null && !previewShown && !sampleLoaded
+    LoadBar(sample.fullLoading, Modifier.align(Alignment.BottomCenter))
+    val nothingShown = inMemory == null && !previewShown && !sample.loaded
     val failure = when {
-      sampleLoaded -> null
-      sampleFailure != null ->
-        (if (previewFailure?.retryable == true) previewFailure else sampleFailure).takeIf { nothingShown }
+      sample.loaded -> null
+      sample.failure != null ->
+        (if (previewFailure?.retryable == true) previewFailure else sample.failure).takeIf { nothingShown }
       isFlash(post) || unplayable -> previewFailure
       else -> null
     }
-    val retry: () -> Unit = { attempt++ }
+    val retry: () -> Unit = {
+      if (previewFailure != null) previewAttempt++
+      if (sample.failure != null) sampleAttempt++
+    }
     if (failure != null) {
       ImageFailed(noImage = failure == ImageFailure.NoImage, onRetry = retry, modifier = Modifier.size(width, height))
-    } else if (sampleFailure?.retryable == true && !sampleLoaded) {
+    } else if (sample.failure?.retryable == true && !sample.loaded) {
       ImageRetryChip(onRetry = retry)
-    } else if (fullFailure?.retryable == true) {
-      ImageRetryChip(onRetry = { fullAttempt++ })
+    } else if (sample.fullFailure?.retryable == true) {
+      ImageRetryChip(onRetry = sample::retryFull)
     }
     if (seeks) SeekRipple(seek, Modifier.size(width, height))
     val fullyShown = when {
       isFlash(post) || unplayable -> previewShown || inMemory != null
       isVideo(post) -> videoShown
-      else -> sampleLoaded
+      else -> sample.loaded
     }
     LaunchedEffect(post.id, fullyShown) { if (fullyShown) shown() }
+  }
+}
+
+@Stable
+private class SampleState {
+  var loaded by mutableStateOf(false)
+  var failure by mutableStateOf<ImageFailure?>(null)
+  var fullLoading by mutableStateOf(false)
+  var fullFailure by mutableStateOf<ImageFailure?>(null)
+  var fullAttempt by mutableIntStateOf(0)
+    private set
+
+  fun retryFull() {
+    fullFailure = null
+    fullAttempt++
   }
 }
 

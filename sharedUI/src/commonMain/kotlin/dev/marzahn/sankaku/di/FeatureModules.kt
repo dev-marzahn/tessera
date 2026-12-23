@@ -180,6 +180,7 @@ val gridModule = module {
       get(),
       get(),
       followedTagIds = followed::idsOrNull,
+      followChanges = get(),
     )
   }
   navigation<Route.Grid> { route -> GridScreen(route) }
