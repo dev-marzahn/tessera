@@ -1,6 +1,9 @@
 package dev.marzahn.sankaku.features.post
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -85,8 +88,8 @@ class MediaLoadTest {
     sampleWidth = SAMPLE_WIDTH, sampleHeight = SAMPLE_HEIGHT,
   )
 
-  private fun ComposeUiTest.zoomPastTheSample() {
-    setContent { PostImageView(large, Modifier.size(400.dp, 300.dp)) }
+  private fun ComposeUiTest.zoomPastTheSample(showSample: () -> Boolean = { true }) {
+    setContent { PostImageView(large, Modifier.size(400.dp, 300.dp), showSample = showSample()) }
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { Variant.Sample in gate.calls }
     waitForIdle()
     onRoot().performTouchInput { doubleClick(center) }
@@ -114,8 +117,7 @@ class MediaLoadTest {
   fun aFullFileThatFailedOfflineLoadsAgainWhenTheConnectionComesBack() = runComposeUiTest {
     gate.failing += Variant.File
     zoomPastTheSample()
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { gate.calls.count { it == Variant.File } == 1 }
-    waitForIdle()
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shows("Retry loading the image") }
 
     gate.failing.clear()
     connectivity.requestRetry()
@@ -166,8 +168,7 @@ class MediaLoadTest {
   fun aGifThatFailedOfflineLoadsAgainWhenTheConnectionComesBack() = runComposeUiTest {
     gate.failing += Variant.Sample
     setContent { PostImageView(gif, Modifier.size(400.dp, 300.dp)) }
-    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { gate.calls.count { it == Variant.Sample } == 1 }
-    waitForIdle()
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shows("Retry loading the image") }
 
     gate.failing.clear()
     connectivity.requestRetry()
@@ -187,6 +188,24 @@ class MediaLoadTest {
   }
 
   @Test
+  fun aSampleTakenOutAndBroughtBackIsLoadingAgain() = runComposeUiTest {
+    var showSample by mutableStateOf(true)
+    var loaded = false
+    setContent {
+      PostImageView(still, Modifier.size(400.dp, 300.dp), showSample = showSample, onShown = { loaded = true })
+    }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { loaded }
+
+    showSample = false
+    waitForIdle()
+    gate.hanging += Variant.Sample
+    showSample = true
+    mainClock.advanceTimeBy(700)
+
+    onNodeWithContentDescription(LoadBarDescription).assertExists()
+  }
+
+  @Test
   fun aGifStillLoadingShowsTheLoadBarToo() = runComposeUiTest {
     gate.hanging += Variant.Sample
     mainClock.autoAdvance = false
@@ -194,6 +213,57 @@ class MediaLoadTest {
     mainClock.advanceTimeBy(700)
 
     onNodeWithContentDescription(LoadBarDescription).assertExists()
+  }
+
+  @Test
+  fun aSampleThatFailedThenLoadedOffersNoRetryOnceTakenOut() = runComposeUiTest {
+    var showSample by mutableStateOf(true)
+    var loaded = false
+    gate.failing += Variant.Sample
+    setContent {
+      PostImageView(still, Modifier.size(400.dp, 300.dp), showSample = showSample, onShown = { loaded = true })
+    }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shows("Retry loading the image") }
+
+    showSample = false
+    waitForIdle()
+    gate.failing.clear()
+    showSample = true
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { loaded }
+    showSample = false
+    waitForIdle()
+
+    onNodeWithContentDescription("Retry loading the image").assertDoesNotExist()
+  }
+
+  @Test
+  fun aFullFileThatFailedOffersNoRetryOnceTheSampleIsTakenOut() = runComposeUiTest {
+    var showSample by mutableStateOf(true)
+    gate.failing += Variant.File
+    zoomPastTheSample { showSample }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { shows("Retry loading the image") }
+
+    showSample = false
+    waitForIdle()
+
+    onNodeWithContentDescription("Retry loading the image").assertDoesNotExist()
+  }
+
+  @Test
+  fun aPreviewThatFailedOfflineLoadsAgainUnderTheLoadedSample() = runComposeUiTest {
+    var loaded = false
+    gate.failing += Variant.Preview
+    setContent { PostImageView(still, Modifier.size(400.dp, 300.dp), onShown = { loaded = true }) }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { loaded && Variant.Preview in gate.calls }
+    val samples = gate.calls.count { it == Variant.Sample }
+
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) {
+      connectivity.requestRetry()
+      gate.calls.count { it == Variant.Preview } >= 2
+    }
+    waitForIdle()
+
+    assertEquals(samples, gate.calls.count { it == Variant.Sample })
   }
 
   @Test
