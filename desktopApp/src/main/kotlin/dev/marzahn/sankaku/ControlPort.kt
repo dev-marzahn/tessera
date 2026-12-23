@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku
 
+import androidx.compose.ui.MotionDurationScale
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import dev.marzahn.sankaku.log.RequestLog
@@ -37,6 +38,8 @@ internal class ControlPort private constructor(port: Int) {
   }
 
   @Volatile var requestLog: RequestLog? = null
+
+  val animationSlowdown = AnimationSlowdown()
 
   fun attach(window: Window) {
     this.window = window
@@ -78,6 +81,11 @@ internal class ControlPort private constructor(port: Int) {
           int("w") + window.insets.left + window.insets.right,
           int("h") + window.insets.top + window.insets.bottom,
         )
+      }
+      "/animations" -> {
+        val slower = query["slower"]?.toFloatOrNull()?.takeIf { it > 0f && it.isFinite() }
+          ?: return reply(exchange, 400, "slower must be a positive number, got ${query["slower"] ?: "nothing"}")
+        animationSlowdown.scaleFactor = slower
       }
       else -> return reply(exchange, 404, "unknown call")
     }
@@ -288,6 +296,10 @@ internal class ControlPort private constructor(port: Int) {
   private fun parse(raw: String?): Map<String, String> = raw.orEmpty().split('&').filter(String::isNotEmpty).associate {
     val (key, value) = (it.split('=', limit = 2) + "").take(2)
     URLDecoder.decode(key, Charsets.UTF_8) to URLDecoder.decode(value, Charsets.UTF_8)
+  }
+
+  class AnimationSlowdown : MotionDurationScale {
+    @Volatile override var scaleFactor = 1f
   }
 
   companion object {
