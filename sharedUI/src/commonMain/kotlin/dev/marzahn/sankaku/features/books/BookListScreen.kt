@@ -44,7 +44,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
@@ -125,11 +124,7 @@ fun BookListScreen(
   val plain = BookSearch.isPlain(route.tags)
   val reading = koinViewModel<ContinueReadingViewModel>(key = "continue-reading")
   val readingBooks by reading.books.collectAsStateWithLifecycle()
-  val readerOpen = reader.session.collectAsStateWithLifecycle().value != null
-  LifecycleResumeEffect(reading, plain, readerOpen) {
-    reading.shown(plain && !readerOpen)
-    onPauseOrDispose { reading.shown(false) }
-  }
+  ShowShelfWhileUncovered(reading, plain, reader)
   val shelf = rememberShelfResults { lockedNow }
   val shelfScroll = remember(viewModel, items, listState) {
     ScrollAway {

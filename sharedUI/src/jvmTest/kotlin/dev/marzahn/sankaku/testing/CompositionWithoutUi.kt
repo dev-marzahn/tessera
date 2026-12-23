@@ -24,6 +24,9 @@ internal fun runCompositionWithoutUi(test: CompositionWithoutUi.() -> Unit) = ru
   }
 }
 
+internal fun TestScope.composeWithoutUi(content: @Composable () -> Unit): CompositionWithoutUi =
+  CompositionWithoutUi(this).apply { setContent(content) }
+
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class CompositionWithoutUi(private val scope: TestScope) {
   private val frames = BroadcastFrameClock()

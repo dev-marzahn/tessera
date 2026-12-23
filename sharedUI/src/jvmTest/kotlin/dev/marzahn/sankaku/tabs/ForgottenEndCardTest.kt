@@ -1,14 +1,12 @@
 package dev.marzahn.sankaku.tabs
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.marzahn.sankaku.EndCardOr
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.shell.BackOverrides
+import dev.marzahn.sankaku.testing.ResumedLifecycle
 import dev.marzahn.sankaku.testing.runCompositionWithoutUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,10 +26,6 @@ import kotlin.time.TestTimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ForgottenEndCardTest {
-  private class ResumedWindow : LifecycleOwner {
-    override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-  }
-
   private val time = TestTimeSource()
   private val tabs = TabsController()
   private val privacy = PrivacySettings(InMemoryTextFile())
@@ -118,7 +112,7 @@ class ForgottenEndCardTest {
   fun closingTheEndCardsTabDuringAKeptRunTakesItsBackAway() = runCompositionWithoutUi {
     val last = goThroughKeptPostsFromTheEndCard()
     val overrides = BackOverrides()
-    val window = ResumedWindow()
+    val window = ResumedLifecycle()
     setContent {
       CompositionLocalProvider(LocalLifecycleOwner provides window) {
         EndCardOr(upNext, openQueueList = {}, overrides = overrides, leftovers = null) {}

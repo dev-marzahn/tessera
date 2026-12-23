@@ -57,8 +57,7 @@ import com.google.fonts.icons.visibility_off
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.Variant
 import dev.marzahn.sankaku.images.PostImage
-import dev.marzahn.sankaku.images.cachedPostImageRequest
-import dev.marzahn.sankaku.images.postImageRequest
+import dev.marzahn.sankaku.images.linkedOrCachedImageRequest
 import dev.marzahn.sankaku.queue.TodayCounts
 
 @Composable
@@ -215,7 +214,7 @@ internal fun PreviewStrip(
           val blur = blurred(thumb)
           val image = picture(thumb)
           AsyncImage(
-            model = if (image.url != null) postImageRequest(context, image) else cachedPostImageRequest(context, image),
+            model = linkedOrCachedImageRequest(context, image),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier

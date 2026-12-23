@@ -278,6 +278,12 @@ class GridViewModel(
     }
   }
 
+  fun retryPlaceWhenBack(): Boolean {
+    val pending = _lookup.value as? PlaceLookup.Unreachable ?: return false
+    if (pending.error is ApiError.Network) retryPlace()
+    return true
+  }
+
   fun placeShown() {
     _lookup.value = null
   }

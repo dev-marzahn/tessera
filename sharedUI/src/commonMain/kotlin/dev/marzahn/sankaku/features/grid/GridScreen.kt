@@ -172,12 +172,7 @@ fun GridScreen(
   val items = viewModel.posts.collectAsLazyPagingItems()
   var retryPending by remember { mutableStateOf(false) }
   RetryWhenBack {
-    val pending = viewModel.lookup.value
-    if (pending is PlaceLookup.Unreachable) {
-      if (pending.error is ApiError.Network) viewModel.retryPlace()
-    } else {
-      retryPending = true
-    }
+    if (!viewModel.retryPlaceWhenBack()) retryPending = true
   }
   if (retryPending) {
     LaunchedEffect(Unit) {

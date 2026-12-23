@@ -35,12 +35,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -279,50 +276,15 @@ fun PostVideo(
     firstFrame()
   }
   val keys = LocalVideoKeys.current
-  val latestUrl by rememberUpdatedState(url)
-  val playing by rememberUpdatedState(play)
-  val restored = remember(player, source) { keys?.restoredPlace(post.id) }
-  var keepPaused by remember(player, source) { mutableStateOf(restored?.paused == true) }
-  var attempt by remember(player, source) { mutableIntStateOf(0) }
-  var resumeAt by remember(player, source) { mutableFloatStateOf(restored?.at ?: 0f) }
-  var opened by remember(player, source) { mutableStateOf("") }
-  LaunchedEffect(player, source, attempt) {
-    player.volume = volume
-    val cacheKey = videoCacheKey(post, source)
-    opened = latestUrl
-    player.open(opened, cacheKey, playing && !keepPaused)
-    var pendingSeek: Float? = resumeAt.takeIf { it > 0f }
-    val resume = pendingSeek?.let { to ->
-      launch {
-        snapshotFlow { player.duration > 0.0 || player.failed }.first { it }
-        if (!player.failed) {
-          player.seekTo(to)
-          pendingSeek = null
-        }
-      }
-    }
-    snapshotFlow { player.failed && latestUrl != opened }.collect { failed ->
-      if (!failed) return@collect
-      resume?.cancel()
-      val at = pendingSeek ?: player.position
-      pendingSeek = at
-      opened = latestUrl
-      player.open(opened, cacheKey, playing && !keepPaused)
-      snapshotFlow { player.duration > 0.0 || player.failed }.first { it }
-      if (!player.failed) {
-        player.seekTo(at)
-        pendingSeek = null
-      }
-    }
-  }
+  val opening = rememberVideoOpening(player, post, url, play, volume, restored = { keys?.restoredPlace(post.id) })
   var wasPlayed by remember(player, source) { mutableStateOf(false) }
   LaunchedEffect(player, play) {
-    if (play) wasPlayed = true else if (wasPlayed) keepPaused = false
-    if (play && !keepPaused) player.play() else player.pause()
+    if (play) wasPlayed = true else if (wasPlayed) opening.keepPaused = false
+    if (play && !opening.keepPaused) player.play() else player.pause()
   }
   LaunchedEffect(player, source) {
     snapshotFlow { player.playWhenReady }.first { it }
-    keepPaused = false
+    opening.keepPaused = false
   }
   LaunchedEffect(volume) { player.volume = volume }
   DisposableEffect(keys, player, play) {
@@ -334,16 +296,8 @@ fun PostVideo(
   val scrubbing = keys?.scrubbing == true
   Box(modifier.hoverable(hover)) {
     if (shown && player.hasMedia) VideoPlaybackSurface(player, Modifier.fillMaxSize())
-    val failed = player.failed && latestUrl == opened
-    if (play && failed) {
-      VideoFailed(
-        onRetry = {
-          if (player.position > 0f) resumeAt = player.position
-          attempt++
-        },
-        modifier = Modifier.align(Alignment.Center),
-      )
-    }
+    val failed = opening.failedOn(url)
+    if (play && failed) VideoFailed(onRetry = opening::retry, modifier = Modifier.align(Alignment.Center))
     if (play && !failed && player.buffering) {
       Box(
         Modifier
