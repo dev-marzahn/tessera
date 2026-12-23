@@ -5,8 +5,10 @@ import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtensi
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.DetektCreateBaselineTask
 import dev.detekt.gradle.extensions.DetektExtension
+import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import java.util.concurrent.Callable
+import kotlin.time.Duration.Companion.minutes
 
 plugins {
   base
@@ -229,6 +231,18 @@ val heavyTest = tasks.register("heavyTest") {
 
 fun Test.isHeavyTier() = name.startsWith("heavy")
 
+val fastTestTimeLimit = 2.minutes
+val runTestLimitAfterThreadDump = fastTestTimeLimit + 1.minutes
+
+fun Test.failHangingTests() {
+  systemProperty("junit.jupiter.execution.timeout.default", "${fastTestTimeLimit.inWholeSeconds} s")
+  systemProperty("junit.jupiter.execution.timeout.mode", "disabled_on_debug")
+  systemProperty("junit.jupiter.execution.timeout.thread.mode.default", "SEPARATE_THREAD")
+  systemProperty("junit.jupiter.execution.timeout.threaddump.enabled", true)
+  systemProperty("kotlinx.coroutines.test.default_timeout", runTestLimitAfterThreadDump.toString())
+  testLogging { events.add(TestLogEvent.STANDARD_OUT) }
+}
+
 fun registerHeavyAndroidHostTest(module: Project) {
   val hostTests = "testAndroidHostTest"
   val heavy = module.tasks.register<Test>("heavyAndroidHostTest") {
@@ -298,6 +312,7 @@ subprojects {
       useJUnitPlatform {
         excludeTags(*heavyTestKindTags)
       }
+      failHangingTests()
     }
   }
 

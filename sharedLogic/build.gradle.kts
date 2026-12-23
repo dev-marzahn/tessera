@@ -61,6 +61,7 @@ kotlin {
       implementation(libs.kotest.property)
     }
     getByName("androidHostTest").dependencies {
+      implementation(project.dependencies.platform(conventions.junit.bom))
       implementation(conventions.kotlin.test.junit5)
     }
     getByName("androidDeviceTest").dependencies {

@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.logging.TestLogEvent
 import java.time.Duration
 
 plugins {
@@ -36,5 +37,5 @@ kotlin {
 tasks.withType<Test>().configureEach {
   systemProperty("sankaku.debug.safeOnly", "true")
   timeout.set(Duration.ofMinutes(3))
-  testLogging { events("started", "failed") }
+  testLogging { events.add(TestLogEvent.STARTED) }
 }
