@@ -31,8 +31,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class QueuePageLandscapeTest {
   private val clock = object : Clock {
     override fun now() = Instant.parse("2026-11-14T12:00:00Z")

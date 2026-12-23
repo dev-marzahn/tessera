@@ -21,8 +21,11 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("components")
 class GroupedMenuKeysTest {
   private val chosen = mutableListOf<String>()
   private var open by mutableStateOf(false)

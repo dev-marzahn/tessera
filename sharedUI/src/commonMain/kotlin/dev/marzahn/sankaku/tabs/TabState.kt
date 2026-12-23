@@ -511,6 +511,9 @@ class TabState internal constructor(
 
   val top: Route? get() = fromRoutes({ it.getOrNull(it.lastIndex) as? Route }, { it.lastOrNull() })
 
+  internal val backsLikeALonePost: Boolean
+    get() = backStackSize == 1 && top.let { it?.isLone == true || it is Route.BookSeries }
+
   private val titlePost: Route.Post? get() = untitledPost(top)
 
   internal val loadedTitle: String?

@@ -16,10 +16,13 @@ import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("components")
 class InTabMarkTest {
   @Test
+  @Tag("ui")
   fun theChipSaysWhichTabForABitThenGoesBack() = runComposeUiTest {
     lateinit var already: AlreadyInTab
     setContent {
@@ -45,6 +48,7 @@ class InTabMarkTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSeenKeptPostKeptAgainSaysKeptAgainForABit() = runComposeUiTest {
     lateinit var already: AlreadyInTab
     setContent {
@@ -65,6 +69,7 @@ class InTabMarkTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSeenKeptCellAtThePhonesSmallestSizeFitsBothMarks() = runComposeUiTest {
     setContent {
       SankakuTheme {

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import dev.marzahn.sankaku.api.dto.UserSummary
 import dev.marzahn.sankaku.auth.StoredTokens
 import dev.marzahn.sankaku.features.auth.SignInController
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +21,8 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("grid")
 class SignedOutNoticeTest {
   private fun run(fixture: GridScreenFixture, test: ComposeUiTest.() -> Unit) {
     fixture.start()

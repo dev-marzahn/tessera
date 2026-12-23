@@ -9,8 +9,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("grid")
 class SearchSummaryTest {
   @Test
   fun aLineTooLongForTheBarShowsItsContentTagsAndCountsTheFiltersBeforeThem() = runComposeUiTest {

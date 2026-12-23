@@ -80,11 +80,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("tag")
 class TagPageTest {
   private val opened = mutableListOf<Route>()
   private val later = mutableListOf<Route>()
@@ -141,6 +143,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun showsTheTagsTypeNameCountsAndWiki() = runDesktopComposeUiTest {
     showPage()
     onNodeWithText("Fixture Artist").assertExists()
@@ -152,12 +155,14 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun signedInItOffersFollow() = runDesktopComposeUiTest {
     showPage(signedIn = true)
     onNodeWithText(FOLLOW).assertExists()
   }
 
   @Test
+  @Tag("ui")
   fun postsOpensAGridForTheTagKeepingThePageAndClosingTheReader() = runDesktopComposeUiTest {
     showPage()
     val reader = GlobalContext.get().get<BookReader>()
@@ -170,6 +175,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun booksOpensABooksSearchForTheTag() = runDesktopComposeUiTest {
     showPage()
     onNodeWithText(BOOKS).performClick()
@@ -189,6 +195,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun backCloses() = runDesktopComposeUiTest {
     showPage()
     onNodeWithContentDescription("Back").performClick()
@@ -198,6 +205,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun aFailureSaysWhyKeepsTheNameAndRetryReloads() = runDesktopComposeUiTest {
     failing = true
     showPage()
@@ -212,6 +220,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun failedItStillOffersPostsAndBooks() = runDesktopComposeUiTest {
     failing = true
     showPage()
@@ -225,6 +234,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun loadingItAlreadyOffersPostsAndBooks() = runDesktopComposeUiTest {
     hanging = true
     startFixtureKoin(signedIn = false)
@@ -236,6 +246,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun failedForWantOfAConnectionItLoadsAgainOnceBackOnline() = runDesktopComposeUiTest {
     unreachable = true
     showPage()
@@ -246,6 +257,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun hiddenBackOnlineItWaitsToBeShownBeforeLoadingAgain() = runDesktopComposeUiTest {
     unreachable = true
     startFixtureKoin(signedIn = false)
@@ -314,6 +326,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun itTakesTheKeysAsItOpens() = runDesktopComposeUiTest {
     showOverShell()
     assertTrue(!shellFocused, "the page has the keys")
@@ -321,6 +334,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun escClosesThePageAndHandsTheKeysBack() = runDesktopComposeUiTest {
     val pages = showOverShell()
     press(Key.Escape)
@@ -331,6 +345,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun escThatReachesTheScreenUnderItClosesThePageNotTheScreen() = runDesktopComposeUiTest {
     val pages = showOverShell()
     shellFocus.requestFocus()
@@ -342,6 +357,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun anyOtherKeyThatReachesTheScreenUnderItBringsTheKeysBackToThePage() = runDesktopComposeUiTest {
     val pages = showOverShell()
     shellFocus.requestFocus()
@@ -353,6 +369,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun tabStaysOnThePage() = runDesktopComposeUiTest {
     showOverShell()
     repeat(12) {
@@ -362,6 +379,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun theScreenUnderItIsOutOfTheAccessibilityTreeWhileItShows() = runDesktopComposeUiTest {
     val pages = showOverShell()
     assertTrue(onAllNodesWithText(SHELL_TEXT).fetchSemanticsNodes().isEmpty())
@@ -372,6 +390,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun itsMessagesShowOverIt() = runDesktopComposeUiTest {
     showOverShell()
     shellScope.launch { snackbar.showSnackbar("Blacklisted fixture_artist", actionLabel = "Undo") }
@@ -383,6 +402,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun aLongPressOrMiddleClickOnPostsOpensItForLater() = runDesktopComposeUiTest {
     showPage()
     onNodeWithText(POSTS).performMouseInput {
@@ -396,6 +416,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun aLongPressOrMiddleClickOnBooksOpensItForLater() = runDesktopComposeUiTest {
     showPage()
     onNodeWithText(BOOKS).performMouseInput {
@@ -409,6 +430,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun hiddenWhileItsSearchIsShownItComesBackAsItWasWithNoSecondRequest() = runDesktopComposeUiTest {
     startFixtureKoin(signedIn = false)
     var shown by mutableStateOf(true)
@@ -433,6 +455,7 @@ class TagPageTest {
   private fun ComposeUiTest.wiki(part: String) = onNodeWithText(part, substring = true, useUnmergedTree = true)
 
   @Test
+  @Tag("ui")
   fun theWikiReadsAsDTextNeverRaw() = runDesktopComposeUiTest {
     pageJson = pageWith(
       """
@@ -457,6 +480,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun aWikiLinkOpensThatTagsPageInPlaceAndBackComesBackToThisOne() = runDesktopComposeUiTest {
     val pages = showOverShell()
     val node = wiki("Draws fixtures.")
@@ -478,6 +502,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun webLinksInTheWikiOpenThroughTheAppsOwnLinkOpener() = runDesktopComposeUiTest {
     pageJson = pageWith("""Seen on \"Named\":https://example.com/named and https://example.com/bare""")
     val throughTheApp = mutableListOf<String>()
@@ -513,6 +538,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun aMiddleClickOnAWikiLinkOpensASearchForItForLater() = runDesktopComposeUiTest {
     showPage()
     val node = wiki("Draws fixtures.")
@@ -528,6 +554,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun onTouchALongPressOnAWikiLinkOpensASearchForItForLaterNotItsPage() = runDesktopComposeUiTest {
     startFixtureKoin(signedIn = false)
     setContent {
@@ -552,6 +579,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun aRowWithNothingInItGoesOnceLoaded() = runDesktopComposeUiTest {
     pageJson = PAGE_JSON.replace("\"pool_count\": 42", "\"pool_count\": 0")
     showPageUntil("12.3k posts")
@@ -560,6 +588,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun onTheDesktopItIsASideSheetOverAScrimThatClosesIt() = runDesktopComposeUiTest {
     val pages = showOverShell(sheet = true)
     val window = onRoot().getUnclippedBoundsInRoot()
@@ -579,6 +608,7 @@ class TagPageTest {
   }
 
   @Test
+  @Tag("ui")
   fun onTouchItCoversTheWindow() = runDesktopComposeUiTest {
     showOverShell(sheet = false)
     val window = onRoot().getUnclippedBoundsInRoot()

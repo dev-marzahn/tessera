@@ -37,6 +37,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -49,6 +50,8 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
+@Tag("ui")
+@Tag("viewer")
 class VideoKeyModesTest {
   private val types = mapOf(4 to "video/mp4")
 

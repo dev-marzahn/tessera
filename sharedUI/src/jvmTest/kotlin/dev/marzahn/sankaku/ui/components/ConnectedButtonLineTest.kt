@@ -1,6 +1,8 @@
 package dev.marzahn.sankaku.ui.components
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.intl.LocaleList
@@ -11,7 +13,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+@OptIn(InternalComposeUiApi::class)
 class ConnectedButtonLineTest {
+  init {
+    registerSkikoComposeImplementation()
+  }
+
   private val direction = LayoutDirection.Ltr
   private val measurer = TextMeasurer(createFontFamilyResolver(), LocaleList("en"), Density(1f), direction)
   private val typography = Typography()

@@ -26,8 +26,11 @@ import kotlinx.coroutines.launch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("grid")
 class PlaceAfterReloadTest {
   private val posts = List(100) { PostDto(id = "p$it", md5 = "m$it", rating = "s", status = "active") }
 

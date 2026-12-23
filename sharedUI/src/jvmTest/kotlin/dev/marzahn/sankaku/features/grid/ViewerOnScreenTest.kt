@@ -15,8 +15,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("viewer")
 class ViewerOnScreenTest {
   @Test
   fun onlyAnotherPostMidCloseGetsANewState() {
@@ -73,6 +75,7 @@ class ViewerOnScreenTest {
   }
 
   @Test
+  @Tag("ui")
   fun anotherPostMidCloseOpensAfresh() {
     val (before, after) = reopenMidClose("b")
     assertNotSame(before.remembered, after.remembered)
@@ -80,6 +83,7 @@ class ViewerOnScreenTest {
   }
 
   @Test
+  @Tag("ui")
   fun theSamePostMidCloseTurnsRound() {
     val (before, after) = reopenMidClose("a")
     assertSame(before.remembered, after.remembered)

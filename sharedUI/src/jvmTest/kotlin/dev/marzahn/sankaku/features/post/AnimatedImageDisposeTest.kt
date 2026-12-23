@@ -12,8 +12,11 @@ import okio.Path.Companion.toOkioPath
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.test.Test
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class AnimatedImageDisposeTest {
   @Test
   fun disposingMidDecodeDoesNotFreeTheCodecUnderIt() = runComposeUiTest {

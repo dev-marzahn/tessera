@@ -24,8 +24,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class QueuePageScaleTest {
   private val tabs = TabsController()
 

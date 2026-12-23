@@ -13,6 +13,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import dev.marzahn.sankaku.features.auth.SignInController
 import dev.marzahn.sankaku.ui.Tip
 import dev.marzahn.sankaku.ui.Tips
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -23,6 +24,8 @@ import kotlin.test.assertTrue
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("grid")
 class CellMenuTest {
   private val fixture = GridScreenFixture()
 

@@ -26,8 +26,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("shell")
 class BackOnlineTest {
   private fun ConnectivityState.loseConnection() = apply {
     val client = createAuthClient(

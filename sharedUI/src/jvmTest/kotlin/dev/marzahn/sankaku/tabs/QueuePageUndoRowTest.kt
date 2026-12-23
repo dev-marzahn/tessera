@@ -15,8 +15,11 @@ import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class QueuePageUndoRowTest {
   private val tabs = TabsController().apply {
     open(Route.Grid(listOf("a")), background = true)
