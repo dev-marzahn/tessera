@@ -21,6 +21,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
+import kotlin.io.encoding.Base64
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -63,6 +64,8 @@ class TinkTokenStoreTest {
     refreshExpiresAt = Instant.fromEpochMilliseconds(2_000),
     user = TEST_USER,
   )
+  private val tokensWithAvatar =
+    tokens.copy(user = TEST_USER.copy(avatarUrl = "https://example.com/avatar.png"))
 
   private suspend fun dataStore(): DataStore<Preferences> {
     closeAll()
@@ -146,6 +149,55 @@ class TinkTokenStoreTest {
   }
 
   @Test
+  fun aSavedSignInWithUnknownFieldsLoadsAndStaysSaved() = runBlocking {
+    val key = FakeKey()
+    val sealed = seal(
+      key,
+      """{"accessToken":"access-secret","refreshToken":"refresh-secret","accessExpiresAt":1000,""" +
+        """"refreshExpiresAt":2000,"added":{"a":1},""" +
+        """"user":{"id":"42","name":"tester","avatar_url":"https://example.com/avatar.png","added":[true]}}""",
+    )
+    val store = dataStore()
+    store.edit { it[TOKENS] = sealed }
+
+    assertEquals(tokensWithAvatar, TinkTokenStore(store, key).load())
+    assertEquals(sealed, store.data.first()[TOKENS])
+    assertEquals(0, key.deletions)
+  }
+
+  @Test
+  fun aSavedSignInWithoutItsUserLoadsAsSignedOut() = runBlocking {
+    val key = FakeKey()
+    val sealed = seal(
+      key,
+      """{"accessToken":"access-secret","refreshToken":"refresh-secret","accessExpiresAt":1000,""" +
+        """"refreshExpiresAt":2000}""",
+    )
+    val store = dataStore()
+    store.edit { it[TOKENS] = sealed }
+
+    assertNull(TinkTokenStore(store, key).load())
+  }
+
+  @Test
+  fun theSavedFormatIsTheOneOlderBuildsRead() = runBlocking {
+    val key = FakeKey()
+    val store = dataStore()
+    TinkTokenStore(store, key).save(tokensWithAvatar)
+
+    val sealed = Base64.decode(checkNotNull(store.data.first()[TOKENS]))
+    assertEquals(
+      """{"accessToken":"access-secret","refreshToken":"refresh-secret","accessExpiresAt":1000,""" +
+        """"refreshExpiresAt":2000,""" +
+        """"user":{"id":"42","name":"tester","avatar_url":"https://example.com/avatar.png"}}""",
+      key.aead().decrypt(sealed, ASSOCIATED_DATA).decodeToString(),
+    )
+  }
+
+  private fun seal(key: TokenKey, payload: String): String =
+    Base64.encode(key.aead().encrypt(payload.encodeToByteArray(), ASSOCIATED_DATA))
+
+  @Test
   fun aKeyFailureOnSaveKeepsTheSessionForThisRunOnly() = runBlocking {
     val key = FakeKey(failing = true)
     val store = TinkTokenStore(dataStore(), key)
@@ -190,5 +242,6 @@ class TinkTokenStoreTest {
 
   private companion object {
     val TOKENS = stringPreferencesKey("tokens")
+    val ASSOCIATED_DATA = "dev.marzahn.tessera/tokens".encodeToByteArray()
   }
 }
