@@ -248,15 +248,17 @@ fun PostDetails(
       navigator = navigator,
     )
 
-    post.parentId?.let { parent ->
-      PostStrip(SheetStrip.Parent, post.id, section(2), navigator = navigator, repository = repository, tabs = tabs) {
-        StripPosts(listOfNotNull(repository.parent(parent, it)))
-      }
-    }
-    if (post.hasChildren) {
-      PostStrip(SheetStrip.Children, post.id, section(2), navigator = navigator, repository = repository, tabs = tabs) {
-        val children = repository.children(post.id, it)
-        StripPosts(children.posts, more = Route.Grid(listOf("parent:${post.id}")).takeIf { children.mayHaveMore })
+    remember(post, repository) { familyStrips(post, repository) }.forEach { family ->
+      key(family.strip) {
+        PostStrip(
+          family.strip,
+          post.id,
+          section(2),
+          navigator = navigator,
+          repository = repository,
+          tabs = tabs,
+          load = family.load,
+        )
       }
     }
 

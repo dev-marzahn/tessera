@@ -50,6 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.api.dto.BookDto
@@ -135,6 +137,15 @@ class ContinueReadingViewModel(
 
   fun retryIfUnreachable() {
     if (unreachable) refresh()
+  }
+}
+
+@Composable
+internal fun ShowShelfWhileUncovered(reading: ContinueReadingViewModel, plain: Boolean, reader: BookReader) {
+  val readerOpen = reader.session.collectAsStateWithLifecycle().value != null
+  LifecycleResumeEffect(reading, plain, readerOpen) {
+    reading.shown(plain && !readerOpen)
+    onPauseOrDispose { reading.shown(false) }
   }
 }
 
