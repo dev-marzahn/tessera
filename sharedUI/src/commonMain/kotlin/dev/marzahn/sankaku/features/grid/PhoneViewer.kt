@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -982,19 +981,17 @@ fun SharedTransitionScope.PhoneViewer(
           onDragStopped = { sheetDrag.stop(it) },
         ),
       )
-      Box(Modifier.weight(1f)) {
-        if (composeDetails) PostDetails(
-          post,
-          scroll = scroll,
-          showStats = false,
-          showUploader = false,
-          searchTags = searchTags,
-          origin = origin,
-          modifier = Modifier.fillMaxHeight().graphicsLayer {
-            alpha = (sheet.lift / (navBottom + DETAILS_FADE_IN.toPx())).coerceIn(0f, 1f)
-          },
-        )
-      }
+      if (!composeDetails) Spacer(Modifier.weight(1f)) else PostDetails(
+        post,
+        scroll = scroll,
+        showStats = false,
+        showUploader = false,
+        searchTags = searchTags,
+        origin = origin,
+        modifier = Modifier.weight(1f).graphicsLayer {
+          alpha = (sheet.lift / (navBottom + DETAILS_FADE_IN.toPx())).coerceIn(0f, 1f)
+        },
+      )
       Spacer(Modifier.height(with(density) { navBottom.toDp() }))
     }
 
