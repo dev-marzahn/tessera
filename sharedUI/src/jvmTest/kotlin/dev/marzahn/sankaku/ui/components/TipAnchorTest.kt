@@ -48,8 +48,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
+@Tag("components")
 class TipAnchorTest {
   private fun ComposeUiTest.window(tips: Tips, content: @Composable () -> Unit) = setContent {
     SankakuTheme {
@@ -64,6 +66,7 @@ class TipAnchorTest {
     awaitUntil { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
   @Test
+  @Tag("ui")
   fun aTapOnTheTipEndsItAndReachesWhatsUnderIt() = runDesktopComposeUiTest(width = 400, height = 800) {
     val tips = Tips(InMemoryTextFile(), touch = true).apply { offer(Tip.GridGestures) }
     var underTaps = 0
@@ -87,6 +90,7 @@ class TipAnchorTest {
   }
 
   @Test
+  @Tag("ui")
   fun aTapElsewhereEndsTheTipAndLands() = runDesktopComposeUiTest(width = 400, height = 800) {
     val tips = Tips(InMemoryTextFile(), touch = true).apply { offer(Tip.GridGestures) }
     var taps = 0
@@ -105,6 +109,7 @@ class TipAnchorTest {
   }
 
   @Test
+  @Tag("ui")
   fun gotItAndTheTipsButtonStillWork() = runDesktopComposeUiTest(width = 400, height = 800) {
     val tips = Tips(InMemoryTextFile(), touch = true).apply { offer(Tip.OpenedInFront) }
     var shown = 0
@@ -127,6 +132,7 @@ class TipAnchorTest {
   }
 
   @Test
+  @Tag("ui")
   fun aTipThatAppearsMidGestureStaysPastItsEnd() = runDesktopComposeUiTest(width = 400, height = 800) {
     val tips = Tips(InMemoryTextFile(), touch = true).apply { offer(Tip.GridGestures) }
     window(tips) {
@@ -140,6 +146,7 @@ class TipAnchorTest {
   }
 
   @Test
+  @Tag("ui")
   fun aHoverTooltipDoesntTakeATipAway() = runDesktopComposeUiTest {
     val tips = Tips(InMemoryTextFile(), touch = false).apply { offer(Tip.KeepLoop) }
     val hover = TooltipState()
@@ -164,6 +171,7 @@ class TipAnchorTest {
   }
 
   @Test
+  @Tag("ui")
   fun theNextTipWaitsUntilTheGestureAfterOneEndsAndThatGestureStillLands() = runDesktopComposeUiTest {
     val tips = Tips(InMemoryTextFile(), touch = true).apply {
       offer(Tip.QueueSwipe)
@@ -186,6 +194,7 @@ class TipAnchorTest {
   }
 
   @Test
+  @Tag("ui")
   fun noTipOverAPageThatCoversTheWindowAndOneShownGoes() = runDesktopComposeUiTest {
     val tips = Tips(InMemoryTextFile(), touch = false).apply { offer(Tip.KeepLoop) }
     tips.covered = true

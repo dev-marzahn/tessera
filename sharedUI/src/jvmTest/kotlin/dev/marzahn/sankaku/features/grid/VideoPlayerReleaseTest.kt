@@ -24,8 +24,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class VideoPlayerReleaseTest {
   private val players = FakeVideoPlayers()
 

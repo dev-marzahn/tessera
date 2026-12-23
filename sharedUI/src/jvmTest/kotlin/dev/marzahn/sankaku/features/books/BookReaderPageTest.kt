@@ -20,8 +20,11 @@ import io.ktor.http.headersOf
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("books")
 class BookReaderPageTest {
   private val givenPlaces = mutableListOf<Pair<String, Int>>()
   private val koinPlaces = mutableListOf<Pair<String, Int>>()

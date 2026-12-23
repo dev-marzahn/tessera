@@ -29,8 +29,10 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("queue")
 class EndLeftoversTest {
   private val start = Instant.parse("2026-11-15T16:00:00Z")
   private var now = start
@@ -133,6 +135,7 @@ class EndLeftoversTest {
   }
 
   @Test
+  @Tag("ui")
   fun eachKindIsARowWithItsCountThatStartsItsRun() = runComposeUiTest {
     session()
     today.added(SourceKey.of(listOf("new_one"))!!)
@@ -160,6 +163,7 @@ class EndLeftoversTest {
   }
 
   @Test
+  @Tag("ui")
   fun thePostsForLaterAreARowThatStartsGoingThroughLater() = runComposeUiTest {
     session()
     val p2 = tabs.tabs.value.first { (it.top as? Route.Post)?.id == "p2" }
@@ -179,6 +183,7 @@ class EndLeftoversTest {
   }
 
   @Test
+  @Tag("ui")
   fun sortsRowStartsTheDeck() = runComposeUiTest {
     session()
     card()
@@ -190,6 +195,7 @@ class EndLeftoversTest {
   }
 
   @Test
+  @Tag("ui")
   fun withNothingWaitingTheCardIsUnchanged() = runComposeUiTest {
     tabs.openSource("last", shown = true).started()
     card()
@@ -200,6 +206,7 @@ class EndLeftoversTest {
   }
 
   @Test
+  @Tag("ui")
   fun aRowWithNothingIsLeftOut() = runComposeUiTest {
     val a = tabs.openSource("artist_a")
     a.started()

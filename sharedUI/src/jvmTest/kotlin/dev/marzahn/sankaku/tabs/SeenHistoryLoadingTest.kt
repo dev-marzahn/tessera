@@ -43,8 +43,10 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+@Tag("queue")
 class SeenHistoryLoadingTest {
   private val keptAt = Instant.parse("2026-11-14T12:00:00Z")
   private var now = keptAt
@@ -81,6 +83,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun theQueuePageShowsKeptPostsBeforeItKnowsWhichWereSeen() = runComposeUiTest {
     keepTwo()
     val seen = historyStillLoading("p1")
@@ -102,6 +105,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun aFoldWithLaterPostsStillSaysHowManyAreKept() = runComposeUiTest {
     keepTwo()
     tabs.tabs.value.last().markLater()
@@ -116,6 +120,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun goThroughKeptStaysInPlaceUntilItKnowsWhereToStart() = runComposeUiTest {
     keepTwo()
     val seen = historyStillLoading("p1")
@@ -131,6 +136,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun clearViewedLeavesThePageWhenNothingTurnsOutViewed() = runComposeUiTest {
     keepTwo()
     val seen = historyStillLoading()
@@ -143,6 +149,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun theEndCardShowsLaterPostsBeforeItKnowsWhichWereSeen() = runComposeUiTest {
     keepTwo()
     tabs.tabs.value.last().markLater()
@@ -170,6 +177,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun theEndCardSaysNothingAboutWhatWaitsUntilItKnows() = runComposeUiTest {
     keepTwo()
     val upNext = atTheEnd()
@@ -185,6 +193,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun theDesktopChipSaysOnlyHowManyAreKeptUntilItKnows() = runComposeUiTest {
     val source = keepTwo()
     val seen = historyStillLoading("p1")
@@ -198,6 +207,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun aQueueThatWasAlreadyDoneDoesntSaySoAgainAfterTheLoad() = runComposeUiTest {
     keepTwo()
     val seen = historyStillLoading("p1", "p2")
@@ -250,6 +260,7 @@ class SeenHistoryLoadingTest {
   }
 
   @Test
+  @Tag("ui")
   fun theSwitchersQueueListSaysNothingIsLeftToSeeUntilItKnows() = runComposeUiTest {
     val source = keepTwo()
     val seen = historyStillLoading("p1")

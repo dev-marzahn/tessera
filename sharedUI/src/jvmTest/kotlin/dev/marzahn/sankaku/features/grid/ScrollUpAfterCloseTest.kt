@@ -26,8 +26,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("grid")
 class ScrollUpAfterCloseTest {
   private class Grid(val state: LazyStaggeredGridState, val watch: ScrollUpWatch, val scope: CoroutineScope)
 

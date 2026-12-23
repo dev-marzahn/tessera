@@ -55,6 +55,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.Tag
 import org.koin.compose.koinInject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -99,6 +100,8 @@ private fun ComposeUiTest.setContentCollectingMessages(shown: MutableList<String
 }
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class KeptPostOriginTagTapTest {
   private val postRoute =
     Route.Post(SAMPLE_POST.id, SAMPLE_POST.md5, SOURCE_ROUTE.tags, label = "Scenery", rating = SAMPLE_POST.rating)
@@ -271,6 +274,8 @@ class KeptPostOriginTagTapTest {
 }
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class GridViewerIncludedTagTapTest {
   private val shown = mutableListOf<String>()
   private val fixture = TestKoin(engine = {

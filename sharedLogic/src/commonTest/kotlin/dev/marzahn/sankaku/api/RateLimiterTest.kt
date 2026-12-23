@@ -1,15 +1,14 @@
 package dev.marzahn.sankaku.api
 
-import dev.marzahn.sankaku.FixedClock
 import dev.marzahn.sankaku.Harness
 import dev.marzahn.sankaku.json
+import dev.marzahn.sankaku.limiter
 import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -19,9 +18,6 @@ import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RateLimiterTest {
-  private fun TestScope.limiter(vararg limits: Pair<String, RateLimiter.Limit>) =
-    RateLimiter(testScheduler.timeSource, limits.toMap(), FixedClock)
-
   @Test
   fun requestsAboveTheRateWait() = runTest {
     val limiter = limiter("a" to RateLimiter.Limit(perSecond = 2.0, burst = 2))

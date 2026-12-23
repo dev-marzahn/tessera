@@ -20,8 +20,11 @@ import dev.marzahn.sankaku.NoAppForLink
 import dev.marzahn.sankaku.OpenUrlResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("auth")
 class SignInFormTest {
   @Test
   fun theEyeTogglesItsLabelAndStartsHidden() = runComposeUiTest {

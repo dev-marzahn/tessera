@@ -31,8 +31,11 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class QueuePageKeepsGridTest {
   private val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
   private val navigator = TabsNavigator(tabs)

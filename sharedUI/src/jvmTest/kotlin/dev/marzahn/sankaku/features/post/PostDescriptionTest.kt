@@ -16,8 +16,11 @@ import dev.marzahn.sankaku.tabs.TabState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class PostDescriptionTest {
   private val route = Route.Post("1", md5 = null, originTags = emptyList(), label = "1", rating = "s")
   private val tab = TabState(TabId("t"), listOf(route))

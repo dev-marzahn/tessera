@@ -21,6 +21,7 @@ import dev.marzahn.sankaku.testing.TestKoin
 import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
+import org.junit.jupiter.api.Tag
 import org.koin.compose.koinInject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -30,6 +31,8 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class IncludedTagTapTest {
   private val grid = Route.Grid(listOf("scenery"))
   private val place = GridPlace(post = "fixture-place")

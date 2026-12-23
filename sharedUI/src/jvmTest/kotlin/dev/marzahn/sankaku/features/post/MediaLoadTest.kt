@@ -28,6 +28,7 @@ import dev.marzahn.sankaku.ui.components.LoadBarDescription
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.io.IOException
 import org.jetbrains.skia.Bitmap
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -39,6 +40,8 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class MediaLoadTest {
   private class Gate : Interceptor {
     val failing = mutableSetOf<Variant>()

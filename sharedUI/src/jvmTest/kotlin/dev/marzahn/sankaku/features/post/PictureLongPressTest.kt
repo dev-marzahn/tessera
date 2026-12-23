@@ -40,8 +40,11 @@ import dev.marzahn.sankaku.tabs.queueSwipe
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, ExperimentalFoundationApi::class)
+@Tag("ui")
+@Tag("viewer")
 class PictureLongPressTest {
   private var taps = 0
   private var longPresses = 0

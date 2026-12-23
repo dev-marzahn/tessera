@@ -19,8 +19,10 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TestTimeSource
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("queue")
 class RunStartBackTest {
   private val time = TestTimeSource()
   private val tabs = TabsController()
@@ -82,6 +84,7 @@ class RunStartBackTest {
   }
 
   @Test
+  @Tag("ui")
   fun backFromARunReturnsToTheEndCardOrTheQueuePageItStartedFrom() = runComposeUiTest {
     keptPosts()
     val last = onTheEndCard()
@@ -103,6 +106,7 @@ class RunStartBackTest {
   }
 
   @Test
+  @Tag("ui")
   fun backFromALaterRunStartedOnTheEndCardReturnsToIt() = runComposeUiTest {
     keptPosts().forEach { it.markLater() }
     val last = onTheEndCard()
@@ -115,6 +119,7 @@ class RunStartBackTest {
   }
 
   @Test
+  @Tag("ui")
   fun aStartForgetsTheEndCardTheRunStartedOn() = runComposeUiTest {
     keptPosts()
     onTheEndCard()
@@ -129,6 +134,7 @@ class RunStartBackTest {
   }
 
   @Test
+  @Tag("ui")
   fun backOnTheSortDeckStartedFromTheEndCardShowsTheTallyThenReturnsToTheEndCard() = runComposeUiTest {
     newSourcesForSort()
     val last = onTheEndCard()
@@ -167,6 +173,7 @@ class RunStartBackTest {
   }
 
   @Test
+  @Tag("ui")
   fun aNewSortRunFromTheQueuePageOrAStartForgetsTheEndCardOrigin() = runComposeUiTest {
     newSourcesForSort()
     onTheEndCard()
@@ -197,6 +204,7 @@ class RunStartBackTest {
   }
 
   @Test
+  @Tag("ui")
   fun backOnTheSortTallyFallsBackToTheQueuePageWhenTheEndCardItemClosed() = runComposeUiTest {
     val last = newSourcesForSort()
     onTheEndCard()

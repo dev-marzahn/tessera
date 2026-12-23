@@ -15,8 +15,11 @@ import dev.marzahn.sankaku.ui.SHORT_WINDOW_MS
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("auth")
 class AccountRowTest {
   private var signOuts = 0
   private var open by mutableStateOf(true)

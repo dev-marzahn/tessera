@@ -7,7 +7,9 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
+@Tag("shell")
 class SystemBarRequestsTest {
 
   private data class Look(val name: String, val lightIcons: Boolean, val appLight: Boolean = true)
@@ -71,6 +73,7 @@ class SystemBarRequestsTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
+  @Tag("ui")
   fun aViewerLeavingAfterTheNextOneComposedDoesntUndoIt() = runComposeUiTest {
     val window = FakeWindow()
     val viewers = mutableStateListOf("post 1")

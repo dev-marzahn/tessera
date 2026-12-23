@@ -13,8 +13,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class SheetStopRestoredTest {
   private val stops = SheetStops(half = 800f, full = 1600f)
   private var sheet: ViewerSheetState? = null
