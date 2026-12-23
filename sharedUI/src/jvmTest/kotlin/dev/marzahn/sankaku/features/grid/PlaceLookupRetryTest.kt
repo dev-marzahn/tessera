@@ -72,6 +72,7 @@ class PlaceLookupRetryTest {
     fixture.get<AuthSession>().restore()
     val saved = GridPlace("saved", cursor = "page-2", page = 2)
     val grid = fixture.koin.get<GridViewModel> { parametersOf(listOf("smile"), saved) }
+    grid.shown.enter()
     waitAMinute()
     assertIs<PlaceLookup.Unreachable>(grid.lookup.value)
     assertEquals(1, requests)
