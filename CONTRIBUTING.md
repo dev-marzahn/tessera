@@ -190,8 +190,9 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
 - Bearer tokens go only to `sankakuapi.com`. Auth calls (login, exchange, refresh) use the auth client, which has no
   `Auth` plugin.
 - Never print or log tokens, passwords, user fields, ids, md5s or query strings.
-- No load on Sankaku beyond what the user asked for: every request goes through the rate limiter, nothing polls, a
-  background tab doesn't load, and API calls aren't retried automatically. The exceptions:
+- No load on Sankaku beyond what the user asked for: every request goes through the rate limiter each time it's sent,
+  including resends and retries. Nothing polls, a background tab doesn't load, and API calls aren't retried
+  automatically. The exceptions:
   - When the network comes back, the shown tab retries once the loads that failed because Sankaku couldn't be
     reached. On desktop, focusing the window after a request failed to connect does the same, even while still
     offline.
@@ -244,15 +245,14 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
     known to be something other than an artist. A tag that was found isn't looked up again for that account until the
     app restarts.
   - A call to `sankakuapi.com` answered with 401 is sent once more if `AuthSession` has a new token for it, from a
-    refresh for this call or for another one. The resend doesn't wait for the rate limiter again. Auth calls and
-    calls to other hosts aren't resent this way.
+    refresh for this call or for another one. Auth calls and calls to other hosts aren't resent this way.
   - When the signed link of an image or a file to save is missing, expired, refused with 401, 403, 404 or 410, or
     redirects to an unsigned link, the app asks the API for the post again and downloads once from the fresh link.
   - When the device can't decode a post's preview, the app asks for the post if it isn't cached. If the post is a PNG,
     JPEG or WebP image whose sample has a different URL from its file, the app loads the sample instead. Otherwise the
     preview fails to load.
   - A request to the image hosts is retried up to 4 times after a connection timeout and up to twice after any other
-    I/O error, with a growing delay. These retries don't wait for the rate limiter again.
+    I/O error, with a growing delay.
   - Videos stream from the post's sample or file URL through the platform's player, outside the rate limiter.
 - A network error, timeout, 403, 429 or 5xx never signs the user out, and a token refresh happens only inside
   `AuthSession`'s mutex.

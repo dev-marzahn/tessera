@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.time.TimeSource
 
 data class RequestLogEntry(
   val time: Instant,
@@ -21,7 +22,11 @@ data class RequestLogEntry(
   val failed: Boolean get() = status.let { it == null || it >= 400 }
 }
 
-class RequestLog(private val clock: Clock = Clock.System, private val capacity: Int = CAPACITY) {
+class RequestLog(
+  private val clock: Clock = Clock.System,
+  private val capacity: Int = CAPACITY,
+  internal val timeSource: TimeSource = TimeSource.Monotonic,
+) {
   private val _entries = MutableStateFlow<List<RequestLogEntry>>(emptyList())
   val entries: StateFlow<List<RequestLogEntry>> = _entries.asStateFlow()
 

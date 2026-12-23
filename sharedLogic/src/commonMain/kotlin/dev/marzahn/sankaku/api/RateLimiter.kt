@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.api
 
 import io.ktor.client.plugins.api.ClientPlugin
+import io.ktor.client.plugins.api.Send
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpHeaders
@@ -97,7 +98,10 @@ internal fun retryAfterPause(value: String?, clock: Clock = Clock.System): Durat
 private val DELTA_SECONDS = Regex("""\d+(\.\d+)?""")
 
 internal fun rateLimiterPlugin(limiter: RateLimiter): ClientPlugin<Unit> = createClientPlugin("RateLimiter") {
-  onRequest { request, _ -> limiter.acquire(request.url.host) }
+  on(Send) { request ->
+    limiter.acquire(request.url.host)
+    proceed(request)
+  }
   onResponse { response ->
     if (response.status == HttpStatusCode.TooManyRequests && !isTagLimit(response)) {
       limiter.onRateLimited(response.call.request.url.host, response.headers[HttpHeaders.RetryAfter])
