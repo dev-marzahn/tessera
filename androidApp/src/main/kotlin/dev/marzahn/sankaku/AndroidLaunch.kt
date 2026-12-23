@@ -5,17 +5,12 @@ import android.content.Intent
 import dev.marzahn.sankaku.log.CrashReports
 import org.koin.core.module.Module
 
-sealed interface AndroidLaunch {
-  val crashReports: CrashReports
-  val overrides: List<Module>
-
-  class Installed(override val crashReports: CrashReports) : AndroidLaunch {
-    override val overrides = emptyList<Module>()
-  }
+class AndroidLaunch(val crashReports: CrashReports, buildOverrides: () -> List<Module> = { emptyList() }) {
+  val overrides by lazy(buildOverrides)
 }
 
 fun interface LaunchChoice {
-  fun launch(context: Context, intent: Intent, installed: AndroidLaunch.Installed): AndroidLaunch
+  fun launch(context: Context, intent: Intent, installed: AndroidLaunch): AndroidLaunch
 }
 
 class LaunchCrashes(private val installed: CrashReports) {

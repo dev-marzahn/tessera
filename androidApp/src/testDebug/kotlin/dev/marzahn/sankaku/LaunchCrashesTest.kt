@@ -33,22 +33,22 @@ class LaunchCrashesTest {
   @Test
   fun aCrashAfterTheLaunchIsChosenGoesToThatLaunch() {
     val launchFile = InMemoryTextFile()
-    crashes.follow(AndroidLaunch.Installed(CrashReports(launchFile)))
+    crashes.follow(AndroidLaunch(CrashReports(launchFile)))
     crash()
     assertNull(crashFile.read())
     assertContains(launchFile.read().orEmpty(), "IllegalStateException")
   }
 
   @Test
-  fun aDemoLaunchBuildsItsModulesOnlyWhenAsked() {
+  fun aLaunchBuildsItsModulesOnlyWhenAsked() {
     var built = false
-    val demo = DemoLaunch {
+    val launch = AndroidLaunch(CrashReports(InMemoryTextFile())) {
       built = true
       emptyList<Module>()
     }
-    crashes.follow(demo)
+    crashes.follow(launch)
     assertFalse(built)
-    demo.overrides
+    launch.overrides
     assertTrue(built)
   }
 }

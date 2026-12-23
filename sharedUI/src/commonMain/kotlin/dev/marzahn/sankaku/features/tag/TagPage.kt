@@ -104,6 +104,7 @@ import com.google.fonts.icons.grid_view
 import com.google.fonts.icons.menu_book
 import com.google.fonts.icons.more_vert
 import dev.marzahn.sankaku.Navigator
+import dev.marzahn.sankaku.OpenUrlResult
 import dev.marzahn.sankaku.PlatformBackHandler
 import dev.marzahn.sankaku.PlatformSystemBars
 import dev.marzahn.sankaku.Route
@@ -119,10 +120,13 @@ import dev.marzahn.sankaku.features.post.BlacklistConfirmation
 import dev.marzahn.sankaku.features.post.PostActions
 import dev.marzahn.sankaku.features.post.TagBlacklisting
 import dev.marzahn.sankaku.features.post.compactCount
+import dev.marzahn.sankaku.openUrl
 import dev.marzahn.sankaku.plainTextClip
 import dev.marzahn.sankaku.platformBackKeys
+import dev.marzahn.sankaku.platformOpenUrl
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.TabsController
+import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.components.AppLoadingIndicator
 import dev.marzahn.sankaku.ui.components.ApiErrorState
 import dev.marzahn.sankaku.ui.components.GroupedMenu
@@ -321,6 +325,8 @@ internal fun TagPage(
   session: AuthSession = koinInject(),
   actions: PostActions = koinInject(),
   blacklisting: TagBlacklisting = koinInject(),
+  openUrl: (String) -> OpenUrlResult = ::platformOpenUrl,
+  messages: Messages = koinInject(),
 ) {
   var attempt by remember { mutableIntStateOf(0) }
   val state by produceState<TagPageState>(TagPageState.Loading, seed.searchName, attempt) {
@@ -447,6 +453,7 @@ internal fun TagPage(
                 body,
                 onTag = onOpenTag,
                 onTagForLater = { navigator.openInNewTab(Route.Grid(SearchTags.searchForOpenedTag(it))) },
+                onUrl = { messages.openUrl(it, openUrl) },
                 touch = touch,
               )
             }
@@ -572,12 +579,16 @@ private fun About(
   body: String,
   onTag: (WikiTag) -> Unit,
   onTagForLater: (String) -> Unit,
+  onUrl: (String) -> Unit,
   touch: Boolean = platformIsTouch,
 ) {
   val linkColor = MaterialTheme.colorScheme.primary
   val tagClicked by rememberUpdatedState(onTag)
   val forLater by rememberUpdatedState(onTagForLater)
-  val text = remember(body, linkColor) { wikiText(body, linkColor) { tagClicked(it) } }
+  val urlClicked by rememberUpdatedState(onUrl)
+  val text = remember(body, linkColor) {
+    wikiText(body, linkColor, onTag = { tagClicked(it) }, onUrl = { urlClicked(it) })
+  }
   if (text.isEmpty()) return
   var expanded by remember { mutableStateOf(false) }
   var overflows by remember { mutableStateOf(false) }
