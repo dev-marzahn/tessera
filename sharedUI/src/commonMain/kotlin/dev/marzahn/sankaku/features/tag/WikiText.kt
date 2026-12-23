@@ -18,6 +18,7 @@ internal fun wikiText(
   dtext: String,
   linkColor: Color = Color.Unspecified,
   onTag: (WikiTag) -> Unit = {},
+  onUrl: (String) -> Unit = {},
 ): AnnotatedString {
   val links = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
   val open = mutableMapOf<String, Int>()
@@ -32,6 +33,9 @@ internal fun wikiText(
       quoteStart = null
       quoted = false
     }
+
+    fun webLink(url: String, label: String) =
+      withLink(LinkAnnotation.Url(url, links) { onUrl(url) }) { append(label) }
 
     fun inline(part: String) {
       var at = 0
@@ -54,7 +58,7 @@ internal fun wikiText(
             if (url.startsWith("/")) {
               append(g[NAMED_TEXT]!!.value)
             } else {
-              withLink(LinkAnnotation.Url(url, links)) { append(g[NAMED_TEXT]!!.value) }
+              webLink(url, label = g[NAMED_TEXT]!!.value)
             }
           }
           g[TAG_NAME] != null -> {
@@ -75,7 +79,7 @@ internal fun wikiText(
           }
           g[BARE_URL] != null -> {
             val url = g[BARE_URL]!!.value.trimEnd('.', ',', ';', ':', '!', '?', ')')
-            withLink(LinkAnnotation.Url(url, links)) { append(url) }
+            webLink(url, label = url)
             append(g[BARE_URL]!!.value.substring(url.length))
           }
           g[SEARCH] != null -> append(g[SEARCH]!!.value)

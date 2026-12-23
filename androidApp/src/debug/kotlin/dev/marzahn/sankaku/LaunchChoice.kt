@@ -4,13 +4,7 @@ import dev.marzahn.sankaku.demo.DemoStorage
 import dev.marzahn.sankaku.demo.SeedMedia
 import dev.marzahn.sankaku.demo.androidDemoModules
 import dev.marzahn.sankaku.demo.demoCrashReports
-import org.koin.core.module.Module
 import java.io.File
-
-class DemoLaunch(buildOverrides: () -> List<Module>) : AndroidLaunch {
-  override val crashReports = demoCrashReports()
-  override val overrides by lazy(buildOverrides)
-}
 
 internal val launchChoice = LaunchChoice { context, intent, installed ->
   if (!intent.getBooleanExtra("demo", false)) return@LaunchChoice installed
@@ -24,5 +18,5 @@ internal val launchChoice = LaunchChoice { context, intent, installed ->
     intent.getBooleanExtra("demoDisk", false) -> DemoStorage.Disk
     else -> DemoStorage.Memory
   }
-  DemoLaunch { androidDemoModules(context, storage) }
+  AndroidLaunch(demoCrashReports()) { androidDemoModules(context, storage) }
 }

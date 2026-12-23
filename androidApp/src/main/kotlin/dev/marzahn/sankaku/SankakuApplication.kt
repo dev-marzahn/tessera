@@ -10,12 +10,12 @@ import org.koin.core.context.startKoin
 import org.koin.mp.KoinPlatform
 
 class SankakuApplication : Application() {
-  private lateinit var installed: AndroidLaunch.Installed
+  private lateinit var installed: AndroidLaunch
   private lateinit var crashes: LaunchCrashes
 
   override fun attachBaseContext(base: Context) {
     super.attachBaseContext(base)
-    installed = AndroidLaunch.Installed(androidCrashReports(this))
+    installed = AndroidLaunch(androidCrashReports(this))
     crashes = LaunchCrashes(installed.crashReports)
     installUncaughtHandler { crashes.current }
   }

@@ -21,7 +21,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.marzahn.sankaku.OpenUrlResult
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -455,7 +459,8 @@ class TagPageTest {
   @Test
   fun aWikiLinkOpensThatTagsPageInPlaceAndBackComesBackToThisOne() = runDesktopComposeUiTest {
     val pages = showOverShell()
-    wiki("Draws fixtures.").let { node -> node.performMouseInput { click(at(node, "another")) } }
+    val node = wiki("Draws fixtures.")
+    node.performMouseInput { click(at(node, "another")) }
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("7 posts").fetchSemanticsNodes().isNotEmpty() }
     assertEquals("other_tag", pages.shown.value?.tag?.searchName)
     onNodeWithText("Other Tag").assertExists()
@@ -473,14 +478,48 @@ class TagPageTest {
   }
 
   @Test
+  fun webLinksInTheWikiOpenThroughTheAppsOwnLinkOpener() = runDesktopComposeUiTest {
+    pageJson = pageWith("""Seen on \"Named\":https://example.com/named and https://example.com/bare""")
+    val throughTheApp = mutableListOf<String>()
+    val pastTheApp = mutableListOf<String>()
+    startFixtureKoin(signedIn = false)
+    setContent {
+      CompositionLocalProvider(LocalUriHandler provides RecordingUriHandler(pastTheApp)) {
+        TagPage(
+          SEED,
+          onClose = { closed++ },
+          navigator = navigator,
+          openUrl = {
+            throughTheApp += it
+            OpenUrlResult.Opened
+          },
+        )
+      }
+    }
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
+    val node = wiki("Seen on")
+    listOf("Named", "https://example.com/bare").forEach { link ->
+      node.performMouseInput { click(at(node, link)) }
+      waitForIdle()
+    }
+    assertEquals(emptyList(), pastTheApp)
+    assertEquals(listOf("https://example.com/named", "https://example.com/bare"), throughTheApp)
+  }
+
+  private class RecordingUriHandler(private val opened: MutableList<String>) : UriHandler {
+    override fun openUri(uri: String) {
+      opened += uri
+    }
+  }
+
+  @Test
   fun aMiddleClickOnAWikiLinkOpensASearchForItForLater() = runDesktopComposeUiTest {
     showPage()
-    wiki("Draws fixtures.").let { node ->
-      node.performMouseInput {
-        moveTo(at(node, "another"))
-        press(MouseButton.Tertiary)
-        release(MouseButton.Tertiary)
-      }
+    val node = wiki("Draws fixtures.")
+    node.performMouseInput {
+      moveTo(at(node, "another"))
+      press(MouseButton.Tertiary)
+      release(MouseButton.Tertiary)
     }
     waitForIdle()
     assertEquals(listOf<Route>(Route.Grid(listOf("order:popularity", "other_tag"))), later)
@@ -501,12 +540,13 @@ class TagPageTest {
       )
     }
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("42 books").fetchSemanticsNodes().isNotEmpty() }
-    wiki("Draws fixtures.").let { node -> node.performTouchInput { longClick(at(node, "another")) } }
+    val node = wiki("Draws fixtures.")
+    node.performTouchInput { longClick(at(node, "another")) }
     waitForIdle()
     assertEquals(listOf<Route>(Route.Grid(listOf("order:popularity", "other_tag"))), later)
     assertEquals(emptyList(), linked, "not the tag's page")
 
-    wiki("Draws fixtures.").let { node -> node.performTouchInput { click(at(node, "another")) } }
+    node.performTouchInput { click(at(node, "another")) }
     waitForIdle()
     assertEquals(listOf("other_tag"), linked)
   }
@@ -529,7 +569,8 @@ class TagPageTest {
     assertEquals(window.right, page.right, "at the window's right edge")
     assertEquals(window.height, page.height)
 
-    wiki("Draws fixtures.").let { node -> node.performMouseInput { click(at(node, "another")) } }
+    val node = wiki("Draws fixtures.")
+    node.performMouseInput { click(at(node, "another")) }
     awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { onAllNodesWithText("7 posts").fetchSemanticsNodes().isNotEmpty() }
     onNodeWithTag(TAG_PAGE_SCRIM).performMouseInput { click(Offset(10f, 10f)) }
     waitForIdle()

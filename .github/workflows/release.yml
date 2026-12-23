@@ -69,7 +69,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 27
-      - uses: dev-marzahn/conventions/.github/android-signing@103.0.0
+      - uses: dev-marzahn/conventions/.github/android-signing@104.0.0
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

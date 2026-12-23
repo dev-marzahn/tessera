@@ -1,5 +1,6 @@
 plugins {
   id("conventions.android-app")
+  id("conventions.android-smoke")
   alias(conventions.plugins.kotlin.compose)
   alias(conventions.plugins.koin.compiler)
 }
@@ -19,6 +20,7 @@ val appVersionCode = appVersion.split('.').map { it.toIntOrNull() ?: -1 }.let { 
 dependencies {
   implementation(projects.sharedUI)
   debugImplementation(projects.demo)
+  "smokeImplementation"(projects.demo)
 
   implementation(conventions.androidx.activity.compose)
   implementation(conventions.koin.android)
