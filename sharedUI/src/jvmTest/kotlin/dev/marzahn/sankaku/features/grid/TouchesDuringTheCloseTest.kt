@@ -1,11 +1,14 @@
 package dev.marzahn.sankaku.features.grid
 
 import androidx.compose.ui.geometry.Offset
+import org.junit.jupiter.api.Tag
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@Tag("ui")
+@Tag("viewer")
 class TouchesDuringTheCloseTest {
   @Test
   fun aTapOnAnotherCellOpensItsPost() = closingOverTheGrid {

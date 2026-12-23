@@ -312,6 +312,11 @@ private enum class Phase(
   ClosingAtHalf(SheetStop.Half, PhoneViewerScreen::settledAtHalf, closesMidGesture = true),
   Closing(SheetStop.Peek, PhoneViewerScreen::closingFromPeek),
   Reopening(SheetStop.Peek, PhoneViewerScreen::reopenedLateInTheClose),
+  ;
+
+  companion object {
+    fun allButClosing(reason: String): Map<Phase, String> = (entries - Closing).associateWith { reason }
+  }
 }
 
 private fun PhoneViewerScreen.atTheOpensFirstFrame() {
@@ -370,9 +375,6 @@ private const val THE_BAR_IS_STILL_AT_THE_GRIDS_PLACE = "on the open's first fra
 private const val ONLY_THE_HEADER_SHOWS = "at peek the sheet shows only its header"
 private const val THE_OPEN_HAS_SETTLED = "the end page lies past the last post, and the swipes there outlast the open"
 private const val THE_END_PAGE_HAS_NO_SHEET = "the end page has no sheet to raise to half"
-
-private val WHILE_THE_VIEWER_COVERS_THE_GRID
-  get() = (Phase.entries - Closing).associateWith { THE_VIEWER_COVERS_THE_GRID }
 
 private enum class Place(private val absences: Map<Phase, String>, val find: PhoneViewerScreen.() -> Offset) {
   Picture(mapOf(Closing to THE_CLOSE_HAS_STARTED), { pictureClearOfItsRetryButton() }),
@@ -443,8 +445,8 @@ private enum class Place(private val absences: Map<Phase, String>, val find: Pho
       endPage().center
     },
   ),
-  OpenedCell(WHILE_THE_VIEWER_COVERS_THE_GRID, { onCell(OPENED_CELL) }),
-  AnotherCell(WHILE_THE_VIEWER_COVERS_THE_GRID, { onCell(ANOTHER_CELL) }),
+  OpenedCell(Phase.allButClosing(THE_VIEWER_COVERS_THE_GRID), { onCell(OPENED_CELL) }),
+  AnotherCell(Phase.allButClosing(THE_VIEWER_COVERS_THE_GRID), { onCell(ANOTHER_CELL) }),
   ;
 
   fun absenceIn(phase: Phase): String? = absences[phase]
