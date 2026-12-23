@@ -1,5 +1,9 @@
 package dev.marzahn.sankaku.tabs
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.PostStateStore
 import dev.marzahn.sankaku.data.PostsRepository
@@ -26,6 +30,15 @@ class CachedTabPosts(private val posts: PostsRepository, private val state: Post
       id to TabPost(favourited, post?.tagNames.orEmpty(), post?.rating)
     }.toMap()
   }
+}
+
+@Composable
+internal fun TabPosts.rememberOpenPosts(
+  controller: TabsController,
+  tabs: List<TabState>,
+): State<Map<String, TabPost>> {
+  val ids = remember(tabs) { controller.openPosts(tabs) }
+  return remember(this, ids) { of(ids) }.collectAsStateWithLifecycle(emptyMap())
 }
 
 internal fun matchesFind(query: String, tab: TabState, post: TabPost?): Boolean {
