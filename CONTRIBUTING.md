@@ -106,12 +106,59 @@ probes. Cover an endpoint change with tests on Ktor's `MockEngine`, and check th
   - The outbox's favourites, votes and follows are sent at launch and whenever the connection may be back, one round
     at a time that stops at the first that must wait.
   - A book place that couldn't reach Sankaku is sent again whenever the connection may be back. Once the saved
-    sign-in is restored at launch, the places left unsent for the signed-in account are sent again.
+    sign-in is restored at launch, the places left unsent for the signed-in account are sent again. Each place that
+    reaches Sankaku loads the shown Continue reading shelf again.
   - A grid page that ran past Sankaku's search-time limit (408) is asked once more before it shows its error.
+  - When the first or next page of a grid or Books list has nothing new to show, the same load asks for up to 5 more
+    pages, until one does.
+  - Signing in or out, or turning G only on or off while signed in, loads the shown grid, Books list or book series
+    again, and the shown Continue reading shelf unless you signed out. It also asks again for a shown post's “From the
+    book” row, unless it's cached. If the change starts or stops limiting results to G posts, a shown post's Parent,
+    Children and Recommended strips load again too, unless they're cached.
+  - Signing in or out also asks again for a shown post that failed to load and the first pages of each shown book row,
+    unless they're cached.
+  - A grid opened at a saved place asks for the page it was on. If the post isn't there, the grid looks through up to
+    5 pages from the post's upload time, or up to 20 from the start of a search it can't narrow by date. For you asks
+    only for the saved page. A Books list opened at a saved place asks for the page it was on, then for the first page
+    if that one is empty.
+  - Following loads its first page before its saved place, to check for new posts. When it opens or reloads, it also
+    reads the list of followed tags, up to 50 pages of 40. At the top, it loads further pages until it reaches the
+    newest post from the last visit or holds 200 posts.
+  - A grid fetches the preview of every post on the pages it loads, including those off screen. Keeping a post from a
+    grid on a phone fetches its sample (or the file when it has none), unless it's a video, animation or Flash.
+  - On a phone, the viewer loads the posts on either side: the preview, plus the sample (or the file when it has none)
+    unless the post is a video or Flash. Half a second after a post is shown, the viewer loads the full post for
+    its details.
+  - Once the current page of a book has loaded, the reader fetches the next 3 pages: the sample (or the file when there
+    is none), or only the preview for a video, animation or Flash. For a book opened from a list, it also loads the
+    books on either side, each with the pages it would show. For a series opened from the Books list, it loads the
+    series too, to offer the next volume.
   - The tabs one swipe away preload by the screen on top of them. A grid on top, once the saved sign-in is
     restored, loads the page at its place, or its first page, and the previews that fill the first screen. A post
     on top loads its post and the image it shows first: the preview, plus the sample (or the file when it has
     none) unless the post is a video, animation or Flash. A book screen on top preloads nothing.
+  - On the queue page, a source's row on screen loads the first page of its search and the previews it shows, unless
+    the source already has a preview for that search. Rows for Books searches load nothing, nor do rows for searches
+    with nothing besides order, rating and `-fav:` tags, such as Popular, Top or an empty search.
+  - While Following is in the queue, opening the queue page loads Following's first page for the Following line.
+    Turning G only on or off while the page is open loads it again.
+  - The “Found here” sheet and the card offered when you leave a block load the same as a source's row for each
+    search they list. The sheet lists every search, so it also loads those scrolled out of view. The card lists only
+    the first few.
+  - Sort loads the first page of the search, and the previews it shows, for its card and the one after it. If the
+    card offers Follow instead, Sort also loads the first page of that search, newest first.
+  - For Follow instead, Sort looks up the tag of its card and the one after it, and a source's grid looks up its tag
+    once its last page has loaded. This happens only while signed in, for a search of a single tag that isn't
+    known to be something other than an artist. A tag that was found isn't looked up again for that account until the
+    app restarts.
+  - A call to `sankakuapi.com` answered with 401 is sent once more if `AuthSession` has a new token for it, from a
+    refresh for this call or for another one. The resend doesn't wait for the rate limiter again. Auth calls and
+    calls to other hosts aren't resent this way.
+  - When the signed link of an image or a file to save is missing, expired, refused with 401, 403, 404 or 410, or
+    redirects to an unsigned link, the app asks the API for the post again and downloads once from the fresh link. A
+    preview the device can't decode loads the post's sample instead, after asking for the post if it isn't cached.
+  - A request to the image hosts is retried up to 4 times after a connection timeout and up to twice after any other
+    I/O error, with a growing delay. These retries don't wait for the rate limiter again.
   - Videos stream from the post's sample or file URL through the platform's player, outside the rate limiter.
 - A network error, timeout, 403, 429 or 5xx never signs the user out, and a token refresh happens only inside
   `AuthSession`'s mutex.
