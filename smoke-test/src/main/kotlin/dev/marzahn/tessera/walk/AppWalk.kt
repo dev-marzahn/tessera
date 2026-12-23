@@ -1,30 +1,103 @@
 package dev.marzahn.tessera.walk
 
-import android.content.Intent
+import android.graphics.Point
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
-import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val APP = "dev.marzahn.tessera"
-private const val FIRST_GENERATED_POST = "portrait image"
-private const val START_TIMEOUT_MS = 10_000L
+private const val KEPT_POSTS = 40
+private const val MOST_OF_THE_PICTURE = 0.8f
+private const val NEAR_THE_TOP = 0.1f
 
 @RunWith(AndroidJUnit4::class)
 class AppWalk {
   @Test
-  fun opensOnTheGeneratedPosts() {
-    val instrumentation = InstrumentationRegistry.getInstrumentation()
-    val context = instrumentation.context
-    val launch = checkNotNull(context.packageManager.getLaunchIntentForPackage(APP)) { "$APP isn't installed" }
-    context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-
-    val post = UiDevice.getInstance(instrumentation)
-      .wait(Until.findObject(By.descStartsWith(FIRST_GENERATED_POST)), START_TIMEOUT_MS)
-    assertNotNull("The grid never showed a generated post", post)
+  fun startsOnTheGridWithAnEmptyQueue() = step("Start with an empty queue") {
+    coldStart(keptPosts = 0)
+    waitFor(By.desc("portrait image"))
+    waitFor(By.desc("Queue, item 1 of 1"))
   }
+
+  @Test
+  fun walksTheMainScreensWithAFilledQueue() {
+    startWithAFilledQueue()
+    openAKeptPost()
+    liftItsDetails()
+    lowerItsDetails()
+    dragThePictureDown()
+    swipeToTheNextPost()
+    goBackToTheQueuePage()
+    openBrowse()
+    openAPostInTheGrid()
+    closeThePost()
+    openSettings()
+  }
+
+  private fun startWithAFilledQueue() = step("Start with a filled queue") {
+    coldStart(KEPT_POSTS)
+    waitFor(By.text("Kept · $KEPT_POSTS"))
+  }
+
+  private fun openAKeptPost() = step("Open a kept post") {
+    waitFor(By.text("landscape image")).click()
+    waitFor(By.desc("landscape image, image"))
+    waitFor(keptPlace(position = 2, count = KEPT_POSTS))
+  }
+
+  private fun liftItsDetails() = step("Lift the details") {
+    val handle = waitFor(By.desc("Details"))
+    val lowered = handle.visibleCenter
+    handle.drag(Point(lowered.x, (lowered.y * NEAR_THE_TOP).toInt()))
+    waitFor(By.text("image/jpeg"))
+    waitFor(By.desc("Back to the image"))
+  }
+
+  private fun lowerItsDetails() = step("Lower the details") {
+    waitFor(By.desc("Back to the image")).click()
+    waitFor(keptPlace(position = 2, count = KEPT_POSTS))
+  }
+
+  private fun dragThePictureDown() = step("Drag the picture down") {
+    waitFor(By.desc("landscape image, image")).swipe(Direction.DOWN, MOST_OF_THE_PICTURE)
+    waitFor(keptPlace(position = 2, count = KEPT_POSTS - 1))
+    waitFor(By.desc("animated gif, animated GIF"))
+  }
+
+  private fun swipeToTheNextPost() = step("Swipe sideways to the next post") {
+    waitFor(By.desc("animated gif, animated GIF")).swipe(Direction.LEFT, MOST_OF_THE_PICTURE)
+    waitFor(By.desc("portrait video, video"))
+    waitFor(keptPlace(position = 3, count = KEPT_POSTS - 1))
+  }
+
+  private fun goBackToTheQueuePage() = step("Go back to the queue page") {
+    waitFor(keptPlace(position = 3, count = KEPT_POSTS - 1)).click()
+    waitFor(By.text("Kept · ${KEPT_POSTS - 1}"))
+  }
+
+  private fun openBrowse() = step("Open Browse's grid") {
+    waitFor(By.scrollable(true)).scrollUntil(Direction.UP, Until.findObject(By.text("Browse")))
+    waitFor(By.text("Browse")).click()
+    waitFor(By.desc("landscape image"))
+  }
+
+  private fun openAPostInTheGrid() = step("Open a post in the grid") {
+    waitFor(By.desc("landscape image")).click()
+    waitFor(By.desc("Post 2 of 12"))
+  }
+
+  private fun closeThePost() = step("Close the post") {
+    back()
+    waitFor(By.desc("landscape image"))
+  }
+
+  private fun openSettings() = step("Open Settings") {
+    waitFor(By.desc("Menu")).click()
+    waitFor(By.text("Settings")).click()
+    waitFor(By.text("Hide in Recents"))
+  }
+
+  private fun keptPlace(position: Int, count: Int) = By.descStartsWith("Browse, $position of $count.")
 }
