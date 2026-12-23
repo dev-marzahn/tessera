@@ -5,6 +5,7 @@ import dev.marzahn.sankaku.api.dto.TagAndWiki
 import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.api.dto.TagSuggestion
 import dev.marzahn.sankaku.bestEffort
+import dev.marzahn.sankaku.runSuspendCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +20,11 @@ class TagsRepository(private val api: TagsApi, private val file: TextFile = InMe
 
   private val suggestions = LinkedHashMap<String, List<TagSuggestion>>()
 
-  private val missing = mutableSetOf<String>()
+  private val oneLookUp = Mutex()
+
+  private val lookedUp = mutableSetOf<String>()
+
+  private var timesForgotten = 0
 
   private val _known = MutableStateFlow(load())
 
@@ -44,7 +49,8 @@ class TagsRepository(private val api: TagsApi, private val file: TextFile = InMe
   suspend fun forget() {
     lock.withLock {
       suggestions.clear()
-      missing.clear()
+      lookedUp.clear()
+      timesForgotten++
       _unknown.value = emptySet()
       _known.value = emptyMap()
       save(emptyList())
@@ -57,30 +63,46 @@ class TagsRepository(private val api: TagsApi, private val file: TextFile = InMe
 
   suspend fun lookUp(keys: List<String>) {
     for (key in keys.map { it.removePrefix("-").lowercase() }.distinct()) {
-      if (':' in key || key.length < MIN_PREFIX || key in _known.value) continue
-      if (!lock.withLock { missing.add(key) }) continue
-      val found = runCatching { api.autocomplete(key) }.getOrNull() ?: continue
-      val match = found.firstOrNull { it.tagName.equals(key, ignoreCase = true) }
-      if (match != null) learn(listOf(match)) else lock.withLock { if (key !in _known.value) _unknown.value += key }
+      if (':' in key || key.length < MIN_PREFIX || isLookedUp(key)) continue
+      oneLookUp.withLock { if (!isLookedUp(key)) ask(key) }
+    }
+  }
+
+  private suspend fun isLookedUp(key: String): Boolean = key in _known.value || lock.withLock { key in lookedUp }
+
+  private suspend fun ask(key: String) {
+    val timesForgottenWhenAsked = lock.withLock { timesForgotten }
+    val found = runSuspendCatching { api.autocomplete(key) }.getOrNull()
+    val match = found?.firstOrNull { it.tagName.equals(key, ignoreCase = true) }
+    lock.withLock {
+      if (timesForgotten != timesForgottenWhenAsked) return
+      lookedUp += key
+      if (match != null) {
+        addToKnown(listOf(match))
+      } else if (found != null && key !in _known.value) {
+        _unknown.value += key
+      }
     }
   }
 
   private suspend fun learn(found: List<TagSuggestion>) {
     if (found.isEmpty()) return
-    lock.withLock {
-      val known = _known.value
-      val fresh = found.map { if (it.tagName.startsWith("-")) it.copy(tagName = it.tagName.removePrefix("-")) else it }
-      val added = known + fresh.associate { it.tagName.lowercase().let { key -> key to it.over(known[key]) } }
-      _unknown.value -= fresh.map { it.tagName.lowercase() }.toSet()
-      if (added == known) return
-      val bounded = if (added.size <= KNOWN_SIZE) {
-        added
-      } else {
-        added.entries.drop(added.size - KNOWN_SIZE).associate { it.toPair() }
-      }
-      _known.value = bounded
-      save(bounded.values.toList())
+    lock.withLock { addToKnown(found) }
+  }
+
+  private suspend fun addToKnown(found: List<TagSuggestion>) {
+    val known = _known.value
+    val fresh = found.map { if (it.tagName.startsWith("-")) it.copy(tagName = it.tagName.removePrefix("-")) else it }
+    val added = known + fresh.associate { it.tagName.lowercase().let { key -> key to it.over(known[key]) } }
+    _unknown.value -= fresh.map { it.tagName.lowercase() }.toSet()
+    if (added == known) return
+    val bounded = if (added.size <= KNOWN_SIZE) {
+      added
+    } else {
+      added.entries.drop(added.size - KNOWN_SIZE).associate { it.toPair() }
     }
+    _known.value = bounded
+    save(bounded.values.toList())
   }
 
   private suspend fun save(tags: List<TagSuggestion>) = withContext(Dispatchers.Default) {

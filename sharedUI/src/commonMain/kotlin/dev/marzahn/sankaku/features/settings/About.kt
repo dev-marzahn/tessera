@@ -52,6 +52,7 @@ import dev.marzahn.sankaku.platformBackKeys
 import dev.marzahn.sankaku.platformIsTouch
 import dev.marzahn.sankaku.openUrl
 import dev.marzahn.sankaku.resources.Res
+import dev.marzahn.sankaku.runSuspendCatching
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.components.AppLoadingIndicator
 import dev.marzahn.sankaku.ui.components.AppTopBar
@@ -106,7 +107,7 @@ internal fun OpenSourceLicences(
   load: suspend () -> String = { Res.readBytes(LICENCES_RESOURCE).decodeToString() },
 ) {
   val state by produceState<LicencesState>(LicencesState.Loading) {
-    value = runCatching { withContext(Dispatchers.Default) { openSourceLibraries(load(), licencesTarget) } }
+    value = runSuspendCatching { withContext(Dispatchers.Default) { openSourceLibraries(load(), licencesTarget) } }
       .fold(onSuccess = { LicencesState.Loaded(it) }, onFailure = { LicencesState.Failed })
   }
   Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
