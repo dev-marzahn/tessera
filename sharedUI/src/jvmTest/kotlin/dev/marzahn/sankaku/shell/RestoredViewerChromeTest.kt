@@ -38,8 +38,11 @@ import dev.marzahn.sankaku.tabs.TabsController
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("shell")
 class RestoredViewerChromeTest {
   private val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
   private val navigator = TabsNavigator(tabs)

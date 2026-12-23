@@ -23,8 +23,11 @@ import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("components")
 class TabStepTest {
   @Test
   fun shiftWithAOrDStepsTabsAndNothingElseDoes() = runComposeUiTest {

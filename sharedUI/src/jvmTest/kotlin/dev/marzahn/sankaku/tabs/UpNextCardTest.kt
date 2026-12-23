@@ -44,8 +44,10 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("queue")
 class UpNextCardTest {
   private val start = Instant.parse("2026-11-01T12:00:00Z")
   private var now = start
@@ -115,6 +117,7 @@ class UpNextCardTest {
       .config[SemanticsProperties.PaneTitle]
 
   @Test
+  @Tag("ui")
   fun aSwipePastTheLastItemShowsTheEndOfTheQueueNeverAnUpNextOffer() = runComposeUiTest {
     untouchedForWeeks()
     shell()
@@ -144,6 +147,7 @@ class UpNextCardTest {
   }
 
   @Test
+  @Tag("ui")
   fun backToTheStartGoesToItemOne() = runComposeUiTest {
     tabs.open(grid("a"), background = false)
     shell()
@@ -158,6 +162,7 @@ class UpNextCardTest {
   }
 
   @Test
+  @Tag("ui")
   fun theEndOfTheQueueTitleIsAHeadingTheFocusMovesToAndTheActionsAreButtonsAndCustomActions() = runComposeUiTest {
     tabs.open(grid("a"), background = false)
     shell()
@@ -177,6 +182,7 @@ class UpNextCardTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSwipeBackOnTheEndOfTheQueueShowsTheLastItem() = runComposeUiTest {
     tabs.open(grid("a"), background = false)
     shell()
@@ -191,6 +197,7 @@ class UpNextCardTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSwipeForwardOnTheCardDoesNothing() = runComposeUiTest {
     untouchedForWeeks()
     shell()
@@ -204,6 +211,7 @@ class UpNextCardTest {
   }
 
   @Test
+  @Tag("ui")
   fun theSwipeBackIsACustomActionOnTheCardsTitle() = runComposeUiTest {
     tabs.open(grid("a"), background = false)
     shell()
@@ -237,6 +245,7 @@ class UpNextCardTest {
   }
 
   @Test
+  @Tag("ui")
   fun theCountPillsArrowsGoToTheEndAndBack() = runComposeUiTest {
     untouchedForWeeks()
     pill(buttons = true)
@@ -253,6 +262,7 @@ class UpNextCardTest {
   }
 
   @Test
+  @Tag("ui")
   fun theCountPillOffersTheEndToTalkBack() = runComposeUiTest {
     untouchedForWeeks()
     pill(buttons = false)

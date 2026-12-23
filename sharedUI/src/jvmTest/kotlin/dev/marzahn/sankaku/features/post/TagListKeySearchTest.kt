@@ -27,8 +27,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class TagListKeySearchTest {
   private val tabs = TabsController()
   private val calls = mutableListOf<String>()

@@ -41,8 +41,11 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("settings")
 class FollowedTagsPageTest {
   private val calls = CopyOnWriteArrayList<String>()
 

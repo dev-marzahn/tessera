@@ -13,8 +13,10 @@ import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import dev.marzahn.sankaku.ui.theme.wcagContrast
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("components")
 class SeenBadgeTest {
   @Test
   fun theBadgeIsWhiteOnAScrimThatReadsOnTheBrightestImage() {
@@ -29,6 +31,7 @@ class SeenBadgeTest {
   }
 
   @Test
+  @Tag("ui")
   fun theBadgeSaysSeen() = runComposeUiTest {
     setContent { SankakuTheme { SeenBadge(Modifier.testTag("badge")) } }
 

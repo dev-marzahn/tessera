@@ -25,8 +25,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class RecommendedTapTest {
   private val cat = Route.Grid(listOf("cat"))
   private val kept = Route.Post("p1", "m1", cat.tags, label = "p1")

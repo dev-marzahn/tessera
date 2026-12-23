@@ -59,8 +59,10 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("queue")
 class QueueBacklogTest {
   private var now = Instant.parse("2026-11-14T12:00:00Z")
   private val clock = object : Clock {
@@ -136,6 +138,7 @@ class QueueBacklogTest {
     tabs.openInBlock(listOf(Route.Post(id, md5 = "m$id", originTags = emptyList(), label = "Post $id", rating = "s")))
 
   @Test
+  @Tag("ui")
   fun aNewSourcesRowHasNewAndItsFirstFivePosts() = runComposeUiTest {
     source("artist_x", SourcePreview(thumbs(9), about = 1900, loaded = 30))
     show()
@@ -148,6 +151,7 @@ class QueueBacklogTest {
   }
 
   @Test
+  @Tag("ui")
   fun aNewSourceWhoseGridHasShownHasOnlyItsStrip() = runComposeUiTest {
     val shown = Route.Grid(listOf("artist_x"))
     tabs.open(shown, background = false)
@@ -174,6 +178,7 @@ class QueueBacklogTest {
   }
 
   @Test
+  @Tag("ui")
   fun anEmptySourceSaysNoPostsWithNoLoadingTiles() = runComposeUiTest {
     source("artist_x", SourcePreview(emptyList(), ended = true))
     show()
@@ -185,6 +190,7 @@ class QueueBacklogTest {
   }
 
   @Test
+  @Tag("ui")
   fun aStartedSourceSaysHowFarThroughItIsWithABar() = runComposeUiTest {
     source("artist_x", SourcePreview(thumbs(9), about = 240, loaded = 60), index = 37)
     show()
@@ -198,6 +204,7 @@ class QueueBacklogTest {
   }
 
   @Test
+  @Tag("ui")
   fun aMultiTagSourceCountsWhatsLoaded() = runComposeUiTest {
     source("landscape sky", SourcePreview(thumbs(9), loaded = 400, ended = false), index = 119)
     show()
@@ -206,6 +213,7 @@ class QueueBacklogTest {
   }
 
   @Test
+  @Tag("ui")
   fun keptPostsFoldIntoOneLineThatOpensAndClosesWithTalkBacksActions() = runComposeUiTest {
     tabs.open(Route.Grid(listOf("artist_x")), background = false)
     keep("p1")
@@ -232,6 +240,7 @@ class QueueBacklogTest {
   }
 
   @Test
+  @Tag("ui")
   fun findListsAFoldsKeptPosts() = runComposeUiTest {
     tabs.open(Route.Grid(listOf("artist_x")), background = false)
     keep("p1")
@@ -246,6 +255,7 @@ class QueueBacklogTest {
   }
 
   @Test
+  @Tag("ui")
   fun theCurrentKeptPostsBlockOpensWithThePage() = runComposeUiTest {
     tabs.open(Route.Grid(listOf("artist_x")), background = false)
     keep("p1")
@@ -258,6 +268,7 @@ class QueueBacklogTest {
   }
 
   @Test
+  @Tag("ui")
   fun todaysCountsFollowAFindACloseASeenPostAndAFavourite() = runComposeUiTest {
     show()
     onNodeWithContentDescription("0 found today").assertExists()
@@ -282,6 +293,7 @@ class QueueBacklogTest {
   }
 
   @Test
+  @Tag("ui")
   fun goneThroughCountsKeptPostsDroppedOrSeenToday() = runComposeUiTest {
     keep("p1")
     keep("p2")
@@ -323,6 +335,7 @@ class QueueBacklogTest {
   }
 
   @Test
+  @Tag("ui")
   fun favouritesIsNeitherFoundNorDone() = runComposeUiTest {
     show()
     val favourites = Route.Grid(GridPresets.favourites("someone"))
@@ -343,6 +356,7 @@ class QueueBacklogTest {
   }
 
   @Test
+  @Tag("ui")
   fun likedIsNotAButton() = runComposeUiTest {
     show()
     runOnIdle { today.liked("p1", on = true) }
@@ -351,6 +365,7 @@ class QueueBacklogTest {
   }
 
   @Test
+  @Tag("ui")
   fun aQueueOfThreeHundredSourcesAsksOnlyForTheRowsOnScreen() = runComposeUiTest {
     val saved = """{"version":2,"session":"s1","activeIndex":0,"tabs":[""" + (1..300).joinToString(",") { n ->
       """{"id":"t$n","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_$n"]}],""" +

@@ -24,8 +24,11 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.api.dto.PostDto
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class PictureFavouriteActionTest {
   private var post by mutableStateOf(
     PostDto(id = "p1", md5 = "0123456789abcdef0123456789abcdef", rating = "s", status = "active"),

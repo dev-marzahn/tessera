@@ -22,8 +22,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("shell")
 class ShortcutSheetTest {
   private val controller = ShortcutSheetController()
 
@@ -38,6 +40,7 @@ class ShortcutSheetTest {
   private fun heading(title: String) = hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
   @Test
+  @Tag("ui")
   fun itListsEveryGroupUnderHeadings() = runComposeUiTest {
     sheet()
 
@@ -74,6 +77,7 @@ class ShortcutSheetTest {
   }
 
   @Test
+  @Tag("ui")
   fun slashFindsAndTheListNarrows() = runComposeUiTest {
     sheet()
 
@@ -91,6 +95,7 @@ class ShortcutSheetTest {
   }
 
   @Test
+  @Tag("ui")
   fun questionMarkAndEscClose() = runComposeUiTest {
     sheet()
 

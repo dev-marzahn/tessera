@@ -7,6 +7,7 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.features.post.FakeVideoPlayback
 import dev.marzahn.sankaku.shell.BackOverrides
 import dev.marzahn.sankaku.ui.components.Shortcuts
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -17,6 +18,8 @@ import kotlin.test.assertTrue
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class SpaceTogglesViewerTest {
   private val player = FakeVideoPlayback()
   private val fixture = GridScreenFixture(types = mapOf(2 to "image/gif", 4 to "video/mp4"), playback = { player })

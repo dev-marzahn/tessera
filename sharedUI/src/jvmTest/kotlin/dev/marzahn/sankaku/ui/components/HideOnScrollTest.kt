@@ -31,8 +31,11 @@ import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("components")
 class HideOnScrollTest {
   private lateinit var hide: HideOnScroll
   private var changeCount by mutableIntStateOf(0)

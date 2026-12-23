@@ -22,8 +22,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("queue")
 class DesktopMoveOnTest {
   private val tabs = TabsController(RecordingTabStateStore())
   private val upNext = noUpNext(tabs)
@@ -166,6 +168,7 @@ class DesktopMoveOnTest {
   }
 
   @Test
+  @Tag("ui")
   fun desktopShowsTheEndCardInPlaceOfTheTabAndBackLeavesIt() = runComposeUiTest {
     queueEndingOnAKeptPost()
     showDesktop()
@@ -183,6 +186,7 @@ class DesktopMoveOnTest {
   }
 
   @Test
+  @Tag("ui")
   fun theWindowsBackLeavesTheEndCardWithoutGoingBackInTheQueue() = runComposeUiTest {
     val last = queueEndingOnAKeptPost()
     val window = WindowBackInput()
@@ -201,6 +205,7 @@ class DesktopMoveOnTest {
   }
 
   @Test
+  @Tag("ui")
   fun theDesktopEndCardOffersNoSortRow() = runComposeUiTest {
     val seen = SeenStore(InMemoryTextFile())
     tabs.openSource("new_one")

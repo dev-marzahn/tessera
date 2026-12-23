@@ -25,8 +25,10 @@ import kotlinx.coroutines.launch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("grid")
 class GridScrollbarTest {
   private fun twoLanes(top: Int, rows: Int) = (0 until rows * 2).map { i ->
     val row = i / 2
@@ -108,6 +110,7 @@ class GridScrollbarTest {
   }
 
   @Test
+  @Tag("ui")
   fun scrollingToAnOffsetLandsOnIt() = runComposeUiTest {
     showGrid()
     val adapter = PostIndexScrollbarAdapter(grid) { POSTS }
@@ -120,6 +123,7 @@ class GridScrollbarTest {
   }
 
   @Test
+  @Tag("ui")
   fun draggingTheThumbScrollsAllTheWay() = runComposeUiTest {
     showGrid()
 

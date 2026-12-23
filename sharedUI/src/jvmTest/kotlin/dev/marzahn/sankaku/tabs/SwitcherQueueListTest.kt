@@ -34,8 +34,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
+@Tag("ui")
+@Tag("queue")
 class SwitcherQueueListTest {
   private val tabs = TabsController()
   private val seen = SeenStore(InMemoryTextFile())

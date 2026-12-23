@@ -23,8 +23,11 @@ import dev.marzahn.sankaku.ui.components.rememberFullScreenSearchState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import dev.marzahn.sankaku.testing.awaitUntil
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("grid")
 class FullScreenSearchTest {
   private val asked = mutableListOf<String>()
   private val submitted = mutableListOf<List<String>>()

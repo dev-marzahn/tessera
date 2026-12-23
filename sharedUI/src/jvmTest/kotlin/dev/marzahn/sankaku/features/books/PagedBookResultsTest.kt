@@ -15,8 +15,11 @@ import dev.marzahn.sankaku.tabs.SwipeWays
 import kotlinx.coroutines.flow.flowOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("books")
 class PagedBookResultsTest {
   private val ended = LoadState.NotLoading(endOfPaginationReached = true)
   private val notAskedYet = LoadState.NotLoading(endOfPaginationReached = false)

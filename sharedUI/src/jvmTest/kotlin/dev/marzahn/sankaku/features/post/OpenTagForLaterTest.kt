@@ -21,6 +21,7 @@ import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.components.LATER
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
+import org.junit.jupiter.api.Tag
 import org.koin.compose.koinInject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -31,6 +32,7 @@ import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("viewer")
 class OpenTagForLaterTest {
   private val grid = Route.Grid(listOf("scenery"))
   private val sky = Route.Grid(listOf("order:popularity", "sky"))
@@ -73,6 +75,7 @@ class OpenTagForLaterTest {
   }
 
   @Test
+  @Tag("ui")
   fun oneTapOnTheClockOpensTheTagForLaterAndSaysWhereItWent() = runDesktopComposeUiTest {
     showPost()
     val before = tabs.tabs.value.size
@@ -95,6 +98,7 @@ class OpenTagForLaterTest {
   }
 
   @Test
+  @Tag("ui")
   fun aTapOnTheNameStillOpensItNow() = runDesktopComposeUiTest {
     showPost()
     onNodeWithText("Sky").performTouchInput { click(percentOffset(0.15f, 0.5f)) }
@@ -105,6 +109,7 @@ class OpenTagForLaterTest {
   }
 
   @Test
+  @Tag("ui")
   fun aHoldGivesTheSheetWithItsRowsLaterSpeltOut() = runDesktopComposeUiTest {
     showPost()
     onNodeWithText("Sky").performTouchInput { longClick(percentOffset(0.15f, 0.5f)) }
@@ -118,6 +123,7 @@ class OpenTagForLaterTest {
   }
 
   @Test
+  @Tag("ui")
   fun aTagAlreadyInTheQueueShowsItsMarkAndATapGoesThere() = runDesktopComposeUiTest {
     tabs.open(sky, background = true)
     val queued = tabs.tabs.value.single { it.top == sky }
@@ -130,6 +136,7 @@ class OpenTagForLaterTest {
   }
 
   @Test
+  @Tag("ui")
   fun anIncludedTagWhoseSearchIsQueuedHasNoSegment() = runDesktopComposeUiTest {
     showPost()
     onNodeWithContentDescription("Open Scenery for later").assertDoesNotExist()
@@ -137,6 +144,7 @@ class OpenTagForLaterTest {
   }
 
   @Test
+  @Tag("ui")
   fun desktopHasNoClock() = runDesktopComposeUiTest {
     showPost(touch = false)
     onNodeWithContentDescription("Open Sky for later").assertDoesNotExist()

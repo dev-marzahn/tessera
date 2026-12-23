@@ -21,8 +21,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("grid")
 class GridReadingOrderTest {
   private val aspects = Random(110).let { random -> List(300) { 0.3f + random.nextFloat() * 2.7f } }
   private val ids = List(aspects.size) { "p$it" }

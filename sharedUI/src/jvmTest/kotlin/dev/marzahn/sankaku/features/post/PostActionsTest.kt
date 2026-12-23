@@ -79,7 +79,9 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+import org.junit.jupiter.api.Tag
 
+@Tag("viewer")
 class PostActionsTest {
   private val now = Instant.parse("2026-10-31T12:00:00Z")
   private val clock = object : Clock {
@@ -542,6 +544,7 @@ class PostActionsTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
+  @Tag("ui")
   fun settingTheRatingsProgressVotesThroughTheUsualPath() = runComposeUiTest {
     val rig = Rig(signedIn = true)
     val voted = scope.async(start = CoroutineStart.UNDISPATCHED) {

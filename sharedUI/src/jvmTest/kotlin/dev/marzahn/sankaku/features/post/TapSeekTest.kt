@@ -21,8 +21,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("viewer")
 class TapSeekTest {
   private fun playingVideo() = FakeVideoPlayback(
     playing = true,
@@ -52,6 +54,7 @@ class TapSeekTest {
   }
 
   @Test
+  @Tag("ui")
   fun aDoubleTapBeforeThePageSettlesDoesNothing() = runComposeUiTest {
     shownKeys = null
     start()
@@ -64,6 +67,7 @@ class TapSeekTest {
   }
 
   @Test
+  @Tag("ui")
   fun aDoubleTapOnceThePageHasSettledSeeks() = runComposeUiTest {
     shownKeys = null
     start()
@@ -84,6 +88,7 @@ class TapSeekTest {
   }
 
   @Test
+  @Tag("ui")
   fun aDoubleTapSeeksAndTouchesNoChrome() = runComposeUiTest {
     start()
     picture().performTouchInput { doubleClick(centerRight - Offset(10f, 0f)) }
@@ -95,6 +100,7 @@ class TapSeekTest {
   }
 
   @Test
+  @Tag("ui")
   fun aTapWhileTheSeekShowsSeeksAgainInsteadOfHidingTheChrome() = runComposeUiTest {
     start()
     picture().performTouchInput { doubleClick(centerRight - Offset(10f, 0f)) }
@@ -106,6 +112,7 @@ class TapSeekTest {
   }
 
   @Test
+  @Tag("ui")
   fun aSecondDoubleTapWhileTheSeekShowsSeeksTwice() = runComposeUiTest {
     start()
     picture().performTouchInput { doubleClick(centerLeft + Offset(10f, 0f)) }
@@ -118,6 +125,7 @@ class TapSeekTest {
   }
 
   @Test
+  @Tag("ui")
   fun aTapOnceTheSeekHasFadedTogglesTheChromeAgain() = runComposeUiTest {
     start()
     picture().performTouchInput { doubleClick(centerRight - Offset(10f, 0f)) }

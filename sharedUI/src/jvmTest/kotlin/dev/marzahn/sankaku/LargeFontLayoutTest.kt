@@ -53,6 +53,7 @@ import dev.marzahn.sankaku.ui.components.TagChipState
 import dev.marzahn.sankaku.ui.components.MediaBadge
 import dev.marzahn.sankaku.ui.textLayouts
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -62,6 +63,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("components")
 class LargeFontLayoutTest {
   private fun ComposeUiTest.show(fontScale: Float, content: @Composable () -> Unit) {
     setContent {
@@ -89,6 +91,7 @@ class LargeFontLayoutTest {
   private fun ComposeUiTest.height(tag: String): Dp = onNodeWithTag(tag).getUnclippedBoundsInRoot().height
 
   @Test
+  @Tag("ui")
   fun tagPillsAndRatingBadgesKeepTheirHeightAtNormalTextAndGrowAtTwice() {
     for ((scale, grows) in listOf(1f to false, 2f to true)) runComposeUiTest {
       show(scale) {
@@ -115,6 +118,7 @@ class LargeFontLayoutTest {
   }
 
   @Test
+  @Tag("ui")
   fun aTouchTagChipKeepsItsNameAndItsTarget() {
     for (scale in listOf(1f, 2f)) runComposeUiTest {
       show(scale) {
@@ -132,6 +136,7 @@ class LargeFontLayoutTest {
   }
 
   @Test
+  @Tag("ui")
   fun theSearchLineGrowsWithItsTags() = runComposeUiTest {
     show(2f) {
       SearchSummary(
@@ -147,6 +152,7 @@ class LargeFontLayoutTest {
   }
 
   @Test
+  @Tag("ui")
   fun onTouchOnlyTheCrossRemovesASearchChip() {
     for (scale in listOf(1f, 2f)) for (tag in listOf("blue_hair", "sky")) runComposeUiTest {
       var removed = 0
@@ -170,6 +176,7 @@ class LargeFontLayoutTest {
   }
 
   @Test
+  @Tag("ui")
   @OptIn(DelicateCoilApi::class)
   fun theViewerSheetsTitleAndBylineFitAtTwice() = runComposeUiTest {
     val post = PostDto(id = "1", md5 = "m", rating = "s", status = "active", author = PostDto.Author("uploader"))
@@ -187,6 +194,7 @@ class LargeFontLayoutTest {
   }
 
   @Test
+  @Tag("ui")
   fun theBooksFiltersWrapAtTwice() = runComposeUiTest {
     show(2f) { BookFilters(listOf("order:popularity"), onChange = {}) }
     assertNoTextCut()
@@ -218,6 +226,7 @@ class LargeFontLayoutTest {
   }
 
   @Test
+  @Tag("ui")
   fun theEndOfTheQueueCardScrollsWhenTallerThanTheScreen() = runComposeUiTest {
     val tabs = TabsController()
     tabs.open(Route.Grid(listOf("scenery")), background = false)

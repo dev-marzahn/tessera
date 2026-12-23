@@ -38,8 +38,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("shell")
 class PostHandoffTest {
   private val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
   private val navigator = TabsNavigator(tabs)
@@ -78,6 +80,7 @@ class PostHandoffTest {
   }
 
   @Test
+  @Tag("ui")
   fun aThumbnailOpensItsPostOverThePostItLeaves() = runComposeUiTest {
     tabs.openLone(FIRST)
     val from = tabs.active.value
@@ -124,6 +127,7 @@ class PostHandoffTest {
   }
 
   @Test
+  @Tag("ui")
   fun anyOtherChangeOfItemCuts() = runComposeUiTest {
     tabs.openLone(FIRST)
     tabs.openLone(NEXT)

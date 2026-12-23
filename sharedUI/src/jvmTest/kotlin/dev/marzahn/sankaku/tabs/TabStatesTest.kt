@@ -20,8 +20,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("queue")
 class TabStatesTest {
   private val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
   private val evicted = MutableSharedFlow<TabId>(extraBufferCapacity = 16)

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.zIndex
 import dev.marzahn.sankaku.shell.BackOverrides
 import dev.marzahn.sankaku.ui.components.BackButton
+import org.junit.jupiter.api.Tag
 import org.koin.core.context.GlobalContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -23,6 +24,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
+@Tag("ui")
+@Tag("viewer")
 class ReopenedViewerClosesTest {
   private val fixture = GridScreenFixture()
 
