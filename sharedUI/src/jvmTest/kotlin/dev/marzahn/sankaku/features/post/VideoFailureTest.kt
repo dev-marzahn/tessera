@@ -26,38 +26,6 @@ class VideoFailureTest {
   private val mp4 =
     webm.copy(fileType = "video/mp4", sampleUrl = "https://v.example.test/data/sample/ab/sample-abc.mp4?token=t")
 
-  private class FailingPlayback : VideoPlayback {
-    var failNext = true
-    val opens = mutableListOf<String>()
-    val seeks = mutableListOf<Float>()
-    override var failed by mutableStateOf(false)
-    override val hasMedia = false
-    override val isPlaying = false
-    override val firstFrameShown = false
-    override var duration by mutableStateOf(0.0)
-    override var position by mutableStateOf(0f)
-    override var volume = 1f
-    override var dragging = false
-
-    override fun open(url: String, cacheKey: String, play: Boolean) {
-      opens += url
-      position = 0f
-      failed = failNext
-      duration = if (failNext) 0.0 else 10.0
-    }
-
-    override fun play() = Unit
-
-    override fun pause() = Unit
-
-    override fun seekTo(fraction: Float) {
-      seeks += fraction
-      position = fraction
-    }
-
-    override fun release() = Unit
-  }
-
   @Test
   @Tag("ui")
   fun aRetryThatFailsAgainStillResumesWhereItWasOnceANewerUrlWorks() = runComposeUiTest {

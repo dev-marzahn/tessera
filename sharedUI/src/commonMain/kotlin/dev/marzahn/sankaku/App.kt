@@ -101,6 +101,8 @@ import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.data.QueueSettings
 import dev.marzahn.sankaku.data.FirstLaunch
 import dev.marzahn.sankaku.features.firstlaunch.FirstLaunchScreen
+import dev.marzahn.sankaku.features.firstlaunch.LaunchStep
+import dev.marzahn.sankaku.features.firstlaunch.launchStep
 import dev.marzahn.sankaku.features.firstlaunch.QueueIntro
 import dev.marzahn.sankaku.features.firstlaunch.QueueIntroScreen
 import dev.marzahn.sankaku.features.crash.CrashNotice
@@ -216,17 +218,17 @@ fun App(onQuit: () -> Unit) {
   val queueIntro = koinInject<QueueIntro>()
   val introShown by queueIntro.shown.collectAsStateWithLifecycle()
   SankakuTheme {
-    when {
-      !accepted -> FirstLaunchScreen(
+    when (val step = launchStep(accepted, crash, flags.sample)) {
+      LaunchStep.AskFirst -> FirstLaunchScreen(
         onContinue = {
           firstLaunch.accept()
           if (platformIsTouch) queueIntro.show()
         },
         onQuit = onQuit,
       )
-      crash != null -> CrashNotice(crash)
-      flags.sample -> SampleScreen()
-      else -> {
+      is LaunchStep.ShowCrash -> CrashNotice(step.report)
+      LaunchStep.ShowSample -> SampleScreen()
+      LaunchStep.StartBrowsing -> {
         CrashOnPurpose(flags.crash)
         val tips = koinInject<Tips>()
         Box(Modifier.fillMaxSize().tipGestures(tips)) {

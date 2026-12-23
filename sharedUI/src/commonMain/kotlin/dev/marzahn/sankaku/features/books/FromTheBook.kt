@@ -55,19 +55,7 @@ fun FromTheBook(
 ) {
   val signedIn by session.isSignedIn.collectAsState()
   val gOnly by privacy.gOnly.collectAsState()
-  val locked = ratingLocked(signedIn, gOnly)
-  val asked = Asked(post.id, signedIn, locked)
-  val kept = remember(asked) { books.cachedBookOf(post, signedIn, locked) }
-  val visible by rememberUpdatedState(onScreen)
-  val book by produceState(kept?.let { asked to it }, asked, post.inVisiblePool) {
-    snapshotFlow { visible() }.first { it }
-    value = try {
-      books.bookOf(post, signedIn, locked)?.let { asked to it }
-    } catch (_: ApiError) {
-      null
-    }
-  }
-  val shown = book?.takeIf { it.first == asked }?.second ?: kept ?: return
+  val shown = rememberBookOf(post, signedIn, ratingLocked(signedIn, gOnly), onScreen, books) ?: return
   FromTheBookRow(
     shown,
     modifier,
@@ -80,6 +68,28 @@ fun FromTheBook(
       navigator.openInNewTab(shown.keptRoute())
     },
   )
+}
+
+@Composable
+internal fun rememberBookOf(
+  post: PostDto,
+  signedIn: Boolean,
+  locked: Boolean,
+  onScreen: () -> Boolean,
+  books: BooksRepository,
+): BookDto? {
+  val asked = Asked(post.id, signedIn, locked)
+  val kept = remember(asked) { books.cachedBookOf(post, signedIn, locked) }
+  val visible by rememberUpdatedState(onScreen)
+  val book by produceState(kept?.let { asked to it }, asked, post.inVisiblePool) {
+    snapshotFlow { visible() }.first { it }
+    value = try {
+      books.bookOf(post, signedIn, locked)?.let { asked to it }
+    } catch (_: ApiError) {
+      null
+    }
+  }
+  return book?.takeIf { it.first == asked }?.second ?: kept
 }
 
 @Composable
