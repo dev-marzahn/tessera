@@ -161,8 +161,8 @@ profile, then commit the file:
 ./gradlew :androidApp:assembleRelease
 ```
 
-This build fails if the APK's profile has none of the app's own classes. PR checks don't build the release APK,
-so the failure first shows in the canary build after the merge.
+This build fails if the APK's profile has none of the app's own classes. The [release build](#the-release-build) on a
+PR fails then too.
 
 ## No live checks
 
@@ -341,22 +341,100 @@ and minor version. Tessera gets the change when you pin the conventions release 
 
 ## Checks
 
+To check your change before you push, run:
+
+```sh
+./gradlew affectedCheck
+```
+
+Your change is every file that differs from the commit where your branch left `origin`'s default branch, including
+uncommitted and untracked files. The task reads that branch from your clone and fetches nothing. After a change to a
+build file, it runs every fast test.
+
+A pass proves that:
+
+- every module except `:smoke-test` compiles, tests and device tests included. For the Android app, that is the debug
+  variant only.
+- detekt with type resolution finds nothing in the Kotlin files you changed, apart from
+  [what it can miss there](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#detekt-on-the-changed-files)
+  and the code that only [`detektNonDebug`](#detekt-outside-the-debug-variant) covers.
+- the fast tests that `affectedCheck` finds for your change pass, except the test classes that the output lists as
+  left to the pull request's checks.
+
+It leaves the rest to CI:
+
+| Left to CI | Runs in |
+| --- | --- |
+| The other fast tests, Android host tests, detekt on whole modules, the [copy-paste check](#copy-paste-check), and compiling the smoke build and the walk | **Build and unit tests**, on every PR |
+| The release variant with its Android Lint, and `detektNonDebug` | [The release build](#the-release-build), on every PR |
+| [The walk](#the-walk) | Canary and nightly |
+| Heavy tests, and Android Lint in every module | Nightly |
+
+`affectedCheck` can't link every change to the tests it breaks, for example when code finds a class by reflection.
+[What it can't see](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#what-it-cant-see) lists these
+changes. After one, run `./gradlew check`, which runs all fast tests. If you change the walk, compile it with
+`./gradlew :smoke-test:compileSmokeSources`.
+
+To choose tests, `affectedCheck` adds up the times in `test-durations.txt` and stops at about 20 seconds. Tests you
+add or change always run. Record the times again after you add, rename or move many test classes, or make some much
+slower or faster. Run `./gradlew recordTestDurations` while your machine is otherwise idle, and commit the file.
+
+To run one fast test class, use its module's test task, such as
+`./gradlew :sharedUI:jvmTest --tests '*QueueRowsTest'`. Set `BUILD_SLOT_CPUS` to size `:sharedUI`'s parallel test forks
+(up to 3); it defaults to 2 when unset.
+
 `./gradlew check` runs the fast tests and detekt with type resolution. Detekt's `NewApi` rule flags unguarded calls
 that require a higher API level than the [Android minimum](README.md#android).
 Kotlin warnings count as errors in every compilation. The fast tier excludes heavy tests: JUnit 5 tests tagged
-`e2e`, `ui` or `screenshot`, and Android device tests.
+`e2e`, `ui` or `screenshot`, and Android device tests. Don't run the heavy tier locally, not even one class: the
+nightly workflow runs `heavyHostTest` and `heavyDeviceTest`, and a heavy test you write or change is checked there.
 
 A test that draws Compose UI, directly or through a helper, is a heavy test. PRs and canaries don't run heavy tests; the
-nightly does. The one exception is a PR that triggers `nightly.yml`, described below with the workflows. A change that
-breaks a screen can therefore reach a canary before a test catches it. [Tag heavy tests](#tagging-heavy-tests) to keep
-them out of the fast tier.
+nightly does. The one exception is a PR that [triggers `nightly.yml`](#canary-and-nightly). A change that breaks a
+screen can therefore reach a canary before a test catches it. [Tag heavy tests](#tagging-heavy-tests) to keep them out
+of the fast tier.
 
-A fast test fails with a `TimeoutException` once it, or one of its setup or teardown methods, has run for 2 minutes.
-Above its `FAILED` line, the log has a dump of all threads under the test's name (for `@BeforeAll`, only the class's)
-and `STANDARD_OUT`. The dump's first line names the test's thread, such as `junit-timeout-thread-1`. That thread's
-stack shows the line where the test is stuck, or the line that calls `runTest` if a coroutine inside it is suspended.
-The limit is off under a debugger. It doesn't cover heavy tests, or a hang in a test class's constructor or static
-initializer.
+UI tests assert state, semantics and layout bounds. Check how a change looks and animates in
+[demo mode](#demo-mode), with screenshots or a recording in the PR. Pixel-capturing tests are slow on CI and break
+with any design change.
+
+`ci.yml` runs on every PR (`pull_request`), on every group of PRs in the merge queue (`merge_group`) and when you
+start it by hand (`workflow_dispatch`). Its one job, **Build and unit tests**, tests the crash report script and runs
+`./gradlew check assemble -x :androidApp:assembleRelease`.
+
+PRs merge through GitHub's merge queue. A PR enters the queue once its required checks pass. GitHub merges it once
+they also pass on `main` plus that PR and any PRs ahead of it in the queue. Queue a PR only when both
+**Build and unit tests** and the [release build](#the-release-build) are green on it.
+
+### The release build
+
+`release-build.yml` runs on every PR and on every group of PRs in the merge queue. Its check,
+**release / Build the release variant**, builds the release APK with `releaseApk`, then runs `detektNonDebug` even if
+the build failed. It signs the APK with a throwaway key and needs no secret, so it also works on PRs from forks. It
+fails on:
+
+- a compile error in code that only the release variant has, in `androidApp/src/release`
+- an R8 error, such as a class missing after a dependency update
+- an Android Lint finding in the app's release variant
+- a [baseline profile](#baseline-profile) with none of the app's own classes
+- a signing mistake, such as an APK without the throwaway key's signature
+- a detekt finding in [the code that `check` leaves out](#detekt-outside-the-debug-variant)
+
+The job doesn't start the app. A crash that only the shrunk app has shows in [the walk](#the-walk).
+
+To build the same variant locally, run `./gradlew :androidApp:assembleRelease`. The APK is unsigned unless you set the
+[signing variables](#signing).
+
+### Android Lint
+
+Neither `affectedCheck` nor `check` runs Android Lint. On a PR, the [release build](#the-release-build) runs it on the
+app's release variant. To run it yourself, use `./gradlew lint`. It checks the debug and release app variants and the
+shared modules' Android targets. Look for existing findings in each Android module's `lint-baseline.xml`.
+
+`nightly.yml` and `release.yml` call `android-lint.yml`, which runs `./gradlew lint detektNonDebug`. Both tasks
+must pass before either workflow builds the APK or DMG. A finding in a shared module can show there first.
+
+### Detekt outside the debug variant
 
 `check` leaves out detekt on `:androidApp`'s release and smoke variants, on `:smoke-test` and on the Android device
 tests. `detektNonDebug` covers them all. If you change release-only or smoke-only code, the walk or a device test, run
@@ -366,25 +444,40 @@ it before you push:
 ./gradlew detektNonDebug
 ```
 
+Look for existing detekt findings in per-task files such as `sharedLogic/detekt-baseline-mainAndroid.xml`.
+
+### Time limits on fast tests
+
+**10 seconds, on your machine:** `affectedCheck` and `recordTestDurations` fail if a fast test takes longer, including
+its `@BeforeEach` and `@AfterEach` methods. The test still runs to its end, and the error gives its time. The limit is
+off on CI, where the environment variable `CI` is `true`, and in `check`. It counts elapsed time, so a test close to
+the limit can fail because your machine is busy. If a test goes over:
+
+1. Run the same task again when no other build is running.
+2. If the test is still over, make it faster.
+3. If you can't, raise its limit: put `@TimeLimit(seconds = 40)` from `dev.marzahn.conventions.testing` on that test, as
+   in `DemoQueueSeedTest`. The annotation doesn't compile in `src/commonTest`. Move such a test to `src/jvmTest` first,
+   where it runs on the JVM only.
+
+The error also suggests `@Tag("heavy")`. Don't use it: Tessera's heavy tests have [their own tags](#tagging-heavy-tests).
+
+**2 minutes, everywhere:** a fast test that hangs fails with a `TimeoutException` once it, or one of its setup or
+teardown methods, has run for 2 minutes. `@TimeLimit` doesn't change this limit.
+Above the test's `FAILED` line, the log has a dump of all threads under the test's name (for `@BeforeAll`, only the
+class's) and `STANDARD_OUT`. The dump's first line names the test's thread, such as `junit-timeout-thread-1`. That
+thread's stack shows the line where the test is stuck, or the line that calls `runTest` if a coroutine inside it is
+suspended. The limit is off under a debugger. It doesn't cover heavy tests, or a hang in a test class's constructor or
+static initializer.
+
+### Copy-paste check
+
 `check` also runs `cpdCheck`, the [copy-paste check](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#copy-paste-check).
 It fails on repeated blocks of 17 or more Kotlin tokens in a module's main sources that aren't in its baseline.
 Check the files and lines in the error. Remove new copies. If you renamed a file and the same copies have different
 paths, run `./gradlew cpdBaseline`. This replaces each module's `config/cpd/baseline.txt`
 with all current matches. Review the diff before committing so you don't accept unrelated copies.
 
-`ci.yml` runs on every PR (`pull_request`), on every group of PRs in the merge queue (`merge_group`) and when you
-start it by hand (`workflow_dispatch`). Its one job, **Build and unit tests**, tests the crash report script and runs
-`./gradlew check assemble -x :androidApp:assembleRelease`.
-
-PRs merge through GitHub's merge queue. A PR enters the queue once **Build and unit tests** passes on it. GitHub
-merges it once the job also passes on `main` plus that PR and any PRs ahead of it in the queue.
-
-Neither `check` nor `ci.yml` runs Android Lint. To run it locally, use `./gradlew lint`. It checks the debug and
-release app variants and the shared modules' Android targets. Look for existing findings in each Android module's
-`lint-baseline.xml` and in per-task detekt files such as `sharedLogic/detekt-baseline-mainAndroid.xml`.
-
-Only `nightly.yml` and `release.yml` call `android-lint.yml`, which runs `./gradlew lint detektNonDebug`. Both tasks
-must pass before either workflow builds the APK or DMG.
+### Canary and nightly
 
 Canary and nightly publish only after [the walk](#the-walk) has passed on [the smoke build](#the-smoke-build). If the
 walk fails, or the app crashes or stops responding during it, the channel stays on its last published build.
@@ -422,16 +515,6 @@ DMG's version come from the catalog.
 
 CI doesn't run actionlint. For workflow changes, run `actionlint` locally. If you change `canary.yml`, also run
 `bash .github/test-canary.sh`, which checks its concurrency settings.
-
-Locally, run the narrowest tasks that cover your change: a fast test
-(`./gradlew :sharedUI:jvmTest --tests '*QueueRowsTest'`) or the touched module's compile
-(`./gradlew :sharedLogic:compileKotlinJvm`). Don't run the heavy tier locally, not even one class: the nightly
-workflow runs `heavyHostTest` and `heavyDeviceTest`, and a heavy test you write or change is checked there.
-Set `BUILD_SLOT_CPUS` to size `:sharedUI`'s parallel test forks (up to 3); it defaults to 2 when unset.
-
-UI tests assert state, semantics and layout bounds. Check how a change looks and animates in
-[demo mode](#demo-mode), with screenshots or a recording in the PR. Pixel-capturing tests are slow on CI and break
-with any design change.
 
 ### Tagging heavy tests
 

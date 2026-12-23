@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.queue
 
+import dev.marzahn.conventions.testing.TimeLimit
 import dev.marzahn.sankaku.data.DiskTextFile
 import dev.marzahn.sankaku.data.HashedPost
 import dev.marzahn.sankaku.data.InMemoryTextFile
@@ -13,6 +14,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
+@TimeLimit(seconds = 40)
 class SeenStoreDiskTest {
   @Test
   fun saving50000SeenPostsMatchesOldEncodeToStringByteForByte() {

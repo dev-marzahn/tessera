@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.demo
 
 import coil3.ImageLoader
+import dev.marzahn.conventions.testing.TimeLimit
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.PostsApi
 import dev.marzahn.sankaku.data.DiskTextFile
@@ -234,6 +235,7 @@ class DemoQueueSeedTest {
   }
 
   @Test
+  @TimeLimit(seconds = 40)
   fun heavySeedHasItsLaterSearchesInTheOrderTheAppPlacesThem() {
     val seeded = DemoQueueSeed.savedTabs(QueueSeed(24, use = SeedUse.Heavy), nowEpochSeconds = 1_700_000_000L).tabs
     val laterSources = seeded.takeLast(SeedUse.Heavy.laterSearches.size)
@@ -270,6 +272,7 @@ class DemoQueueSeedTest {
   }
 
   @Test
+  @TimeLimit(seconds = 40)
   fun freshSeedAfterAHeavyOneKeepsNoneOfItsHistory() {
     val dir = Files.createTempDirectory("tessera-seed-use-").toFile()
     try {

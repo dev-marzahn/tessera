@@ -17,6 +17,7 @@ plugins {
   id("conventions.android-smoke") apply false
   id("conventions.android-smoke-test") apply false
   id("conventions.kotlin-jvm") apply false
+  id("conventions.affected-check")
   alias(conventions.plugins.compose.multiplatform) apply false
   alias(conventions.plugins.kotlin.compose) apply false
   alias(conventions.plugins.kotlin.serialization) apply false
