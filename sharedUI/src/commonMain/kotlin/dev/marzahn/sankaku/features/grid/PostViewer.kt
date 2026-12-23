@@ -261,9 +261,9 @@ fun SharedTransitionScope.PostViewer(
   val canStep = controlsShown
   val slider = key(opening) { updateTransition(index, label = "slide") }
 
-  fun close() {
-    if (mode == ViewerMode.Tab) return onClose()
-    if (leaving) return
+  val close: () -> Unit = close@{
+    if (mode == ViewerMode.Tab) return@close onClose()
+    if (leaving) return@close
     leaving = true
     val closing = currentOpening
     scope.launch {
@@ -276,13 +276,13 @@ fun SharedTransitionScope.PostViewer(
   }
   val spaceCloses = mode == ViewerMode.Overlay && postAt(index)?.let(::isVideo) == false
   if (mode == ViewerMode.Overlay) {
-    BackOverride(enabled = !closing, onBack = ::close, alsoKey = Shortcuts.CloseViewer.takeIf { spaceCloses })
+    BackOverride(enabled = !closing, onBack = close, alsoKey = Shortcuts.CloseViewer.takeIf { spaceCloses })
   }
 
   Box(
     Modifier
       .fillMaxSize()
-      .postShortcuts(post = { postAt(index) }, actions = actions, onBack = ::close, enabled = { !closing })
+      .postShortcuts(post = { postAt(index) }, actions = actions, onBack = close, enabled = { !closing })
       .onKeyEvent { event ->
         if (closing || event.type != KeyEventType.KeyDown) return@onKeyEvent false
         if (event.isCommand || event.tabStep != null) return@onKeyEvent false
@@ -319,7 +319,7 @@ fun SharedTransitionScope.PostViewer(
           .graphicsLayer { alpha = progress.coerceIn(0f, 1f) }
           .background(MaterialTheme.colorScheme.scrim.copy(alpha = OVERLAY_SCRIM_ALPHA))
           .semantics { hideFromAccessibility() }
-          .then(if (closing) Modifier else Modifier.swallowClicks(onClick = ::close)),
+          .then(if (closing) Modifier else Modifier.swallowClicks(onClick = close)),
       )
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(mode.inset)) {
