@@ -138,7 +138,7 @@ fun TabStrip(
   messages: Messages = remember { Messages() },
 ) {
   val tabs by controller.tabs.collectAsStateWithLifecycle()
-  val seenRevision = seen?.revision?.collectAsStateWithLifecycle()?.value ?: 0
+  val seenSince = rememberSeenSinceKept(seen)
   val stripBlocks = stripBlocks(tabs)
   val tones = blockTones()
   val active by controller.active.collectAsStateWithLifecycle()
@@ -236,7 +236,7 @@ fun TabStrip(
                 favourited = (tab.top as? Route.Post)?.let { posts[it.id]?.favourited } == true,
                 controller,
                 pulse = pulse.serial.takeIf { tab.id in pulse.tabs },
-                seen = seen != null && seenRevision >= 0 && tab.kind.isKept && !tab.later && tab.seenSinceKept(seen),
+                seen = tab.kind.isKept && !tab.later && seenSince?.invoke(tab) == true,
                 underline = place?.takeIf { it.underlined }?.let { tones[it.block % tones.size] },
                 joinsNext = place?.joinsNext == true,
                 maxWidth = tabMax,
@@ -270,12 +270,16 @@ fun TabStrip(
         }
       }
     }
-    StripMenu(viewed = { clearViewed.status().count }, onClearViewed = { clearViewed() }, onShortcuts = onShortcuts)
+    StripMenu(
+      viewed = { clearViewed.liveStatus()?.count ?: 0 },
+      onClearViewed = { clearViewed() },
+      onShortcuts = onShortcuts,
+    )
   }
 }
 
 @Composable
-private fun StripMenu(viewed: () -> Int, onClearViewed: () -> Unit, onShortcuts: (() -> Unit)?) {
+private fun StripMenu(viewed: @Composable () -> Int, onClearViewed: () -> Unit, onShortcuts: (() -> Unit)?) {
   var open by remember { mutableStateOf(false) }
   val groups = if (onShortcuts != null) 2 else 1
   Box {

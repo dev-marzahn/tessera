@@ -5,8 +5,12 @@ import java.io.File
 sealed interface SeedMedia {
   val marker: String
 
+  fun isInside(folder: File): Boolean
+
   data object Bundled : SeedMedia {
     override val marker: String = "bundled"
+
+    override fun isInside(folder: File): Boolean = false
   }
 
   class External(val dir: File) : SeedMedia {
@@ -29,18 +33,21 @@ sealed interface SeedMedia {
 
     override val marker: String = "external"
 
+    override fun isInside(folder: File): Boolean = dir.isInside(folder)
+
     companion object {
       private const val MAX_REPORTED_FILES = 5
 
       fun outside(dir: File, purgeableRoot: File): External {
-        val mediaPath = dir.canonicalFile.toPath()
-        val purgeablePath = purgeableRoot.canonicalFile.toPath()
-        require(!mediaPath.startsWith(purgeablePath)) {
+        require(!dir.isInside(purgeableRoot)) {
           "seedMediaDir (${dir.path}) must not be inside purgeable cache dir (${purgeableRoot.path}); " +
             "Android purges cache files under storage pressure. Place it under app filesDir instead."
         }
         return External(dir)
       }
+
+      private fun File.isInside(folder: File): Boolean =
+        canonicalFile.toPath().startsWith(folder.canonicalFile.toPath())
     }
   }
 }

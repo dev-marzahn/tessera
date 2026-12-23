@@ -64,6 +64,7 @@ class LineButton(
   val name: String = label,
   val announcedState: String? = null,
   val focusOnFirstShow: FocusOnFirstShow? = null,
+  val enabled: Boolean = true,
 )
 
 @Composable
@@ -167,6 +168,7 @@ private fun StyledButton(button: LineButton, spec: ButtonSpec, shapes: ButtonSha
   val focus = button.focusOnFirstShow?.let { rememberFocusOnFirstShow(it) }
   Button(
     onClick = button.onClick,
+    enabled = button.enabled,
     shapes = shapes,
     colors = button.style.colors(),
     contentPadding = spec.padding,

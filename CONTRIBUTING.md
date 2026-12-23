@@ -79,6 +79,60 @@ Keep `seedMediaDir` outside the app's `cache/` directory; the app rejects paths 
 cache files under storage pressure, and it fails at launch if any generated file is missing or unreadable. Omit
 `--es seedMediaDir` to seed the queue with the bundled demo media instead.
 
+To test a cold start after heavy use, add `--ez seedHeavyUse true`. Beside the kept posts, it seeds 3,000 sources
+found on another search, 100 faded sources, a full seen history, thousands of learnt tags and an image cache with
+previews. Faded sources are ones an older version took out of the queue and saved separately; the app puts them back
+at launch. With the debug APK installed, run:
+
+```sh
+adb shell am start -S -W -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity \
+  --ez demo true --ei seedQueue 6000 --ez seedHeavyUse true
+```
+
+The first launch writes the seed before it shows the app, so `am` can report a timeout. The seed is complete when
+this command finds the file:
+
+```sh
+adb shell run-as dev.marzahn.tessera ls files/demo-files/demo-seed-media.txt
+```
+
+Run the same `am start` command again to start cold with that data. `seedHeavyUse` does nothing without `seedQueue`.
+The app keeps the seed between launches. It replaces the seed when you change the number of posts, add or remove
+`seedMediaDir`, add or remove `seedHeavyUse`, or install a build with a newer version of the seed. The launch that
+writes the seed also puts its faded sources back at the end of the queue and saves them there as ordinary sources, so
+later launches have none to restore.
+
+## Baseline profile
+
+The release APK contains a baseline profile, so Android can compile the code of a cold start to the queue page ahead
+of time. The profile is recorded in
+[`cold-start.txt`](androidApp/src/release/baselineProfiles/cold-start.txt). Record it again when you change, rename
+or move code that runs between launch and the queue page. The build ignores entries that no longer match the code
+and doesn't tell you what the profile misses.
+
+You need `adb` on your `PATH` and a running emulator with Android 13 or newer, without Tessera installed. If more
+than one device is connected, set `ANDROID_SERIAL` to the emulator's serial. Then run:
+
+```sh
+./gradlew :androidApp:assembleDebug :androidApp:assembleRelease -Ptessera.recordProfile=true
+androidApp/record-profile.sh
+```
+
+`tessera.recordProfile` builds the release APK without R8 and signs it with the debug key, so that the script can
+install it over the debug APK and record the original names. Use the property only for recording: `releaseApk` and
+`release` fail while it's set.
+
+The script turns on airplane mode, [seeds heavy use](#demo-mode), starts the app cold several times and rewrites
+`cold-start.txt`. It then uninstalls Tessera and turns airplane mode off. Check that a release build accepts the new
+profile, then commit the file:
+
+```sh
+./gradlew :androidApp:assembleRelease
+```
+
+This build fails if the APK's profile has none of the app's own classes. PR checks don't build the release APK,
+so the failure first shows in the canary build after the merge.
+
 ## No live checks
 
 Nothing in this repo runs automated requests against Sankaku's servers: no smoke tests, discovery runs, surveys or
@@ -357,7 +411,8 @@ the step that builds the signed APK, never on the job.
 
 To build locally, run `./gradlew releaseApk` for the APK, `./gradlew releaseMac` for the DMG or `./gradlew release`
 for both. Before building the APK, export `ANDROID_KEYSTORE_FILE` with the absolute path to the keystore instead of
-`ANDROID_KEYSTORE_BASE64`. Export the two passwords and the alias under the same names as in CI.
+`ANDROID_KEYSTORE_BASE64`. Export the two passwords and the alias under the same names as in CI. Leave
+`tessera.recordProfile` unset; it's only for [recording the baseline profile](#baseline-profile).
 
 To notarize the DMG, set both `tessera.mac.signingIdentity` and `tessera.mac.notaryProfile` in
 `~/.gradle/gradle.properties`. Leave both unset to skip notarization.

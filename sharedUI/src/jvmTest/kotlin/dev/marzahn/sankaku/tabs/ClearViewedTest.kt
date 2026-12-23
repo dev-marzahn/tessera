@@ -101,7 +101,7 @@ class ClearViewedTest {
     see("p2")
     tabs.activate(tabs.tabs.value.single { it.top == post("p1") }.id)
 
-    assertEquals(2, clearViewed.status().count)
+    assertEquals(2, clearViewed.status()?.count)
     val closed = tabs.clearViewed(seen)!!
 
     assertEquals(2, closed.size)
@@ -278,22 +278,19 @@ class ClearViewedTest {
   @Test
   fun everyKeptPostSeenSuggestsClearingAndAnUnseenOneDoesNot() {
     queue()
-    assertFalse(clearViewed.status().suggested)
+    assertEquals(ClearViewed.Status(count = 0, suggested = false), clearViewed.status())
     see("p1")
     see("p2")
-    assertFalse(clearViewed.status().suggested)
-    assertEquals(2, clearViewed.status().count)
+    assertEquals(ClearViewed.Status(count = 2, suggested = false), clearViewed.status())
 
     see("p3")
 
-    assertTrue(clearViewed.status().suggested)
-    assertEquals(3, clearViewed.status().count)
+    assertEquals(ClearViewed.Status(count = 3, suggested = true), clearViewed.status())
   }
 
   @Test
   fun noKeptPostsSuggestsNothing() {
-    assertFalse(clearViewed.status().suggested)
-    assertEquals(0, clearViewed.status().count)
+    assertEquals(ClearViewed.Status(count = 0, suggested = false), clearViewed.status())
   }
 
   @Test
@@ -304,10 +301,7 @@ class ClearViewedTest {
     see("p3")
     tabs.activate(tabs.tabs.value.single { it.top == post("p3") }.id)
 
-    val status = clearViewed.status()
-
-    assertEquals(3, status.count)
-    assertTrue(status.suggested)
+    assertEquals(ClearViewed.Status(count = 3, suggested = true), clearViewed.status())
   }
 
   @OptIn(ExperimentalCoroutinesApi::class)

@@ -16,13 +16,15 @@ import dev.marzahn.sankaku.TIPS_FILE
 import dev.marzahn.sankaku.TODAY_FILE
 import dev.marzahn.sankaku.UPDATES_FILE
 import dev.marzahn.sankaku.data.TextFiles
+import dev.marzahn.sankaku.tabs.EarlyTabStateStore
 import dev.marzahn.sankaku.tabs.FileTabStateStore
 import dev.marzahn.sankaku.tabs.TabStateStore
+import org.koin.core.KoinApplication
 import org.koin.dsl.module
 
 val storedFilesModule = module {
   mapOf(
-    KNOWN_TAGS_FILE to "tags.json",
+    KNOWN_TAGS_FILE to TAGS_FILE_NAME,
     PLAYER_FILE to "player.json",
     REOPEN_HINT_FILE to "reopen-hint.json",
     PRIVACY_FILE to "privacy.json",
@@ -40,14 +42,25 @@ val storedFilesModule = module {
   ).forEach { (file, name) -> single(file) { get<TextFiles>().named(name) } }
   single<TabStateStore> {
     val files = get<TextFiles>()
-    FileTabStateStore(
-      files.named(TABS_FILE_NAME),
-      backup = files.named("tabs.v1.bak"),
-      broken = files.named("tabs.json.broken"),
+    EarlyTabStateStore(
+      FileTabStateStore(
+        files.named(TABS_FILE_NAME),
+        backup = files.named("tabs.v1.bak"),
+        broken = files.named("tabs.json.broken"),
+      ),
+      worker = get(),
     )
   }
+}
+
+fun KoinApplication.startLoadingTabs() {
+  koin.get<TabStateStore>()
 }
 
 const val TABS_FILE_NAME = "tabs.json"
 
 const val SEEN_FILE_NAME = "seen.json"
+
+const val TAGS_FILE_NAME = "tags.json"
+
+const val IMAGE_CACHE_FOLDER = "images"

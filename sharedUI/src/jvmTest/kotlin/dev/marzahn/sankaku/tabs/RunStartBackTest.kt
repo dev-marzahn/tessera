@@ -54,10 +54,8 @@ class RunStartBackTest {
 
   private fun goThroughKeptFromTheQueuePage() {
     start.openPage()
-    tabs.goThroughKept(
-      queueListing(tabs.tabs.value, emptyList(), inline = null, query = null, gOnly = false).keptPosts,
-      at = null,
-    ) { false }
+    val kept = queueListing(tabs.tabs.value, emptyList(), inline = null, query = null, gOnly = false).keptPosts
+    tabs.startKeptRun(kept.map { it.id }, kept.first().id)
     start.closePage()
     upNext.itemShown(tabs.activeTab.id, tabs.activeTab.top)
   }

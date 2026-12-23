@@ -1,7 +1,9 @@
 package dev.marzahn.sankaku
 
 import dev.marzahn.sankaku.demo.DemoStorage
+import dev.marzahn.sankaku.demo.QueueSeed
 import dev.marzahn.sankaku.demo.SeedMedia
+import dev.marzahn.sankaku.demo.SeedUse
 import dev.marzahn.sankaku.demo.androidDemoModules
 import dev.marzahn.sankaku.demo.demoCrashReports
 import java.io.File
@@ -13,8 +15,9 @@ internal val launchChoice = LaunchChoice { context, intent, installed ->
     ?.takeIf { it.isNotBlank() }
     ?.let { SeedMedia.External.outside(File(it), purgeableRoot = context.cacheDir) }
     ?: SeedMedia.Bundled
+  val seedUse = if (intent.getBooleanExtra("seedHeavyUse", false)) SeedUse.Heavy else SeedUse.Fresh
   val storage = when {
-    seedQueue > 0 -> DemoStorage.SeededDisk(seedQueue, seedMedia)
+    seedQueue > 0 -> DemoStorage.SeededDisk(QueueSeed(seedQueue, seedMedia, seedUse))
     intent.getBooleanExtra("demoDisk", false) -> DemoStorage.Disk
     else -> DemoStorage.Memory
   }

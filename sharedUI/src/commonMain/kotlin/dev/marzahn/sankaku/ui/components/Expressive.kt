@@ -107,9 +107,16 @@ private fun IconAndText(text: String, icon: ImageVector) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PrimaryIconButton(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PrimaryIconButton(
+  text: String,
+  icon: ImageVector,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+) {
   Button(
     onClick = onClick,
+    enabled = enabled,
     shapes = ButtonDefaults.shapes(),
     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
     modifier = modifier,

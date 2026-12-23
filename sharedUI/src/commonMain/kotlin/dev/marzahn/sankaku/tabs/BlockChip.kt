@@ -32,8 +32,7 @@ fun BlockChip(
   seen: SeenStore = koinInject(),
 ) {
   val tabs by controller.tabs.collectAsStateWithLifecycle()
-  seen.revision.collectAsStateWithLifecycle().value
-  val progress = blockProgress(tabs, id) { it.seenSinceKept(seen) } ?: return
+  val progress = blockProgress(tabs, id, rememberSeenSinceKept(seen)) ?: return
   val text = blockChipText(progress)
   val spoken = blockChipSpoken(progress)
   Surface(

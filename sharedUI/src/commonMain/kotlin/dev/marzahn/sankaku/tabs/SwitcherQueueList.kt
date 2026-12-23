@@ -84,7 +84,7 @@ internal fun SwitcherQueueList(
   closed: ClosedRows,
   active: TabId,
   selected: TabId,
-  seen: (TabState) -> Boolean,
+  seen: ((TabState) -> Boolean)?,
   rating: (TabState) -> Rating?,
   gOnly: Boolean,
   canClose: (TabState) -> Boolean,
@@ -125,7 +125,7 @@ internal fun SwitcherQueueList(
           twin = twins[row.tab.id].orEmpty(),
           current = row.tab.id == active,
           selected = row.tab.id == selected,
-          seen = seen(row.tab),
+          seen = seen?.invoke(row.tab) == true,
           rating = rating(row.tab),
           gOnly = gOnly,
           progress = progress[row],
@@ -199,7 +199,7 @@ private fun ItemRow(
       if (number.isEmpty()) null else "Item $number",
       "${tab.title}$twin",
       subtitle.spoken,
-      progress?.let { leftOf(it) },
+      progress?.leftOfKept,
     ).joinToString(", "),
     current = current,
     modifier = Modifier.alpha(if (seen && !tab.later) SEEN_ALPHA else 1f).testTag(queueListRowTag(tab.id)),
@@ -225,7 +225,7 @@ private fun ClosedRow(row: QueueRow.ClosedBlock, selected: Boolean, progress: Bl
     closable = false,
     onGo = onGo,
     onClose = {},
-    description = listOfNotNull(row.title, "${row.count} kept stay", progress?.let { leftOf(it) }).joinToString(", "),
+    description = listOfNotNull(row.title, "${row.count} kept stay", progress?.leftOfKept).joinToString(", "),
     current = false,
     modifier = Modifier.testTag(queueListRowTag(row.head)),
   ) {
@@ -343,23 +343,22 @@ private fun CurrentMark() {
 
 @Composable
 private fun Progress(progress: BlockProgress) {
-  val done = progress.kept - progress.left
+  val left = progress.left ?: return
+  val words = progress.leftOfKept ?: return
+  val done = progress.kept - left
   LinearProgressIndicator(
     progress = { if (progress.kept == 0) 0f else done.toFloat() / progress.kept },
     modifier = Modifier.width(56.dp),
     drawStopIndicator = {},
   )
   Text(
-    leftOf(progress),
+    words,
     style = MaterialTheme.typography.labelMedium,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     textAlign = TextAlign.End,
     modifier = Modifier.width(84.dp),
   )
 }
-
-internal fun leftOf(progress: BlockProgress): String =
-  if (progress.left == 0) "all seen" else "${progress.left} of ${progress.kept} left"
 
 @Composable
 private fun RecentlyClosed(row: ClosedRow, onReopen: () -> Unit) {
@@ -413,7 +412,7 @@ private fun Note(text: String) {
 @Composable
 internal fun QueueListHeader(
   count: Int,
-  left: Int,
+  left: Int?,
   viewed: Int,
   query: String?,
   onQuery: (String) -> Unit,
@@ -428,7 +427,7 @@ internal fun QueueListHeader(
     if (query == null) {
       Text("Queue", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
       Text(
-        "${itemsText(count)} · $left kept left",
+        listOfNotNull(itemsText(count), left?.let { "$it kept left" }).joinToString(" · "),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.weight(1f).testTag(QUEUE_LIST_COUNT_TAG),

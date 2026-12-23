@@ -18,6 +18,7 @@ import dev.marzahn.sankaku.di.storedFilesModule
 import dev.marzahn.sankaku.features.post.DirectorySaveFolder
 import dev.marzahn.sankaku.features.post.SaveFolder
 import dev.marzahn.sankaku.log.CrashReports
+import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.tabs.TabStateStore
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
@@ -31,6 +32,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestDispatcher
 import okio.Path.Companion.toOkioPath
 import org.koin.core.Koin
@@ -113,9 +116,11 @@ internal class TestKoin(
       }
       overrides()
     }
-    started = startKoin {
+    val koin = startKoin {
       modules(appModules(platform, listOf(fixtures)))
     }.koin
+    started = koin
+    runBlocking { koin.get<SeenStore>().known.first { it } }
   }
 
   fun stop() {

@@ -15,16 +15,20 @@ import dev.marzahn.sankaku.data.PreviewHash
 import dev.marzahn.sankaku.data.isReupload
 import dev.marzahn.sankaku.images.previewHashOf
 import dev.marzahn.sankaku.queue.SeenStore
+import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.TabState
 import dev.marzahn.sankaku.tabs.TabsController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.coroutines.CoroutineContext
 
 class PreviewHashes(
   private val seen: SeenStore,
   private val tabs: TabsController,
   private val scope: CoroutineScope,
+  private val tabsThread: CoroutineContext,
   private val hash: (Image) -> PreviewHash? = ::previewHashOf,
 ) {
   private val hashes = object : LinkedHashMap<String, MutableState<HashedPost?>>(64) {
@@ -64,7 +68,24 @@ class PreviewHashes(
   }
 
   fun recordKept(postId: String) {
-    held(postId)?.let(seen::recordPicture)
+    val post = held(postId) ?: return
+    seen.recordPicture(post)
+    if (!seen.known.value) keepOneCopyOnceKnown(post)
+  }
+
+  private fun keepOneCopyOnceKnown(post: HashedPost) {
+    val added = tabs.tabs.value.firstOrNull { it.keepsOnly(post.id) } ?: return
+    scope.launch(tabsThread) {
+      seen.known.first { it }
+      keepOneCopy(post, added.id)
+    }
+  }
+
+  private fun keepOneCopy(post: HashedPost, addedId: TabId) {
+    val (added, others) = tabs.tabs.value.partition { it.id == addedId }
+    if (added.none { it.keepsOnly(post.id) }) return
+    val kept = keptCopyOf(post, keptHashes(others)) ?: return
+    tabs.foldIntoKept(addedId, kept.id)
   }
 
   fun keptCopyOf(post: HashedPost, kept: List<KeptHash>): TabState? =

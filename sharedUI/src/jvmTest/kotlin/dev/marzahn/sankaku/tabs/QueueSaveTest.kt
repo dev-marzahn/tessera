@@ -311,6 +311,10 @@ class QueueSaveTest {
     checkSaved("movedOn") { queue.movedOn() }
     val post2Id = queue.tabs.value.first { it.top == post2 }.id
     checkSaved("keepAgain") { queue.keepAgain(post2Id) }
+    val reupload = Route.Post("p2-again", "m2-again", emptyList())
+    queue.openInBlock(listOf(reupload))
+    val reuploadId = queue.tabs.value.first { it.top == reupload }.id
+    checkSaved("foldIntoKept") { queue.foldIntoKept(reuploadId, post2Id) }
     checkSaved("activate") { queue.activate(queue.tabs.value.first().id) }
     checkSaved("next") { queue.next() }
     checkSaved("previous") { queue.previous() }

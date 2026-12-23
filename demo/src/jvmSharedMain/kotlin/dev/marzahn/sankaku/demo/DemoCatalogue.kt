@@ -2,10 +2,12 @@ package dev.marzahn.sankaku.demo
 
 import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.api.dto.TagType
+import java.security.MessageDigest
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
-internal fun fakeMd5Of(id: String): String = id.hashCode().toUInt().toString(16).padStart(8, '0').repeat(4)
+internal fun fakeMd5Of(id: String): String =
+  MessageDigest.getInstance("MD5").digest(id.encodeToByteArray()).toHexString()
 
 internal data class DemoPost(
   val media: String,
@@ -19,6 +21,8 @@ internal data class DemoPost(
   val id: String = "demo-$media",
   val seedIndex: Int? = null,
 ) {
+  val md5: String get() = fakeMd5Of(id)
+
   val isVideo: Boolean get() = fileType.startsWith("video/")
 
   val fileName: String get() = "$media.$extension"

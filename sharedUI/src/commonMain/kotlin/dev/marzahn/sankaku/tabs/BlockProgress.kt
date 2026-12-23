@@ -48,12 +48,12 @@ internal data class BlockProgress(
   val title: String,
   val position: Int?,
   val kept: Int,
-  val left: Int,
+  val left: Int?,
   val closed: Boolean,
   val feed: Boolean,
 )
 
-internal fun blockProgress(tabs: List<TabState>, id: TabId, seen: (TabState) -> Boolean): BlockProgress? {
+internal fun blockProgress(tabs: List<TabState>, id: TabId, seen: ((TabState) -> Boolean)?): BlockProgress? {
   val index = tabs.indexOfFirst { it.id == id }
   if (index < 0) return null
   val block = queueBlocks(tabs).firstOrNull { index in it.indices } ?: return null
@@ -66,23 +66,28 @@ internal fun blockProgress(tabs: List<TabState>, id: TabId, seen: (TabState) -> 
     title = title,
     position = kept.indexOf(index).takeIf { it >= 0 }?.plus(1),
     kept = kept.size,
-    left = kept.count { !seen(tabs[it]) },
+    left = seen?.let { isSeen -> kept.count { !isSeen(tabs[it]) } },
     closed = block.closedSource != null,
     feed = head?.kind == QueueKind.Feed,
   )
 }
 
 internal fun blockChipText(progress: BlockProgress): String = when (val position = progress.position) {
-  null -> "${progress.title} · ${leftText(progress.left)}"
+  null -> "${progress.title} · ${progress.left?.let { leftText(it) } ?: "${progress.kept} kept"}"
   else -> "$position / ${progress.kept} · from ${progress.title}"
 }
 
-internal fun blockChipSpoken(progress: BlockProgress): String = when (val position = progress.position) {
-  null -> "${progress.title}, ${progress.kept} kept, ${leftText(progress.left)}"
-  else -> "Kept item $position of ${progress.kept} from ${progress.title}, ${leftText(progress.left)}"
+internal fun blockChipSpoken(progress: BlockProgress): String {
+  val where = when (val position = progress.position) {
+    null -> "${progress.title}, ${progress.kept} kept"
+    else -> "Kept item $position of ${progress.kept} from ${progress.title}"
+  }
+  return listOfNotNull(where, progress.left?.let { leftText(it) }).joinToString(", ")
 }
 
-internal fun leftText(left: Int): String = if (left == 0) "all seen" else "$left left"
+private fun leftText(left: Int, some: String = "$left left"): String = if (left == 0) "all seen" else some
+
+internal val BlockProgress.leftOfKept: String? get() = left?.let { leftText(it, some = "$it of $kept left") }
 
 internal fun keptLeft(tabs: List<TabState>, seen: (TabState) -> Boolean): Int =
   tabs.count { it.kind.isKept && !seen(it) }

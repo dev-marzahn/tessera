@@ -22,6 +22,8 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import dev.marzahn.sankaku.data.FirstLaunch
 import dev.marzahn.sankaku.di.appModules
+import dev.marzahn.sankaku.di.startLoadingSeenHistory
+import dev.marzahn.sankaku.di.startLoadingTabs
 import dev.marzahn.sankaku.log.CrashReports
 import dev.marzahn.sankaku.log.installUncaughtHandler
 import dev.marzahn.sankaku.shell.GridRefresh
@@ -49,7 +51,11 @@ fun runApp(launch: DesktopLaunch) {
   val focusRequests = Channel<Unit>(Channel.CONFLATED)
   if (!launch.claim { focusRequests.trySend(Unit) }) exitProcess(0)
 
-  val koin = startKoin { modules(appModules(desktopPlatformModule(launch.crashReports), launch.overrides)) }.koin
+  val koin = startKoin {
+    modules(appModules(desktopPlatformModule(launch.crashReports), launch.overrides))
+    startLoadingTabs()
+    startLoadingSeenHistory()
+  }.koin
   val tabs = koin.get<TabsController>()
   val navigator = koin.get<Navigator>()
   val refresh = koin.get<GridRefresh>()

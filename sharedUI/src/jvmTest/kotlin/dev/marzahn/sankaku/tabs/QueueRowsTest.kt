@@ -1,8 +1,10 @@
 package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.Route
+import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.features.grid.Rating
 import dev.marzahn.sankaku.queue.QueueKind
+import dev.marzahn.sankaku.queue.SeenStore
 import io.kotest.property.Exhaustive
 import io.kotest.property.checkAll
 import io.kotest.property.exhaustive.of
@@ -323,10 +325,10 @@ class QueueRowsTest {
           is QueueRow.Item ->
             "I:${row.tab.id.value}:${row.position}:${row.indented}:${row.adult}:${row.from}:" +
               "${row.line}:${row.number}:${row.headsBlock}:" +
-              "${row.fold?.let { "${it.head.value}/${it.kept}/${it.seen}/${it.later}/${it.open}/${it.pictures.size}" }}"
+              "${row.fold?.let { "${it.head.value}/${it.kept}/${it.label}/${it.open}/${it.pictures.size}" }}"
           is QueueRow.ClosedBlock ->
             "C:${row.head.value}:${row.title}:${row.count}:${row.number}:" +
-              "${row.fold?.let { "${it.head.value}/${it.kept}/${it.seen}/${it.later}/${it.open}/${it.pictures.size}" }}"
+              "${row.fold?.let { "${it.head.value}/${it.kept}/${it.label}/${it.open}/${it.pictures.size}" }}"
           is QueueRow.Inline -> "U:${row.closed.key}"
           is QueueRow.HiddenByGOnly -> "H:${row.count}"
         }
@@ -343,6 +345,7 @@ class QueueRowsTest {
           gOnly = gOnly,
           filter = QueueFilter.All,
           open = open,
+          seen = SeenStore(InMemoryTextFile()),
         ).rows
         val fromRows = queueRows(
           tabs = tabs.tabs.value,

@@ -106,6 +106,13 @@ val checkAndroidReleaseProperties = tasks.register("checkAndroidReleasePropertie
   }
 }
 
+val checkReleaseIsNotAProfileRecording = registerPropertyCheck(
+  "checkReleaseIsNotAProfileRecording",
+  providers.gradleProperty("tessera.recordProfile").map(String::toBoolean).orElse(false).map { recordsProfile ->
+    if (recordsProfile) "unset tessera.recordProfile, on the command line or" else ""
+  },
+)
+
 val macSigning = listOf("tessera.mac.signingIdentity", "tessera.mac.notaryProfile")
 val checkMacReleaseProperties = registerPropertyCheck(
   "checkMacReleaseProperties",
@@ -152,7 +159,12 @@ val releaseApk = registerReleaseCopy(
   keep = listOf("*.dmg"),
 ) {
   description = "Builds the signed, R8-minified release APK and its mapping into build/release/."
-  dependsOn(checkAndroidReleaseProperties, releaseApkHasNoDemo, ":androidApp:assembleRelease")
+  dependsOn(
+    checkAndroidReleaseProperties,
+    checkReleaseIsNotAProfileRecording,
+    releaseApkHasNoDemo,
+    ":androidApp:assembleRelease",
+  )
 }
 
 val releaseMac = registerReleaseCopy(
