@@ -58,7 +58,20 @@ jobs:
     if: github.event_name == 'pull_request' || needs.check.outputs.should_run == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@103.0.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@104.0.0
+
+  smoke:
+    needs: check
+    if: needs.check.outputs.should_run == 'true' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@104.0.0
+    with:
+      channel: nightly
+      application-id: dev.marzahn.tessera
+      smoke-task: ':smoke-test:connectedSmokeAndroidTest'
+      monkey-events: 500
+      java-version: '27'
 
   lint:
     needs: check
@@ -134,14 +147,14 @@ jobs:
     secrets: inherit
 
   publish:
-    needs: [check, version, heavy-test, lint, package]
+    needs: [check, version, smoke, heavy-test, lint, package]
     if: >-
       needs.check.outputs.should_run == 'true' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@103.0.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@104.0.0
     with:
       channel: nightly
       assets-artifact: nightly-*

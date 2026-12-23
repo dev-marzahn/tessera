@@ -8,7 +8,8 @@ fail() { printf 'canary.yml concurrency: %s\n' "$1" >&2; exit 1; }
 
 grep -Fxq "  group: canary-\${{ inputs.dry_run && github.run_id || github.ref }}" <<<"$concurrency" ||
   fail 'dry runs must group by run ID, pushes and publishing dispatches by ref'
-grep -Fxq "  queue: \${{ github.event_name == 'pull_request' && 'single' || 'max' }}" <<<"$concurrency" ||
-  fail 'keep only the latest pending PR run, but queue every push to main'
+if grep -q '^  queue:' <<<"$concurrency"; then
+  fail 'leave out queue, so that a newer push to main replaces the run that waits'
+fi
 grep -Fxq "  cancel-in-progress: \${{ github.event_name == 'pull_request' }}" <<<"$concurrency" ||
-  fail 'cancel stale PR runs, never a publishing build'
+  fail 'cancel stale PR runs, never a build of main'
