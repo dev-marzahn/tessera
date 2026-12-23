@@ -63,7 +63,7 @@ class RateLimiterTest {
   }
 
   @Test
-  fun retryAfterIsHeldBetweenOneSecondAndTenMinutes()= runTest {
+  fun retryAfterIsHeldBetweenOneSecondAndTenMinutes() = runTest {
     val limiter = limiter()
 
     assertEquals(1.seconds, limiter.parseRetryAfter("0"))
