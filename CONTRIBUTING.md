@@ -266,8 +266,8 @@ The format of a file the app saves only expands:
   under its class name with the package, so renaming one or moving a route type changes the file.
 - Put a new kind of value, such as a route type, a kind of unsent change or an enum value, in a new field too. An
   older build can't decode a file with a value it doesn't know.
-- Don't add fields to the saved sign-in, which includes `UserSummary`. Its stores don't skip unknown fields, so an
-  older build would sign the user out.
+- Don't add fields to the saved sign-in, which includes `UserSummary`. Builds up to 100.4.0 reject a saved sign-in
+  with a field they don't know, so going back to one of them would sign the user out. Later releases skip the field.
 
 Someone can go back from a canary or nightly to the stable release it's based on, or to any older version on a Mac,
 and that build has to read the file. Its next save drops only the fields it doesn't know.
