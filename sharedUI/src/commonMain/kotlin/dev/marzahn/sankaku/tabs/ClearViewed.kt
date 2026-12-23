@@ -6,24 +6,21 @@ import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
 
+data class ClearViewedStatus(val count: Int, val suggested: Boolean)
+
 class ClearViewed(
   private val controller: TabsController,
   private val seen: SeenStore,
   private val undo: ClearedUndo,
 ) {
-  data class Status(
-    val count: Int,
-    val suggested: Boolean,
-  )
-
-  fun status(): Status? = if (seen.known.value) {
-    Status(controller.viewedKeptPosts(seen).size, controller.everyKeptPostViewed(seen))
+  fun status(): ClearViewedStatus? = if (seen.known.value) {
+    ClearViewedStatus(controller.viewedKeptPosts(seen).size, controller.everyKeptPostViewed(seen))
   } else {
     null
   }
 
   @Composable
-  fun liveStatus(): Status? {
+  fun liveStatus(): ClearViewedStatus? {
     seen.revision.collectAsStateWithLifecycle().value
     return status()
   }
