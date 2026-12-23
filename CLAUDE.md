@@ -6,5 +6,5 @@ Work across Kotlin Multiplatform and Compose Multiplatform source sets. Before e
   [API rules](CONTRIBUTING.md#api-rules) and [No live checks](CONTRIBUTING.md#no-live-checks).
 - Use the [glossary](GLOSSARY.md) for names in code and UI. Check user-facing changes against the
   [README](README.md), especially [privacy](README.md#privacy).
-- Choose [checks](CONTRIBUTING.md#checks) for the affected modules. For packaging changes, follow
-  [Releases](CONTRIBUTING.md#releases).
+- Check a change with `./gradlew affectedCheck`; [Checks](CONTRIBUTING.md#checks) says what it leaves out. For
+  packaging changes, follow [Releases](CONTRIBUTING.md#releases).
