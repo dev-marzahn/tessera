@@ -40,7 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,9 +113,8 @@ fun TabSwitcher(
   val tabs by controller.tabs.collectAsStateWithLifecycle()
   val active by controller.active.collectAsStateWithLifecycle()
   val gOnly by privacy.gOnly.collectAsStateWithLifecycle()
-  val postIds = remember(tabs) { tabs.mapNotNullTo(mutableSetOf()) { (it.top as? Route.Post)?.id } }
-  val posts by remember(tabPosts, postIds) { tabPosts.of(postIds) }.collectAsStateWithLifecycle(emptyMap())
-  val twins by remember(tabs) { derivedStateOf { twinSuffixes(tabs.map { it.title }) } }
+  val posts by tabPosts.rememberOpenPosts(controller, tabs)
+  val twins by rememberTwinSuffixes(tabs)
   var selected by remember { mutableStateOf(active) }
   val ids = remember(tabs) { tabs.map { it.id } }
   var lastIds by remember { mutableStateOf(ids) }

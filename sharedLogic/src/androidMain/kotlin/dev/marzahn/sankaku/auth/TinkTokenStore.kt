@@ -46,6 +46,7 @@ class TinkTokenStore(private val dataStore: DataStore<Preferences>, private val 
     val user: UserSummary,
   )
 
+  private val json = Json { ignoreUnknownKeys = true }
   private val mutex = Mutex()
   private var loaded = false
   private var cached: StoredTokens? = null
@@ -71,7 +72,7 @@ class TinkTokenStore(private val dataStore: DataStore<Preferences>, private val 
         tokens.user,
       )
       val sealed = orNullOnKeyFailure {
-        aead().encrypt(Json.encodeToString(payload).encodeToByteArray(), ASSOCIATED_DATA)
+        aead().encrypt(json.encodeToString(payload).encodeToByteArray(), ASSOCIATED_DATA)
       }
       if (sealed == null) {
         dropKeyAndValue()
@@ -104,7 +105,7 @@ class TinkTokenStore(private val dataStore: DataStore<Preferences>, private val 
     } ?: return null
     val sealed = runCatching { Base64.decode(stored) }.getOrNull()
     val plain = sealed?.let { orNullOnKeyFailure { aead().decrypt(it, ASSOCIATED_DATA) } }
-    val payload = plain?.let { runCatching { Json.decodeFromString<Payload>(it.decodeToString()) }.getOrNull() }
+    val payload = plain?.let { runCatching { json.decodeFromString<Payload>(it.decodeToString()) }.getOrNull() }
     if (payload == null) {
       dropKeyAndValue()
       return null

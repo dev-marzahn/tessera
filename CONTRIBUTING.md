@@ -1,7 +1,7 @@
 # Contributing
 
 For bug reports and feature requests, see the [README](README.md#report-a-bug).
-Before merging, check that **Build and unit tests** and the conventions drift check pass.
+Before merging, check that **Build and unit tests** passes.
 
 Run commands from the repository root.
 
@@ -57,6 +57,15 @@ tag: `filler` finds all of them, `animated` only one. Recommended posts, book se
 To regenerate the bundled media, run `demo/generate-media.sh` with the path to an OFL font such as Noto Sans as its
 argument. You need FFmpeg with `drawtext` support. The script deletes the contents of `demo/src/media/demo/` before
 generating the files.
+
+To start the desktop app with a large queue, set `sankaku.debug.seedQueue` to the number of kept posts:
+
+```sh
+./gradlew :desktopApp:runDemo -Dsankaku.debug.seedQueue=5000
+```
+
+The kept posts use the bundled demo media and are spread over several sources. The seed is gone when you quit the
+app, whereas Android keeps it between launches.
 
 To seed a large queue of kept posts on an Android emulator with real-size images, an animated GIF, and 1080p/4K
 videos, generate the media with `demo/generate-real-media.sh` (needs FFmpeg with `libx264`, `aac`, `libvpx-vp9` and
@@ -184,7 +193,8 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
 - No load on Sankaku beyond what the user asked for: every request goes through the rate limiter, nothing polls, a
   background tab doesn't load, and API calls aren't retried automatically. The exceptions:
   - When the network comes back, the shown tab retries once the loads that failed because Sankaku couldn't be
-    reached.
+    reached. On desktop, focusing the window after a request failed to connect does the same, even while still
+    offline.
   - The outbox's favourites, votes and follows are sent at launch and whenever the connection may be back, one round
     at a time that stops at the first that must wait.
   - A book place that couldn't reach Sankaku is sent again whenever the connection may be back. Once the saved
@@ -237,8 +247,10 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
     refresh for this call or for another one. The resend doesn't wait for the rate limiter again. Auth calls and
     calls to other hosts aren't resent this way.
   - When the signed link of an image or a file to save is missing, expired, refused with 401, 403, 404 or 410, or
-    redirects to an unsigned link, the app asks the API for the post again and downloads once from the fresh link. A
-    preview the device can't decode loads the post's sample instead, after asking for the post if it isn't cached.
+    redirects to an unsigned link, the app asks the API for the post again and downloads once from the fresh link.
+  - When the device can't decode a post's preview, the app asks for the post if it isn't cached. If the post is a PNG,
+    JPEG or WebP image whose sample has a different URL from its file, the app loads the sample instead. Otherwise the
+    preview fails to load.
   - A request to the image hosts is retried up to 4 times after a connection timeout and up to twice after any other
     I/O error, with a growing delay. These retries don't wait for the rate limiter again.
   - Videos stream from the post's sample or file URL through the platform's player, outside the rate limiter.
@@ -254,8 +266,8 @@ The format of a file the app saves only expands:
   under its class name with the package, so renaming one or moving a route type changes the file.
 - Put a new kind of value, such as a route type, a kind of unsent change or an enum value, in a new field too. An
   older build can't decode a file with a value it doesn't know.
-- Don't add fields to the saved sign-in, which includes `UserSummary`. Its stores don't skip unknown fields, so an
-  older build would sign the user out.
+- Don't add fields to the saved sign-in, which includes `UserSummary`. Builds up to 100.4.0 reject a saved sign-in
+  with a field they don't know, so going back to one of them would sign the user out. Later releases skip the field.
 
 Someone can go back from a canary or nightly to the stable release it's based on, or to any older version on a Mac,
 and that build has to read the file. Its next save drops only the fields it doesn't know.
@@ -265,8 +277,11 @@ and that build has to read the file. Its next save drops only the fields it does
 Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins
 in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins and all shared workflow and signing action
 references in `.github/workflows/` on the same release. The Renovate preset in
-`renovate.json` groups those updates and the Gradle wrapper bump in one PR. CI's `drift` job fails if the
-oldest pin falls more than one release behind.
+`renovate.json` groups those updates and the Gradle wrapper bump in one PR.
+
+The [drift check](https://github.com/dev-marzahn/conventions/blob/main/docs/keeping-up.md#the-drift-check) runs every
+night in its own workflow, `drift.yml`, not on PRs. To start it by hand, run `gh workflow run drift.yml`. It fails
+once the oldest pin has been superseded for more than 7 days.
 
 Gradle downloads the conventions from their Maven repository on GitHub Pages and checks their signatures against
 the release key in `gradle/verification-keyring.keys`. If a signature is missing or wrong, the build stops with

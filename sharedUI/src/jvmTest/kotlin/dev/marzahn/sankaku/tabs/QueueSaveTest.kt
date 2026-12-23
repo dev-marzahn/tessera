@@ -7,6 +7,7 @@ import dev.marzahn.sankaku.data.BooksPlace
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.queue.SeenStore
+import dev.marzahn.sankaku.testing.TestClock
 import java.lang.reflect.Modifier
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
@@ -15,8 +16,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,8 +35,10 @@ class QueueSaveTest {
     SavedTabs(activeIndex = 0, tabs = sources.mapIndexed { i, route -> SavedTab("tab$i", listOf(route)) }),
   )
 
+  private val clock = TestClock()
+
   private fun TestScope.queue(): TabsController =
-    TabsController(store, inTheBackgroundOnTheTestThread()).also { runCurrent() }
+    TabsController(store, inTheBackgroundOnTheTestThread(), clock = clock).also { runCurrent() }
 
   private fun TestScope.settle() {
     Snapshot.sendApplyNotifications()
@@ -94,10 +97,6 @@ class QueueSaveTest {
 
   @Test
   fun eachKindOfQueueChangeIsSavedAfterDebounceAndABurstWritesOnce() = runTest {
-    var now = Instant.parse("2026-12-01T12:00:00Z")
-    val clock = object : Clock {
-      override fun now() = now
-    }
     val recording = RecordingTabStateStore()
     val queue = TabsController(recording, inTheBackgroundOnTheTestThread(), clock = clock)
     runCurrent()
@@ -138,7 +137,7 @@ class QueueSaveTest {
     assertEquals(true, recording.saves.last().tabs.single { it.id == kept.id.value }.later)
 
     val seen = SeenStore(InMemoryTextFile(), clock = clock)
-    now += 1000.milliseconds
+    clock.advanceBy(1.seconds)
     seen.record("p1", "m1")
     queue.clearViewed(seen)
     advanceTimeBy(TabsController.SAVE_DELAY + 100.milliseconds)
@@ -255,10 +254,6 @@ class QueueSaveTest {
 
   @Test
   fun everyPublicMutatorThatChangesSavedStateReachesTheStore() = runTest {
-    var now = Instant.parse("2026-12-01T12:00:00Z")
-    val clock = object : Clock {
-      override fun now() = now
-    }
     val recording = RecordingTabStateStore()
     val queue = TabsController(recording, inTheBackgroundOnTheTestThread(), clock = clock)
     runCurrent()
@@ -267,7 +262,7 @@ class QueueSaveTest {
     val coveredTabState = mutableSetOf<String>()
     fun checkSaved(method: String, tabState: Boolean = false, action: () -> Unit) {
       val before = queue.saved()
-      now += 1000.milliseconds
+      clock.advanceBy(1.seconds)
       action()
       val after = queue.saved()
       assertNotEquals(before, after, "$method must change saved state")
@@ -343,7 +338,7 @@ class QueueSaveTest {
     checkSaved("closeAll") { queue.closeAll(queue.tabs.value.filter(queue::canClose).take(2).map { it.id }) }
     checkSaved("reopenClosed") { queue.reopenClosed() }
     val seen = SeenStore(InMemoryTextFile(), clock = clock)
-    now += 1000.milliseconds
+    clock.advanceBy(1.seconds)
     seen.record("p1", "m1")
     checkSaved("clearViewed") { queue.clearViewed(seen) }
     checkSaved("forgetClosed") { queue.forgetClosed() }
