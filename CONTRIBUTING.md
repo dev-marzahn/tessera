@@ -623,28 +623,38 @@ PATCH stay below 100, or the APK doesn't build.
    - **The version**, `X.Y.Z`. It must be higher than the last stable release in the nightly's history.
    - **The nightly's commit.** Empty takes the current nightly. You can name an older one that passed.
 
-5. The run checks both values and builds the DMGs. The signed APK waits until a reviewer approves the `release`
-   environment on the run's page. Nothing is tagged or published before all builds have passed.
-6. The run then tags the nightly's commit, such as `v100.5.0`, and publishes the release with
-   [the same files as a prerelease](#canary-and-nightly), named by version. git-cliff writes the notes with `cliff.toml`
-   from the commits since the last stable release. Download the APK and the DMGs and
+5. The run checks both values and builds the signed APK and the DMGs. git-cliff writes the notes with `cliff.toml` from
+   the commits between the last stable release and the nightly. The run then waits for
+   [one approval](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#the-review-before-a-release) in
+   the `release` environment. Until then, nothing is attested, tagged or published.
+6. Open the run and read the notes in its summary, under **Prepare the release**. The files are among the run's
+   artifacts. Then choose **Review deployments**, select `release` and choose one:
+
+   - **Approve and deploy** publishes the release with exactly these files and notes.
+   - **Reject** fails the run and publishes nothing. The version stays free.
+     [When a release is rejected or expires](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-a-release-is-rejected-or-expires)
+     explains how to release after that.
+
+7. Once approved, the run attests the files, tags the nightly's commit, such as `v100.5.0`, and publishes the release
+   with [the same files as a prerelease](#canary-and-nightly), named by version. Download the APK and the DMGs and
    [verify their attestations](README.md#check-a-download).
 
 The promotion doesn't run the nightly's tests again. If it stops, see
 [When a promotion is refused](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-a-promotion-is-refused).
 If a workflow file changed on `main` after the nightly, GitHub can refuse the tag. The run then prints a command that
-creates it, as in
+creates it, and the rerun asks for approval again, as in
 [When GitHub refuses the tag](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-github-refuses-the-tag).
 
 ### Signing
 
 CI signs the APK with four secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
-`ANDROID_KEY_PASSWORD`. Two GitHub environments hold them:
+`ANDROID_KEY_PASSWORD`. Canaries, nightlies and promotions all sign in the GitHub environment `canary`, which holds the
+secrets. The environment `release` holds the approval for publishing and needs no signing secrets:
 
-| Environment | Used by the `apk` job of | Allows | Approval |
+| Environment | Used by | Allows | Approval |
 | --- | --- | --- | --- |
-| `canary` | `canary.yml` and `nightly.yml` | `main` | None |
-| `release` | `promote.yml` | `main` | A required reviewer |
+| `canary` | The `apk` jobs of `canary.yml`, `nightly.yml` and `promote.yml` | `main` | None |
+| `release` | The `release` job of `promote.yml`, to publish | `main` | A required reviewer |
 
 PR jobs use neither environment. Each `apk` job passes the four secrets by name to the shared workflow, never with
 `secrets: inherit`. If one is missing, a canary or nightly publishes nothing and a release fails.
