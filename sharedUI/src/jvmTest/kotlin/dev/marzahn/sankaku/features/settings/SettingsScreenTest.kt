@@ -62,6 +62,7 @@ import dev.marzahn.sankaku.shell.menuDescription
 import dev.marzahn.sankaku.shell.rememberMenuBadge
 import dev.marzahn.sankaku.ui.components.rememberFullScreenSearchState
 import dev.marzahn.sankaku.ui.requestProgress
+import dev.marzahn.sankaku.update.ReleaseVersion
 import dev.marzahn.sankaku.update.UpdateCheck
 import dev.marzahn.sankaku.update.createGitHubClient
 import dev.marzahn.sankaku.data.InMemoryTextFile
@@ -315,7 +316,12 @@ class SettingsScreenTest {
       """{ "lastCheckEpochMs": ${Clock.System.now().toEpochMilliseconds()}, "latestVersion": "999.0.0",
          "latestUrl": "$PUBLIC_REPO_URL/releases/tag/v999.0.0" }""",
     )
-    return UpdateCheck(file, createGitHubClient(MockEngine { error("asked GitHub") }), Clock.System)
+    return UpdateCheck(
+      file,
+      createGitHubClient(MockEngine { error("asked GitHub") }),
+      Clock.System,
+      current = ReleaseVersion(100, 0, 0),
+    )
   }
 
   @Test
