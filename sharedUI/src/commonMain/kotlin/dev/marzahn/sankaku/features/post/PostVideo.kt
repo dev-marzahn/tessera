@@ -32,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.SideEffect
@@ -269,14 +268,17 @@ fun PostVideo(
 ) {
   val url = videoUrl(post) ?: return
   val volume = if (bookPage) 0f else preferences.playedVolume
-  val firstFrame by rememberUpdatedState(onFirstFrame)
   val source = videoSource(url)
-  LaunchedEffect(player, source) {
-    snapshotFlow { player.firstFrameShown }.first { it }
-    firstFrame()
-  }
   val keys = LocalVideoKeys.current
-  val opening = rememberVideoOpening(player, post, url, play, volume, restored = { keys?.restoredPlace(post.id) })
+  val opening = rememberVideoOpening(
+    player,
+    post,
+    url,
+    play,
+    volume,
+    restored = { keys?.restoredPlace(post.id) },
+    onFirstFrame = onFirstFrame,
+  )
   var wasPlayed by remember(player, source) { mutableStateOf(false) }
   LaunchedEffect(player, play) {
     if (play) wasPlayed = true else if (wasPlayed) opening.keepPaused = false
@@ -295,7 +297,7 @@ fun PostVideo(
   val hovered by hover.collectIsHoveredAsState()
   val scrubbing = keys?.scrubbing == true
   Box(modifier.hoverable(hover)) {
-    if (shown && player.hasMedia) VideoPlaybackSurface(player, Modifier.fillMaxSize())
+    if (shown && opening.playerHoldsThisVideo) VideoPlaybackSurface(player, Modifier.fillMaxSize())
     val failed = opening.failedOn(url)
     if (play && failed) VideoFailed(onRetry = opening::retry, modifier = Modifier.align(Alignment.Center))
     if (play && !failed && player.buffering) {

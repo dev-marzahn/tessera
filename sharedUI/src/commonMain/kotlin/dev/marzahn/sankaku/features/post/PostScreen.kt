@@ -18,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -136,6 +137,10 @@ internal fun postDescription(route: Route.Post, state: StateFlow<PostUiState>) =
   TabContents.post(route.id, route.md5 ?: (state.value as? PostUiState.Loaded)?.post?.md5)
 }
 
+@Composable
+internal fun currentPostState(state: StateFlow<PostUiState>): PostUiState =
+  key(state) { state.collectAsStateWithLifecycle() }.value
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun PostScreen(
@@ -150,7 +155,7 @@ fun PostScreen(
   touch: Boolean = platformIsTouch,
 ) {
   val viewModel = koinViewModel<PostViewModel>(key = "post-${route.id}") { parametersOf(route.id) }
-  val state by viewModel.state.collectAsStateWithLifecycle()
+  val state = currentPostState(viewModel.state)
   val signedIn by session.isSignedIn.collectAsStateWithLifecycle()
   RetryWhenBack { if ((viewModel.state.value as? PostUiState.Failed)?.unreachable == true) viewModel.load() }
   val loadedPost = (state as? PostUiState.Loaded)?.post

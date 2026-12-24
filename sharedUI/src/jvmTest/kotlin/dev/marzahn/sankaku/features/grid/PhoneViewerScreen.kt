@@ -62,6 +62,7 @@ import dev.marzahn.sankaku.tabs.QueueSwipeHost
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.noUpNext
+import dev.marzahn.sankaku.testing.TimedMove
 import dev.marzahn.sankaku.ui.components.BottomRowLayout
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import dev.marzahn.sankaku.ui.theme.WithMotionSpeed
@@ -219,14 +220,23 @@ internal class PhoneViewerScreen(
 
   fun onCell(index: Int): Offset = cells[index].let { Offset(it.center.x, it.top + it.height / 4) }
 
-  fun card(): Rect = skiko.runWithoutImplicitWait {
-    val pager = test.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.PageRight)).fetchSemanticsNode()
-    Rect(pager.positionInRoot, pager.size.toSize())
+  private fun pagerNode(): SemanticsNode = skiko.runWithoutImplicitWait {
+    test.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.PageRight)).fetchSemanticsNode()
+  }
+
+  fun card(): Rect = pagerNode().let { Rect(it.positionInRoot, it.size.toSize()) }
+
+  private fun pagerScroll(): Float = pagerNode().config[SemanticsProperties.HorizontalScrollAxisRange].value()
+
+  fun pagerMovesOverAFrame(): Boolean {
+    val before = pagerScroll()
+    frames(1)
+    return pagerScroll() != before
   }
 
   fun firstVisibleCell(): Int = checkNotNull(grid) { "the viewer isn't over a grid" }.firstVisibleItemIndex
 
-  private fun openPost(index: Int) {
+  fun openPost(index: Int) {
     openings++
     viewerOnScreen.open(posts[index].id, closingId = posts[shownIndex].id)
     shownIndex = index
@@ -561,7 +571,7 @@ internal class PhoneViewerScreen(
       send(PointerEventType.Press, pressed = true)
     }
 
-    private fun send(type: PointerEventType, pressed: Boolean) {
+    private fun send(type: PointerEventType, pressed: Boolean, afterMillis: Long = 0) {
       skiko.runOnUiThread {
         skiko.scene.sendPointerEvent(
           eventType = type,
@@ -573,7 +583,7 @@ internal class PhoneViewerScreen(
               type = PointerType.Touch,
             ),
           ),
-          timeMillis = test.mainClock.currentTime,
+          timeMillis = test.mainClock.currentTime + afterMillis,
         )
       }
     }
@@ -591,8 +601,13 @@ internal class PhoneViewerScreen(
       return frame(at)
     }
 
-    fun lift() {
-      send(PointerEventType.Release, pressed = false)
+    fun moveWithinAFrame(moves: List<TimedMove>) = moves.forEach { move ->
+      at = at.copy(x = move.x)
+      send(PointerEventType.Move, pressed = true, move.atMillis)
+    }
+
+    fun lift(afterMillis: Long = 0) {
+      send(PointerEventType.Release, pressed = false, afterMillis)
     }
 
     fun cancel() {
