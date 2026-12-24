@@ -19,9 +19,13 @@ The debug and release builds share an application ID but use different signing k
 check [what uninstalling removes](README.md#privacy), then uninstall the current build. To install a debug build
 over a release or prerelease build and keep the app's data, export the [local Android signing](#signing)
 environment variables for that build's keystore and build with
-`./gradlew :androidApp:assembleDebug -Ptessera.signedDebug=true`. That signs the debug APK with the release signing
-configuration instead of the debug key, so `adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk`
-updates the installed app in place.
+`./gradlew :androidApp:assembleDebug -Ptessera.signedDebug=true -PconventionsVersion=X.Y.Z`, where `X.Y.Z` is the
+installed build's version up to the `+`. That signs the debug APK with the release signing configuration instead of the
+debug key, so `adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk` updates the installed app in
+place. Without [the version](#the-version-of-a-local-build), Android refuses the APK as a downgrade. If the installed
+build is the stable release 100.4.0 or older, the debug APK gets a higher version code than the published one, so going
+back to the published APK needs an uninstall, which deletes the app's data.
+[Go back from a canary or nightly](README.md#go-back-from-a-canary-or-nightly) explains the codes.
 
 **macOS:** `./gradlew :desktopApp:run` launches the desktop app. To use a fresh app data folder, run:
 
@@ -43,6 +47,23 @@ Downloads folder with your regular installation. Other launch flags:
   [crash notice](README.md#report-a-bug) follows at the next launch.
 - `-Dsankaku.debug.crash=thread` triggers a background error at the same point. The app keeps running and writes no
   crash report.
+
+### The version of a local build
+
+CI passes [the version](#releases) to every canary, nightly and release build. A local build has none unless you pass
+it:
+
+```sh
+./gradlew :androidApp:assembleDebug -PconventionsVersion=100.4.1
+./gradlew :desktopApp:createDistributable -PconventionsVersion=100.4.1 -PconventionsPackageVersion=100.4.1
+```
+
+- **`conventionsVersion`** is the version that the app and its crash reports show, and Android's `versionName`. Android's
+  `versionCode` is [computed from it](https://github.com/dev-marzahn/conventions/blob/main/docs/plugins.md#how-versioncodes-are-ordered).
+  It also takes the version of a canary or nightly, such as `100.4.0+10.41cebfe`. Without it, the app shows `dev` and
+  offers no updates, and the APK has version `0.0.0` with `versionCode` 10000.
+- **`conventionsPackageVersion`** is the version of the macOS app bundle, always `X.Y.Z`. Without it, the bundle has
+  version 1.0.0. `createDistributable` leaves the bundle in `desktopApp/build/compose/binaries/main/app/`.
 
 ### Demo mode
 
@@ -150,8 +171,8 @@ androidApp/record-profile.sh
 ```
 
 `tessera.recordProfile` builds the release APK without R8 and signs it with the debug key, so that the script can
-install it over the debug APK and record the original names. Use the property only for recording: `releaseApk` and
-`release` fail while it's set.
+install it over the debug APK and record the original names. Use the property only for recording: nothing
+stops a local release build while it's set.
 
 The script turns on airplane mode, [seeds heavy use](#demo-mode), starts the app cold several times and rewrites
 `cold-start.txt`. It then uninstalls Tessera and turns airplane mode off. Check that a release build accepts the new
@@ -302,14 +323,15 @@ The format of a file the app saves only expands:
 - Don't add fields to the saved sign-in, which includes `UserSummary`. Builds up to 100.4.0 reject a saved sign-in
   with a field they don't know, so going back to one of them would sign the user out. Later releases skip the field.
 
-Someone can go back from a canary or nightly to the stable release it's based on, or to any older version on a Mac,
-and that build has to read the file. Its next save drops only the fields it doesn't know.
+Someone can [go back from a canary or nightly](README.md#go-back-from-a-canary-or-nightly) to the stable release it's
+based on, or to any older version on a Mac, and that build has to read the file. Its next save drops only the fields
+it doesn't know.
 
 ## Versions
 
 Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins
-in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins and all shared workflow and signing action
-references in `.github/workflows/` on the same release. The Renovate preset in
+in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins and all shared workflow references in
+`.github/workflows/` on the same release. The Renovate preset in
 `renovate.json` groups those updates and the Gradle wrapper bump in one PR.
 
 The [drift check](https://github.com/dev-marzahn/conventions/blob/main/docs/keeping-up.md#the-drift-check) runs every
@@ -331,8 +353,9 @@ If GitHub Pages is down, use the
 JitPack serves no signatures, so the build needs both flags. The second turns off verification for every dependency
 in that run. Use the fallback only during an outage.
 
-Keep Tessera-specific versions in `gradle/libs.versions.toml`. Run `./gradlew versionCatalogUpdate --interactive`,
-review the proposed changes, then run `./gradlew versionCatalogApplyUpdates`. Use stable releases.
+Keep the versions of dependencies that the conventions catalog lacks in `gradle/libs.versions.toml`. Run
+`./gradlew versionCatalogUpdate --interactive`, review the proposed changes, then run
+`./gradlew versionCatalogApplyUpdates`. Use stable releases.
 
 The version of `org.jetbrains.compose.material3:material3` comes from the conventions catalog, not
 `gradle/libs.versions.toml`, so `versionCatalogUpdate` never offers it. Run `./gradlew dependencyUpdates` to check it.
@@ -358,8 +381,7 @@ A pass proves that:
 - detekt with type resolution finds nothing in the Kotlin files you changed, apart from
   [what it can miss there](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#detekt-on-the-changed-files)
   and the code that only [`detektNonDebug`](#detekt-outside-the-debug-variant) covers.
-- the fast tests that `affectedCheck` finds for your change pass, except the test classes that the output lists as
-  left to the pull request's checks.
+- the fast tests that `affectedCheck` finds for your change pass.
 
 It leaves the rest to CI:
 
@@ -377,9 +399,10 @@ changes. After one, run `./gradlew fastCheck`, which the PR's check runs too. It
 `cmdline-tools;latest`, with the SDK path in `ANDROID_HOME` or `local.properties`. If you change the walk, compile it
 with `./gradlew :smoke-test:compileSmokeSources`.
 
-To choose tests, `affectedCheck` adds up the times in `test-durations.txt` and stops at about 20 seconds. Tests you
-add or change always run. Record the times again after you add, rename or move many test classes, or make some much
-slower or faster. Run `./gradlew recordTestDurations` while your machine is otherwise idle, and commit the file.
+`affectedCheck` prints how long its tests took in your latest runs and names the slowest test classes when that is too
+long, without failing.
+[The p90 of the test time](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#the-p90-of-the-test-time)
+explains the output and what to do then.
 
 To run one fast test class, use its module's test task, such as
 `./gradlew :sharedUI:jvmTest --tests '*QueueRowsTest'`. Set `BUILD_SLOT_CPUS` to size `:sharedUI`'s parallel test forks
@@ -436,8 +459,8 @@ Neither `affectedCheck` nor `fastCheck` runs Android Lint. On a PR, the [release
 the app's release variant. To run it yourself, use `./gradlew lint`. It checks the debug and release app variants and the
 shared modules' Android targets. Look for existing findings in each Android module's `lint-baseline.xml`.
 
-`nightly.yml` and `release.yml` run `lint` and `detektNonDebug`, `release.yml` through `android-lint.yml`. Both tasks
-must pass before either workflow builds the APK or DMG. A finding in a shared module can show there first.
+`nightly.yml` runs `lint` and `detektNonDebug`. Both tasks must pass before it builds the APK or the DMGs. A finding in
+a shared module can show there first.
 
 ### Detekt outside the debug variant
 
@@ -453,8 +476,8 @@ Look for existing detekt findings in per-task files such as `sharedLogic/detekt-
 
 ### Time limits on fast tests
 
-**10 seconds, on your machine:** `affectedCheck`, `fastCheck` and `recordTestDurations` fail if a fast test takes
-longer. [The time limit on fast tests](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#the-time-limit-on-fast-tests)
+**10 seconds, on your machine:** `affectedCheck` and `fastCheck` fail if a fast test takes longer.
+[The time limit on fast tests](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#the-time-limit-on-fast-tests)
 says what counts, where the limit is off and what to do if a test goes over. For an example of `@TimeLimit`,
 see `DemoQueueSeedTest`.
 
@@ -473,8 +496,9 @@ static initializer.
 
 ### Canary and nightly
 
-Canary and nightly publish only after [the walk](#the-walk) has passed on [the smoke build](#the-smoke-build). If the
-walk fails, or the app crashes or stops responding during it, the channel stays on its last published build.
+Canary and nightly publish only after the APK and both DMGs are built and [the walk](#the-walk) has passed on
+[the smoke build](#the-smoke-build). If a build or the walk fails, or the app crashes or stops responding during the
+walk, the channel stays on its last published build.
 
 - **Canary (`canary.yml`):** runs on every push to `main`. The walk is its only test. The conventions'
   [Canary and nightly](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#canary-and-nightly)
@@ -485,23 +509,32 @@ walk fails, or the app crashes or stops responding during it, the channel stays 
   earlier `Nightly` run passed on the same commit. A run you start by hand always tests and publishes.
 
 Neither runs on a PR. A run also publishes nothing, and still ends green, when
-[a workflow change overtakes it](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-a-workflow-change-overtakes-a-run).
+[a workflow change overtakes it](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-a-workflow-change-overtakes-a-run),
+[the channel is on a newer commit](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-the-channel-is-on-a-newer-commit)
+or a [signing secret](#signing) is missing.
 
 When GitHub has no runner for a job of a Canary or Nightly run, `retry.yml` reruns the job.
 [When GitHub has no runner](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-github-has-no-runner)
-lists when it leaves a run alone, and says which names it relies on. `retry.yml` doesn't cover `release.yml`: rerun the
-failed jobs of a release run yourself.
+lists when it leaves a run alone, and says which names it relies on. `retry.yml` doesn't cover `promote.yml`: rerun the
+failed jobs of a [release](#releases) run yourself.
 
-Each prerelease has the APK, the DMG and the APK's R8 mapping, which
-[translates its crash reports](#reading-a-crash-report). File names stay the same, for example `Tessera-canary.apk`
-and `Tessera-canary-mapping.txt`. The app and Android's `versionName` show the prerelease's version with its commit,
-such as `100.4.0+10.41cebfe`.
+Each prerelease has the same files as a release, with `canary` or `nightly` in place of the version, so the names stay
+the same from build to build:
+
+| File | On a canary |
+| --- | --- |
+| The APK | `Tessera-canary.apk` |
+| Its R8 mapping, which [translates its crash reports](#reading-a-crash-report) | `Tessera-canary-mapping.txt` |
+| The DMG for Apple silicon | `Tessera-canary-macos-arm64.dmg` |
+| The DMG for Intel Macs, untested on one | `Tessera-canary-macos-x64.dmg` |
+| [The checksums](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#checksums-and-file-names) of the other files | `SHA256SUMS` |
+
+The app and Android's `versionName` show the prerelease's version with its commit, such as `100.4.0+10.41cebfe`. The
+part before the `+` is the stable release it's based on. To install that release again, see
+[Go back from a canary or nightly](README.md#go-back-from-a-canary-or-nightly).
 [Prerelease version and publication](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#prerelease-version-and-publication)
 explains the version, the title and the notes. The notes use the same `cliff.toml` as stable releases, so write `feat`
 and `fix` PR titles for someone who uses the app.
-
-To build with that label locally, pass `-Ptessera.versionLabel=100.4.0+10.41cebfe`. Android's `versionCode` and the
-DMG's version come from the catalog.
 
 CI doesn't run actionlint. For workflow changes, run `actionlint` locally.
 
@@ -552,61 +585,76 @@ the version, or that no frame in the report names its build, that report can't b
 install the latest build and send a new report if it crashes again. Don't translate the report with another build's
 mapping: the names would be wrong.
 
-The script also refuses a report whose frames name a different build from the published one, such as a local build.
-Reports from stable releases up to 100.4.0 don't name their build either, but the script translates them: it assumes
-the published APK and prints a warning.
+The script also refuses a report with the version `dev`, which comes from a
+[local build without a version](#the-version-of-a-local-build), and one whose frames name a different build from the
+published one. Reports from stable releases up to 100.4.0 don't name their build, but the script translates them: it
+assumes the published APK and prints a warning.
 
 ## Releases
 
-The version is `tessera` in `gradle/libs.versions.toml`, used by both apps. It follows epoch semantic versioning: the
-first number is EPOCH × 100 + MAJOR, then MINOR and PATCH. The APK's `versionCode` is first × 10000 + MINOR × 100 +
-PATCH, so MINOR and PATCH stay below 100.
+A release is a promoted nightly: `promote.yml` builds the nightly's commit again with the release's version, tags that
+commit and publishes the files. You choose the version when you start the promotion, and the tag records it. No file in
+the repository holds it, so a release needs no version bump. The release notes are only on GitHub.
+
+The version follows epoch semantic versioning: the first number is EPOCH × 100 + MAJOR, then MINOR and PATCH. MINOR and
+PATCH stay below 100, or the APK doesn't build.
 
 1. Set `CHROME_MAJOR_VERSION` in [BrowserFingerprint.kt](sharedLogic/src/commonMain/kotlin/dev/marzahn/sankaku/api/BrowserFingerprint.kt)
    to the [stable Chrome major version](https://chromiumdash.appspot.com/schedule).
 2. [Check for dependency updates](#versions).
-3. Set the `tessera` version. In the shell, set `version` to that number without the `v` prefix.
-4. From a full checkout with tags and `npx` installed, regenerate `CHANGELOG.md` with [git-cliff](https://git-cliff.org):
-   `.github/changelog.sh --tag "v${version:?}" > CHANGELOG.md`. Run `.github/changelog.sh` without arguments
-   to preview Unreleased. Never edit the file by hand. The script reads the notes through `100.1.0` from the
-   `v100.1.0` tag. Commit the result with the version bump as `chore(release)`.
-5. Merge that to `main` and wait for a green `Nightly` run on that commit (or run the `Nightly` workflow by hand on
-   `main` for a same-day release). Verify that the latest green `nightly` prerelease points to the release commit
-   with `gh` (authenticated) and `jq` installed:
+3. Merge both to `main` and wait for a green `Nightly` run that has them, or start one with
+   `gh workflow run nightly.yml`. Check which commit the current nightly is built from:
 
    ```sh
    git fetch origin main
-   nightly=$(.github/nightly-commit.sh dev-marzahn/tessera)
+   nightly=$(git ls-remote origin refs/tags/nightly | cut -f1)
    git show --stat "${nightly:?}"
    ```
 
-   If the commit matches, tag it:
+4. Start the promotion with `gh` (authenticated), here for the version 100.5.0:
 
    ```sh
-   git tag -a "v${version:?}" "${nightly:?}" -m "Tessera $version" && git push origin "v$version"
+   gh workflow run promote.yml -f version=100.5.0 -f nightly="${nightly:?}"
    ```
 
-6. The tag starts `release.yml`. It checks that the tagged commit matches the latest green `nightly` prerelease, checks
-   the tag against the catalog and the changelog, builds the DMG, and builds the signed APK once the `release`
-   environment is approved. Download both builds and [verify their attestations](README.md#check-a-download).
+   Or choose **Run workflow** for **Promote a nightly** in the repository's Actions tab, on `main`. It asks for the same
+   two values:
+
+   - **The version**, `X.Y.Z`. It must be higher than the last stable release in the nightly's history.
+   - **The nightly's commit.** Empty takes the current nightly. You can name an older one that passed.
+
+5. The run checks both values and builds the DMGs. The signed APK waits until a reviewer approves the `release`
+   environment on the run's page. Nothing is tagged or published before all builds have passed.
+6. The run then tags the nightly's commit, such as `v100.5.0`, and publishes the release with
+   [the same files as a prerelease](#canary-and-nightly), named by version. git-cliff writes the notes with `cliff.toml`
+   from the commits since the last stable release. Download the APK and the DMGs and
+   [verify their attestations](README.md#check-a-download).
+
+The promotion doesn't run the nightly's tests again. If it stops, see
+[When a promotion is refused](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-a-promotion-is-refused).
+If a workflow file changed on `main` after the nightly, GitHub can refuse the tag. The run then prints a command that
+creates it, as in
+[When GitHub refuses the tag](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-github-refuses-the-tag).
 
 ### Signing
 
-In CI, the `apk` job in `package-prerelease.yml` uses the `canary` environment for both canary and nightly builds.
-The `apk` job in `release.yml` uses `release`. PR jobs use neither environment. In each environment, set four secrets
-for the [shared Android signing action](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#signing):
-`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+CI signs the APK with four secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+`ANDROID_KEY_PASSWORD`. Two GitHub environments hold them:
 
-Pass all four to the action in its step's `env`. The action decodes the keystore and exports only
-`ANDROID_KEYSTORE_FILE` to the steps after it. A step that builds a signed APK also needs
-`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` in its own `env`, set from the same
-secrets. Without them, the build fails and names the missing variables. Set these three only on the action's step and on
-the step that builds the signed APK, never on the job.
+| Environment | Used by the `apk` job of | Allows | Approval |
+| --- | --- | --- | --- |
+| `canary` | `canary.yml` and `nightly.yml` | `main` | None |
+| `release` | `promote.yml` | `main` | A required reviewer |
 
-To build locally, run `./gradlew releaseApk` for the APK, `./gradlew releaseMac` for the DMG or `./gradlew release`
-for both. Before building the APK, export `ANDROID_KEYSTORE_FILE` with the absolute path to the keystore instead of
-`ANDROID_KEYSTORE_BASE64`. Export the two passwords and the alias under the same names as in CI. Leave
-`tessera.recordProfile` unset; it's only for [recording the baseline profile](#baseline-profile).
+PR jobs use neither environment. Each `apk` job passes the four secrets by name to the shared workflow, never with
+`secrets: inherit`. If one is missing, a canary or nightly publishes nothing and a release fails.
+[Signing](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#signing) explains how to set up the
+environments and store the key.
 
-To notarize the DMG, set both `tessera.mac.signingIdentity` and `tessera.mac.notaryProfile` in
-`~/.gradle/gradle.properties`. Leave both unset to skip notarization.
+To build a signed APK locally, export `ANDROID_KEYSTORE_FILE` with the absolute path to the keystore, and the two
+passwords and the alias under the same names as in CI. Then run `./gradlew :androidApp:assembleRelease` with
+[a version](#the-version-of-a-local-build). The APK is
+`androidApp/build/outputs/apk/release/androidApp-release.apk`. If only some of the four variables are set, the build
+fails and names the missing ones.
+
+The DMGs aren't signed with an Apple developer certificate or notarized.
