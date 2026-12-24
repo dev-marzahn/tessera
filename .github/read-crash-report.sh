@@ -44,7 +44,7 @@ release_mappings() {
 }
 
 run_mappings() {
-  gh api --paginate "repos/$repository/actions/artifacts?name=$1-mapping&per_page=100" | jq -r --arg commit "$2" '
+  gh api --paginate "repos/$repository/actions/artifacts?name=$1&per_page=100" | jq -r --arg commit "$2" '
     .artifacts[] | select(.expired | not) | select(.workflow_run.head_sha | startswith($commit))
     | "run \(.workflow_run.id) \(.name)"'
 }
@@ -59,8 +59,9 @@ elif [[ $version =~ ^[0-9.]+\+[0-9]+\.([0-9a-f]{7,40})$ ]]; then
   require_map_id
   {
     release_mappings "($commit" nightly canary
-    run_mappings nightly "$commit"
-    run_mappings canary "$commit"
+    for artifact in android-apk nightly-mapping canary-mapping; do
+      run_mappings "$artifact" "$commit"
+    done
   } >"$sources"
 else
   die "$version is not the version of a stable release, a nightly or a canary"
