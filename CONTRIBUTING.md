@@ -611,10 +611,10 @@ PATCH stay below 100, or the APK doesn't build.
    git show --stat "${nightly:?}"
    ```
 
-4. Start the promotion with `gh` (authenticated), here for the version 100.5.0:
+4. Start the promotion with `gh` (authenticated) and the release's version in place of `X.Y.Z`:
 
    ```sh
-   gh workflow run promote.yml -f version=100.5.0 -f nightly="${nightly:?}"
+   gh workflow run promote.yml -f version=X.Y.Z -f nightly="${nightly:?}"
    ```
 
    Or choose **Run workflow** for **Promote a nightly** in the repository's Actions tab, on `main`. It asks for the same
@@ -648,12 +648,12 @@ creates it, and the rerun asks for approval again, as in
 ### Signing
 
 CI signs the APK with four secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
-`ANDROID_KEY_PASSWORD`. Canaries, nightlies and promotions all sign in the GitHub environment `canary`, which holds the
+`ANDROID_KEY_PASSWORD`. Canaries, nightlies and promotions all sign in the GitHub environment `signing`, which holds the
 secrets. The environment `release` holds the approval for publishing and needs no signing secrets:
 
 | Environment | Used by | Allows | Approval |
 | --- | --- | --- | --- |
-| `canary` | The `apk` jobs of `canary.yml`, `nightly.yml` and `promote.yml` | `main` | None |
+| `signing` | The `apk` jobs of `canary.yml`, `nightly.yml` and `promote.yml` | `main` | None |
 | `release` | The `release` job of `promote.yml`, to publish | `main` | A required reviewer |
 
 PR jobs use neither environment. Each `apk` job passes the four secrets by name to the shared workflow, never with
