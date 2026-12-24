@@ -9,10 +9,9 @@ trap 'rm -rf "$state"' EXIT
 gh() {
   case "$1 $2 $3" in
     'api --paginate repos/dev-marzahn/tessera/releases') cat "$state/releases.json" ;;
-    'api --paginate repos/dev-marzahn/tessera/actions/artifacts?name=nightly-mapping&per_page=100')
-      cat "$state/nightly-artifacts.json" ;;
-    'api --paginate repos/dev-marzahn/tessera/actions/artifacts?name=canary-mapping&per_page=100')
-      cat "$state/canary-artifacts.json" ;;
+    'api --paginate repos/dev-marzahn/tessera/actions/artifacts?name='*'&per_page=100')
+      local name=${3#*name=}
+      jq --arg name "${name%%&*}" '{artifacts: map(select(.name == $name))}' "$state/artifacts.json" ;;
     'release download '* | 'run download '*) cp -R "$state/$1-$3" "${!#}" ;;
     *) printf 'Unexpected gh command: %s\n' "$*" >&2; return 1 ;;
   esac
@@ -42,26 +41,34 @@ expect_refused() {
 }
 
 published=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-replaced=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+own_mapping_artifact=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 expired=cccccccccccccccccccccccccccccccccccccccc
+inside_apk_artifact=dddddddddddddddddddddddddddddddddddddddd
 
 jq -n --arg sha "$published" '[
-  {tag_name: "nightly", assets: [
-    {name: "Tessera-nightly.apk", label: "Tessera-nightly.apk (\($sha))"},
-    {name: "Tessera-nightly-mapping.txt", label: "Tessera-nightly-mapping.txt (\($sha))"}]},
+  ("nightly", "canary" | {tag_name: ., assets: [
+    {name: "Tessera-\(.).apk", label: "Tessera-\(.).apk (\($sha))"},
+    {name: "Tessera-\(.)-mapping.txt", label: "Tessera-\(.)-mapping.txt (\($sha))"}]}),
   {tag_name: "v100.10.0", assets: [{name: "Tessera-100.10.0-mapping.txt", label: null}]},
   {tag_name: "v100.4.0", assets: [{name: "Tessera-100.4.0-mapping.txt", label: null}]},
   {tag_name: "v100.3.0", assets: [{name: "Tessera-100.3.0.apk", label: null}]}
 ]' >"$state/releases.json"
-jq -n '{artifacts: []}' >"$state/nightly-artifacts.json"
-jq -n --arg replaced "$replaced" --arg expired "$expired" '{artifacts: [
-  {name: "canary-mapping", expired: false, workflow_run: {id: 7, head_sha: $replaced}},
+jq -n --arg own "$own_mapping_artifact" --arg inside "$inside_apk_artifact" --arg expired "$expired" '[
+  {name: "android-apk", expired: false, workflow_run: {id: 10, head_sha: $inside}},
+  {name: "android-apk", expired: false, workflow_run: {id: 9, head_sha: $inside}},
+  {name: "nightly-mapping", expired: false, workflow_run: {id: 8, head_sha: $own}},
+  {name: "canary-mapping", expired: false, workflow_run: {id: 7, head_sha: $own}},
   {name: "canary-mapping", expired: true, workflow_run: {id: 6, head_sha: $expired}}
-]}' >"$state/canary-artifacts.json"
+]' >"$state/artifacts.json"
 mapping_in release-v100.4.0 Tessera-100.4.0-mapping.txt 0a Stable
 mapping_in release-v100.10.0 Tessera-100.10.0-mapping.txt 0d NewerStable
 mapping_in release-nightly Tessera-nightly-mapping.txt 0b Nightly
-mapping_in run-7 Tessera-canary-mapping.txt 0c Canary
+mapping_in release-canary Tessera-canary-mapping.txt 0e Canary
+mapping_in run-7 Tessera-canary-mapping.txt 0c CanaryMapping
+mapping_in run-8 Tessera-nightly-mapping.txt 1a NightlyMapping
+mapping_in run-9 Tessera-canary-mapping.txt 1b CanaryApk
+mapping_in run-10 Tessera-nightly-mapping.txt 1c NightlyApk
+touch "$state/run-9/Tessera-canary.apk" "$state/run-10/Tessera-nightly.apk"
 
 report 100.4.0 r8-map-id-0a
 expect_translated Stable "a stable release"
@@ -69,8 +76,16 @@ report 100.4.0 SourceFile
 expect_translated Stable "a stable release from before reports named their build"
 report 100.4.0+23.aaaaaaa r8-map-id-0b
 expect_translated Nightly "the published nightly"
+report 100.4.0+23.aaaaaaa r8-map-id-0e
+expect_translated Canary "the published canary"
+report 100.4.0+22.bbbbbbb r8-map-id-1a
+expect_translated NightlyMapping "a replaced nightly whose run kept the mapping as its own artifact"
 report 100.4.0+22.bbbbbbb r8-map-id-0c
-expect_translated Canary "a canary that a later one replaced"
+expect_translated CanaryMapping "a replaced canary whose run kept the mapping as its own artifact"
+report 100.4.0+24.ddddddd r8-map-id-1c
+expect_translated NightlyApk "a replaced nightly whose run kept the mapping beside the APK"
+report 100.4.0+24.ddddddd r8-map-id-1b
+expect_translated CanaryApk "a replaced canary whose run kept the mapping beside the APK"
 
 report 100.4.0 r8-map-id-ff
 expect_refused "belongs to another build" "a local build with a published version"

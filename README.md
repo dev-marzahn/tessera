@@ -29,9 +29,12 @@ Google Play Protect may offer to scan the APK. You can also [check the download]
 
 ### macOS
 
-A Mac with Apple silicon.
+| Your Mac | Releases after 100.4.0 | 100.4.0 and older |
+| --- | --- | --- |
+| Apple silicon | `Tessera-<version>-macos-arm64.dmg` | `Tessera-<version>.dmg` |
+| Intel | `Tessera-<version>-macos-x64.dmg`, untested on Intel Macs | — |
 
-1. Download `Tessera-<version>.dmg`, open it and drag Tessera to Applications.
+1. Download the DMG for your Mac, open it and drag Tessera to Applications.
 2. Open Tessera. Apple hasn't notarized the DMG. If macOS blocks the app, dismiss the warning.
 3. In System Settings → **Privacy & Security**, find the message about Tessera under **Security**.
    If you trust the download, click **Open Anyway** and confirm when prompted.
@@ -39,15 +42,40 @@ A Mac with Apple silicon.
 To update, open **Update available** in Settings → Updates, download the DMG and replace Tessera in Applications.
 Repeat steps 2 and 3 if macOS asks.
 
+### Go back from a canary or nightly
+
+[Canaries and nightlies](CONTRIBUTING.md#canary-and-nightly) are prereleases for testing. Settings → About shows the
+stable release a build is based on, before the `+`: `100.4.0+10.41cebfe` is based on 100.4.0. To go back to that
+release:
+
+- **Android, releases after 100.4.0:** install the release's APK over the build. Your data stays.
+- **Android, 100.4.0:** try the same. Android refuses the APK over a build with version code 100050000, since 100.4.0
+  has the lower code 1000400. In that case uninstall Tessera first, which [deletes the app's data](#privacy) but not the
+  posts you saved.
+- **macOS:** replace Tessera in Applications with the one from its DMG. Your data stays.
+
 ## Check a download
 
-To check that a stable build came from this repository, open a terminal in the download folder. Run the
-[GitHub CLI](https://cli.github.com) command for your file, substituting the version number before you run it:
+To check that a stable build came from this repository, install the [GitHub CLI](https://cli.github.com) and run
+`gh auth login` once. Then open a terminal in the download folder and run the command for your file, with the version
+number filled in.
+
+For releases after 100.4.0:
+
+```sh
+gh attestation verify 'Tessera-<version>.apk' --repo dev-marzahn/tessera --signer-repo dev-marzahn/conventions
+gh attestation verify 'Tessera-<version>-macos-arm64.dmg' --repo dev-marzahn/tessera --signer-repo dev-marzahn/conventions
+gh attestation verify 'Tessera-<version>-macos-x64.dmg' --repo dev-marzahn/tessera --signer-repo dev-marzahn/conventions
+```
+
+For 100.4.0 and older:
 
 ```sh
 gh attestation verify 'Tessera-<version>.apk' --repo dev-marzahn/tessera
 gh attestation verify 'Tessera-<version>.dmg' --repo dev-marzahn/tessera
 ```
+
+For 100.1.0 and older, write `--repo dev-marzahn/tessera-app`, the repository's name when they were built.
 
 ## Privacy
 
@@ -74,8 +102,8 @@ Tessera stores this data on your device:
 | [Feed marks](GLOSSARY.md#browsing) (`feed-marks.json`): post IDs and upload times for Following and For you, plus unread gaps for Following only. Signing out clears these marks. | App data | App storage |
 | Book places (`readings.json`): where you left each book while signed out. While signed in, Tessera records finished books and unsent places. Only unsent places include your account ID. Signing out clears both the finished markers and unsent places. | App data | App storage |
 | That you accepted the first-launch screen (`first-launch.json`) | App data | App storage |
-| Settings: G only and Always start in G only (`privacy.json`), the update check and the newest release it found (`updates.json`), the queue (`queue.json`), video volume (`player.json`), post size (`grid.json`), tips already shown (`tips.json`) | App data | App storage |
-| Android-only settings: Hide in Recents and Start on (`privacy.json`), queue buttons (`accessibility.json`) | — | App storage |
+| Settings: G only and Always start in G only (`privacy.json`), the update check and the newest release it found (`updates.json`), the queue (`queue.json`), video volume and mute settings (`player.json`), post size (`grid.json`), tips already shown (`tips.json`) | App data | App storage |
+| Android-only settings: Hide in Recents and Start on (`privacy.json`), queue buttons and Left-handed (`accessibility.json`) | — | App storage |
 | Crash report: time, app version, exception classes and stack frames, without exception messages (`crash.txt`) | App data | App storage |
 | Today's queue activity: sources you added or closed, IDs of posts you liked and IDs of posts or books you dropped (`today.json`). Signing out clears the likes. | App data | App storage |
 | Copy of the queue and all of `seen.json` for sharing when you export the queue | — | App cache (`cache/exports/tessera-queue.json`) |
@@ -95,7 +123,8 @@ Tessera stores this data on your device:
 - **Settings → Account → Sign out** deletes your tokens, seen history and the cached Android queue export, along
   with the account data marked above.
 - **Settings → Storage → Clear cache** empties the image cache and, on Android, the video cache.
-  **Clear saved tabs** (**Clear the queue** on a phone) removes open and recently closed tabs.
+  **Clear saved tabs** (**Clear the queue** on a phone) removes open and recently closed tabs and the
+  cached Android queue export.
 - **Settings → Privacy → Clear everything** clears those caches and tabs, seen history, the cached queue export,
   recent searches, learned tags, feed marks, today's queue activity and book places. You stay signed in.
   Your settings, pending changes in `outbox.json` and downloaded posts remain.

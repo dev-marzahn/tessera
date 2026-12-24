@@ -13,7 +13,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@106.1.2
+    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@107.2.0
     with:
       device-test-task: connectedAndroidDeviceTest
       device-api-levels: '[31, "37.0"]'
@@ -22,34 +22,55 @@ jobs:
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@106.1.2
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@107.2.0
+  apk:
+    needs: version
+    permissions:
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/android-apk.yml@107.2.0
+    with:
+      app-name: Tessera
+      version: ${{ needs.version.outputs.version }}
+      channel: nightly
+      attach-mapping: true
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
   smoke:
     needs: tests
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@106.1.2
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@107.2.0
     with:
       channel: nightly
       application-id: dev.marzahn.tessera
       smoke-task: ':smoke-test:connectedSmokeAndroidTest'
       monkey-events: 500
-  package:
-    needs: [tests, version]
-    if: needs.tests.outputs.tested == 'true'
+  installers:
+    needs: version
     permissions:
       contents: read
-    uses: ./.github/workflows/package-prerelease.yml
+    uses: dev-marzahn/conventions/.github/workflows/desktop-installers.yml@107.2.0
     with:
-      channel: nightly
+      app-name: Tessera
       version: ${{ needs.version.outputs.version }}
-    secrets: inherit
+      channel: nightly
+      macos-app-task: ':desktopApp:createDistributable'
   publish:
-    needs: [version, smoke, package]
+    needs: [version, apk, smoke, installers]
+    if: needs.apk.outputs.built == 'true'
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@106.1.2
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@107.2.0
     with:
       channel: nightly
       built-version: ${{ needs.version.outputs.version }}
-      assets-artifact: nightly-*
+      assets-artifact: '{android-apk,desktop-installers-*}'
+      required-assets: |
+        Tessera-nightly.apk
+        Tessera-nightly-mapping.txt
+        Tessera-nightly-macos-arm64.dmg
+        Tessera-nightly-macos-x64.dmg

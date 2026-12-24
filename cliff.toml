@@ -1,11 +1,7 @@
 [changelog]
-header = "# Changelog\n"
 body = """
 {% set groups = commits | group_by(attribute="group") -%}
 {% if version or groups.Added or groups.Fixed -%}
-{% if get_env(name="TESSERA_CHANGELOG", default="") == "1" %}## {{ version | default(value="Unreleased") | trim_start_matches(pat="v") }}
-
-{% endif -%}
 {% if not groups.Added and not groups.Fixed %}No new features or fixes.
 
 {% endif -%}
