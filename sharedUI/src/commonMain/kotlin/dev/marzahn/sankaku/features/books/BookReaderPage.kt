@@ -17,7 +17,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -260,11 +259,12 @@ private fun ResultsPager(
 ) {
   val scope = rememberCoroutineScope()
   val swipeFling = rememberSwipeFling(pager)
-  val restingPage = pager.restingPage()
+  val keyOf = { page: Int -> results?.keyAt(page) ?: page }
+  val restingKey = pager.restingKey(keyOf)
   HorizontalPager(
     state = pager,
     flingBehavior = swipeFling,
-    key = { page -> results?.keyAt(page) ?: page },
+    key = keyOf,
     userScrollEnabled = results != null && !closing,
     beyondViewportPageCount = if (neighbours) 1 else 0,
     modifier = Modifier.fillMaxSize().trackSwipes(swipeFling.path),
@@ -272,7 +272,7 @@ private fun ResultsPager(
     if (!pager.hasNeared(page)) return@HorizontalPager
     val result = if (results == null) null else results.bookAt(page) ?: return@HorizontalPager
     val seriesList = results?.seriesId != null
-    val current = page == restingPage && !closing
+    val current = keyOf(page) == restingKey && !closing
     ResultPage(
       reader = reader,
       start = result?.open ?: session.book,
@@ -290,15 +290,6 @@ private fun ResultsPager(
       onLoaded = onLoaded,
     )
   }
-}
-
-@Composable
-private fun PagerState.restingPage(): Int {
-  var lastRest by remember(this) { mutableIntStateOf(currentPage) }
-  val page by remember(this) { derivedStateOf { if (isScrollInProgress) lastRest else currentPage } }
-  val composedPage = page
-  SideEffect { lastRest = composedPage }
-  return composedPage
 }
 
 private fun PagerState.isNear(page: Int): Boolean = abs(page - currentPage) <= 1

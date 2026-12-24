@@ -228,10 +228,16 @@ internal class PhoneViewerScreen(
 
   private fun pagerScroll(): Float = pagerNode().config[SemanticsProperties.HorizontalScrollAxisRange].value()
 
-  fun pagerMovesOverAFrame(): Boolean {
-    val before = pagerScroll()
-    frames(1)
-    return pagerScroll() != before
+  fun untilAFlingMovesThePager() {
+    val pageWidth = card().width
+    var last = pagerScroll()
+    repeat(MAX_FRAMES_TO_FLING) {
+      frames(1)
+      val scroll = pagerScroll()
+      if (scroll != last && scroll % pageWidth != 0f) return
+      last = scroll
+    }
+    error("no fling moved the pager between two pages")
   }
 
   fun firstVisibleCell(): Int = checkNotNull(grid) { "the viewer isn't over a grid" }.firstVisibleItemIndex
@@ -622,6 +628,7 @@ internal class PhoneViewerScreen(
     const val MAX_OPENING_FRAMES = 120
     const val MAX_SETTLE_FRAMES = 120
     const val REST_FRAMES = 4
+    const val MAX_FRAMES_TO_FLING = 10
     const val FRAMES_TO_TAKE_EFFECT = 3
     const val DOCKED_DRIFT = 0.1f
     const val FRAME_MS = 16L
