@@ -434,8 +434,11 @@ private fun ZoomableSample(
     scrollBar = if (zoomed) ScrollBarSpec.Default else null,
     alpha = if (shown) 1f else 0f,
     onState = {
-      if (it is AsyncImagePainter.State.Success) shown = true
-      if (it is AsyncImagePainter.State.Error) onFailed(it.result.throwable)
+      when (it) {
+        is AsyncImagePainter.State.Success -> shown = true
+        is AsyncImagePainter.State.Error -> onFailed(it.result.throwable)
+        AsyncImagePainter.State.Empty, is AsyncImagePainter.State.Loading -> Unit
+      }
     },
     onTap = onTap?.let { tap -> { _: Offset -> tap() } },
     onLongPress = onLongPress?.let { press -> { _: Offset -> press() } },
