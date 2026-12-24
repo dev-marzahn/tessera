@@ -406,24 +406,20 @@ fun SharedTransitionScope.PhoneViewer(
   val chromeAlpha by animateFloatAsState(if (chromeShown && controlsShown) 1f else 0f, fadeSpec)
 
   val pager = rememberPagerState(initialPage = shownAt) { if (mode.steps) loadedCount + 1 else 1 }
-  val currentIndex by rememberUpdatedState(index)
+  val swipePath = rememberSwipePath()
   val currentLoaded by rememberUpdatedState(loadedCount)
-  val stepTo by rememberUpdatedState { page: Int ->
-    stepped = true
-    onShow(page)
-  }
   if (mode.steps) {
     LaunchedEffect(pager) { snapshotFlow { pager.settledPage >= currentLoaded }.collect { onEndPage = it } }
-    LaunchedEffect(pager) {
-      snapshotFlow { pager.settledPage to currentLoaded }.collect { (page, loaded) ->
-        if (page != currentIndex && page < loaded) {
-          stepTo(page)
-        }
-      }
-    }
-    LaunchedEffect(index, opening) {
-      if (!pager.isScrollInProgress && pager.settledPage != index) pager.scrollToPage(index)
-    }
+    KeepPagerOnPost(
+      pager,
+      index,
+      opening,
+      loadedCount,
+      onPageChosen = { page ->
+        stepped = true
+        onShow(page)
+      },
+    )
   }
   val post = sameWhileEqual(postAt(shownAt))
   val viewing = rememberViewing(post)
@@ -683,6 +679,7 @@ fun SharedTransitionScope.PhoneViewer(
         }
         HorizontalPager(
           state = pager,
+          flingBehavior = flingAlongSwipe(pager, swipePath),
           key = pageKey.takeIf { mode.steps },
           userScrollEnabled = mode.steps && !closing && dismiss.atRest,
           beyondViewportPageCount = 1,
@@ -697,7 +694,7 @@ fun SharedTransitionScope.PhoneViewer(
             )
             .then(
               if (mode.steps) {
-                Modifier
+                Modifier.trackSwipes(swipePath)
               } else {
                 Modifier.queueSwipe(
                   enabled = !closing && !zoom.zoomed && dismiss.atRest,
