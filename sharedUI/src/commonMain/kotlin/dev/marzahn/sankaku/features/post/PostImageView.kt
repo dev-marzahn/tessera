@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -331,6 +332,16 @@ internal fun sampleRequest(context: PlatformContext, post: PostDto, requestSize:
   }
 
 @Composable
+private fun ReportOnceDrawn(shown: Boolean, onDrawn: () -> Unit) {
+  val drawn by rememberUpdatedState(onDrawn)
+  LaunchedEffect(shown) {
+    if (!shown) return@LaunchedEffect
+    withFrameNanos {}
+    drawn()
+  }
+}
+
+@Composable
 private fun ZoomableSample(
   post: PostDto,
   requestSize: CoilSize?,
@@ -348,6 +359,7 @@ private fun ZoomableSample(
   val imageLoader = koinInject<ImageLoader>()
   val zoomState = rememberCoilZoomState()
   var shown by remember(post.id) { mutableStateOf(false) }
+  ReportOnceDrawn(shown, onLoaded)
 
   if (platformIsTouch) {
     LaunchedEffect(zoomState) {
@@ -422,10 +434,7 @@ private fun ZoomableSample(
     scrollBar = if (zoomed) ScrollBarSpec.Default else null,
     alpha = if (shown) 1f else 0f,
     onState = {
-      if (it is AsyncImagePainter.State.Success) {
-        shown = true
-        onLoaded()
-      }
+      if (it is AsyncImagePainter.State.Success) shown = true
       if (it is AsyncImagePainter.State.Error) onFailed(it.result.throwable)
     },
     onTap = onTap?.let { tap -> { _: Offset -> tap() } },

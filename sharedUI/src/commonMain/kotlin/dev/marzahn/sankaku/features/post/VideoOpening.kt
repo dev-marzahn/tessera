@@ -23,7 +23,9 @@ internal class VideoOpening(private val player: VideoPlayback, restored: VideoPl
     private set
 
   private var resumeAt = restored?.at ?: 0f
-  private var opened by mutableStateOf("")
+  private var opened by mutableStateOf<String?>(null)
+
+  val playerHoldsThisVideo: Boolean get() = opened != null && player.hasMedia
 
   fun failedOn(url: String): Boolean = player.failed && url == opened
 
@@ -32,12 +34,22 @@ internal class VideoOpening(private val player: VideoPlayback, restored: VideoPl
     attempt++
   }
 
-  suspend fun openAndFollow(cacheKey: String, latestUrl: () -> String, playing: () -> Boolean) = coroutineScope {
+  suspend fun openAndFollow(
+    cacheKey: String,
+    latestUrl: () -> String,
+    playing: () -> Boolean,
+    onFirstFrame: () -> Unit,
+  ) = coroutineScope {
     fun open() {
-      opened = latestUrl()
-      player.open(opened, cacheKey, playing() && !keepPaused)
+      val url = latestUrl()
+      player.open(url, cacheKey, playing() && !keepPaused)
+      opened = url
     }
     open()
+    launch {
+      snapshotFlow { player.firstFrameShown }.first { it }
+      onFirstFrame()
+    }
     var pendingSeek: Float? = resumeAt.takeIf { it > 0f }
     val resume = pendingSeek?.let { to ->
       launch {
@@ -74,14 +86,16 @@ internal fun rememberVideoOpening(
   play: Boolean,
   volume: Float,
   restored: () -> VideoPlace?,
+  onFirstFrame: () -> Unit,
 ): VideoOpening {
   val source = videoSource(url)
   val latestUrl by rememberUpdatedState(url)
   val playing by rememberUpdatedState(play)
+  val firstFrame by rememberUpdatedState(onFirstFrame)
   val opening = remember(player, source) { VideoOpening(player, restored()) }
   LaunchedEffect(opening, opening.attempt) {
     player.volume = volume
-    opening.openAndFollow(videoCacheKey(post, source), { latestUrl }, { playing })
+    opening.openAndFollow(videoCacheKey(post, source), { latestUrl }, { playing }, { firstFrame() })
   }
   return opening
 }
