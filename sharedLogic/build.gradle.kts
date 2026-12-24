@@ -4,8 +4,10 @@ plugins {
 }
 
 val generateAppVersion = tasks.register("generateAppVersion") {
-  val version = providers.gradleProperty("tessera.versionLabel").orElse(libs.versions.tessera)
+  val unversioned = "dev"
+  val version = providers.gradleProperty("conventionsVersion").orElse(unversioned)
   val outDir = layout.buildDirectory.dir("generated/appVersion/kotlin")
+  inputs.property("unversioned", unversioned)
   inputs.property("version", version)
   outputs.dir(outDir)
   doLast {
@@ -13,6 +15,7 @@ val generateAppVersion = tasks.register("generateAppVersion") {
     file.parentFile.mkdirs()
     file.writeText(
       "package dev.marzahn.sankaku\n\n" +
+        "internal const val UNVERSIONED_APP_VERSION: String = \"$unversioned\"\n" +
         "const val APP_VERSION: String = \"${version.get()}\"\n",
     )
   }

@@ -16,14 +16,6 @@ koinCompiler {
   strictSafety = true
 }
 
-val appVersion = libs.versions.tessera.get()
-val appVersionCode = appVersion.split('.').map { it.toIntOrNull() ?: -1 }.let { parts ->
-  require(parts.size == 3 && parts[0] >= 0 && parts[1] in 0..99 && parts[2] in 0..99) {
-    "The tessera version must be X.Y.Z with Y and Z below 100, for the versionCode; it's $appVersion"
-  }
-  parts[0] * 10000 + parts[1] * 100 + parts[2]
-}
-
 dependencies {
   implementation(projects.sharedUI)
   debugImplementation(projects.demo)
@@ -45,8 +37,6 @@ android {
   defaultConfig {
     applicationId = "dev.marzahn.tessera"
     minSdk = libs.versions.android.minSdk.get().toInt()
-    versionCode = appVersionCode
-    versionName = providers.gradleProperty("tessera.versionLabel").getOrElse(appVersion)
   }
   packaging {
     resources {
@@ -118,12 +108,4 @@ if (!recordsProfile) {
 
 tasks.named("lint") {
   dependsOn("lintRelease")
-}
-
-tasks.matching { it.name == "preReleaseBuild" }.configureEach {
-  mustRunAfter(
-    ":checkAndroidReleaseProperties",
-    ":checkReleaseIsNotAProfileRecording",
-    ":checkMacReleaseProperties",
-  )
 }
