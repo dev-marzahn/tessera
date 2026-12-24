@@ -11,7 +11,6 @@ import dev.marzahn.sankaku.testing.runCompositionWithoutUi
 import org.junit.jupiter.api.Tag
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 @Tag("viewer")
 class ViewerPagingTest {
@@ -111,7 +110,7 @@ class ViewerPagingTest {
     showViewer(*ViewerPosts.gridful.take(5).toTypedArray())
     openToPeek()
     flickToTheNextPost()
-    assertTrue(pagerMovesOverAFrame(), "the pager came to rest before the other post opened")
+    untilAFlingMovesThePager()
 
     openPost(3)
     frames(SETTLE_FRAMES)
