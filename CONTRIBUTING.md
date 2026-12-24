@@ -390,7 +390,7 @@ It leaves the rest to CI:
 | The other fast tests, Android host tests, detekt on whole modules, the [copy-paste check](#copy-paste-check), the crash report script's tests, the check that [no shipped app contains `:demo`](#module-boundaries), and compiling the walk | **check / Run fastCheck**, on every PR |
 | The size of the PR | **pr-size / Count changed lines**, on every PR |
 | The release variant with its Android Lint, compiling the smoke build, and `detektNonDebug` | **release / Build the release variant**, on every PR |
-| [The walk](#the-walk) | Canary and nightly |
+| [The walk](#the-walk), and building and checking the [DMGs](#canary-and-nightly) | Canary and nightly |
 | Heavy tests, and Android Lint in every module | Nightly |
 
 `affectedCheck` can't link every change to the tests it breaks, for example when code finds a class by reflection.
@@ -496,12 +496,15 @@ static initializer.
 
 ### Canary and nightly
 
-Canary and nightly publish only after the APK and both DMGs are built and [the walk](#the-walk) has passed on
-[the smoke build](#the-smoke-build). If a build or the walk fails, or the app crashes or stops responding during the
-walk, the channel stays on its last published build.
+Canary and nightly publish only after the APK and both DMGs are built, each DMG has passed
+[its checks](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#what-is-checked-in-each-installer)
+and [the walk](#the-walk) has passed on [the smoke build](#the-smoke-build). If a build, a check of a DMG or the walk
+fails, or the app crashes or stops responding during the walk, the channel stays on its last published build. For a DMG,
+[When an installer fails a check](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-an-installer-fails-a-check)
+lists the errors and what to do.
 
-- **Canary (`canary.yml`):** runs on every push to `main`. The walk is its only test. The conventions'
-  [Canary and nightly](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#canary-and-nightly)
+- **Canary (`canary.yml`):** runs on every push to `main`. Its only tests are the walk and the checks of the DMGs. The
+  conventions' [Canary and nightly](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#canary-and-nightly)
   explains why some commits get no canary of their own.
 - **Nightly (`nightly.yml`):** runs every night, and when you start it by hand on `main`. It first runs `heavyTest`,
   `lint`, `detektNonDebug` and, on emulators, `connectedAndroidDeviceTest`. Then it sends the app random events after
@@ -526,7 +529,7 @@ the same from build to build:
 | The APK | `Tessera-canary.apk` |
 | Its R8 mapping, which [translates its crash reports](#reading-a-crash-report) | `Tessera-canary-mapping.txt` |
 | The DMG for Apple silicon | `Tessera-canary-macos-arm64.dmg` |
-| The DMG for Intel Macs, untested on one | `Tessera-canary-macos-x64.dmg` |
+| The DMG for Intel Macs. CI starts it on one and checks only its first screen. | `Tessera-canary-macos-x64.dmg` |
 | [The checksums](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#checksums-and-file-names) of the other files | `SHA256SUMS` |
 
 The app and Android's `versionName` show the prerelease's version with its commit, such as `100.4.0+10.41cebfe`. The
@@ -623,8 +626,10 @@ PATCH stay below 100, or the APK doesn't build.
    - **The version**, `X.Y.Z`. It must be higher than the last stable release in the nightly's history.
    - **The nightly's commit.** Empty takes the current nightly. You can name an older one that passed.
 
-5. The run checks both values and builds the signed APK and the DMGs. git-cliff writes the notes with `cliff.toml` from
-   the commits between the last stable release and the nightly. The run then waits for
+5. The run checks both values and builds the signed APK and the DMGs. If a DMG fails
+   [the checks that a nightly's DMGs go through](#canary-and-nightly), the run stops before it asks for approval.
+   Once everything is built and checked, git-cliff writes the notes with `cliff.toml` from the commits between the last
+   stable release and the nightly. The run then waits for
    [one approval](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#the-review-before-a-release) in
    the `release` environment. Until then, nothing is attested, tagged or published.
 6. Open the run and read the notes in its summary, under **Prepare the release**. The files are among the run's
