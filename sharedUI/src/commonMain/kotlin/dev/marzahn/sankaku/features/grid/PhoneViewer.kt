@@ -206,8 +206,7 @@ import dev.marzahn.sankaku.ui.components.BottomRowLayout
 import dev.marzahn.sankaku.ui.components.FavouriteBursts
 import dev.marzahn.sankaku.ui.Tip
 import dev.marzahn.sankaku.ui.Tips
-import dev.marzahn.sankaku.ui.flingAlongSwipe
-import dev.marzahn.sankaku.ui.rememberSwipePath
+import dev.marzahn.sankaku.ui.rememberSwipeFling
 import dev.marzahn.sankaku.ui.trackSwipes
 import dev.marzahn.sankaku.ui.takingPresses
 import dev.marzahn.sankaku.ui.offerLongPressTip
@@ -409,7 +408,7 @@ fun SharedTransitionScope.PhoneViewer(
   val chromeAlpha by animateFloatAsState(if (chromeShown && controlsShown) 1f else 0f, fadeSpec)
 
   val pager = rememberPagerState(initialPage = shownAt) { if (mode.steps) loadedCount + 1 else 1 }
-  val swipePath = rememberSwipePath()
+  val swipeFling = rememberSwipeFling(pager)
   val currentLoaded by rememberUpdatedState(loadedCount)
   if (mode.steps) {
     LaunchedEffect(pager) { snapshotFlow { pager.settledPage >= currentLoaded }.collect { onEndPage = it } }
@@ -682,7 +681,7 @@ fun SharedTransitionScope.PhoneViewer(
         }
         HorizontalPager(
           state = pager,
-          flingBehavior = flingAlongSwipe(pager, swipePath),
+          flingBehavior = swipeFling,
           key = pageKey.takeIf { mode.steps },
           userScrollEnabled = mode.steps && !closing && dismiss.atRest,
           beyondViewportPageCount = 1,
@@ -697,7 +696,7 @@ fun SharedTransitionScope.PhoneViewer(
             )
             .then(
               if (mode.steps) {
-                Modifier.trackSwipes(swipePath)
+                Modifier.trackSwipes(swipeFling.path)
               } else {
                 Modifier.queueSwipe(
                   enabled = !closing && !zoom.zoomed && dismiss.atRest,

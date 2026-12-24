@@ -63,12 +63,6 @@ internal inline fun PointerInputChange.forEachMove(move: (atMillis: Long, positi
   move(uptimeMillis, position)
 }
 
-@Composable
-internal fun rememberSwipePath(): SwipePath {
-  val slop = LocalViewConfiguration.current.touchSlop
-  return remember(slop) { SwipePath(slop) }
-}
-
 internal fun Modifier.trackSwipes(path: SwipePath): Modifier = pointerInput(path) {
   awaitEachGesture {
     var finger: PointerInputChange? = awaitDraggingDown(path)
@@ -77,11 +71,13 @@ internal fun Modifier.trackSwipes(path: SwipePath): Modifier = pointerInput(path
 }
 
 private suspend fun AwaitPointerEventScope.awaitDraggingDown(path: SwipePath): PointerInputChange {
-  while (true) {
+  var down: PointerInputChange? = null
+  while (down == null) {
     val event = awaitPointerEvent(PointerEventPass.Initial)
+    down = event.changes.firstOrNull { it.type != PointerType.Mouse && it.changedToDownIgnoreConsumed() }
     if (event.type == PointerEventType.Scroll || event.type == PointerEventType.PanStart) path.forget()
-    event.changes.firstOrNull { it.type != PointerType.Mouse && it.changedToDownIgnoreConsumed() }?.let { return it }
   }
+  return down
 }
 
 private suspend fun AwaitPointerEventScope.followUntilLifted(
@@ -97,18 +93,24 @@ private suspend fun AwaitPointerEventScope.followUntilLifted(
   }
 }
 
+internal class SwipeFling(
+  val path: SwipePath,
+  private val snap: TargetedFlingBehavior,
+  private val layoutDirection: LayoutDirection,
+) : TargetedFlingBehavior {
+  override suspend fun ScrollScope.performFling(
+    initialVelocity: Float,
+    onRemainingDistanceUpdated: (Float) -> Unit,
+  ): Float = with(snap) {
+    performFling(path.releasePager(initialVelocity, layoutDirection), onRemainingDistanceUpdated)
+  }
+}
+
 @Composable
-internal fun flingAlongSwipe(pager: PagerState, path: SwipePath): TargetedFlingBehavior {
+internal fun rememberSwipeFling(pager: PagerState): SwipeFling {
+  val slop = LocalViewConfiguration.current.touchSlop
+  val path = remember(slop) { SwipePath(slop) }
   val snap = PagerDefaults.flingBehavior(pager)
   val layoutDirection = LocalLayoutDirection.current
-  return remember(snap, path, layoutDirection) {
-    object : TargetedFlingBehavior {
-      override suspend fun ScrollScope.performFling(
-        initialVelocity: Float,
-        onRemainingDistanceUpdated: (Float) -> Unit,
-      ): Float = with(snap) {
-        performFling(path.releasePager(initialVelocity, layoutDirection), onRemainingDistanceUpdated)
-      }
-    }
-  }
+  return remember(path, snap, layoutDirection) { SwipeFling(path, snap, layoutDirection) }
 }

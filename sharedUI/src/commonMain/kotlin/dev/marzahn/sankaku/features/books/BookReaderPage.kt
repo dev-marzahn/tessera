@@ -73,8 +73,7 @@ import dev.marzahn.sankaku.ui.components.effectsSpec
 import dev.marzahn.sankaku.ui.components.isCommand
 import dev.marzahn.sankaku.ui.components.tabStep
 import dev.marzahn.sankaku.ui.components.spatialSpec
-import dev.marzahn.sankaku.ui.flingAlongSwipe
-import dev.marzahn.sankaku.ui.rememberSwipePath
+import dev.marzahn.sankaku.ui.rememberSwipeFling
 import dev.marzahn.sankaku.ui.trackSwipes
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -260,15 +259,15 @@ private fun ResultsPager(
   onLoaded: () -> Unit,
 ) {
   val scope = rememberCoroutineScope()
-  val swipePath = rememberSwipePath()
+  val swipeFling = rememberSwipeFling(pager)
   val restingPage = pager.restingPage()
   HorizontalPager(
     state = pager,
-    flingBehavior = flingAlongSwipe(pager, swipePath),
+    flingBehavior = swipeFling,
     key = { page -> results?.keyAt(page) ?: page },
     userScrollEnabled = results != null && !closing,
     beyondViewportPageCount = if (neighbours) 1 else 0,
-    modifier = Modifier.fillMaxSize().trackSwipes(swipePath),
+    modifier = Modifier.fillMaxSize().trackSwipes(swipeFling.path),
   ) { page ->
     if (!pager.hasNeared(page)) return@HorizontalPager
     val result = if (results == null) null else results.bookAt(page) ?: return@HorizontalPager
