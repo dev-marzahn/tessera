@@ -206,6 +206,9 @@ import dev.marzahn.sankaku.ui.components.BottomRowLayout
 import dev.marzahn.sankaku.ui.components.FavouriteBursts
 import dev.marzahn.sankaku.ui.Tip
 import dev.marzahn.sankaku.ui.Tips
+import dev.marzahn.sankaku.ui.flingAlongSwipe
+import dev.marzahn.sankaku.ui.rememberSwipePath
+import dev.marzahn.sankaku.ui.trackSwipes
 import dev.marzahn.sankaku.ui.takingPresses
 import dev.marzahn.sankaku.ui.offerLongPressTip
 import dev.marzahn.sankaku.ui.components.PictureBurstSize

@@ -62,6 +62,7 @@ import dev.marzahn.sankaku.tabs.QueueSwipeHost
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.noUpNext
+import dev.marzahn.sankaku.testing.TimedMove
 import dev.marzahn.sankaku.ui.components.BottomRowLayout
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import dev.marzahn.sankaku.ui.theme.WithMotionSpeed
@@ -111,8 +112,6 @@ internal fun <T> phoneViewerWindow(window: PhoneWindow = PhoneWindow.Portrait, b
   runDesktopComposeUiTest(window.width, window.height) { results += PhoneViewerScreen(this, window).block() }
   return results.single()
 }
-
-internal class TimedMove(val atMillis: Long, val x: Float)
 
 internal class ScreenFrame(
   val finger: Offset,

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -72,6 +73,9 @@ import dev.marzahn.sankaku.ui.components.effectsSpec
 import dev.marzahn.sankaku.ui.components.isCommand
 import dev.marzahn.sankaku.ui.components.tabStep
 import dev.marzahn.sankaku.ui.components.spatialSpec
+import dev.marzahn.sankaku.ui.flingAlongSwipe
+import dev.marzahn.sankaku.ui.rememberSwipePath
+import dev.marzahn.sankaku.ui.trackSwipes
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -124,16 +128,11 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
 
   val pager = rememberPagerState(initialPage = session.index) { results?.count ?: 1 }
   if (results != null) {
-    SideEffect { results.hiddenCover = results.peek(pager.currentPage)?.book?.id }
+    SideEffect { results.hiddenCover = results.peek(session.index)?.book?.id }
     DisposableEffect(results) { onDispose { results.hiddenCover = null } }
   }
 
-  suspend fun revealRow(): BookDto? {
-    val index = pager.currentPage
-    val book = results?.peek(index)?.book?.takeIf { it.id == reader.session.value?.book?.id } ?: return null
-    results.reveal(index)
-    return book
-  }
+  suspend fun revealRow(): BookDto? = reader.session.value?.revealRow()
 
   val swipe = remember(queue, over) { if (queue == null || over == null) null else SwipeOffItem(queue, over) }
   LaunchedEffect(swipe) { snapshotFlow { swipe?.moving == true }.filter { it }.collect { revealRow() } }
@@ -261,17 +260,20 @@ private fun ResultsPager(
   onLoaded: () -> Unit,
 ) {
   val scope = rememberCoroutineScope()
+  val swipePath = rememberSwipePath()
+  val restingPage = pager.restingPage()
   HorizontalPager(
     state = pager,
+    flingBehavior = flingAlongSwipe(pager, swipePath),
     key = { page -> results?.keyAt(page) ?: page },
     userScrollEnabled = results != null && !closing,
     beyondViewportPageCount = if (neighbours) 1 else 0,
-    modifier = Modifier.fillMaxSize(),
+    modifier = Modifier.fillMaxSize().trackSwipes(swipePath),
   ) { page ->
     if (!pager.hasNeared(page)) return@HorizontalPager
     val result = if (results == null) null else results.bookAt(page) ?: return@HorizontalPager
     val seriesList = results?.seriesId != null
-    val current = page == pager.settledPage && !closing
+    val current = page == restingPage && !closing
     ResultPage(
       reader = reader,
       start = result?.open ?: session.book,
@@ -289,6 +291,15 @@ private fun ResultsPager(
       onLoaded = onLoaded,
     )
   }
+}
+
+@Composable
+private fun PagerState.restingPage(): Int {
+  var lastRest by remember(this) { mutableIntStateOf(currentPage) }
+  val page by remember(this) { derivedStateOf { if (isScrollInProgress) lastRest else currentPage } }
+  val composedPage = page
+  SideEffect { lastRest = composedPage }
+  return composedPage
 }
 
 private fun PagerState.isNear(page: Int): Boolean = abs(page - currentPage) <= 1

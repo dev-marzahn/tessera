@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.features.books
 
+import dev.marzahn.sankaku.api.dto.BookDto
 import dev.marzahn.sankaku.data.BookPlace
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,7 +13,12 @@ data class ReaderSession(
   val results: BookResults? = null,
   val index: Int = 0,
   val opening: Int = 0,
-)
+) {
+  suspend fun revealRow(): BookDto? {
+    val listed = results ?: return null
+    return listed.peek(index)?.book?.takeIf { it.id == book.id }?.also { listed.reveal(index) }
+  }
+}
 
 class BookReader(private val saveProgress: (bookId: String, place: BookPlace) -> Unit) {
   private val _session = MutableStateFlow<ReaderSession?>(null)
