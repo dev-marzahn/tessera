@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.MonotonicFrameClock
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,15 +107,6 @@ class ViewerOnScreenTest {
     assertTrue(card.atFullSize, "the grid scrolls before the close has moved the card")
     share.value = 0.99f
     assertFalse(card.atFullSize, "a moving card still holds the grid")
-  }
-
-  @Test
-  fun aCardAlreadyOpenWhenTheScreenIsComposedHoldsTheGridOnceItIsDrawn() {
-    val card = ViewerCard(startOpen = true)
-    val held by derivedStateOf { card.atFullSize }
-    assertFalse(held, "a card that was never drawn holds the grid")
-    card.openShare = mutableStateOf(1f)
-    assertTrue(held, "the grid scrolls under the whole card")
   }
 
   @Test

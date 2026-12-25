@@ -99,6 +99,41 @@ class InterruptedCloseTest {
     assertEquals(OPENED_CELL, shownIndex)
   }
 
+  @Test
+  fun aDragThatStartsUnderTheWholeCardNeitherOpensAPostNorScrolls() = underTheWholeClosingCard {
+    val closing = lowestCard()
+    dragWithinACell(Offset(0f, -DRAG_STEP))
+    assertFalse(shown, "the drag opened post $shownIndex")
+    framesUntil(SETTLE_FRAMES) { closing.landed }
+    assertFalse(gridScrolled(), "the grid scrolled under the whole card")
+  }
+
+  @Test
+  fun aSidewaysDragOverAShrinkingCardsGridOpensNoPost() = closingUnderTheChrome {
+    dragWithinACell(Offset(DRAG_STEP, 0f))
+    assertFalse(shown, "the drag opened post $shownIndex")
+  }
+
+  @Test
+  fun aDragThatGoesSidewaysBeforeItGoesUpStillScrollsAShrinkingCardsGrid() = closingUnderTheChrome {
+    val finger = press(onCell(ANOTHER_CELL))
+    finger.scrollBy(Offset(touchSlop() + 1f, 0f))
+    repeat(SCROLL_MOVES) { finger.scrollBy(Offset(0f, -SCROLL_STEP)) }
+    finger.lift()
+    frames(1)
+    assertTrue(gridScrolled(), "the grid didn't scroll")
+    assertFalse(shown, "the drag opened post $shownIndex")
+  }
+
+  private fun PhoneViewerScreen.dragWithinACell(step: Offset) {
+    val finger = press(onCell(ANOTHER_CELL))
+    check(step.getDistance() * DRAG_MOVES > touchSlop()) { "the finger stays within the touch slop" }
+    repeat(DRAG_MOVES) { finger.scrollBy(step) }
+    check(isOnCell(ANOTHER_CELL, finger.at)) { "the finger left its cell, which cancels the tap by itself" }
+    finger.lift()
+    frames(1)
+  }
+
   private fun PhoneViewerScreen.scrollTheCellAway(): PhoneViewerScreen.Finger {
     val closing = lowestCard()
     val finger = press(onCell(ANOTHER_CELL))
@@ -110,10 +145,21 @@ class InterruptedCloseTest {
     return finger
   }
 
-  private fun closingUnderTheChrome(gesture: PhoneViewerScreen.() -> Unit) = phoneViewerTest {
+  private fun closingUnderTheChrome(gesture: PhoneViewerScreen.() -> Unit) = openUnderTheChrome {
+    closeWithADragDown(FRAMES_INTO_THE_CLOSE)
+    gesture()
+  }
+
+  private fun underTheWholeClosingCard(gesture: PhoneViewerScreen.() -> Unit) = openUnderTheChrome {
+    dragDownOnThePicture()
+    framesUntil(SETTLE_FRAMES) { stillClosing() }
+    check(lowestCard().atFullSize) { "the card has started to shrink" }
+    gesture()
+  }
+
+  private fun openUnderTheChrome(gesture: PhoneViewerScreen.() -> Unit) = phoneViewerTest {
     openFromGrid(OPENED_CELL, chromeAbove = 100.dp)
     withSetupMotion { openToPeek() }
-    closeWithADragDown(FRAMES_INTO_THE_CLOSE)
     gesture()
   }
 
@@ -127,6 +173,8 @@ class InterruptedCloseTest {
     const val SCROLL_MOVES = 16
     const val SCROLL_STEP = 12f
     const val FAST_SCROLL_STEP = 80f
+    const val DRAG_MOVES = 3
+    const val DRAG_STEP = 12f
     const val SETTLE_FRAMES = 90
   }
 }

@@ -239,6 +239,8 @@ internal class PhoneViewerScreen(
 
   fun onCell(index: Int): Offset = cells[index].let { Offset(it.center.x, it.top + it.height / 4) }
 
+  fun isOnCell(index: Int, at: Offset): Boolean = at in cells[index]
+
   private fun pagerNode(): SemanticsNode = skiko.runWithoutImplicitWait {
     test.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.PageRight)).fetchSemanticsNode()
   }

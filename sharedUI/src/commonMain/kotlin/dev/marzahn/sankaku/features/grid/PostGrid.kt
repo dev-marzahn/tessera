@@ -41,7 +41,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.google.fonts.icons.lock
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
@@ -507,11 +506,9 @@ internal fun SharedTransitionScope.PostGrid(
     }
   }
   val gridTopGap = with(LocalDensity.current) { GRID_TOP_GAP.toPx() }
-  val underWholeCard by remember(viewer) { derivedStateOf { viewer.current.atFullSize } }
   LazyVerticalStaggeredGrid(
     columns = StaggeredGridCells.Adaptive(gridMinCellWidth()),
     state = state,
-    userScrollEnabled = !underWholeCard,
     contentPadding = PaddingValues(
       start = platformGridEdge,
       top = CURSOR_REACH,
@@ -524,6 +521,7 @@ internal fun SharedTransitionScope.PostGrid(
       .placedInOverlay(this) { viewer.grid.top = it.top + gridTopGap }
       .reflowWhenSettled()
       .padding(top = GRID_TOP_GAP - CURSOR_REACH)
+      .dragsNeverTapDuringAClose(viewer)
       .dragToScroll(state),
   ) {
     val postKey = items.itemKey { it.id }

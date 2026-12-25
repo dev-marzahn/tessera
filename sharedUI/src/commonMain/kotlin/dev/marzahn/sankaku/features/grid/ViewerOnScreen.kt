@@ -126,7 +126,7 @@ internal class ViewerCard(startOpen: Boolean, val grid: GridUnderViewer = GridUn
   var top by mutableFloatStateOf(0f)
   var pulledShare: () -> Float = NotPulled
   var cellInGrid by mutableStateOf(true)
-  var openShare by mutableStateOf<State<Float>?>(null)
+  var openShare: State<Float>? = null
   val atFullSize: Boolean get() = state.currentState && (openShare?.value ?: 0f) >= 1f
 
   val fade = CardFade()
