@@ -34,7 +34,7 @@ import kotlin.time.Instant
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class QueuePageLandscapeTest {
   private val clock = object : Clock {

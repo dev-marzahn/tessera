@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("components")
 class PillSourceTest {
   private val scale = 2.625f

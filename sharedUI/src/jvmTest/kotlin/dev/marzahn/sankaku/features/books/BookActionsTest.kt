@@ -248,7 +248,7 @@ class BookActionsTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aRowsHeartFavouritesAtOnceWithoutOpeningTheBook() = runComposeUiTest {
     val rig = Rig(signedIn = true)
     var opened = 0

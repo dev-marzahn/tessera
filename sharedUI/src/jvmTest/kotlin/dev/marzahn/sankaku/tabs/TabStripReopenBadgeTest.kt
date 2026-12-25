@@ -60,7 +60,7 @@ class TabStripReopenBadgeTest {
   private fun ComposeUiTest.assertNoBadge() = onNodeWithContentDescription(REOPEN_TAB_LABEL).assertDoesNotExist()
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun noBadgeWhileNothingIsClosed() = runComposeUiTest {
     tabs.open(artist, background = false)
     strip()
@@ -70,7 +70,7 @@ class TabStripReopenBadgeTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun xOrCmdWShowsItAndZTakesItAwayOnceRecentlyClosedIsEmpty() = runComposeUiTest {
     tabs.open(artist, background = false)
     strip()
@@ -85,7 +85,7 @@ class TabStripReopenBadgeTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun escOnAGridOpenedFromAnItemShowsIt() = runComposeUiTest {
     tabs.open(artist, background = false)
     navigator.openInNewTab(Route.Post("k1", "mk1", artist.tags, label = "k1"))
@@ -100,7 +100,7 @@ class TabStripReopenBadgeTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun itIsANamedButtonOnThePlusTopRightCornerThatReopens() = runComposeUiTest {
     tabs.open(artist, background = false)
     tabs.close(tabs.active.value)

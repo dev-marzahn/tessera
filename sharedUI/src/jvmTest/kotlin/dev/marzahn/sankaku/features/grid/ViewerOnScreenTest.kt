@@ -234,7 +234,7 @@ class ViewerOnScreenTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun anotherPostMidCloseOpensAfresh() {
     val (before, after) = reopenMidClose("b")
     assertNotSame(before.remembered, after.remembered)
@@ -242,7 +242,7 @@ class ViewerOnScreenTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theSamePostMidCloseTurnsRound() {
     val (before, after) = reopenMidClose("a")
     assertSame(before.remembered, after.remembered)

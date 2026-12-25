@@ -57,7 +57,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("screenshot")
+@Tag("heavy")
 @Tag("grid")
 class SeenFromGridRenderTest {
   private var now = Instant.parse("2026-11-02T12:00:00Z")

@@ -46,7 +46,7 @@ class CellOverlayTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun anUnfavouritedPostIsDimmedWithUndoThatFavouritesItAgain() = runComposeUiTest {
     var favourited by mutableStateOf(true)
     var overridden by mutableStateOf(false)
@@ -75,7 +75,7 @@ class CellOverlayTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun undoFitsOnOneLineInsideAnyCell() {
     data class Case(val width: Int, val height: Int, val fontScale: Float, val label: Boolean)
     val cases = listOf(
@@ -125,7 +125,7 @@ class CellOverlayTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theFavouriteButtonIsThereOnlyWhileHovered() = runComposeUiTest {
     var toggles = 0
     var opened = 0
@@ -152,7 +152,7 @@ class CellOverlayTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aPostThatIsNotFavouritedShowsItsHeartOnlyWhileHovered() = runComposeUiTest {
     var favourited by mutableStateOf(false)
     setContent {

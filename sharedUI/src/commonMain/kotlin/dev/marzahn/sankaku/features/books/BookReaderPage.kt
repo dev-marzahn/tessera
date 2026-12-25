@@ -72,6 +72,8 @@ import dev.marzahn.sankaku.ui.components.effectsSpec
 import dev.marzahn.sankaku.ui.components.isCommand
 import dev.marzahn.sankaku.ui.components.tabStep
 import dev.marzahn.sankaku.ui.components.spatialSpec
+import dev.marzahn.sankaku.ui.rememberSwipeFling
+import dev.marzahn.sankaku.ui.trackSwipes
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -124,16 +126,11 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
 
   val pager = rememberPagerState(initialPage = session.index) { results?.count ?: 1 }
   if (results != null) {
-    SideEffect { results.hiddenCover = results.peek(pager.currentPage)?.book?.id }
+    SideEffect { results.hiddenCover = results.peek(session.index)?.book?.id }
     DisposableEffect(results) { onDispose { results.hiddenCover = null } }
   }
 
-  suspend fun revealRow(): BookDto? {
-    val index = pager.currentPage
-    val book = results?.peek(index)?.book?.takeIf { it.id == reader.session.value?.book?.id } ?: return null
-    results.reveal(index)
-    return book
-  }
+  suspend fun revealRow(): BookDto? = reader.session.value?.revealRow()
 
   val swipe = remember(queue, over) { if (queue == null || over == null) null else SwipeOffItem(queue, over) }
   LaunchedEffect(swipe) { snapshotFlow { swipe?.moving == true }.filter { it }.collect { revealRow() } }
@@ -261,17 +258,21 @@ private fun ResultsPager(
   onLoaded: () -> Unit,
 ) {
   val scope = rememberCoroutineScope()
+  val swipeFling = rememberSwipeFling(pager)
+  val keyOf = { page: Int -> results?.keyAt(page) ?: page }
+  val restingKey = pager.restingKey(keyOf)
   HorizontalPager(
     state = pager,
-    key = { page -> results?.keyAt(page) ?: page },
+    flingBehavior = swipeFling,
+    key = keyOf,
     userScrollEnabled = results != null && !closing,
     beyondViewportPageCount = if (neighbours) 1 else 0,
-    modifier = Modifier.fillMaxSize(),
+    modifier = Modifier.fillMaxSize().trackSwipes(swipeFling.path),
   ) { page ->
     if (!pager.hasNeared(page)) return@HorizontalPager
     val result = if (results == null) null else results.bookAt(page) ?: return@HorizontalPager
     val seriesList = results?.seriesId != null
-    val current = page == pager.settledPage && !closing
+    val current = keyOf(page) == restingKey && !closing
     ResultPage(
       reader = reader,
       start = result?.open ?: session.book,

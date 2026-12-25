@@ -70,7 +70,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class QueueMosaicTransitionTest {
   private val png = ByteArrayOutputStream().also {

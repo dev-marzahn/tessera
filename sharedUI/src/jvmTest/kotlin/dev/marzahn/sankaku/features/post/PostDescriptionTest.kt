@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class PostDescriptionTest {
   private val route = Route.Post("1", md5 = null, originTags = emptyList(), label = "1", rating = "s")

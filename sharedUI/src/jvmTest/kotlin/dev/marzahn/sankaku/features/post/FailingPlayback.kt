@@ -9,9 +9,9 @@ internal class FailingPlayback : VideoPlayback {
   val opens = mutableListOf<String>()
   val seeks = mutableListOf<Float>()
   override var failed by mutableStateOf(false)
-  override val hasMedia = false
+  override var hasMedia by mutableStateOf(false)
   override val isPlaying = false
-  override val firstFrameShown = false
+  override var firstFrameShown by mutableStateOf(false)
   override var duration by mutableStateOf(0.0)
   override var position by mutableStateOf(0f)
   override var volume = 1f
@@ -19,6 +19,7 @@ internal class FailingPlayback : VideoPlayback {
 
   override fun open(url: String, cacheKey: String, play: Boolean) {
     opens += url
+    firstFrameShown = false
     position = 0f
     failed = failNext
     duration = if (failNext) 0.0 else 10.0

@@ -51,7 +51,7 @@ private const val MOST_COMPOSED = 20
 private const val ROUNDING = 0.1f
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class TabStripManyTabsTest {
   private val tabs = TabsController()

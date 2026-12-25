@@ -33,7 +33,7 @@ import kotlin.test.assertFalse
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("shell")
 class SidebarKeysTest {
   private var open by mutableStateOf(true)

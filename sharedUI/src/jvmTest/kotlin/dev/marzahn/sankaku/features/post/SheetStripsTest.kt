@@ -48,7 +48,7 @@ import dev.marzahn.sankaku.testing.awaitUntil
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class SheetStripsTest {
   private val tabs = TabsController().apply { open(Route.Grid(listOf("scenery")), background = false) }

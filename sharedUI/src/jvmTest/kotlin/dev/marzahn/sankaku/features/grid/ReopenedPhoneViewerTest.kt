@@ -7,7 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Tag
 
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class ReopenedPhoneViewerTest {
   @Test

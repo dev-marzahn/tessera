@@ -40,7 +40,7 @@ class ShortcutSheetTest {
   private fun heading(title: String) = hasText(title) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun itListsEveryGroupUnderHeadings() = runComposeUiTest {
     sheet()
 
@@ -77,7 +77,7 @@ class ShortcutSheetTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun slashFindsAndTheListNarrows() = runComposeUiTest {
     sheet()
 
@@ -95,7 +95,7 @@ class ShortcutSheetTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun questionMarkAndEscClose() = runComposeUiTest {
     sheet()
 

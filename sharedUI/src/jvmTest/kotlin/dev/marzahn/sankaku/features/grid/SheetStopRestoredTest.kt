@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class SheetStopRestoredTest {
   private val stops = SheetStops(half = 800f, full = 1600f)

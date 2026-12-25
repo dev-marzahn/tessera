@@ -228,7 +228,7 @@ class QueuePreloadTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun movingOnCancelsWhatCanNoLongerBeLandedOnAndKeepsWhatItLandedOn() = runComposeUiTest {
     hanging = setOf("/data/sample/m1.png", "/data/sample/m3.png")
     val items = listOf("1", "2", "3", "4").map(::lonePost)
@@ -267,7 +267,7 @@ class QueuePreloadTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aGridNeighbourLoadsItsFirstPageAndTheThumbnailsOfItsFirstScreen() = runComposeUiTest {
     val shown = lonePost("1")
     val next = grid("scenery")
@@ -298,7 +298,7 @@ class QueuePreloadTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun movingOnCancelsAGridsLoadAndAtMostThreeItemsLoad() = runComposeUiTest {
     hangingPages = true
     hanging = setOf("/data/sample/m1.png", "/data/sample/m3.png")
@@ -338,7 +338,7 @@ class QueuePreloadTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun scrollingTheGridShownDoesNotRecomposeThePreloadsCaller() = runComposeUiTest {
     val shown = grid("scenery")
     val route = shown.top as Route.Grid

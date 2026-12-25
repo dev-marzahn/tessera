@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class ViewerSpringsTest {
   private val stops = SheetStops(half = 800f, full = 2000f)

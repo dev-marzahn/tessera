@@ -1,75 +1,62 @@
 name: Canary
-
 on:
   push:
     branches: [main]
-  pull_request:
-    paths:
-      - '.github/workflows/canary.yml'
-      - '.github/workflows/package-prerelease.yml'
-      - '.github/test-canary.sh'
-  workflow_dispatch:
-    inputs:
-      dry_run:
-        description: Build artifacts without publishing the canary prerelease
-        type: boolean
-        default: true
-
 concurrency:
-  group: canary-${{ inputs.dry_run && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-permissions: {}
-
+  group: canary
+  cancel-in-progress: false
+env:
+  ORG_GRADLE_PROJECT_conventionsChannel: canary
 jobs:
-  test-concurrency:
-    name: Test that canary builds the newest main
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - run: bash .github/test-canary.sh
-
   version:
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@106.0.0
-
-  smoke:
-    if: github.event_name != 'pull_request'
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@108.1.0
+  apk:
+    needs: version
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@106.0.0
+    uses: dev-marzahn/conventions/.github/workflows/android-apk.yml@108.1.0
+    with:
+      app-name: Tessera
+      version: ${{ needs.version.outputs.version }}
+      channel: canary
+      attach-mapping: true
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+  smoke:
+    permissions:
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@108.1.0
     with:
       channel: canary
       application-id: dev.marzahn.tessera
       smoke-task: ':smoke-test:connectedSmokeAndroidTest'
-      java-version: '27'
-
-  package:
+  installers:
     needs: version
     permissions:
       contents: read
-    uses: ./.github/workflows/package-prerelease.yml
+    uses: dev-marzahn/conventions/.github/workflows/desktop-installers.yml@108.1.0
     with:
-      channel: canary
+      app-name: Tessera
       version: ${{ needs.version.outputs.version }}
-    secrets: inherit
-
+      channel: canary
+      macos-app-task: ':desktopApp:createDistributable'
   publish:
-    needs: [version, smoke, package]
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run))
+    needs: [version, apk, smoke, installers]
+    if: needs.apk.outputs.built == 'true'
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@106.0.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@108.1.0
     with:
       channel: canary
-      assets-artifact: canary-*
       built-version: ${{ needs.version.outputs.version }}
+      assets-artifact: '{android-apk,desktop-installers-*}'
+      required-assets: |
+        Tessera-canary.apk
+        Tessera-canary-mapping.txt
+        Tessera-canary-macos-arm64.dmg
+        Tessera-canary-macos-x64.dmg

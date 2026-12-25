@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class SpaceTogglesViewerTest {
   private val player = FakeVideoPlayback()

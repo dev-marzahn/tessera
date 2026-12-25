@@ -104,7 +104,7 @@ class VideoRotationTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aVideoShownAgainAfterItWentStartsAfresh() = runComposeUiTest {
     var shown by mutableStateOf(true)
     setContent {
@@ -138,7 +138,7 @@ class VideoRotationTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aPlayingVideoPlaysOnFromWhereItWas() = runComposeUiTest {
     start()
     runOnIdle { player.position = 0.4f }
@@ -152,7 +152,7 @@ class VideoRotationTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aPausedVideoStaysPausedWhereItWas() = runComposeUiTest {
     start()
     runOnIdle {
@@ -169,7 +169,7 @@ class VideoRotationTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aVideoPausedOnlyByTheRotationsStopPlaysOn() = runComposeUiTest {
     start()
     runOnIdle {
@@ -186,7 +186,7 @@ class VideoRotationTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aSecondRotationBeforeItLoadedKeepsThePlace() = runComposeUiTest {
     start()
     runOnIdle {

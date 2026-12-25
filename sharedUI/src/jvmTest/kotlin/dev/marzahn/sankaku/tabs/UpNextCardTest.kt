@@ -117,7 +117,7 @@ class UpNextCardTest {
       .config[SemanticsProperties.PaneTitle]
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aSwipePastTheLastItemShowsTheEndOfTheQueueNeverAnUpNextOffer() = runComposeUiTest {
     untouchedForWeeks()
     shell()
@@ -147,7 +147,7 @@ class UpNextCardTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun backToTheStartGoesToItemOne() = runComposeUiTest {
     tabs.open(grid("a"), background = false)
     shell()
@@ -162,7 +162,7 @@ class UpNextCardTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theEndOfTheQueueTitleIsAHeadingTheFocusMovesToAndTheActionsAreButtonsAndCustomActions() = runComposeUiTest {
     tabs.open(grid("a"), background = false)
     shell()
@@ -182,7 +182,7 @@ class UpNextCardTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aSwipeBackOnTheEndOfTheQueueShowsTheLastItem() = runComposeUiTest {
     tabs.open(grid("a"), background = false)
     shell()
@@ -197,7 +197,7 @@ class UpNextCardTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aSwipeForwardOnTheCardDoesNothing() = runComposeUiTest {
     untouchedForWeeks()
     shell()
@@ -211,7 +211,7 @@ class UpNextCardTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theSwipeBackIsACustomActionOnTheCardsTitle() = runComposeUiTest {
     tabs.open(grid("a"), background = false)
     shell()
@@ -245,7 +245,7 @@ class UpNextCardTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theCountPillsArrowsGoToTheEndAndBack() = runComposeUiTest {
     untouchedForWeeks()
     pill(buttons = true)
@@ -262,7 +262,7 @@ class UpNextCardTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theCountPillOffersTheEndToTalkBack() = runComposeUiTest {
     untouchedForWeeks()
     pill(buttons = false)

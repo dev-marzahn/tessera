@@ -20,8 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.click
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.queue.SeenStore
@@ -66,14 +68,17 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import dev.marzahn.sankaku.testing.OFF_THREAD_WAIT_TIMEOUT_MS
+import dev.marzahn.sankaku.testing.PHONE_WIDTH
+import dev.marzahn.sankaku.testing.TimedSwipe
 import dev.marzahn.sankaku.testing.awaitUntil
 import dev.marzahn.sankaku.testing.mockEngine
+import dev.marzahn.sankaku.testing.play
 import dev.marzahn.sankaku.testing.unconfinedAppScope
 import kotlinx.coroutines.Dispatchers
 import java.util.Collections
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("books")
 class BookPagingTest {
   private val placesSent = mutableListOf<String>()
@@ -142,9 +147,15 @@ class BookPagingTest {
     }
   }
 
-  private fun ComposeUiTest.open(results: BookResults, index: Int = 0) {
+  private fun ComposeUiTest.open(
+    results: BookResults,
+    index: Int = 0,
+    layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+  ) {
     startFixtureKoin()
-    setContent { BookReaderPage(reader) }
+    setContent {
+      CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) { BookReaderPage(reader) }
+    }
     reader.open(results, index)
     waitForPages(results.peek(index)!!.book.id)
   }
@@ -211,6 +222,55 @@ class BookPagingTest {
     assertEquals("b2" to 1, where)
     assertEquals(1, booksAsked.count { it == "b2" })
     assertEquals(1, booksAsked.count { it == "b3" })
+  }
+
+  private fun assertSwipesLandWhereTheFingerWent(
+    layoutDirection: LayoutDirection,
+    swipeOn: (TimedSwipe) -> TimedSwipe,
+  ) = runDesktopComposeUiTest(width = PHONE_WIDTH, height = HEIGHT) {
+    open(FixtureResults(THREE.map { ResultBook(it) }), layoutDirection = layoutDirection)
+
+    touch { play(swipeOn(TimedSwipe.TurnsBackPastHalf)) }
+    assertEquals("b1" to 0, where, "a finger that turned back")
+
+    touch { play(swipeOn(TimedSwipe.SlowsShortOfHalf)) }
+    assertEquals("b1" to 0, where, "a swipe that slowed short of half")
+
+    touch { play(swipeOn(TimedSwipe.SlowsPastHalf)) }
+    waitForPages("b2")
+    assertEquals("b2" to 1, where, "a swipe that slowed past half")
+
+    touch { play(swipeOn(TimedSwipe.FlickShortOfHalf)) }
+    waitForPages("b3")
+    assertEquals("b3" to 2, where, "a flick short of half")
+  }
+
+  @Test
+  fun swipesLandWhereTheFingerWent() = assertSwipesLandWhereTheFingerWent(LayoutDirection.Ltr) { it }
+
+  @Test
+  fun swipesLandWhereTheFingerWentRightToLeft() =
+    assertSwipesLandWhereTheFingerWent(LayoutDirection.Rtl) { it.mirrored() }
+
+  @Test
+  fun closingBeforeASwipeComesToRestLeavesTheListAtTheBookLeft() = runDesktopComposeUiTest(
+    width = PHONE_WIDTH,
+    height = HEIGHT,
+  ) {
+    val results = FixtureResults(THREE.map { ResultBook(it) })
+    open(results)
+
+    mainClock.autoAdvance = false
+    onRoot().performTouchInput { play(TimedSwipe.SlowsPastHalf) }
+    mainClock.advanceTimeByFrame()
+    assertEquals("b1" to 0, where, "the swipe is still settling")
+    onRoot().performKeyInput { pressKey(Key.Escape) }
+    mainClock.autoAdvance = true
+    mainClock.advanceTimeBy(2_000, ignoreFrameDuration = true)
+    waitForIdle()
+
+    assertNull(reader.session.value)
+    assertEquals(0, results.revealed)
   }
 
   @Test

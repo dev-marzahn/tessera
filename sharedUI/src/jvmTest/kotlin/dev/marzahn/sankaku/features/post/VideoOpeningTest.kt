@@ -17,9 +17,20 @@ class VideoOpeningTest {
   private val post = PostDto(id = "1", md5 = "abc", rating = "g", status = "active", fileType = "video/mp4")
   private var url by mutableStateOf(FIRST_LINK)
   private lateinit var opening: VideoOpening
+  private val reported = mutableListOf<String>()
+  private val held = mutableListOf<Held>()
 
   private fun TestScope.showVideo() = composeWithoutUi {
-    opening = rememberVideoOpening(player, post, url, play = true, volume = 1f, restored = { null })
+    opening = rememberVideoOpening(
+      player,
+      post,
+      url,
+      play = true,
+      volume = 1f,
+      restored = { null },
+      onFirstFrame = { reported += url },
+    )
+    if (opening.playerHoldsThisVideo) held += Held(shown = url, inPlayer = player.opens.last())
   }
 
   @Test
@@ -58,8 +69,35 @@ class VideoOpeningTest {
     assertEquals(listOf(FIRST_LINK), player.opens)
   }
 
+  @Test
+  fun aVideoInAPlayerThatShowedAnotherWaitsForItsOwnFirstFrame() = runTest {
+    player.failNext = false
+    val video = showVideo()
+    video.change { player.firstFrameShown = true }
+
+    video.change { url = OTHER_VIDEO }
+    assertEquals(listOf(FIRST_LINK), reported)
+
+    video.change { player.firstFrameShown = true }
+    assertEquals(listOf(FIRST_LINK, OTHER_VIDEO), reported)
+  }
+
+  @Test
+  fun aVideoNeverTakesThePlayerWhileItStillHoldsTheOneBefore() = runTest {
+    player.failNext = false
+    val video = showVideo()
+    video.change { player.hasMedia = true }
+
+    video.change { url = OTHER_VIDEO }
+
+    assertEquals(listOf(Held(FIRST_LINK, FIRST_LINK), Held(OTHER_VIDEO, OTHER_VIDEO)), held.distinct())
+  }
+
+  private data class Held(val shown: String, val inPlayer: String)
+
   private companion object {
     const val FIRST_LINK = "https://v.example.test/data/sample/ab/sample-abc.mp4?token=t"
     const val NEWER_LINK = "https://v.example.test/data/sample/ab/sample-abc.mp4?token=t2"
+    const val OTHER_VIDEO = "https://v.example.test/data/sample/de/sample-def.mp4?token=t"
   }
 }

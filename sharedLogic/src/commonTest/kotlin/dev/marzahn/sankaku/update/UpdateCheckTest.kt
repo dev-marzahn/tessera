@@ -4,6 +4,7 @@ import dev.marzahn.sankaku.Fixtures
 import dev.marzahn.sankaku.Harness
 import dev.marzahn.sankaku.NOW
 import dev.marzahn.sankaku.PUBLIC_REPO_URL
+import dev.marzahn.sankaku.UNVERSIONED_APP_VERSION
 import dev.marzahn.sankaku.api.BrowserFingerprint
 import dev.marzahn.sankaku.api.HeaderSet
 import dev.marzahn.sankaku.auth.InMemoryTokenStore
@@ -89,6 +90,15 @@ class UpdateCheckTest {
     same.check.checkIfDue()
     advanceUntilIdle()
     assertNull(same.check.available.value)
+  }
+
+  @Test
+  fun aBuildGivenNoVersionIsOfferedNoUpdate() = runTest {
+    val f = Fixture(current = UNVERSIONED_APP_VERSION) { json(release("v100.5.0")) }
+    f.check.checkIfDue()
+    advanceUntilIdle()
+    assertEquals(1, f.requests.size)
+    assertNull(f.check.available.value)
   }
 
   @Test

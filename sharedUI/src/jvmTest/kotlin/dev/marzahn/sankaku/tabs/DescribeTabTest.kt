@@ -23,7 +23,7 @@ import kotlin.test.assertSame
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class DescribeTabTest {
   private class Screen(route: Route, shown: Boolean = true) {

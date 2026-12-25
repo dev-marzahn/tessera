@@ -36,7 +36,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("first-launch")
 class FirstLaunchGateTest {
   private val dispatcher = StandardTestDispatcher()

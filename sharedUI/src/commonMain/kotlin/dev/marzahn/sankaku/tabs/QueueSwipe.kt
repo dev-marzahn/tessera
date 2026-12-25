@@ -58,7 +58,6 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -452,8 +451,6 @@ private class SwipeEnvironment(
   val direction: LayoutDirection,
   val insets: () -> WindowInsets,
 ) {
-  val towardsEnd: Float get() = if (direction == LayoutDirection.Ltr) 1f else -1f
-
   fun inEdge(downX: Float, windowWidth: Int): Boolean {
     val gestureInsets = insets()
     return downX < gestureInsets.getLeft(density, direction) ||
@@ -470,25 +467,13 @@ private class SwipeGestureConfig(
   val from: () -> TabId?,
 )
 
-private class SwipeTravel(private val ways: SwipeWays, private val towardsEnd: Float) {
-  fun of(dx: Float): Float = ways.within(dx * towardsEnd)
-}
-
 private class SwipeTouch(
   val down: PointerInputChange,
-  val downX: Float,
   val coordinates: LayoutCoordinates,
-  val velocity: VelocityTracker,
   val initiallyMovable: Boolean,
-  val travel: SwipeTravel,
-)
-
-private fun trackWindowX(
-  coordinates: LayoutCoordinates,
-  change: PointerInputChange,
-  velocity: VelocityTracker,
-): Float = coordinates.localToWindow(change.position).x.also {
-  velocity.addPosition(change.uptimeMillis, Offset(it, 0f))
+  val track: QueueSwipeTrack,
+) {
+  fun follow(change: PointerInputChange) = track.follow(change) { coordinates.localToWindow(it).x }
 }
 
 private fun activeSwipeChange(
@@ -502,13 +487,7 @@ private fun activeSwipeChange(
 
 private class SwipeTakeState(var claimed: Boolean = false, var movable: Boolean)
 
-private sealed interface TakeOutcome {
-  data object Continue : TakeOutcome
-
-  data object Cancel : TakeOutcome
-
-  data class Taken(val fingerX: Float) : TakeOutcome
-}
+private enum class TakeOutcome { Continue, Cancel, Taken }
 
 private fun stepSwipeTake(
   change: PointerInputChange,
@@ -517,18 +496,18 @@ private fun stepSwipeTake(
   slop: Float,
   state: SwipeTakeState,
 ): TakeOutcome {
-  val fingerX = trackWindowX(touch.coordinates, change, touch.velocity)
-  val dx = fingerX - touch.downX
+  touch.follow(change)
+  val dx = touch.track.dx
   val decision = swipeStart(dx, change.position.y - touch.down.position.y, slop)
   val taken = decision == SwipeStart.Take && state.movable
-  val leadsSomewhere = touch.travel.of(dx) != 0f
+  val leadsSomewhere = touch.track.travelled != 0f
   val claims = config.claimSideways && leadsSomewhere && abs(dx) >= slop
   return when {
     decision == SwipeStart.LetGo && !state.claimed -> TakeOutcome.Cancel
     taken && !leadsSomewhere -> TakeOutcome.Cancel
     taken -> {
       change.consume()
-      TakeOutcome.Taken(fingerX)
+      TakeOutcome.Taken
     }
     else -> {
       if (decision == SwipeStart.LetGo) state.movable = false
@@ -544,15 +523,15 @@ private fun stepSwipeTake(
 private suspend fun AwaitPointerEventScope.awaitSwipeTake(
   touch: SwipeTouch,
   config: SwipeGestureConfig,
-): Float? {
+): Boolean {
   val slop = viewConfiguration.touchSlop
   val state = SwipeTakeState(movable = touch.initiallyMovable)
-  var outcome: TakeOutcome = TakeOutcome.Continue
+  var outcome = TakeOutcome.Continue
   while (outcome == TakeOutcome.Continue) {
     val change = activeSwipeChange(awaitPointerEvent().changes, touch, state.claimed)
     outcome = if (change == null) TakeOutcome.Cancel else stepSwipeTake(change, touch, config, slop, state)
   }
-  return (outcome as? TakeOutcome.Taken)?.fingerX
+  return outcome == TakeOutcome.Taken
 }
 
 private suspend fun PointerInputScope.queueSwipeGesture(config: SwipeGestureConfig) {
@@ -564,26 +543,25 @@ private suspend fun PointerInputScope.queueSwipeGesture(config: SwipeGestureConf
     val downX = coordinates.localToWindow(down.position).x
     val allowed = config.canMove() && !config.env.inEdge(downX, coordinates.findRootCoordinates().size.width)
     if (!allowed && !config.claimSideways) return@awaitEachGesture
-    val velocity = VelocityTracker().apply { addPosition(down.uptimeMillis, Offset(downX, 0f)) }
-    val travel = SwipeTravel(config.ways(), config.env.towardsEnd)
-    val touch = SwipeTouch(down, downX, coordinates, velocity, allowed, travel)
-    val fingerX = awaitSwipeTake(touch, config) ?: return@awaitEachGesture
+    val track =
+      QueueSwipeTrack(downX, down.uptimeMillis, viewConfiguration.touchSlop, config.ways(), config.env.direction)
+    val touch = SwipeTouch(down, coordinates, allowed, track)
+    if (!awaitSwipeTake(touch, config)) return@awaitEachGesture
     val swipe = config.state() ?: return@awaitEachGesture
     val origin = config.from() ?: return@awaitEachGesture
     swipe.start()
-    var travelled = travel.of(fingerX - downX)
-    swipe.dragBy(travelled)
+    swipe.dragBy(track.travelled)
     var fling = 0f
     try {
       val ended = horizontalDrag(down.id) { change ->
         if (coordinates.isAttached) {
-          val moved = travel.of(trackWindowX(coordinates, change, velocity) - downX)
-          swipe.dragBy(moved - travelled)
-          travelled = moved
+          val before = track.travelled
+          touch.follow(change)
+          swipe.dragBy(track.travelled - before)
         }
         change.consume()
       }
-      if (ended) fling = travel.of(velocity.calculateVelocity().x)
+      if (ended) fling = track.releaseVelocity()
     } finally {
       swipe.release(fling, minFling, config.from() ?: origin)
     }

@@ -20,7 +20,7 @@ import dev.marzahn.sankaku.testing.awaitUntil
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("grid")
 class ShorterReloadTest {
   private fun posts(count: Int) = List(count) { PostDto(id = "p$it", md5 = "m$it", rating = "s", status = "active") }

@@ -131,7 +131,7 @@ class PostSemanticsTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theStarsAreOneAdjustableNode() = runComposeUiTest {
     var shown by mutableStateOf(post.copy(voteCount = 12, totalScore = 50, userVote = 2))
     val votes = mutableListOf<Int?>()
@@ -160,7 +160,7 @@ class PostSemanticsTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun signedOutActivatingTheStarsOpensSignIn() = runComposeUiTest {
     var signIns = 0
     setContent {
@@ -181,7 +181,7 @@ class PostSemanticsTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theFavouriteIsAToggleNamedWithItsCount() = runComposeUiTest {
     setContent {
       SankakuTheme {

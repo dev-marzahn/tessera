@@ -31,7 +31,7 @@ import dev.marzahn.sankaku.testing.awaitUntil
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("crash")
 class CrashNoticeTest {
   private val clock = object : Clock {

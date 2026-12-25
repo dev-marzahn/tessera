@@ -61,7 +61,7 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class, ExperimentalSharedTransitionApi::class, DelicateCoilApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("queue")
 class QueuePageTransitionTest {
   private val tabs = TabsController()

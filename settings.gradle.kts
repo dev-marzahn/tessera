@@ -29,7 +29,7 @@ pluginManagement {
   resolutionStrategy {
     eachPlugin {
       if (requested.id.namespace == "conventions") {
-        useModule("com.github.dev-marzahn.conventions:plugins:106.0.0")
+        useModule("com.github.dev-marzahn.conventions:plugins:108.1.0")
       }
     }
   }
@@ -64,7 +64,7 @@ dependencyResolutionManagement {
   }
   versionCatalogs {
     create("conventions") {
-      from("com.github.dev-marzahn.conventions:catalog:106.0.0")
+      from("com.github.dev-marzahn.conventions:catalog:108.1.0")
       library("kotlin-test-junit5", "org.jetbrains.kotlin", "kotlin-test-junit5").versionRef("kotlin")
       library("kotlinx-coroutines-android", "org.jetbrains.kotlinx", "kotlinx-coroutines-android")
         .versionRef("kotlinx-coroutines")

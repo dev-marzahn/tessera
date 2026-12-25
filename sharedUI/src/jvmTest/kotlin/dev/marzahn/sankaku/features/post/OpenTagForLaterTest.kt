@@ -75,7 +75,7 @@ class OpenTagForLaterTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun oneTapOnTheClockOpensTheTagForLaterAndSaysWhereItWent() = runDesktopComposeUiTest {
     showPost()
     val before = tabs.tabs.value.size
@@ -98,7 +98,7 @@ class OpenTagForLaterTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aTapOnTheNameStillOpensItNow() = runDesktopComposeUiTest {
     showPost()
     onNodeWithText("Sky").performTouchInput { click(percentOffset(0.15f, 0.5f)) }
@@ -109,7 +109,7 @@ class OpenTagForLaterTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aHoldGivesTheSheetWithItsRowsLaterSpeltOut() = runDesktopComposeUiTest {
     showPost()
     onNodeWithText("Sky").performTouchInput { longClick(percentOffset(0.15f, 0.5f)) }
@@ -123,7 +123,7 @@ class OpenTagForLaterTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aTagAlreadyInTheQueueShowsItsMarkAndATapGoesThere() = runDesktopComposeUiTest {
     tabs.open(sky, background = true)
     val queued = tabs.tabs.value.single { it.top == sky }
@@ -136,7 +136,7 @@ class OpenTagForLaterTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun anIncludedTagWhoseSearchIsQueuedHasNoSegment() = runDesktopComposeUiTest {
     showPost()
     onNodeWithContentDescription("Open Scenery for later").assertDoesNotExist()
@@ -144,7 +144,7 @@ class OpenTagForLaterTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun desktopHasNoClock() = runDesktopComposeUiTest {
     showPost(touch = false)
     onNodeWithContentDescription("Open Sky for later").assertDoesNotExist()

@@ -15,7 +15,7 @@ import kotlin.test.Test
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("components")
 class CheckableMenuTest {
   private val checked = mutableStateMapOf("Image" to true, "Video" to false, "GIF" to false)

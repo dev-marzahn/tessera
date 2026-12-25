@@ -1,161 +1,76 @@
 name: Nightly
-
 on:
   schedule:
-    - cron: '0 3 * * *'
+    - cron: '15 2 * * *'
   workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/nightly.yml'
-      - '.github/workflows/android-lint.yml'
-      - '.github/workflows/package-prerelease.yml'
-      - '.github/gh-exists.sh'
-      - '.github/nightly-commit.sh'
-      - '.github/nightly-check.sh'
-      - '.github/test-nightly.sh'
-      - '.github/nightly-summary.py'
-
 concurrency:
-  group: nightly-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-permissions: {}
-
+  group: nightly
+  cancel-in-progress: false
 env:
-  GRADLE_JVMARGS: -Xmx4096m -Dfile.encoding=UTF-8
-
+  ORG_GRADLE_PROJECT_conventionsChannel: nightly
 jobs:
-  check:
-    name: Check whether main changed
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  tests:
     permissions:
+      actions: read
       contents: read
-    outputs:
-      should_run: ${{ steps.gate.outputs.should_run }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Test the nightly gate on incomplete uploads
-        if: github.event_name == 'pull_request'
-        run: bash .github/test-nightly.sh
-      - name: Compare commit with the nightly prerelease
-        id: gate
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "::error::Nightly can only be started by hand on main (got $GITHUB_REF)."
-            exit 1
-          fi
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            .github/nightly-check.sh "$GITHUB_SHA" "$GITHUB_REPOSITORY"
-          fi
-
+    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@108.1.0
+    with:
+      device-test-task: connectedAndroidDeviceTest
+      device-api-levels: '[31, "37.0"]'
   version:
-    needs: check
-    if: github.event_name == 'pull_request' || needs.check.outputs.should_run == 'true'
+    needs: tests
+    if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@106.0.0
-
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@108.1.0
+  apk:
+    needs: version
+    permissions:
+      contents: read
+    uses: dev-marzahn/conventions/.github/workflows/android-apk.yml@108.1.0
+    with:
+      app-name: Tessera
+      version: ${{ needs.version.outputs.version }}
+      channel: nightly
+      attach-mapping: true
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
   smoke:
-    needs: check
-    if: needs.check.outputs.should_run == 'true' && github.event_name != 'pull_request'
+    needs: tests
+    if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@106.0.0
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@108.1.0
     with:
       channel: nightly
       application-id: dev.marzahn.tessera
       smoke-task: ':smoke-test:connectedSmokeAndroidTest'
       monkey-events: 500
-      java-version: '27'
-
-  lint:
-    needs: check
-    if: github.event_name == 'pull_request' || needs.check.outputs.should_run == 'true'
+  installers:
+    needs: version
     permissions:
       contents: read
-    uses: ./.github/workflows/android-lint.yml
-
-  heavy-test:
-    name: Heavy test suites
-    needs: check
-    if: github.event_name == 'pull_request' || needs.check.outputs.should_run == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
-        with:
-          distribution: temurin
-          java-version: 27
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Run JVM and host heavy tests
-        id: heavy-host
-        continue-on-error: true
-        run: >-
-          ./gradlew heavyHostTest --continue --stacktrace
-          -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
-          -Pkotlin.compiler.execution.strategy=in-process
-      - name: Run Android device tests on emulator
-        id: heavy-device
-        continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-        with:
-          api-level: 34
-          arch: x86_64
-          target: default
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          script: >-
-            ./gradlew heavyDeviceTest --continue --stacktrace
-            -Dorg.gradle.jvmargs="$GRADLE_JVMARGS"
-            -Pkotlin.compiler.execution.strategy=in-process
-      - name: Summarize host and device heavyTest results and gate job
-        if: always()
-        env:
-          HOST_OUTCOME: ${{ steps.heavy-host.outcome }}
-          DEVICE_OUTCOME: ${{ steps.heavy-device.outcome }}
-        run: |
-          if [ "$HOST_OUTCOME" = "success" ] && [ "$DEVICE_OUTCOME" = "success" ]; then
-            outcome=success
-          else
-            outcome=failure
-          fi
-          .github/nightly-summary.py . "$GITHUB_SHA" "$outcome" >>"$GITHUB_STEP_SUMMARY"
-          [ "$outcome" = "success" ]
-
-  package:
-    needs: [version, heavy-test, lint]
-    permissions:
-      contents: read
-    uses: ./.github/workflows/package-prerelease.yml
+    uses: dev-marzahn/conventions/.github/workflows/desktop-installers.yml@108.1.0
     with:
-      channel: nightly
+      app-name: Tessera
       version: ${{ needs.version.outputs.version }}
-    secrets: inherit
-
+      channel: nightly
+      macos-app-task: ':desktopApp:createDistributable'
   publish:
-    needs: [check, version, smoke, heavy-test, lint, package]
-    if: >-
-      needs.check.outputs.should_run == 'true' &&
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    needs: [version, apk, smoke, installers]
+    if: needs.apk.outputs.built == 'true'
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@106.0.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@108.1.0
     with:
       channel: nightly
-      assets-artifact: nightly-*
       built-version: ${{ needs.version.outputs.version }}
+      assets-artifact: '{android-apk,desktop-installers-*}'
+      required-assets: |
+        Tessera-nightly.apk
+        Tessera-nightly-mapping.txt
+        Tessera-nightly-macos-arm64.dmg
+        Tessera-nightly-macos-x64.dmg

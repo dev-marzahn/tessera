@@ -75,7 +75,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("ui")
+@Tag("heavy")
 @Tag("books")
 class BooksPlaceTest {
   private val reader = BookReader { _, _ -> }
