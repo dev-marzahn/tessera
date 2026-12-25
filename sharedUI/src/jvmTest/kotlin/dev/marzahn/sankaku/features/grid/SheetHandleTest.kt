@@ -49,7 +49,7 @@ class SheetHandleTest {
   private fun ComposeUiTest.start() {
     setContent {
       val scope = rememberCoroutineScope()
-      sheet = remember { ViewerSheetState(scope, tween(100), flingThreshold = 1200f) }
+      sheet = remember { ViewerSheetState(scope, tween(100), flingThreshold = 1200f, isClosing = { false }) }
       LaunchedEffect(Unit) { sheet.update(SheetStops(half = HALF, full = FULL)) }
       val pictureActions = sheetActions(sheet) { expandedFromPicture++ }
       Column(Modifier.size(400.dp, 800.dp)) {

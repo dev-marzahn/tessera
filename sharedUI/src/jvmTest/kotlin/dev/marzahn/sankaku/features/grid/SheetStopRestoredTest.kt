@@ -27,7 +27,7 @@ class SheetStopRestoredTest {
     val onScreen = remember { Any() }
     key(onScreen) {
       val scope = rememberCoroutineScope()
-      sheet = rememberViewerSheetState(scope, snap(), flingThreshold = 1200f, postId = postId)
+      sheet = rememberViewerSheetState(scope, snap(), flingThreshold = 1200f, isClosing = { false }, postId = postId)
     }
   }
 

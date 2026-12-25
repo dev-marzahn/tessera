@@ -38,7 +38,7 @@ class PictureFavouriteActionTest {
   private fun ComposeUiTest.start() {
     setContent {
       val scope = rememberCoroutineScope()
-      val sheet = remember { ViewerSheetState(scope, tween(100), flingThreshold = 1200f) }
+      val sheet = remember { ViewerSheetState(scope, tween(100), flingThreshold = 1200f, isClosing = { false }) }
       LaunchedEffect(Unit) { sheet.update(SheetStops(half = 300f, full = 600f)) }
       val actions = sheetActions(sheet) + pictureFavouriteAction(post) {
         favourited++

@@ -96,7 +96,7 @@ class ViewerSpringsTest {
 
   private fun ComposeUiTest.springBackFrames(): List<Pair<Float, Boolean>> {
     lateinit var dismiss: CardDismiss
-    setContent { SankakuTheme { dismiss = rememberCardDismiss(opening = ViewerOpening.Overlay(1), spatialSpec()) } }
+    setContent { SankakuTheme { dismiss = rememberCardDismiss(ViewerOpening.Overlay(1), spatialSpec()) { false } } }
     mainClock.autoAdvance = false
     runOnIdle {
       dismiss.dragBy(300f)
@@ -111,7 +111,7 @@ class ViewerSpringsTest {
       SankakuTheme {
         val scope = rememberCoroutineScope()
         val spec: AnimationSpec<Float> = spatialSpec()
-        sheet = remember { ViewerSheetState(scope, spec, flingThreshold = 1200f) }
+        sheet = remember { ViewerSheetState(scope, spec, flingThreshold = 1200f, isClosing = { false }) }
       }
     }
     mainClock.autoAdvance = false

@@ -36,8 +36,10 @@ internal class SheetDrag(private val sheet: ViewerSheetState, private val onMove
   override fun start(at: Offset) = Unit
 
   override fun dragBy(dy: Float) {
-    if (sheet.dragBy(dy) != 0f) onMoved()
+    moveBy(dy)
   }
+
+  fun moveBy(dy: Float): Float = sheet.dragBy(dy).also { if (it != 0f) onMoved() }
 
   override fun stop(velocity: Float) {
     sheet.settle(velocity)
@@ -45,7 +47,7 @@ internal class SheetDrag(private val sheet: ViewerSheetState, private val onMove
 }
 
 internal class PictureDrag(
-  private val sheet: ViewerDrag,
+  private val sheet: SheetDrag,
   private val dismiss: CardDismiss,
   private val closes: (dy: Float, fromSeekRow: Boolean) -> Boolean,
   private val onSeekRow: (Offset) -> Boolean,
@@ -63,9 +65,8 @@ internal class PictureDrag(
   override fun dragBy(dy: Float) {
     if (dismissing ?: closes(dy, fromSeekRow).also { dismissing = it }) {
       dismiss.dragBy(dy)
-    } else {
-      if (dy < 0f) onLifting()
-      sheet.dragBy(dy)
+    } else if (sheet.moveBy(dy) < 0f) {
+      onLifting()
     }
   }
 

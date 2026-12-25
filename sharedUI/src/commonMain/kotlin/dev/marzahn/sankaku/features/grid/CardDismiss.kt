@@ -16,7 +16,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 @Stable
-internal class CardDismiss(private val scope: CoroutineScope, private val spec: AnimationSpec<Float>) {
+internal class CardDismiss(
+  private val spec: AnimationSpec<Float>,
+  private val scope: CoroutineScope,
+  private val isClosing: () -> Boolean,
+) {
   var offset by mutableFloatStateOf(0f)
     private set
 
@@ -26,16 +30,12 @@ internal class CardDismiss(private val scope: CoroutineScope, private val spec: 
 
   private var held = false
 
-  private var closing = false
-
-  fun gate(closing: Boolean) {
-    if (closing == this.closing) return
-    this.closing = closing
-    if (closing && held) springBack()
+  fun closeStarted() {
+    if (held) springBack()
   }
 
   fun dragBy(dy: Float) {
-    if (closing) return
+    if (isClosing()) return
     job?.cancel()
     held = true
     offset = (offset + dy).coerceAtLeast(0f)
@@ -69,9 +69,13 @@ internal class CardDismiss(private val scope: CoroutineScope, private val spec: 
 private const val LAND_SLOP = 1f
 
 @Composable
-internal fun rememberCardDismiss(opening: ViewerOpening, spec: AnimationSpec<Float>): CardDismiss {
+internal fun rememberCardDismiss(
+  opening: ViewerOpening,
+  spec: AnimationSpec<Float>,
+  isClosing: () -> Boolean,
+): CardDismiss {
   val scope = rememberCoroutineScope()
-  val dismiss = remember(opening) { CardDismiss(scope, spec) }
+  val dismiss = remember(opening) { CardDismiss(spec, scope, isClosing) }
   DisposableEffect(dismiss) { onDispose { dismiss.stop() } }
   return dismiss
 }

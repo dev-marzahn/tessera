@@ -89,6 +89,7 @@ internal class ViewerSheetState(
   private val scope: CoroutineScope,
   private val spec: AnimationSpec<Float>,
   private val flingThreshold: Float,
+  private val isClosing: () -> Boolean,
   private val initial: SheetStop = SheetStop.Peek,
 ) {
   var measured by mutableStateOf(false)
@@ -141,17 +142,12 @@ internal class ViewerSheetState(
     }
   }
 
-  var closing = false
-    private set
-
-  fun gate(closing: Boolean) {
-    if (closing == this.closing) return
-    this.closing = closing
-    if (closing && !atStop && job?.isActive != true) springTo(settleLift(lift, 0f, stops, flingThreshold))
+  fun closeStarted() {
+    if (!atStop && job?.isActive != true) springTo(settleLift(lift, 0f, stops, flingThreshold))
   }
 
   fun dragBy(dy: Float): Float {
-    if (closing) return 0f
+    if (isClosing()) return 0f
     job?.cancel()
     springTarget = null
     val before = lift
@@ -162,7 +158,7 @@ internal class ViewerSheetState(
   fun settle(velocity: Float) = animateTo(settleLift(lift, velocity, stops, flingThreshold), velocity)
 
   fun animateTo(target: Float, velocity: Float = 0f): Boolean {
-    if (closing) return false
+    if (isClosing()) return false
     springTo(target, velocity)
     return true
   }
@@ -205,7 +201,7 @@ internal class ViewerSheetState(
 
   val connection = object : NestedScrollConnection {
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-      if (closing) return available
+      if (isClosing()) return available
       if (available.y < 0f && source == NestedScrollSource.UserInput && lift < stops.full) {
         if (touched) return Offset(0f, dragBy(available.y))
         stepBy(::expand)
@@ -215,8 +211,8 @@ internal class ViewerSheetState(
     }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-      if (closing) return Offset.Zero
-      if (available.y > 0f && source == NestedScrollSource.UserInput && lift > 0f) {
+      if (isClosing() || available.y <= 0f) return Offset.Zero
+      if (source == NestedScrollSource.UserInput && lift > 0f) {
         if (touched) return Offset(0f, dragBy(available.y))
         stepBy(::collapse)
         return Offset(0f, available.y)
@@ -225,7 +221,7 @@ internal class ViewerSheetState(
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
-      if (closing) return available
+      if (isClosing()) return available
       if (atStop) return Velocity.Zero
       settle(available.y)
       return available
@@ -238,6 +234,7 @@ internal fun rememberViewerSheetState(
   scope: CoroutineScope,
   spec: AnimationSpec<Float>,
   flingThreshold: Float,
+  isClosing: () -> Boolean,
   postId: String?,
 ): ViewerSheetState {
   @Suppress("DEPRECATION")
@@ -247,6 +244,7 @@ internal fun rememberViewerSheetState(
       scope,
       spec,
       flingThreshold,
+      isClosing,
       initial = SheetStop.entries.firstOrNull { it.name == saved } ?: SheetStop.Peek,
     )
   }
