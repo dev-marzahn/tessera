@@ -107,6 +107,8 @@ import dev.marzahn.sankaku.features.post.forShown
 import dev.marzahn.sankaku.features.post.isVideo
 import dev.marzahn.sankaku.features.post.postShortcuts
 import dev.marzahn.sankaku.shell.BackOverride
+import dev.marzahn.sankaku.shell.isGoing
+import dev.marzahn.sankaku.shell.isSettledOpen
 import dev.marzahn.sankaku.ui.components.FavouriteBursts
 import dev.marzahn.sankaku.ui.components.PictureBurstSize
 import dev.marzahn.sankaku.ui.components.KbdBadge
@@ -160,7 +162,7 @@ enum class ViewerMode {
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun SharedTransitionScope.PostViewer(
+internal fun SharedTransitionScope.PostViewer(
   index: Int,
   postAt: (Int) -> PostDto?,
   loadedCount: Int,
@@ -173,6 +175,7 @@ fun SharedTransitionScope.PostViewer(
   positionOf: (index: Int) -> Int = { it },
   onClose: () -> Unit,
   opening: Int = 0,
+  card: ViewerCard,
   mode: ViewerMode = ViewerMode.Overlay,
   searchTags: List<String> = emptyList(),
   origin: PostOrigin? = null,
@@ -188,10 +191,9 @@ fun SharedTransitionScope.PostViewer(
   var infoHasKeys by remember { mutableStateOf(false) }
   val keyFocus = LocalKeyFocus.current
   val transition = visibilityScope.transition
-  val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
-  var leaving by remember(opening) { mutableStateOf(false) }
-  val currentOpening by rememberUpdatedState(opening)
-  val closing = leaving || transition.targetState != EnterExitState.Visible
+  val settled = transition.isSettledOpen
+  val leaving = card.leaving
+  val closing = leaving || transition.isGoing
   var stepped by remember(opening) { mutableStateOf(false) }
   val attachShared = (!settled && !stepped) || leaving
   fun step(forward: Boolean) {
@@ -226,7 +228,7 @@ fun SharedTransitionScope.PostViewer(
   }
   val openDp = spatialSpec<Dp>(slow = true)
   val closeDp = spatialSpec<Dp>()
-  val corner by transition.animateDp({ if (targetState == EnterExitState.Visible) openDp else closeDp }) {
+  val corner by transition.animateDp({ if (transition.isGoing) closeDp else openDp }) {
     if (it == EnterExitState.Visible) VIEWER_CORNER else CELL_CORNER
   }
   val bounds = spatialBoundsTransform(slow = !closing)
@@ -258,15 +260,14 @@ fun SharedTransitionScope.PostViewer(
 
   val close: () -> Unit = close@{
     if (mode == ViewerMode.Tab) return@close onClose()
-    if (leaving) return@close
-    leaving = true
-    val closing = currentOpening
+    if (card.leaving) return@close
+    val leave = card.leave()
     scope.launch {
-      repeat(2) { withFrameNanos {} }
-      snapshotFlow {
-        split.value < MERGED && !slider.isRunning && slider.currentState == slider.targetState
-      }.first { it }
-      if (currentOpening == closing) onClose()
+      card.closeOnceAttached(leave, onClose) {
+        snapshotFlow {
+          split.value < MERGED && !slider.isRunning && slider.currentState == slider.targetState
+        }.first { it }
+      }
     }
   }
   val spaceCloses = mode == ViewerMode.Overlay && postAt(index)?.let(::isVideo) == false

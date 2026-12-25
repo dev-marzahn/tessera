@@ -5,6 +5,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -108,6 +109,7 @@ class VideoPlayerReleaseTest {
                 hasMore = false,
                 sharedId = null,
                 visibilityScope = this,
+                card = remember { ViewerCard(startOpen = true) },
                 onShow = {},
                 onClose = {},
               )

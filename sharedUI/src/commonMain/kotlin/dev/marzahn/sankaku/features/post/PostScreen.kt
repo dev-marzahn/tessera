@@ -50,6 +50,7 @@ import dev.marzahn.sankaku.tabs.UpNextState
 import dev.marzahn.sankaku.tabs.kindLabel
 import dev.marzahn.sankaku.tabs.queueSwipe
 import dev.marzahn.sankaku.tabs.tabTitle
+import dev.marzahn.sankaku.features.grid.ViewerCard
 import dev.marzahn.sankaku.features.grid.ViewerMode
 import dev.marzahn.sankaku.features.grid.ViewerOpening
 import dev.marzahn.sankaku.tabs.DescribeTab
@@ -182,6 +183,7 @@ fun PostScreen(
               hasMore = false,
               sharedId = s.post.id.takeIf { underPage != null },
               visibilityScope = this,
+              card = remember { ViewerCard(startOpen = true) },
               onShow = {},
               onClose = navigator::goBack,
               opening = ViewerOpening.Post(s.post.id),
@@ -214,6 +216,7 @@ fun PostScreen(
             visibilityScope = this,
             onStep = {},
             onClose = navigator::goBack,
+            card = remember { ViewerCard(startOpen = true) },
             mode = ViewerMode.Tab,
             origin = origin,
           )

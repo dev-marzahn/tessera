@@ -25,6 +25,10 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 
@@ -161,6 +165,72 @@ class ViewerOnScreenTest {
     assertEquals(emptyList(), calls)
     checkNotNull(viewer.current.content(steering, ids.size) { ids[it] }).onClose()
     assertEquals(listOf("close"), calls)
+  }
+
+  @Test
+  fun aPostTappedBeforeTheCloseTakesEffectIsNotClosedByIt() {
+    val viewer = ViewerOnScreen(overTouchGrid = true) { true }
+    val leaving = viewer.current
+    val calls = mutableListOf<String>()
+    val steering = CardContent(a, onShow = {}, onClose = { calls += "close" })
+    val beforeTheTap = checkNotNull(leaving.content(steering, count = 2) { listOf("a", "b")[it] })
+    leaving.leave()
+    viewer.open("b", closing = a)
+    beforeTheTap.onClose()
+    assertEquals(emptyList(), calls, "the earlier post's close shut the tapped one")
+    assertEquals(listOf(leaving, viewer.current), viewer.cards, "the tapped post took over the closing card")
+    assertFalse(viewer.current.closing)
+  }
+
+  @Test
+  fun aPostClosedWhileStillOpeningKeepsItsCardWhenAnotherIsTapped() {
+    val viewer = ViewerOnScreen(overTouchGrid = true) { false }
+    viewer.open("a", closing = ShownPost(id = null, index = 0, opening = 0))
+    val leaving = viewer.current
+    leaving.leave()
+    viewer.open("b", closing = a)
+    assertEquals(listOf(leaving, viewer.current), viewer.cards, "the tapped post took over the closing card")
+    assertSame(a, leaving.replacedAs)
+    assertFalse(viewer.current.closing)
+  }
+
+  @Test
+  fun aLeavingPostTappedAgainNoLongerLeaves() {
+    val viewer = ViewerOnScreen(overTouchGrid = true) { true }
+    val card = viewer.current
+    card.leave()
+    viewer.open("a", closing = a)
+    assertSame(card, viewer.current)
+    assertFalse(card.leaving, "the close that was on its way shuts the post again")
+  }
+
+  @Test
+  fun aCloseCutShortWhileItWaitsStillCloses() = runBlocking(SteadyFrames()) {
+    val card = ViewerCard(startOpen = true)
+    var closed = false
+    val leave = card.leave()
+    val waiting = launch(start = CoroutineStart.UNDISPATCHED) {
+      card.closeOnceAttached(leave, onClose = { closed = true }) { awaitCancellation() }
+    }
+    assertFalse(closed, "the post closed before it was ready")
+    waiting.cancelAndJoin()
+    assertTrue(closed, "the post stays open but no longer takes Back")
+  }
+
+  @Test
+  fun aCloseStillWaitingWhenItsPostIsReopenedLeavesTheNextCloseAlone() = runBlocking(SteadyFrames()) {
+    val card = ViewerCard(startOpen = true)
+    var closes = 0
+    val firstLeave = card.leave()
+    val firstClose = launch(start = CoroutineStart.UNDISPATCHED) {
+      card.closeOnceAttached(firstLeave, onClose = { closes++ }) { awaitCancellation() }
+    }
+    card.reopen()
+    val nextLeave = card.leave()
+    firstClose.cancelAndJoin()
+    assertEquals(0, closes, "the earlier close shut the post before the next one was ready")
+    card.closeOnceAttached(nextLeave, onClose = { closes++ })
+    assertEquals(1, closes)
   }
 
   @Test

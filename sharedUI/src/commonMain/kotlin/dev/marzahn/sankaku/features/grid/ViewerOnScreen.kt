@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.round
 import dev.marzahn.sankaku.shell.LocalCoverChrome
+import dev.marzahn.sankaku.shell.isGoing
 import dev.marzahn.sankaku.ui.components.effectsSpec
 import dev.marzahn.sankaku.ui.components.spatialFadeSpec
 import dev.marzahn.sankaku.ui.components.spatialSpec
@@ -108,11 +110,15 @@ internal class CardFade {
 
 private enum class CutLine { GridTop, WindowTop }
 
+internal class Leave
+
 @Stable
 internal class ViewerCard(startOpen: Boolean, val grid: GridUnderViewer = GridUnderViewer { startOpen }) {
   val state = MutableTransitionState(startOpen)
-  val closing: Boolean get() = state.currentState && !state.targetState
+  private var currentLeave by mutableStateOf<Leave?>(null)
+  val leaving: Boolean get() = currentLeave != null
   val landed: Boolean get() = state.isIdle && !state.currentState
+  val closing: Boolean get() = !landed && (leaving || !state.targetState)
 
   var replacedAs by mutableStateOf<ShownPost?>(null)
     private set
@@ -160,7 +166,19 @@ internal class ViewerCard(startOpen: Boolean, val grid: GridUnderViewer = GridUn
     cutAtGridTop()
   }
 
+  fun leave(): Leave = Leave().also { currentLeave = it }
+
+  suspend fun closeOnceAttached(leave: Leave, onClose: () -> Unit, awaitReady: suspend () -> Unit = {}) {
+    try {
+      repeat(2) { withFrameNanos {} }
+      awaitReady()
+    } finally {
+      if (currentLeave === leave) onClose()
+    }
+  }
+
   fun reopen() {
+    currentLeave = null
     replacedAs = null
     if (cutLine != null) cutLine = CutLine.WindowTop
   }
@@ -269,7 +287,7 @@ internal fun SharedTransitionScope.ViewerVisibility(
 internal fun Transition<EnterExitState>.viewerProgress(): State<Float> {
   val open = spatialSpec<Float>(slow = true)
   val close = spatialSpec<Float>()
-  return animateFloat({ if (targetState == EnterExitState.Visible) open else close }, label = "viewer progress") {
+  return animateFloat({ if (isGoing) close else open }, label = "viewer progress") {
     if (it == EnterExitState.Visible) 1f else 0f
   }
 }

@@ -200,6 +200,8 @@ import dev.marzahn.sankaku.tabs.UndoHiddenWhile
 import dev.marzahn.sankaku.shell.LocalTabBarSlide
 import dev.marzahn.sankaku.shell.LocalQueuePageOpening
 import dev.marzahn.sankaku.shell.LocalHandoffLeaving
+import dev.marzahn.sankaku.shell.isGoing
+import dev.marzahn.sankaku.shell.isSettledOpen
 import androidx.compose.runtime.derivedStateOf
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
 import dev.marzahn.sankaku.ui.components.BottomRowLayout
@@ -283,7 +285,7 @@ internal fun SharedTransitionScope.PhoneViewer(
   hasMore: Boolean,
   sharedId: String?,
   visibilityScope: AnimatedVisibilityScope,
-  card: ViewerCard = remember { ViewerCard(startOpen = true) },
+  card: ViewerCard,
   onShow: (Int) -> Unit,
   end: ViewerEnd = ViewerEnd.NoMore,
   onRetryEnd: () -> Unit = {},
@@ -310,11 +312,10 @@ internal fun SharedTransitionScope.PhoneViewer(
   key(opening) { SaveVideoPlace(video) }
   val density = LocalDensity.current
   val transition = visibilityScope.transition
-  val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
-  var leaving by remember(opening) { mutableStateOf(false) }
-  val currentOpening by rememberUpdatedState(opening)
-  val closing = leaving || transition.targetState != EnterExitState.Visible
+  val settled = transition.isSettledOpen
   var stepped by remember(opening) { mutableStateOf(false) }
+  val leaving = card.leaving
+  val closing = leaving || transition.isGoing
   val closeSpec = spatialSpec<Float>()
   val shownAt = if (mode.steps) index else 0
   val dismiss = rememberCardDismiss(opening, closeSpec)
@@ -338,7 +339,7 @@ internal fun SharedTransitionScope.PhoneViewer(
     mode != ViewerMode.Tab && isTransitionActive && !handoffLeaving
   }
   val touchesPass = mode != ViewerMode.Tab &&
-    transition.targetState != EnterExitState.Visible &&
+    transition.isGoing &&
     sharedId != null &&
     attachShared
 
@@ -428,16 +429,12 @@ internal fun SharedTransitionScope.PhoneViewer(
   val close: () -> Unit = {
     when {
       mode == ViewerMode.Tab -> onClose()
-      !leaving -> {
-        leaving = true
+      !card.leaving -> {
+        val leave = card.leave()
         if (attachedReady[0]) {
           onClose()
         } else {
-          val closingOpening = currentOpening
-          scope.launch {
-            repeat(2) { withFrameNanos {} }
-            if (currentOpening == closingOpening) onClose()
-          }
+          scope.launch { card.closeOnceAttached(leave, onClose) }
         }
       }
     }
@@ -752,7 +749,7 @@ internal fun SharedTransitionScope.PhoneViewer(
             val pictureState = rememberSharedContentState(imageKey(shown.id))
             val leavingForRow = mode == ViewerMode.Tab &&
               shown.id == sharedId &&
-              transition.targetState != EnterExitState.Visible &&
+              transition.isGoing &&
               pictureState.isMatchFound
             CompositionLocalProvider(LocalVideoKeys provides video.takeIf { page == pager.settledPage }) {
               PostImageView(

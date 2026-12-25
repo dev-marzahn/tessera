@@ -5,6 +5,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -32,10 +33,13 @@ val LocalQueuePageVisibility = staticCompositionLocalOf<AnimatedVisibilityScope?
 @Composable
 fun underQueuePageMoving(): Boolean {
   val under = LocalUnderQueuePage.current ?: return false
-  val transition = under.transition
-  val settled = transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
-  return !settled || LocalQueuePageOpening.current
+  return !under.transition.isSettledOpen || LocalQueuePageOpening.current
 }
+
+internal val Transition<EnterExitState>.isGoing: Boolean get() = targetState != EnterExitState.Visible
+
+internal val Transition<EnterExitState>.isSettledOpen: Boolean
+  get() = currentState == EnterExitState.Visible && !isGoing
 
 @Composable
 fun Modifier.sharedPicture(

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -123,6 +124,7 @@ class PhoneViewerReleaseTest {
                   hasMore = false,
                   sharedId = null,
                   visibilityScope = this,
+                  card = remember { ViewerCard(startOpen = true) },
                   onShow = {},
                   onClose = {},
                   mode = ViewerMode.Tab,

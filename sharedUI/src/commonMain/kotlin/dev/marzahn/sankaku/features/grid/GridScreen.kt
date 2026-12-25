@@ -127,6 +127,8 @@ import dev.marzahn.sankaku.shell.LocalTabBarSlide
 import dev.marzahn.sankaku.shell.MarkShown
 import dev.marzahn.sankaku.shell.LocalUnderQueuePage
 import dev.marzahn.sankaku.shell.underQueuePageMoving
+import dev.marzahn.sankaku.shell.isGoing
+import dev.marzahn.sankaku.shell.isSettledOpen
 import dev.marzahn.sankaku.ui.components.spatialSpec
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloat
@@ -504,9 +506,7 @@ fun GridScreen(
 
   val underPage = LocalUnderQueuePage.current
   val pageMoving = underQueuePageMoving()
-  val coming = underPage?.transition?.let {
-    it.targetState == EnterExitState.Visible && it.currentState != EnterExitState.Visible
-  } == true
+  val coming = underPage?.transition?.let { !it.isGoing && !it.isSettledOpen } == true
   val cellsWhenItCame = remember(coming) { items.itemCount > 0 }
   val cellsShown = if (coming) cellsWhenItCame else items.itemCount > 0
   val mosaicThumbs = underPage?.let {
@@ -712,6 +712,7 @@ fun GridScreen(
               onStep = { forward -> content.onShow(order.positionOf(shown.index) + if (forward) 1 else -1) },
               onClose = content.onClose,
               opening = shown.opening,
+              card = card,
               searchTags = route.tags,
               isRepeat = heldKeys::repeating,
               onKeep = ::keepFromViewer,
