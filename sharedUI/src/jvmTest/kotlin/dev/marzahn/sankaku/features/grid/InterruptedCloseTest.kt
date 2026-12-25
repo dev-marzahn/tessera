@@ -10,7 +10,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Tag
 
-@Tag("ui")
+@Tag("heavy")
 @Tag("viewer")
 class InterruptedCloseTest {
   @Test

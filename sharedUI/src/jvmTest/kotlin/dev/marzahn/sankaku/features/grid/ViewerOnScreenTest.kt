@@ -54,7 +54,7 @@ class ViewerOnScreenTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun aCardStillLandingComesBackAboveTheOneThatReplacedIt() = runComposeUiTest {
     mainClock.autoAdvance = false
     var isOpen by mutableStateOf(true)
@@ -140,7 +140,7 @@ class ViewerOnScreenTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theClipAlreadyHandedOutMovesWithTheCard() {
     val clip = CardClip(card = null, corner = 8.dp)
     val handedOut = clip.moveTo(Rect(0f, 400f, 100f, 600f), Density(1f))
@@ -149,7 +149,7 @@ class ViewerOnScreenTest {
   }
 
   @Test
-  @Tag("ui")
+  @Tag("heavy")
   fun theClipEndsAtTheGridsTop() {
     val card = closing().current
     card.grid.top = 300f
