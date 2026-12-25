@@ -26,7 +26,8 @@ class ClosedViewerSheetTest {
 
   @Composable
   private fun Viewer(postId: String) {
-    sheet = rememberViewerSheetState(rememberCoroutineScope(), snap(), flingThreshold = 1200f, postId = postId)
+    val scope = rememberCoroutineScope()
+    sheet = rememberViewerSheetState(scope, snap(), flingThreshold = 1200f, isClosing = { false }, postId = postId)
   }
 
   private fun CompositionWithoutUi.raiseTheSheet() {

@@ -267,8 +267,6 @@ private const val DISMISS_MIN_SCALE = 0.8f
 
 private const val BACK_SHARE = 0.25f
 
-private const val SHEET_FLING = 1200f
-
 sealed interface ViewerOpening {
   data class Overlay(val count: Int) : ViewerOpening
 
@@ -315,10 +313,13 @@ internal fun SharedTransitionScope.PhoneViewer(
   val settled = transition.isSettledOpen
   var stepped by remember(opening) { mutableStateOf(false) }
   val leaving = card.leaving
-  val closing = leaving || transition.isGoing
   val closeSpec = spatialSpec<Float>()
   val shownAt = if (mode.steps) index else 0
-  val dismiss = rememberCardDismiss(opening, closeSpec)
+  val shownId = sharedId ?: postAt(shownAt)?.id
+  val movement = rememberViewerMovement(card, opening, shownId, closeSpec) { transition.isGoing }
+  val dismiss = movement.dismiss
+  val sheet = movement.sheet
+  val closing = movement.closing
   val pulled by remember(dismiss) { derivedStateOf { !dismiss.atRest } }
   val attachShared = (!settled && !stepped) || leaving || (pulled && mode != ViewerMode.Tab)
   val queuePageOpening = mode == ViewerMode.Tab && LocalQueuePageOpening.current
@@ -348,21 +349,9 @@ internal fun SharedTransitionScope.PhoneViewer(
   val openShare = transition.viewerProgress()
   val progress by openShare
   SideEffect { card.openShare = openShare }
-  val sheet = key(opening) {
-    rememberViewerSheetState(
-      scope,
-      closeSpec,
-      SHEET_FLING,
-      postId = sharedId ?: postAt(shownAt)?.id,
-    )
-  }
   var sheetDragged by remember(opening) { mutableStateOf(false) }
   val sheetDrag = remember(sheet) { SheetDrag(sheet) { sheetDragged = true } }
   val sheetDragState = rememberDraggableState(sheetDrag::dragBy)
-  SideEffect {
-    sheet.gate(closing)
-    dismiss.gate(closing)
-  }
   val controlsShown = controlsShown(progress, sheetDragged, closing, leaving)
   val bounds = spatialBoundsTransform(slow = !closing)
 
