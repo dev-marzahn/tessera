@@ -11,14 +11,12 @@ import androidx.compose.ui.Modifier
 import coil3.ImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.disk.DiskCache
-import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.data.Variant
 import dev.marzahn.sankaku.images.ImageFailure
 import dev.marzahn.sankaku.images.PostImage
 import dev.marzahn.sankaku.images.imageFailure
-import dev.marzahn.sankaku.images.postImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -48,11 +46,7 @@ fun AnimatedSample(
   val reportFailure by rememberUpdatedState(onFailed)
   LaunchedEffect(post.id, attempt) {
     if (fetched) return@LaunchedEffect
-    val request = postImageRequest(context, PostImage.of(post, Variant.Sample)) {
-      memoryCachePolicy(CachePolicy.DISABLED)
-      size(1, 1)
-    }
-    val result = imageLoader.execute(request)
+    val result = imageLoader.execute(downloadRequest(context, post, Variant.Sample))
     if (result is ErrorResult) return@LaunchedEffect reportFailure(imageFailure(result.throwable))
     fetched = true
   }

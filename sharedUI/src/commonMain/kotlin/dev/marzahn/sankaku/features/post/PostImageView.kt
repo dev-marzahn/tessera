@@ -1,6 +1,5 @@
 package dev.marzahn.sankaku.features.post
 
-import dev.marzahn.sankaku.shell.RetryWhenBack
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -64,13 +63,11 @@ import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.data.Variant
 import dev.marzahn.sankaku.data.url
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalWindowInfo
 import coil3.size.Size as CoilSize
 import dev.marzahn.sankaku.images.ImageFailure
 import dev.marzahn.sankaku.images.PostImage
 import dev.marzahn.sankaku.images.fittedRequestSize
-import dev.marzahn.sankaku.images.failure
 import dev.marzahn.sankaku.images.fittedTo
 import dev.marzahn.sankaku.images.imageFailure
 import dev.marzahn.sankaku.images.postImageRequest
@@ -79,7 +76,6 @@ import dev.marzahn.sankaku.ui.components.ImageRetryChip
 import dev.marzahn.sankaku.openUrl
 import dev.marzahn.sankaku.ui.Messages
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import org.koin.compose.koinInject
 
 @Composable
@@ -138,16 +134,9 @@ fun PostImageView(
   val movingPicture by rememberUpdatedState(onMovingPicture)
   val window = LocalWindowInfo.current.containerSize
   val requestSize = remember(post.id, window) { fittedRequestSize(aspectRatio(post), window.width, window.height) }
-  var previewAttempt by remember(post.id) { mutableIntStateOf(0) }
-  var previewFailure by remember(post.id, previewAttempt) { mutableStateOf<ImageFailure?>(null) }
-  var previewShown by remember(post.id, previewAttempt) { mutableStateOf(false) }
-  var sampleAttempt by remember(post.id) { mutableIntStateOf(0) }
-  val sample = remember(post.id, sampleAttempt, showSample) { SampleState() }
-  RetryWhenBack {
-    if (previewFailure == ImageFailure.Unreachable) previewAttempt++
-    if (sample.failure == ImageFailure.Unreachable) sampleAttempt++
-    if (sample.fullFailure == ImageFailure.Unreachable) sample.retryFull()
-  }
+  val load = rememberPictureLoad(post.id, showSample)
+  val preview = load.preview
+  val sample = load.sample
   val picture = Modifier.semantics {
     contentDescription = pictureDescription(post)
     if (actions.isNotEmpty()) customActions = actions
@@ -157,7 +146,7 @@ fun PostImageView(
     val (width, height) = fittedBox(maxWidth, maxHeight, ratio)
     val covered = zoomable && sample.loaded
     val inMemory = remember(post.md5, sample.loaded) { decodedInMemory(imageLoader, post.md5) }
-    key(previewAttempt) {
+    key(load.previewAttempt) {
       Box(Modifier.size(width, height).graphicsLayer { alpha = if (covered) 0f else 1f }.then(imageBox)) {
         if (inMemory != null) {
           Image(
@@ -171,10 +160,7 @@ fun PostImageView(
             model = previewRequest(context, post, requestSize),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
-            onState = {
-              previewShown = it is AsyncImagePainter.State.Success
-              previewFailure = it.failure()
-            },
+            onState = preview::follow,
             modifier = Modifier.fillMaxSize(),
           )
         }
@@ -201,11 +187,11 @@ fun PostImageView(
           post,
           Modifier.size(width, height).then(sampleBox ?: Modifier),
           onShown = { sample.loaded = true },
-          attempt = sampleAttempt,
+          attempt = load.sampleAttempt,
           onFailed = { sample.failure = it },
         )
       }
-      showSample -> key(post.id, sampleAttempt) {
+      showSample -> key(post.id, load.sampleAttempt) {
         ZoomableSample(
           post,
           requestSize,
@@ -226,28 +212,28 @@ fun PostImageView(
       LoadBar(sampleLoading, Modifier.align(Alignment.BottomCenter))
     }
     LoadBar(sample.fullLoading, Modifier.align(Alignment.BottomCenter))
-    val nothingShown = inMemory == null && !previewShown && !sample.loaded
+    val nothingShown = inMemory == null && !preview.shown && !sample.loaded
     val failure = when {
       sample.loaded -> null
       sample.failure != null ->
-        (if (previewFailure?.retryable == true) previewFailure else sample.failure).takeIf { nothingShown }
-      isFlash(post) || unplayable -> previewFailure
+        (if (preview.failure?.retryable == true) preview.failure else sample.failure).takeIf { nothingShown }
+      isFlash(post) || unplayable -> preview.failure
       else -> null
     }
-    val retry: () -> Unit = {
-      if (previewFailure != null) previewAttempt++
-      if (sample.failure != null) sampleAttempt++
-    }
     if (failure != null) {
-      ImageFailed(noImage = failure == ImageFailure.NoImage, onRetry = retry, modifier = Modifier.size(width, height))
+      ImageFailed(
+        noImage = failure == ImageFailure.NoImage,
+        onRetry = load.retry,
+        modifier = Modifier.size(width, height),
+      )
     } else if (sample.failure?.retryable == true && !sample.loaded) {
-      ImageRetryChip(onRetry = retry)
+      ImageRetryChip(onRetry = load.retry)
     } else if (sample.fullFailure?.retryable == true) {
       ImageRetryChip(onRetry = sample::retryFull)
     }
     if (seeks) SeekRipple(seek, Modifier.size(width, height))
     val fullyShown = when {
-      isFlash(post) || unplayable -> previewShown || inMemory != null
+      isFlash(post) || unplayable -> preview.shown || inMemory != null
       isVideo(post) -> videoShown
       else -> sample.loaded
     }
@@ -257,21 +243,6 @@ fun PostImageView(
       movingPicture(post.id, movingPictureDrawn)
       onDispose { movingPicture(post.id, false) }
     }
-  }
-}
-
-@Stable
-private class SampleState {
-  var loaded by mutableStateOf(false)
-  var failure by mutableStateOf<ImageFailure?>(null)
-  var fullLoading by mutableStateOf(false)
-  var fullFailure by mutableStateOf<ImageFailure?>(null)
-  var fullAttempt by mutableIntStateOf(0)
-    private set
-
-  fun retryFull() {
-    fullFailure = null
-    fullAttempt++
   }
 }
 
@@ -323,11 +294,14 @@ internal fun firstShownRequests(
 
 internal fun keptSampleRequest(context: PlatformContext, post: PostDto): ImageRequest? {
   if (post.redirectToSignup || isVideo(post) || isAnimated(post) || isFlash(post)) return null
-  return postImageRequest(context, PostImage.of(post, sampleVariant(post))) {
+  return downloadRequest(context, post, sampleVariant(post))
+}
+
+internal fun downloadRequest(context: PlatformContext, post: PostDto, variant: Variant): ImageRequest =
+  postImageRequest(context, PostImage.of(post, variant)) {
     memoryCachePolicy(CachePolicy.DISABLED)
     size(1, 1)
   }
-}
 
 internal fun previewRequest(context: PlatformContext, post: PostDto, requestSize: CoilSize?): ImageRequest =
   postImageRequest(context, PostImage.of(post, Variant.Preview)) { fittedTo(requestSize) }
@@ -401,7 +375,6 @@ private fun ZoomableSample(
     }
   }
 
-  val sampleVariant = sampleVariant(post)
   val sample = remember(post.id, requestSize) { sampleRequest(context, post, requestSize) }
 
   val reportFullLoading by rememberUpdatedState(onFullLoading)
@@ -409,21 +382,14 @@ private fun ZoomableSample(
   LaunchedEffect(post.id, fullAttempt) {
     val fileWidth = post.fileWidth ?: return@LaunchedEffect
     val fileHeight = post.fileHeight ?: return@LaunchedEffect
-    if (sampleVariant == Variant.File || fileWidth <= (post.sampleWidth ?: fileWidth)) return@LaunchedEffect
-    snapshotFlow {
-      val zoomable = zoomState.zoomable
-      zoomable.contentSize.width * zoomable.transform.scaleX > (post.sampleWidth ?: fileWidth)
-    }.first { it }
-    val full = postImageRequest(context, PostImage.of(post, Variant.File)) {
-      memoryCachePolicy(CachePolicy.DISABLED)
-      size(1, 1)
-    }
-    reportFullLoading(true)
-    val result = try {
-      imageLoader.execute(full)
-    } finally {
-      reportFullLoading(false)
-    }
+    val zoomable = zoomState.zoomable
+    val result = loadFullOncePastSample(
+      post,
+      shownWidth = { zoomable.contentSize.width * zoomable.transform.scaleX },
+      imageLoader,
+      context,
+      onLoading = { reportFullLoading(it) },
+    ) ?: return@LaunchedEffect
     if (result is ErrorResult) return@LaunchedEffect reportFullFailure(imageFailure(result.throwable))
     val path = imageLoader.diskCache?.openSnapshot(PostImage.cacheKey(post.md5, Variant.File))?.use { it.data }
       ?: return@LaunchedEffect reportFullFailure(ImageFailure.Failed)
