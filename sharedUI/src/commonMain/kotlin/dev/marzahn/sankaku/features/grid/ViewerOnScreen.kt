@@ -83,6 +83,7 @@ internal class CardContent(val post: ShownPost, val onShow: (page: Int) -> Unit,
 internal class GridUnderViewer(private val isViewerOpen: () -> Boolean) {
   val viewerOpen: Boolean get() = isViewerOpen()
   var top by mutableFloatStateOf(0f)
+  var statusBarBottom by mutableFloatStateOf(0f)
   val dimming = TurningValue(if (viewerOpen) 1f else 0f)
 }
 
@@ -134,6 +135,7 @@ internal class ViewerCard(startOpen: Boolean, val grid: GridUnderViewer = GridUn
   private var cutLine by mutableStateOf<CutLine?>(null)
   private val aboveGridTop = TurningValue(0f)
   val cutAt: Float? get() = if (cutLine == null) null else grid.top - aboveGridTop.value
+  val marksCutAt: Float get() = maxOf(grid.statusBarBottom, cutAt ?: 0f)
 
   fun layer(z: Float): Float = z - cardsAbove * LAYERS_PER_CARD
 
@@ -345,9 +347,12 @@ internal fun Modifier.fadesWith(
   alphaOf: (CardFade) -> Float = CardFade::alpha,
 ): Modifier = if (card == null) this else graphicsLayer { alpha = alphaOf(card.fade) }
 
-internal fun Modifier.cutWith(card: ViewerCard): Modifier = drawWithContent {
-  val cutAt = card.cutAt
-  if (cutAt == null) drawContent() else clipRect(top = cutAt - card.top) { this@drawWithContent.drawContent() }
+internal fun Modifier.cutWith(
+  card: ViewerCard?,
+  lineOf: (ViewerCard) -> Float? = ViewerCard::cutAt,
+): Modifier = if (card == null) this else drawWithContent {
+  val line = lineOf(card)
+  if (line == null) drawContent() else clipRect(top = line - card.top) { this@drawWithContent.drawContent() }
 }
 
 @Composable

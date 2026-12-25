@@ -215,6 +215,7 @@ internal fun SharedTransitionScope.PostGrid(
   val imageLoader = koinInject<ImageLoader>()
   val tips = koinInject<Tips>()
   val queueActions = LocalQueueActions.current
+  val bars = LocalBarInsets.current
   val actions = koinInject<PostActions>()
   val rejected = remember { mutableStateMapOf<String, Int>() }
   val composedCells = remember { mutableSetOf<String>() }
@@ -464,7 +465,8 @@ internal fun SharedTransitionScope.PostGrid(
           }
           val marksOnTop = Modifier
             .renderInSharedTransitionScopeOverlay(card?.layer(MARKS_Z) ?: MARKS_Z) { closing && isTransitionActive }
-            .then(if (flying == null) Modifier else Modifier.fadesWith(flying).cutWith(flying))
+            .fadesWith(flying)
+          val marksCut = Modifier.cutWith(flying, ViewerCard::marksCutAt)
           CellOverlay(
             favourited = post.isFavorited,
             unfavourited = unfavourited,
@@ -475,8 +477,10 @@ internal fun SharedTransitionScope.PostGrid(
             seen = seen,
             keyHints = atCursor && !openInTab,
             modifier = marksOnTop.clearAndSetSemantics {},
+            scrimModifier = Modifier.cutWith(flying),
+            marksModifier = marksCut,
           )
-          Box(Modifier.fillMaxSize().then(marksOnTop).clearAndSetSemantics {}) {
+          Box(Modifier.fillMaxSize().then(marksOnTop).then(marksCut).clearAndSetSemantics {}) {
             Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
               PostMediaBadge(post)
               if (late) NewBadge()
@@ -518,7 +522,10 @@ internal fun SharedTransitionScope.PostGrid(
     verticalItemSpacing = platformCellGap,
     horizontalArrangement = Arrangement.spacedBy(platformCellGap),
     modifier = modifier
-      .placedInOverlay(this) { viewer.grid.top = it.top + gridTopGap }
+      .placedInOverlay(this) {
+        viewer.grid.top = it.top + gridTopGap
+        viewer.grid.statusBarBottom = bars?.statusTop?.toFloat() ?: 0f
+      }
       .reflowWhenSettled()
       .padding(top = GRID_TOP_GAP - CURSOR_REACH)
       .dragsNeverTapDuringAClose(viewer)

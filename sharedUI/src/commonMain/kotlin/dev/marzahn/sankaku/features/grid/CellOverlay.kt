@@ -42,48 +42,52 @@ fun CellOverlay(
   alreadyTab: AlreadyTab? = null,
   seen: Boolean = false,
   keyHints: Boolean = false,
+  scrimModifier: Modifier = Modifier,
+  marksModifier: Modifier = Modifier,
 ) {
   Box(modifier.fillMaxSize()) {
-    if (unfavourited) UnfavouritedScrim(onUndo = onToggleFavourite)
-    if (seen || openInTab) {
-      Row(
-        Modifier.align(Alignment.BottomStart).padding(6.dp),
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        if (seen) SeenBadge()
-        if (openInTab) InTabChip(Modifier, alreadyTab)
-      }
-    }
-    if (keyHints) {
-      Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.inverseSurface,
-        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
-      ) {
+    if (unfavourited) UnfavouritedScrim(onUndo = onToggleFavourite, scrimModifier)
+    Box(marksModifier.fillMaxSize()) {
+      if (seen || openInTab) {
         Row(
-          Modifier.height(24.dp).padding(horizontal = 6.dp),
-          verticalAlignment = Alignment.CenterVertically,
+          Modifier.align(Alignment.BottomStart).padding(6.dp),
+          verticalAlignment = Alignment.Bottom,
           horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          KbdBadge(Shortcuts.OpenInTab.label)
-          KbdBadge("␣")
+          if (seen) SeenBadge()
+          if (openInTab) InTabChip(Modifier, alreadyTab)
         }
       }
+      if (keyHints) {
+        Surface(
+          shape = RoundedCornerShape(50),
+          color = MaterialTheme.colorScheme.inverseSurface,
+          modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
+        ) {
+          Row(
+            Modifier.height(24.dp).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            KbdBadge(Shortcuts.OpenInTab.label)
+            KbdBadge("␣")
+          }
+        }
+      }
+      FavouriteBadgeButton(
+        favourited = favourited,
+        expanded = hovered,
+        onToggle = onToggleFavourite,
+        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+      )
     }
-    FavouriteBadgeButton(
-      favourited = favourited,
-      expanded = hovered,
-      onToggle = onToggleFavourite,
-      modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
-    )
   }
 }
 
 @Composable
-private fun UnfavouritedScrim(onUndo: () -> Unit) {
+private fun UnfavouritedScrim(onUndo: () -> Unit, modifier: Modifier) {
   Box(
-    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)).padding(4.dp),
+    modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)).padding(4.dp),
     contentAlignment = Alignment.Center,
   ) {
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.inverseSurface) {
