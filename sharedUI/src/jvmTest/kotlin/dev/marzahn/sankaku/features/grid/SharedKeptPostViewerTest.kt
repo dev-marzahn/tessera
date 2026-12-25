@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -398,6 +399,7 @@ class SharedKeptPostViewerTest {
                       hasMore = false,
                       sharedId = null,
                       visibilityScope = this,
+                      card = remember { ViewerCard(startOpen = true) },
                       onShow = {},
                       onClose = navigator::goBack,
                       opening = ViewerOpening.Post(post.id),

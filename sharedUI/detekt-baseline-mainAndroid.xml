@@ -28,11 +28,11 @@
     <ID>CyclomaticComplexMethod:CountPill.kt:@Composable fun CountPill</ID>
     <ID>CyclomaticComplexMethod:GridScreen.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun GridScreen</ID>
     <ID>CyclomaticComplexMethod:PhoneViewer.kt:@Composable internal fun PostMenu</ID>
-    <ID>CyclomaticComplexMethod:PhoneViewer.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun SharedTransitionScope.PhoneViewer</ID>
+    <ID>CyclomaticComplexMethod:PhoneViewer.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable internal fun SharedTransitionScope.PhoneViewer</ID>
     <ID>CyclomaticComplexMethod:PostDetails.kt:@Composable fun PostDetails</ID>
     <ID>CyclomaticComplexMethod:PostDetails.kt:@Composable private fun TagChipItem</ID>
     <ID>CyclomaticComplexMethod:PostDetails.kt:@Composable private fun TagList</ID>
-    <ID>CyclomaticComplexMethod:PostGrid.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun SharedTransitionScope.PostGrid</ID>
+    <ID>CyclomaticComplexMethod:PostGrid.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable internal fun SharedTransitionScope.PostGrid</ID>
     <ID>CyclomaticComplexMethod:PostHandoff.kt:@Composable internal fun PostHandoffHost</ID>
     <ID>CyclomaticComplexMethod:PostHeader.kt:@Composable fun PostStats</ID>
     <ID>CyclomaticComplexMethod:PostHeader.kt:@Composable private fun VoteStars</ID>
@@ -42,7 +42,7 @@
     <ID>CyclomaticComplexMethod:PostShortcuts.kt:fun Modifier.postShortcuts: Modifier</ID>
     <ID>CyclomaticComplexMethod:PostVideo.kt:@Composable fun PostVideo</ID>
     <ID>CyclomaticComplexMethod:PostVideo.kt:VideoKeys$fun onKey: Boolean</ID>
-    <ID>CyclomaticComplexMethod:PostViewer.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun SharedTransitionScope.PostViewer</ID>
+    <ID>CyclomaticComplexMethod:PostViewer.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable internal fun SharedTransitionScope.PostViewer</ID>
     <ID>CyclomaticComplexMethod:QueueBar.kt:@Composable fun QueueBar</ID>
     <ID>CyclomaticComplexMethod:QueueBar.kt:@Composable private fun rememberPillTip: PillTip?</ID>
     <ID>CyclomaticComplexMethod:QueuePage.kt:@Composable fun QueuePage</ID>
@@ -114,17 +114,17 @@
     <ID>LongMethod:FollowedTags.kt:@Composable internal fun FollowedTagsPage</ID>
     <ID>LongMethod:GridScreen.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun GridScreen</ID>
     <ID>LongMethod:PhoneViewer.kt:@Composable internal fun PostMenu</ID>
-    <ID>LongMethod:PhoneViewer.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun SharedTransitionScope.PhoneViewer</ID>
+    <ID>LongMethod:PhoneViewer.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable internal fun SharedTransitionScope.PhoneViewer</ID>
     <ID>LongMethod:PostDetails.kt:@Composable fun PostDetails</ID>
     <ID>LongMethod:PostDetails.kt:@Composable private fun TagChipItem</ID>
-    <ID>LongMethod:PostGrid.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun SharedTransitionScope.PostGrid</ID>
+    <ID>LongMethod:PostGrid.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable internal fun SharedTransitionScope.PostGrid</ID>
     <ID>LongMethod:PostHeader.kt:@Composable fun PostStats</ID>
     <ID>LongMethod:PostHeader.kt:@Composable private fun VoteStars</ID>
     <ID>LongMethod:PostImageView.kt:@Composable fun PostImageView</ID>
     <ID>LongMethod:PostImageView.kt:@Composable private fun ZoomableSample</ID>
     <ID>LongMethod:PostScreen.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun PostScreen</ID>
     <ID>LongMethod:PostVideo.kt:@Composable fun PostVideo</ID>
-    <ID>LongMethod:PostViewer.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable fun SharedTransitionScope.PostViewer</ID>
+    <ID>LongMethod:PostViewer.kt:@OptIn(ExperimentalSharedTransitionApi::class) @Composable internal fun SharedTransitionScope.PostViewer</ID>
     <ID>LongMethod:QueueBar.kt:@Composable fun QueueBar</ID>
     <ID>LongMethod:QueuePage.kt:@Composable fun QueuePage</ID>
     <ID>LongMethod:QueuePage.kt:@Composable private fun Header</ID>

@@ -1,9 +1,5 @@
 package dev.marzahn.sankaku.features.grid
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import dev.marzahn.sankaku.shell.SharedTransitions
 import androidx.compose.animation.core.MutableTransitionState
@@ -26,8 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.key
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -133,6 +127,8 @@ import dev.marzahn.sankaku.shell.LocalTabBarSlide
 import dev.marzahn.sankaku.shell.MarkShown
 import dev.marzahn.sankaku.shell.LocalUnderQueuePage
 import dev.marzahn.sankaku.shell.underQueuePageMoving
+import dev.marzahn.sankaku.shell.isGoing
+import dev.marzahn.sankaku.shell.isSettledOpen
 import dev.marzahn.sankaku.ui.components.spatialSpec
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloat
@@ -372,19 +368,13 @@ fun GridScreen(
       }
     }
   }
-  val followed = viewerIndex?.let { index ->
-    followedIndex(index, sharedId, items.itemCount) { items.peekOrNull(it)?.id }
-  }
+  val followed = viewerIndex?.let { followedIndex(it, sharedId, items.itemCount, items::idAt) }
   val listShown = items.itemCount > 0 || items.loadState.refresh !is LoadState.Loading
   SideEffect {
-    val index = viewerIndex
-    if (index != null && followed != index && listShown) {
-      viewerIndex = followed
-      if (followed == null) sharedId = null
-    }
+    if (viewerIndex != null && followed != viewerIndex && listShown) viewerIndex = followed
   }
   val viewerTransition = remember { mutableStateOf<MutableTransitionState<Boolean>?>(null) }
-  val viewerOnScreen = remember { ViewerOnScreen(startOpen = viewerIndex != null) }
+  val viewerOnScreen = remember { ViewerOnScreen(overTouchGrid = platformIsTouch) { viewerIndex != null } }
   val viewerSettled = viewerTransition.value?.let { it.isIdle && !it.currentState } ?: true
   val laidOut by rememberLaidOutCells(gridState) {
     viewerIndex != null || viewerTransition.value?.let { it.currentState || it.targetState } == true
@@ -428,9 +418,9 @@ fun GridScreen(
 
   fun openViewer(index: Int) {
     markTouched()
+    val id = items.idAt(index)
+    viewerOnScreen.open(id, closing = ShownPost(sharedId, shownIndex, opening))
     opening++
-    val id = items.peekOrNull(index)?.id
-    viewerOnScreen.open(id, closingId = sharedId)
     sharedId = id
     viewerIndex = index
   }
@@ -480,7 +470,7 @@ fun GridScreen(
         gridState.scrollBackForClose(gridItems.itemOf(index), scrollUp)
       } finally {
         if (opening == closing) {
-          sharedId = items.peekOrNull(index)?.id
+          sharedId = items.idAt(index)
           viewerIndex = null
           if (cursor != null) putCursor(index)
           if (sharedId != null && (tips.offer(keepTip()) || tips.current == keepTip())) keepTipId = sharedId
@@ -516,9 +506,7 @@ fun GridScreen(
 
   val underPage = LocalUnderQueuePage.current
   val pageMoving = underQueuePageMoving()
-  val coming = underPage?.transition?.let {
-    it.targetState == EnterExitState.Visible && it.currentState != EnterExitState.Visible
-  } == true
+  val coming = underPage?.transition?.let { !it.isGoing && !it.isSettledOpen } == true
   val cellsWhenItCame = remember(coming) { items.itemCount > 0 }
   val cellsShown = if (coming) cellsWhenItCame else items.itemCount > 0
   val mosaicThumbs = underPage?.let {
@@ -580,9 +568,8 @@ fun GridScreen(
                 items = items,
                 overrides = overrides,
                 state = gridState,
-                hiddenId = if (viewerIndex != null) sharedId else null,
+                viewer = viewerOnScreen,
                 sharedId = sharedId,
-                viewerClosing = viewerIndex == null,
                 cursor = cursor.takeIf { viewerIndex == null },
                 onOpen = ::openViewer,
                 onOpenInNewTab = ::openInTab,
@@ -670,64 +657,68 @@ fun GridScreen(
         }
       }
 
-      val viewerShown = viewerOnScreen.state
+      val viewerShown = viewerOnScreen.current.state
       SideEffect { viewerTransition.value = viewerShown }
       val tab = tabEntry?.tab
       val coverChrome: (Boolean) -> Unit = remember(tab, route) { { covers -> tab?.coverChrome(route, covers) } }
       SideEffect { if (viewerShown.isIdle && !viewerShown.currentState) coverChrome(false) }
-      ViewerVisibility(viewerOnScreen, visible = viewerIndex != null) {
-        if (viewerIndex != null && followed == null) return@ViewerVisibility
-        val index = shownIndex.coerceAtMost(items.itemCount - 1)
-        if (index < 0) return@ViewerVisibility
-        if (platformIsTouch) {
-          CompositionLocalProvider(LocalCoverChrome provides coverChrome) {
+      val viewer = CardContent(
+        ShownPost(sharedId, shownIndex, opening),
+        onShow = { page ->
+          val stepped = order.indexAt(page)
+          viewerIndex = stepped
+          sharedId = items.idAt(stepped) ?: sharedId
+        },
+        onClose = ::closeViewer,
+      )
+      CompositionLocalProvider(LocalCoverChrome provides coverChrome) {
+        ViewerVisibility(viewerOnScreen) { card ->
+          val content = card.content(viewer, items.itemCount, items::idAt) ?: return@ViewerVisibility
+          val shown = content.post
+          val hasMore = !items.loadState.append.endOfPaginationReached
+          val end = viewerEnd(items.loadState.append)
+          if (platformIsTouch) {
             PhoneViewer(
-              index = order.positionOf(index),
+              index = order.positionOf(shown.index),
               postAt = { page -> items.getOrNull(order.indexAt(page))?.let { it.merge(overrides[it.id]) } },
               pageKey = { page -> items.viewerPageKey(page, order) },
               loadedCount = items.itemCount,
-              hasMore = items.loadState.append.endOfPaginationReached.not(),
-              end = viewerEnd(items.loadState.append),
-              onRetryEnd = items::retry,
-              sharedId = sharedId,
+              hasMore = hasMore,
+              sharedId = shown.id,
               visibilityScope = this,
-              onShow = { page ->
-                val shown = order.indexAt(page)
-                viewerIndex = shown
-                sharedId = items.peekOrNull(shown)?.id ?: sharedId
-              },
-              onClose = ::closeViewer,
-              opening = ViewerOpening.Overlay(opening),
+              card = card,
+              end = end,
+              onRetryEnd = items::retry,
+              onShow = content.onShow,
+              onClose = content.onClose,
+              opening = ViewerOpening.Overlay(shown.opening),
               searchTags = route.tags,
               onKeep = ::keepFromViewer,
               canUnkeep = ::canUnkeep,
               onUnkeep = { unkeep(it) },
               queueFrom = tabEntry?.tab?.id,
             )
+          } else {
+            PostViewer(
+              index = shown.index,
+              postAt = { i -> items.getOrNull(i)?.let { it.merge(overrides[it.id]) } },
+              loadedCount = items.itemCount,
+              hasMore = hasMore,
+              end = end,
+              onRetryEnd = items::retry,
+              sharedId = shown.id,
+              visibilityScope = this,
+              positionOf = { i -> order.positionOf(i) },
+              onStep = { forward -> content.onShow(order.positionOf(shown.index) + if (forward) 1 else -1) },
+              onClose = content.onClose,
+              opening = shown.opening,
+              card = card,
+              searchTags = route.tags,
+              isRepeat = heldKeys::repeating,
+              onKeep = ::keepFromViewer,
+            )
           }
-          return@ViewerVisibility
         }
-        PostViewer(
-          index = index,
-          postAt = { i -> items.getOrNull(i)?.let { it.merge(overrides[it.id]) } },
-          loadedCount = items.itemCount,
-          hasMore = items.loadState.append.endOfPaginationReached.not(),
-          end = viewerEnd(items.loadState.append),
-          onRetryEnd = items::retry,
-          sharedId = sharedId,
-          visibilityScope = this,
-          positionOf = { i -> order.positionOf(i) },
-          onStep = { forward ->
-            val next = order.indexAt(order.positionOf(index) + if (forward) 1 else -1)
-            viewerIndex = next
-            sharedId = items.peekOrNull(next)?.id ?: sharedId
-          },
-          onClose = ::closeViewer,
-          opening = opening,
-          searchTags = route.tags,
-          isRepeat = heldKeys::repeating,
-          onKeep = ::keepFromViewer,
-        )
       }
 
       val cover = Modifier
@@ -761,41 +752,6 @@ fun GridScreen(
       }
     }
   }
-}
-
-@Stable
-internal class ViewerOnScreen(startOpen: Boolean) {
-  var state by mutableStateOf(MutableTransitionState(startOpen))
-    private set
-
-  fun open(id: String?, closingId: String?) {
-    val closing = state.currentState && !state.targetState
-    if (closing && id != closingId) state = MutableTransitionState(false)
-  }
-}
-
-@Composable
-internal fun ViewerVisibility(
-  onScreen: ViewerOnScreen,
-  visible: Boolean,
-  content: @Composable AnimatedVisibilityScope.() -> Unit,
-) {
-  val state = onScreen.state
-  state.targetState = visible
-  key(state) {
-    AnimatedVisibility(
-      visibleState = state,
-      enter = EnterTransition.None,
-      exit = ExitTransition.None,
-      content = content,
-    )
-  }
-}
-
-internal fun followedIndex(index: Int, id: String?, count: Int, idAt: (Int) -> String?): Int? = when {
-  id == null -> index
-  index < count && idAt(index) == id -> index
-  else -> (0 until count).firstOrNull { idAt(it) == id }
 }
 
 private class KnownPlace(val place: GridPlace?)
@@ -838,7 +794,7 @@ private const val START_LOOK = 2 * PostsApi.PAGE_SIZE
 private fun resultIndex(first: Int, items: LazyPagingItems<PostDto>, start: GridPlace?): Int? {
   val startIndex = start?.index ?: return null
   val at = (0 until minOf(items.itemCount, START_LOOK))
-    .firstOrNull { items.peekOrNull(it)?.id == start.post }
+    .firstOrNull { items.idAt(it) == start.post }
     ?: return null
   return (startIndex - at + first).takeIf { it >= 0 }
 }

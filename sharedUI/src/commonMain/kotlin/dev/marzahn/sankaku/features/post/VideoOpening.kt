@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.features.post
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -86,16 +87,17 @@ internal fun rememberVideoOpening(
   play: Boolean,
   volume: Float,
   restored: () -> VideoPlace?,
-  onFirstFrame: () -> Unit,
+  onPicture: (drawn: Boolean) -> Unit,
 ): VideoOpening {
   val source = videoSource(url)
   val latestUrl by rememberUpdatedState(url)
   val playing by rememberUpdatedState(play)
-  val firstFrame by rememberUpdatedState(onFirstFrame)
+  val picture by rememberUpdatedState(onPicture)
   val opening = remember(player, source) { VideoOpening(player, restored()) }
   LaunchedEffect(opening, opening.attempt) {
     player.volume = volume
-    opening.openAndFollow(videoCacheKey(post, source), { latestUrl }, { playing }, { firstFrame() })
+    opening.openAndFollow(videoCacheKey(post, source), { latestUrl }, { playing }, { picture(true) })
   }
+  DisposableEffect(opening) { onDispose { picture(false) } }
   return opening
 }

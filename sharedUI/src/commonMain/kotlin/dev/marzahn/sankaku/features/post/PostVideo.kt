@@ -262,7 +262,7 @@ fun PostVideo(
   play: Boolean = true,
   shown: Boolean = play,
   preferences: PlayerPreferences = koinInject(),
-  onFirstFrame: () -> Unit = {},
+  onPicture: (drawn: Boolean) -> Unit = {},
   bookPage: Boolean = false,
   player: VideoPlayback = rememberVideoPlayback(),
 ) {
@@ -277,7 +277,7 @@ fun PostVideo(
     play,
     volume,
     restored = { keys?.restoredPlace(post.id) },
-    onFirstFrame = onFirstFrame,
+    onPicture = onPicture,
   )
   var wasPlayed by remember(player, source) { mutableStateOf(false) }
   LaunchedEffect(player, play) {

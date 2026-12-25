@@ -3,6 +3,7 @@ package dev.marzahn.sankaku.features.grid
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.paging.Pager
@@ -65,9 +66,8 @@ class PageLoadKeepsCellsTest {
             items = items,
             overrides = emptyMap(),
             state = rememberLazyStaggeredGridState(),
-            hiddenId = null,
+            viewer = remember { ViewerOnScreen(overTouchGrid = false) { false } },
             sharedId = null,
-            viewerClosing = true,
             cursor = null,
             onOpen = {},
             onOpenInNewTab = {},
@@ -103,9 +103,8 @@ class PageLoadKeepsCellsTest {
             items = data.collectAsLazyPagingItems(),
             overrides = emptyMap(),
             state = rememberLazyStaggeredGridState(),
-            hiddenId = null,
+            viewer = remember { ViewerOnScreen(overTouchGrid = false) { false } },
             sharedId = null,
-            viewerClosing = true,
             cursor = null,
             onOpen = {},
             onOpenInNewTab = {},

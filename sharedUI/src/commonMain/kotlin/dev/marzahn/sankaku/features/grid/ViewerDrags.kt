@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -77,6 +79,40 @@ internal class PictureDrag(
 }
 
 internal fun Modifier.holdsTouches(): Modifier = pointerInput(Unit) {}
+
+internal fun Modifier.dragsNeverTapDuringAClose(viewer: ViewerOnScreen): Modifier =
+  if (!viewer.overTouchGrid) this else pointerInput(viewer) {
+    awaitEachGesture {
+      val pressed = awaitPointerEvent(PointerEventPass.Initial).changes
+      when {
+        viewer.current.atFullSize -> keepDragsFromTheGrid(pressed)
+        viewer.cards.any { !it.landed } -> cancelTapsThatBecomeDrags(pressed)
+      }
+    }
+  }
+
+private suspend fun AwaitPointerEventScope.keepDragsFromTheGrid(pressed: List<PointerInputChange>) =
+  followDrags(pressed, PointerEventPass.Initial) { change, _ -> change.consume() }
+
+private suspend fun AwaitPointerEventScope.cancelTapsThatBecomeDrags(pressed: List<PointerInputChange>) =
+  followDrags(pressed, PointerEventPass.Final) { change, passesSlop -> if (passesSlop) change.consume() }
+
+private suspend fun AwaitPointerEventScope.followDrags(
+  pressed: List<PointerInputChange>,
+  pass: PointerEventPass,
+  onDrag: (change: PointerInputChange, passesSlop: Boolean) -> Unit,
+) {
+  val pressedAt = pressed.associateTo(mutableMapOf()) { it.id to it.position }
+  val dragging = mutableSetOf<PointerId>()
+  do {
+    val changes = awaitPointerEvent(pass).changes
+    changes.forEach {
+      val moved = (it.position - pressedAt.getOrPut(it.id) { it.position }).getDistance()
+      val passesSlop = moved >= viewConfiguration.touchSlop && dragging.add(it.id)
+      if (it.id in dragging) onDrag(it, passesSlop)
+    }
+  } while (changes.any { it.pressed })
+}
 
 internal suspend fun PointerInputScope.handOnBarDrags(
   dragAt: (Offset) -> ViewerDrag?,

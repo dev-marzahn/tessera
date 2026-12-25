@@ -1,14 +1,18 @@
 package dev.marzahn.sankaku.features.grid
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -45,6 +49,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -139,7 +145,9 @@ internal class PhoneViewerScreen(
   private var motionSpeed by mutableFloatStateOf(1f)
   private var posts by mutableStateOf<List<PostDto>>(emptyList())
   private var grid by mutableStateOf<LazyStaggeredGridState?>(null)
-  private var viewerOnScreen by mutableStateOf(ViewerOnScreen(startOpen = false))
+  private var chromeHeight by mutableStateOf(0.dp)
+  private var pictureElsewhere by mutableStateOf<Dp?>(null)
+  private var transitionActive = false
   private var cells = emptyList<Rect>()
   private var loadedCount = 0
   private var nextPointer = 0
@@ -148,6 +156,8 @@ internal class PhoneViewerScreen(
     private set
   var shownIndex by mutableIntStateOf(0)
     private set
+  private var sharedId by mutableStateOf<String?>(null)
+  private var viewerOnScreen by mutableStateOf(viewerOverTheGrid())
   var queueOpened = 0
     private set
   var queue by mutableStateOf<TabsController?>(null)
@@ -164,7 +174,8 @@ internal class PhoneViewerScreen(
     shown = true
   }
 
-  fun openFromGrid(cell: Int) {
+  fun openFromGrid(cell: Int, chromeAbove: Dp = 0.dp) {
+    chromeHeight = chromeAbove
     GlobalContext.get().get<GridSettings>().setCellWidth(PostSizes.Desktop.min)
     show(ViewerPosts.gridful, grid = LazyStaggeredGridState())
     framesUntil(MAX_GRID_FRAMES) { shownCells().isNotEmpty() }
@@ -181,11 +192,12 @@ internal class PhoneViewerScreen(
     shown = false
     opening = null
     motionSpeed = 1f
-    viewerOnScreen = ViewerOnScreen(startOpen = false)
+    viewerOnScreen = viewerOverTheGrid()
+    pictureElsewhere = null
     this.queue = queue
     this.grid = grid
-    this.posts = posts
-    loadedCount = posts.size
+    replacePosts(posts)
+    sharedId = posts.firstOrNull()?.id
     if (!mounted) {
       mounted = true
       test.setContent {
@@ -212,6 +224,13 @@ internal class PhoneViewerScreen(
     }
   }
 
+  private fun viewerOverTheGrid() = ViewerOnScreen(overTouchGrid = true) { shown }
+
+  fun replacePosts(posts: List<PostDto>) {
+    this.posts = posts
+    loadedCount = posts.size
+  }
+
   private fun shownCells(): List<Rect> = skiko.runWithoutImplicitWait {
     posts.indices.mapNotNull { index ->
       test.onAllNodesWithTag(gridCellTag(index)).fetchSemanticsNodes().singleOrNull()?.boundsInRoot
@@ -219,6 +238,8 @@ internal class PhoneViewerScreen(
   }
 
   fun onCell(index: Int): Offset = cells[index].let { Offset(it.center.x, it.top + it.height / 4) }
+
+  fun isOnCell(index: Int, at: Offset): Boolean = at in cells[index]
 
   private fun pagerNode(): SemanticsNode = skiko.runWithoutImplicitWait {
     test.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.PageRight)).fetchSemanticsNode()
@@ -242,11 +263,40 @@ internal class PhoneViewerScreen(
 
   fun firstVisibleCell(): Int = checkNotNull(grid) { "the viewer isn't over a grid" }.firstVisibleItemIndex
 
+  fun gridScrolled(): Boolean = grid?.canScrollBackward == true
+
+  fun gridTop(): Float = viewerOnScreen.grid.top
+
+  fun cellTop(index: Int): Float = skiko.runWithoutImplicitWait {
+    test.onNodeWithTag(gridCellTag(index)).fetchSemanticsNode().positionInRoot.y
+  }
+
+  fun movePictureElsewhere() {
+    pictureElsewhere = 40.dp
+    frames(FRAMES_TO_TAKE_EFFECT)
+    pictureElsewhere = 80.dp
+    framesUntil(MAX_SETTLE_FRAMES) { transitionActive }
+    check(transitionActive) { "no picture moves" }
+  }
+
+  fun cards(): Int = viewerOnScreen.cards.size
+
+  fun lowestCard(): ViewerCard = viewerOnScreen.cards.first()
+
+  fun landingCards(): Int = skiko.runWithoutImplicitWait {
+    test.onAllNodesWithTag(LANDING_CARD).fetchSemanticsNodes().size
+  }
+
   fun openPost(index: Int) {
+    viewerOnScreen.open(posts[index].id, closing = ShownPost(sharedId, shownIndex, openings))
     openings++
-    viewerOnScreen.open(posts[index].id, closingId = posts[shownIndex].id)
-    shownIndex = index
+    step(index)
     shown = true
+  }
+
+  private fun step(index: Int) {
+    shownIndex = index
+    sharedId = posts[index].id
   }
 
   fun <T> withSetupMotion(speed: Float = SETUP_MOTION_SPEED, block: () -> T): T {
@@ -281,18 +331,28 @@ internal class PhoneViewerScreen(
     SharedTransitionLayout {
       val grid = grid
       if (grid != null) Grid(posts, grid)
-      ViewerVisibility(viewerOnScreen, visible = shown) {
-        opening = transition
+      pictureElsewhere?.let { PictureElsewhere(it) }
+      val active = isTransitionActive
+      SideEffect { transitionActive = active }
+      val viewer = CardContent(
+        ShownPost(sharedId, shownIndex, openings),
+        onShow = ::step,
+        onClose = { shown = false },
+      )
+      ViewerVisibility(viewerOnScreen) { card ->
+        if (card === viewerOnScreen.current) opening = transition
+        val content = card.content(viewer, posts.size) { posts[it].id } ?: return@ViewerVisibility
         PhoneViewer(
-          index = shownIndex,
+          index = content.post.index,
           postAt = { posts.getOrNull(it) },
           loadedCount = posts.size,
           hasMore = false,
-          sharedId = if (grid == null) null else posts[shownIndex].id,
+          sharedId = if (grid == null) null else content.post.id,
           visibilityScope = this,
-          onShow = { shownIndex = it },
-          onClose = { shown = false },
-          opening = ViewerOpening.Overlay(openings),
+          card = card,
+          onShow = content.onShow,
+          onClose = content.onClose,
+          opening = ViewerOpening.Overlay(content.post.opening),
           queueFrom = queueFrom,
           barGrace = if (motionSpeed > 1f) Duration.ZERO else BAR_MOVE_GRACE,
         )
@@ -301,20 +361,28 @@ internal class PhoneViewerScreen(
   }
 
   @Composable
+  private fun SharedTransitionScope.PictureElsewhere(size: Dp) {
+    AnimatedContent(size) { shownSize ->
+      Box(
+        Modifier.size(shownSize).sharedBounds(rememberSharedContentState("picture elsewhere"), this@AnimatedContent),
+      )
+    }
+  }
+
+  @Composable
   private fun SharedTransitionScope.Grid(posts: List<PostDto>, state: LazyStaggeredGridState) {
     val pages = remember(posts) { MutableStateFlow(PagingData.from(posts)) }
-    val sharedId = posts[shownIndex].id
     PostGrid(
       items = pages.collectAsLazyPagingItems(),
       overrides = emptyMap(),
       state = state,
-      hiddenId = sharedId.takeIf { shown },
+      viewer = viewerOnScreen,
       sharedId = sharedId,
-      viewerClosing = !shown,
       cursor = null,
       onOpen = ::openPost,
       onOpenInNewTab = {},
       onToggleFavourite = { _, _ -> false },
+      modifier = Modifier.padding(top = chromeHeight),
     )
   }
 
@@ -594,10 +662,15 @@ internal class PhoneViewerScreen(
       }
     }
 
-    fun moveBy(by: Offset): ScreenFrame {
+    fun scrollBy(by: Offset) {
       at += by
       send(PointerEventType.Move, pressed = true)
-      return hold()
+      test.mainClock.advanceTimeByFrame()
+    }
+
+    fun moveBy(by: Offset): ScreenFrame {
+      scrollBy(by)
+      return frame(at)
     }
 
     fun moveTo(to: Offset): ScreenFrame = moveBy(to - at)
