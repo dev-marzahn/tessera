@@ -84,6 +84,28 @@ internal class GridUnderViewer(private val isViewerOpen: () -> Boolean) {
   val dimming = TurningValue(if (viewerOpen) 1f else 0f)
 }
 
+@Stable
+internal class CardFade {
+  private var shownShare by mutableStateOf<State<Float>?>(null)
+  private var movingPictures by mutableStateOf(emptySet<String>())
+  val alpha: Float get() = shownShare?.value ?: 1f
+  val hidesPictureInPlace: Boolean get() = alpha < 1f
+
+  fun follow(share: State<Float>) {
+    shownShare = share
+  }
+
+  fun end() {
+    shownShare = null
+  }
+
+  fun movingPicture(id: String, drawn: Boolean) {
+    movingPictures = if (drawn) movingPictures + id else movingPictures - id
+  }
+
+  fun cellPictureAlpha(id: String): Float = if (hidesPictureInPlace && id in movingPictures) 0f else alpha
+}
+
 private enum class CutLine { GridTop, WindowTop }
 
 @Stable
@@ -98,9 +120,10 @@ internal class ViewerCard(startOpen: Boolean, val grid: GridUnderViewer = GridUn
   var top by mutableFloatStateOf(0f)
   var pulledShare: () -> Float = NotPulled
   var cellInGrid by mutableStateOf(true)
+  var openShare by mutableStateOf<State<Float>?>(null)
+  val atFullSize: Boolean get() = state.currentState && (openShare?.value ?: 0f) >= 1f
 
-  private var shownShare by mutableStateOf<State<Float>?>(null)
-  val alpha: Float get() = shownShare?.value ?: 1f
+  val fade = CardFade()
 
   private var cutLine by mutableStateOf<CutLine?>(null)
   private val aboveGridTop = TurningValue(0f)
@@ -121,7 +144,7 @@ internal class ViewerCard(startOpen: Boolean, val grid: GridUnderViewer = GridUn
   }
 
   fun settle() {
-    shownShare = null
+    fade.end()
     cutLine = null
   }
 
@@ -166,11 +189,11 @@ internal class ViewerCard(startOpen: Boolean, val grid: GridUnderViewer = GridUn
     }
     val cutting = effectsSpec<Float>()
     LaunchedEffect(cutLine) { moveCut(cutting) }
-    val fade = spatialFadeSpec<Float>()
-    val share = visibility.transition.animateFloat({ fade }, label = "card whose cell scrolled away") {
+    val fading = spatialFadeSpec<Float>()
+    val share = visibility.transition.animateFloat({ fading }, label = "card whose cell scrolled away") {
       if (it == EnterExitState.Visible || cellInGrid) 1f else 0f
     }
-    SideEffect { shownShare = share }
+    SideEffect { fade.follow(share) }
   }
 
   private companion object {
@@ -299,8 +322,10 @@ private fun Modifier.placedBy(
 internal fun Modifier.movesClip(scope: SharedTransitionScope, clip: CardClip): Modifier =
   placedInOverlay(scope) { clip.moveTo(it, density = this) }
 
-internal fun Modifier.fadesWith(card: ViewerCard?): Modifier =
-  if (card == null) this else graphicsLayer { alpha = card.alpha }
+internal fun Modifier.fadesWith(
+  card: ViewerCard?,
+  alphaOf: (CardFade) -> Float = CardFade::alpha,
+): Modifier = if (card == null) this else graphicsLayer { alpha = alphaOf(card.fade) }
 
 internal fun Modifier.cutWith(card: ViewerCard): Modifier = drawWithContent {
   val cutAt = card.cutAt

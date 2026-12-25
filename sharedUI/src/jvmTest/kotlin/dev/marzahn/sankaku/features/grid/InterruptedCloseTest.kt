@@ -46,7 +46,7 @@ class InterruptedCloseTest {
     val finger = press(onCell(ANOTHER_CELL))
     var framesScrolled = 0
     repeat(SCROLL_MOVES) {
-      finger.moveBy(Offset(0f, -SCROLL_STEP))
+      finger.scrollBy(Offset(0f, -SCROLL_STEP))
       if (!gridScrolled()) return@repeat
       framesScrolled++
       val cutAt = checkNotNull(closing.cutAt) { "the grid scrolled under a card that isn't cut" }
@@ -63,10 +63,10 @@ class InterruptedCloseTest {
     val closing = lowestCard()
     scrollTheCellAway()
     frames(FRAMES_INTO_THE_FADE)
-    assertTrue(closing.alpha in 0.01f..0.99f, "the card isn't fading: ${closing.alpha}")
-    var faintest = closing.alpha
+    assertTrue(closing.fade.alpha in 0.01f..0.99f, "the card isn't fading: ${closing.fade.alpha}")
+    var faintest = closing.fade.alpha
     framesUntil(SETTLE_FRAMES) {
-      faintest = minOf(faintest, closing.alpha)
+      faintest = minOf(faintest, closing.fade.alpha)
       closing.landed
     }
     assertTrue(closing.landed, "the card stayed")
@@ -78,13 +78,13 @@ class InterruptedCloseTest {
     val closing = lowestCard()
     val finger = scrollTheCellAway()
     framesUntil(SETTLE_FRAMES) { closing.landed }
-    repeat(SCROLL_MOVES) { finger.moveBy(Offset(0f, FAST_SCROLL_STEP)) }
+    repeat(SCROLL_MOVES) { finger.scrollBy(Offset(0f, FAST_SCROLL_STEP)) }
     finger.lift()
     frames(SETTLE_FRAMES)
     assertFalse(gridScrolled(), "the cell isn't back")
     movePictureElsewhere()
     assertSame(closing, lowestCard())
-    assertEquals(1f, closing.alpha, "the cell is faded with nothing closing")
+    assertEquals(1f, closing.fade.alpha, "the cell is faded with nothing closing")
     assertNull(closing.cutAt, "the cell is cut with nothing closing")
   }
 
@@ -103,7 +103,7 @@ class InterruptedCloseTest {
     val closing = lowestCard()
     val finger = press(onCell(ANOTHER_CELL))
     repeat(SCROLL_MOVES) {
-      if (closing.cellInGrid) finger.moveBy(Offset(0f, -FAST_SCROLL_STEP))
+      if (closing.cellInGrid) finger.scrollBy(Offset(0f, -FAST_SCROLL_STEP))
     }
     assertFalse(closing.cellInGrid, "the cell is still in the grid")
     assertFalse(closing.landed, "the card had landed before its cell left")

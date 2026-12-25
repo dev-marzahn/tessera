@@ -660,10 +660,15 @@ internal class PhoneViewerScreen(
       }
     }
 
-    fun moveBy(by: Offset): ScreenFrame {
+    fun scrollBy(by: Offset) {
       at += by
       send(PointerEventType.Move, pressed = true)
-      return hold()
+      test.mainClock.advanceTimeByFrame()
+    }
+
+    fun moveBy(by: Offset): ScreenFrame {
+      scrollBy(by)
+      return frame(at)
     }
 
     fun moveTo(to: Offset): ScreenFrame = moveBy(to - at)

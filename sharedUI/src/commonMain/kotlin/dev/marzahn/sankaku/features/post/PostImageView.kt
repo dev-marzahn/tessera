@@ -95,6 +95,7 @@ fun PostImageView(
   playVideo: Boolean = true,
   playing: Boolean = showSample,
   onShown: () -> Unit = {},
+  onMovingPicture: (postId: String, drawn: Boolean) -> Unit = { _, _ -> },
   actions: List<CustomAccessibilityAction> = emptyList(),
 ) {
   val zoomable = showSample && !post.redirectToSignup && !isFlash(post) && !isVideo(post) && !isAnimated(post)
@@ -134,6 +135,7 @@ fun PostImageView(
   val imageLoader = koinInject<ImageLoader>()
   var videoShown by remember(post.id) { mutableStateOf(false) }
   val shown by rememberUpdatedState(onShown)
+  val movingPicture by rememberUpdatedState(onMovingPicture)
   val window = LocalWindowInfo.current.containerSize
   val requestSize = remember(post.id, window) { fittedRequestSize(aspectRatio(post), window.width, window.height) }
   var previewAttempt by remember(post.id) { mutableIntStateOf(0) }
@@ -189,7 +191,7 @@ fun PostImageView(
             if (sampleBox != null) Modifier.size(width, height).then(sampleBox) else Modifier.fillMaxSize(),
             play = showSample && playing,
             shown = showSample,
-            onFirstFrame = { videoShown = true },
+            onPicture = { videoShown = it },
             player = player,
           )
         }
@@ -250,6 +252,11 @@ fun PostImageView(
       else -> sample.loaded
     }
     LaunchedEffect(post.id, fullyShown) { if (fullyShown) shown() }
+    val movingPictureDrawn = videoShown || (isAnimated(post) && sample.loaded)
+    DisposableEffect(post.id, movingPictureDrawn) {
+      movingPicture(post.id, movingPictureDrawn)
+      onDispose { movingPicture(post.id, false) }
+    }
   }
 }
 

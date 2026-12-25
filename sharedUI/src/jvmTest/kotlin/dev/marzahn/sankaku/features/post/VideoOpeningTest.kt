@@ -20,7 +20,11 @@ class VideoOpeningTest {
   private val reported = mutableListOf<String>()
   private val held = mutableListOf<Held>()
 
+  private var onPage by mutableStateOf(true)
+  private var drawn = false
+
   private fun TestScope.showVideo() = composeWithoutUi {
+    if (!onPage) return@composeWithoutUi
     opening = rememberVideoOpening(
       player,
       post,
@@ -28,7 +32,10 @@ class VideoOpeningTest {
       play = true,
       volume = 1f,
       restored = { null },
-      onFirstFrame = { reported += url },
+      onPicture = {
+        drawn = it
+        if (it) reported += url
+      },
     )
     if (opening.playerHoldsThisVideo) held += Held(shown = url, inPlayer = player.opens.last())
   }
@@ -80,6 +87,23 @@ class VideoOpeningTest {
 
     video.change { player.firstFrameShown = true }
     assertEquals(listOf(FIRST_LINK, OTHER_VIDEO), reported)
+  }
+
+  @Test
+  fun aVideoBackOnThePageHasNoPictureUntilItsNewPlayerDrawsOne() = runTest {
+    player.failNext = false
+    val video = showVideo()
+    video.change { player.firstFrameShown = true }
+    assertTrue(drawn)
+
+    video.change { onPage = false }
+    assertFalse(drawn, "a video that left the page still counts as drawn")
+
+    video.change { onPage = true }
+    assertFalse(drawn, "a video that came back counts as drawn before its first frame")
+
+    video.change { player.firstFrameShown = true }
+    assertTrue(drawn)
   }
 
   @Test

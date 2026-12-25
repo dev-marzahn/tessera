@@ -3,10 +3,12 @@ package dev.marzahn.sankaku.features.grid
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.MonotonicFrameClock
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,6 +20,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -62,7 +65,7 @@ class ViewerOnScreenTest {
     setContent {
       SharedTransitionLayout {
         ViewerVisibility(viewer) { _ ->
-          transition.animateFloat({ tween(SPRING_MS, easing = LinearEasing) }) { it.ordinal.toFloat() }
+          transition.animateFloat({ spring(stiffness = Spring.StiffnessVeryLow) }) { it.ordinal.toFloat() }
         }
       }
     }
@@ -82,10 +85,53 @@ class ViewerOnScreenTest {
     open("b", closing = a)
     val other = viewer.current
     close()
+    assertTrue(card.closing, "the first card landed before its post was tapped again")
+    assertTrue(other.closing, "the second card landed before the first post was tapped again")
     open("a", closing = b)
     assertEquals(listOf(other, card), viewer.cards)
     assertNull(card.replacedAs)
     assertTrue(other.layer(1f) < card.layer(-1f), "the card that came back isn't wholly above the other")
+  }
+
+  @Test
+  fun aCardIsAtFullSizeUntilItsCloseMovesIt() {
+    val share = mutableStateOf(1f)
+    val card = ViewerOnScreen(overTouchGrid = true) { true }.current
+    assertFalse(card.atFullSize, "a card that was never drawn holds the grid")
+    card.openShare = share
+    assertTrue(card.atFullSize)
+    card.state.targetState = false
+    assertTrue(card.atFullSize, "the grid scrolls before the close has moved the card")
+    share.value = 0.99f
+    assertFalse(card.atFullSize, "a moving card still holds the grid")
+  }
+
+  @Test
+  fun aCardAlreadyOpenWhenTheScreenIsComposedHoldsTheGridOnceItIsDrawn() {
+    val card = ViewerCard(startOpen = true)
+    val held by derivedStateOf { card.atFullSize }
+    assertFalse(held, "a card that was never drawn holds the grid")
+    card.openShare = mutableStateOf(1f)
+    assertTrue(held, "the grid scrolls under the whole card")
+  }
+
+  @Test
+  fun aFadingCardShowsOnePictureOfAPostThatMoves() {
+    val fade = closing().current.fade
+    fade.movingPicture("a", drawn = true)
+    assertEquals(1f, fade.cellPictureAlpha("a"), "the cell's picture is hidden before the fade")
+    fade.follow(mutableStateOf(0.5f))
+    assertEquals(0f, fade.cellPictureAlpha("a"), "the cell's picture shows through the moving one")
+    assertEquals(0.5f, fade.cellPictureAlpha("b"))
+  }
+
+  @Test
+  fun aFadingCardShowsTheCellsPictureOnceTheMovingOneIsGone() {
+    val fade = closing().current.fade
+    fade.movingPicture("a", drawn = true)
+    fade.movingPicture("a", drawn = false)
+    fade.follow(mutableStateOf(0.5f))
+    assertEquals(0.5f, fade.cellPictureAlpha("a"), "the card fades with no picture")
   }
 
   @Test
@@ -141,7 +187,7 @@ class ViewerOnScreenTest {
 
   @Test
   @Tag("heavy")
-  fun theClipAlreadyHandedOutMovesWithTheCard() {
+  fun theClipAlreadyHandedOutMovesWithTheCard() = runComposeUiTest {
     val clip = CardClip(card = null, corner = 8.dp)
     val handedOut = clip.moveTo(Rect(0f, 400f, 100f, 600f), Density(1f))
     clip.moveTo(Rect(0f, 350f, 100f, 550f), Density(1f))
@@ -150,7 +196,7 @@ class ViewerOnScreenTest {
 
   @Test
   @Tag("heavy")
-  fun theClipEndsAtTheGridsTop() {
+  fun theClipEndsAtTheGridsTop() = runComposeUiTest {
     val card = closing().current
     card.grid.top = 300f
     card.top = 300f

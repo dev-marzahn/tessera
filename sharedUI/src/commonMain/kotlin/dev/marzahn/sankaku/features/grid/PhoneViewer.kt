@@ -344,7 +344,9 @@ internal fun SharedTransitionScope.PhoneViewer(
 
   val fadeSpec = effectsSpec<Float>()
   val cardFadeSpec = spatialFadeSpec<Float>()
-  val progress by transition.viewerProgress()
+  val openShare = transition.viewerProgress()
+  val progress by openShare
+  SideEffect { card.openShare = openShare }
   val sheet = key(opening) {
     rememberViewerSheetState(
       scope,
@@ -763,7 +765,8 @@ internal fun SharedTransitionScope.PhoneViewer(
                     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
                   }
                   .graphicsLayer {
-                    alpha = if (leavingForRow) 0f else (size.height / IMAGE_FADE_HEIGHT.toPx()).coerceIn(0f, 1f)
+                    val hiddenInPlace = leavingForRow || card.fade.hidesPictureInPlace
+                    alpha = if (hiddenInPlace) 0f else (size.height / IMAGE_FADE_HEIGHT.toPx()).coerceIn(0f, 1f)
                   },
                 imageBox = if (shown.id == sharedId && (attachShared || queuePageOpening)) {
                   Modifier
@@ -796,6 +799,7 @@ internal fun SharedTransitionScope.PhoneViewer(
                 zoom = zoom.takeIf { page == pager.currentPage },
                 playVideo = page == pager.settledPage,
                 onShown = { viewing.loaded(shown.id) },
+                onMovingPicture = card.fade::movingPicture,
                 actions = sheetMoves + pictureFavouriteAction(shown) { favouriteFromPicture(shown) } + loneActions,
               )
             }
@@ -1145,7 +1149,7 @@ private fun DarkeningWithTheGrid(card: ViewerCard, shape: Shape, modifier: Modif
       .fillMaxSize()
       .cutWith(card)
       .clip(shape)
-      .drawBehind { drawRect(scrim, alpha = strength.value * card.alpha) },
+      .drawBehind { drawRect(scrim, alpha = strength.value * card.fade.alpha) },
   )
 }
 
