@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 private data class SavedCache(val imageBytes: Long? = null, val videoBytes: Long? = null)
@@ -28,10 +27,7 @@ data class CacheSizes(val presets: List<Long>, val default: Long) {
 }
 
 class CacheSettings(private val file: TextFile) {
-  private val saved = file.read()?.let {
-    runCatching { json.decodeFromString(SavedCache.serializer(), it) }.getOrNull()
-  }
-    ?: SavedCache()
+  private val saved = file.readSaved<SavedCache>() ?: SavedCache()
 
   private var chosenImage = saved.imageBytes?.let(CacheSizes.Images::snap)
   private var chosenVideo = saved.videoBytes?.let(CacheSizes.Videos::snap)
@@ -58,10 +54,6 @@ class CacheSettings(private val file: TextFile) {
 
   private fun save() {
     val saved = SavedCache(imageBytes = chosenImage, videoBytes = chosenVideo)
-    bestEffort { file.write(json.encodeToString(SavedCache.serializer(), saved)) }
-  }
-
-  private companion object {
-    val json = Json { ignoreUnknownKeys = true }
+    bestEffort { file.writeSaved(saved) }
   }
 }

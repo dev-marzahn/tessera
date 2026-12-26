@@ -4,11 +4,14 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.BooksPlace
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
+import dev.marzahn.sankaku.data.KeptCopy
+import dev.marzahn.sankaku.data.SavedJson
 import dev.marzahn.sankaku.data.TextFile
+import dev.marzahn.sankaku.data.nullIfDamaged
 import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.queue.SessionId
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.serializer
 import kotlin.time.Clock
 
 @Serializable
@@ -108,54 +111,47 @@ interface TabStateStore {
 
 class FileTabStateStore(
   private val file: TextFile,
-  private val backup: TextFile = InMemoryTextFile(),
-  private val broken: TextFile = InMemoryTextFile(),
+  backup: TextFile = InMemoryTextFile(),
+  broken: TextFile = InMemoryTextFile(),
   private val clock: Clock = Clock.System,
 ) : TabStateStore {
-  private var copy: Pair<TextFile, String>? = null
+  private val v1Copy = KeptCopy(backup)
+  private val brokenCopy = KeptCopy(broken)
 
   override fun load(): SavedTabs? {
     val text = file.read() ?: return null
     if (text.isEmptyJsonObject()) return null
-    val decoded = runCatching { json.decodeFromString(SavedTabs.serializer(), text) }.getOrNull()
+    val decoded = file.nullIfDamaged { SavedJson.decodeFromString<SavedTabs>(text) }
     val saved = when (decoded?.version) {
-      null -> decoded?.let { migrate(it, clock.now().epochSeconds).also { copy = backup to text } }
+      null -> decoded?.let { migrate(it, clock.now().epochSeconds).also { v1Copy.hold(text) } }
       SavedTabs.VERSION -> decoded
       else -> null
     }
-    if (saved == null) moveAside(text)
+    if (saved == null) brokenCopy.keep(text)
     return saved
   }
 
   override fun save(tabs: SavedTabs) {
-    flushCopy()
-    file.writeJson(json, SavedTabs.serializer(), tabs.copy(version = SavedTabs.VERSION))
+    flushCopies()
+    file.writeJson(SavedJson, serializer<SavedTabs>(), tabs.copy(version = SavedTabs.VERSION))
   }
 
   override fun clear() {
-    flushCopy()
+    flushCopies()
     file.write("{}")
   }
 
-  private fun flushCopy() {
-    copy?.let { (to, copied) -> to.write(copied) }
-    copy = null
+  private fun flushCopies() {
+    v1Copy.flush()
+    brokenCopy.flush()
   }
 
   override fun clearBackups() {
-    copy = null
-    backup.delete()
-    broken.delete()
-  }
-
-  private fun moveAside(text: String) {
-    copy = broken to text
-    runCatching { broken.write(text) }.onSuccess { copy = null }
+    v1Copy.delete()
+    brokenCopy.delete()
   }
 
   companion object {
-    private val json = Json { ignoreUnknownKeys = true }
-
     fun migrate(v1: SavedTabs, now: Long): SavedTabs = v1.copy(
       version = SavedTabs.VERSION,
       tabs = v1.tabs.map { tab ->

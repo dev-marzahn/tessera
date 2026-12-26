@@ -4,6 +4,8 @@ import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.AuthState
 import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.data.TextFile
+import dev.marzahn.sankaku.data.readSaved
+import dev.marzahn.sankaku.data.writeSaved
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -24,7 +26,6 @@ import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -120,7 +121,7 @@ class TodayStore(
   }
 
   private fun load(): TodayFile? =
-    file.read()?.let { text -> runCatching { json.decodeFromString(TodayFile.serializer(), text) }.getOrNull() }
+    file.readSaved<TodayFile>()
       ?.takeIf { it.version == VERSION }
       ?.let { it.copy(found = it.found.rekeyed(), done = it.done.rekeyed()) }
 
@@ -135,13 +136,12 @@ class TodayStore(
   }
 
   private fun write(day: TodayFile?) {
-    bestEffort { if (day == null) file.delete() else file.write(json.encodeToString(TodayFile.serializer(), day)) }
+    bestEffort { if (day == null) file.delete() else file.writeSaved(day) }
   }
 
   private companion object {
     const val VERSION = 1
     val SAVE_DELAY = 1.seconds
-    val json = Json { ignoreUnknownKeys = true }
   }
 }
 

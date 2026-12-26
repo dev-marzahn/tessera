@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.data.InMemoryTextFile
+import dev.marzahn.sankaku.data.TextFile
 import dev.marzahn.sankaku.ui.Tip
 import dev.marzahn.sankaku.ui.Tips
 import kotlin.test.Test
@@ -29,6 +30,21 @@ class ReopenHintMigrationTest {
       assertNull(old.read())
       assertTrue(tips.offer(Tip.ReopenHold))
     }
+  }
+
+  @Test
+  fun aHintThatCannotBeReadIsMigratedAtALaterStart() {
+    val old = InMemoryTextFile("""{"holds":1}""")
+    val unreadable = object : TextFile by old {
+      override fun read(): String? = null
+    }
+    val tips = Tips(InMemoryTextFile(), touch = true)
+
+    migrateReopenHint(unreadable, tips)
+    assertTrue(tips.pending(Tip.ReopenHold))
+
+    migrateReopenHint(old, tips)
+    assertFalse(tips.pending(Tip.ReopenHold))
   }
 
   @Test

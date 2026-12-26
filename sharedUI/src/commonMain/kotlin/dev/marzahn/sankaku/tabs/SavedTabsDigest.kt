@@ -5,13 +5,14 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.AbstractEncoder
 import kotlinx.serialization.modules.EmptySerializersModule
 import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.serializer
 import okio.ByteString
 import okio.HashingSink
 import okio.blackholeSink
 import okio.buffer
 
 internal fun savedTabsDigest(saved: SavedTabs): ByteString =
-  DigestEncoder().apply { SavedTabs.serializer().serialize(this, saved) }.finish()
+  DigestEncoder().apply { serializer<SavedTabs>().serialize(this, saved) }.finish()
 
 @OptIn(ExperimentalSerializationApi::class)
 @Suppress("TooManyFunctions")

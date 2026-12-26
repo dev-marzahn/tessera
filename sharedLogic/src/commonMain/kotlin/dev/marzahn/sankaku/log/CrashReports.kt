@@ -35,26 +35,29 @@ class CrashReports(
 
   private fun report(error: Throwable): String = buildString {
     append("Crashed: ${Instant.fromEpochSeconds(clock.now().epochSeconds)}, Tessera $version\n")
-    appendThrowable(error, prefix = "", seen = mutableListOf())
-  }
-
-  private fun StringBuilder.appendThrowable(error: Throwable, prefix: String, seen: MutableList<Throwable>) {
-    if (seen.any { it === error }) {
-      append("\t[CIRCULAR REFERENCE: ${error.typeName}]\n")
-      return
-    }
-    seen += error
-    append(prefix).append(error.typeName).append('\n')
-    val frames = error.frames()
-    frames.take(MAX_FRAMES).forEach { append("\tat ").append(it).append('\n') }
-    if (frames.size > MAX_FRAMES) append("\t... ${frames.size - MAX_FRAMES} more frames\n")
-    error.suppressedExceptions.forEach { appendThrowable(it, "Suppressed: ", seen) }
-    error.cause?.let { appendThrowable(it, "Caused by: ", seen) }
+    append(error.withoutMessages())
   }
 
   companion object {
     const val MAX_FRAMES = 100
   }
+}
+
+internal fun Throwable.withoutMessages(): String =
+  buildString { appendThrowable(this@withoutMessages, prefix = "", seen = mutableListOf()) }
+
+private fun StringBuilder.appendThrowable(error: Throwable, prefix: String, seen: MutableList<Throwable>) {
+  if (seen.any { it === error }) {
+    append("\t[CIRCULAR REFERENCE: ${error.typeName}]\n")
+    return
+  }
+  seen += error
+  append(prefix).append(error.typeName).append('\n')
+  val frames = error.frames()
+  frames.take(CrashReports.MAX_FRAMES).forEach { append("\tat ").append(it).append('\n') }
+  if (frames.size > CrashReports.MAX_FRAMES) append("\t... ${frames.size - CrashReports.MAX_FRAMES} more frames\n")
+  error.suppressedExceptions.forEach { appendThrowable(it, "Suppressed: ", seen) }
+  error.cause?.let { appendThrowable(it, "Caused by: ", seen) }
 }
 
 internal expect val Throwable.typeName: String

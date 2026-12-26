@@ -83,7 +83,8 @@ class ClearEverythingTest {
         readingsWritten.complete(Unit)
       }
     }
-    val readings = ReadingProgress(BooksApi(client), session, connectivity, readingsFile, scope)
+    val brokenReadings = InMemoryTextFile("a broken file")
+    val readings = ReadingProgress(BooksApi(client), session, connectivity, readingsFile, scope, brokenReadings)
     readings.save("b1", BookPlace(sequence = 4, page = 5, pages = 9))
     withTimeout(5_000) { readingsWritten.await() }
     var videosCleared = false
@@ -110,6 +111,7 @@ class ClearEverythingTest {
     assertEquals(0, SeenStore(seenFile).size)
     assertNull(readings.savedOf(BookDto(id = "b1"), signedIn = false))
     assertNull(readingsFile.read())
+    assertNull(brokenReadings.read())
     assertEquals("{}", tabsFile.read())
     assertNull(backup.read())
     assertNull(broken.read())
@@ -141,7 +143,7 @@ class ClearEverythingTest {
       PostsRepository(PostsApi(client), PostStateStore(), session, scope),
       ImageLoader.Builder(PlatformContext.INSTANCE).build(),
       SeenStore(InMemoryTextFile()),
-      ReadingProgress(BooksApi(client), session, connectivity, InMemoryTextFile(), scope),
+      ReadingProgress(BooksApi(client), session, connectivity, InMemoryTextFile(), scope, broken = InMemoryTextFile()),
       FeedMarksStore(InMemoryTextFile()),
       clearVideos = {},
     )

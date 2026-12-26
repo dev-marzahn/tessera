@@ -5,6 +5,8 @@ import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.PUBLIC_REPO
 import dev.marzahn.sankaku.PUBLIC_REPO_URL
 import dev.marzahn.sankaku.data.TextFile
+import dev.marzahn.sankaku.data.readSaved
+import dev.marzahn.sankaku.data.writeSaved
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
@@ -91,8 +93,7 @@ class UpdateCheck(
   private val current: ReleaseVersion? = ReleaseVersion.installed(APP_VERSION),
 ) {
   private val saved = MutableStateFlow(
-    file.read()?.let { runCatching { json.decodeFromString(SavedUpdates.serializer(), it) }.getOrNull() }
-      ?: SavedUpdates(),
+    file.readSaved<SavedUpdates>() ?: SavedUpdates(),
   )
 
   private val _enabled = MutableStateFlow(saved.value.enabled)
@@ -140,7 +141,7 @@ class UpdateCheck(
     val response = client.get(LATEST_RELEASE_URL)
     return when (response.status.value) {
       200 -> {
-        val body = json.decodeFromString(LatestRelease.serializer(), response.bodyAsText())
+        val body = json.decodeFromString<LatestRelease>(response.bodyAsText())
         Answer(ReleaseVersion.parse(body.tagName)?.let { AvailableUpdate(it, releasePageUrl(body.htmlUrl)) })
       }
       404 -> Answer(null)
@@ -154,7 +155,7 @@ class UpdateCheck(
       val shown = saved.value
       _enabled.value = shown.enabled
       _available.value = availableIn(shown)
-      bestEffort { file.write(json.encodeToString(SavedUpdates.serializer(), shown)) }
+      bestEffort { file.writeSaved(shown) }
     } while (saved.value !== shown)
   }
 

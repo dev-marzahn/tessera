@@ -61,7 +61,11 @@ val TODAY_FILE = named("todayFile")
 
 val READING_FILE = named("readingFile")
 
+val BROKEN_READING_FILE = named("brokenReadingFile")
+
 val OUTBOX_FILE = named("outboxFile")
+
+val BROKEN_OUTBOX_FILE = named("brokenOutboxFile")
 
 val TIPS_FILE = named("tipsFile")
 

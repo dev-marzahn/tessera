@@ -5,8 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import dev.marzahn.sankaku.data.TextFile
+import dev.marzahn.sankaku.data.readSaved
+import dev.marzahn.sankaku.data.writeSaved
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 enum class Tip(val text: String, val touch: Boolean = true) {
   GridGestures("Long-press a post to keep it."),
@@ -53,9 +54,7 @@ private data class SavedTips(val done: Set<String> = emptySet())
 
 class Tips(private val file: TextFile, private val touch: Boolean) {
   private var done: Set<String> by mutableStateOf(
-    file.read()
-      ?.let { runCatching { json.decodeFromString(SavedTips.serializer(), it).done }.getOrNull() }
-      .orEmpty(),
+    file.readSaved<SavedTips>()?.done.orEmpty(),
   )
 
   var current by mutableStateOf<Tip?>(null)
@@ -159,10 +158,6 @@ class Tips(private val file: TextFile, private val touch: Boolean) {
 
   private fun markDone(tip: Tip) {
     done = done + tip.name
-    file.write(json.encodeToString(SavedTips.serializer(), SavedTips(done)))
-  }
-
-  private companion object {
-    val json = Json { ignoreUnknownKeys = true }
+    file.writeSaved(SavedTips(done))
   }
 }

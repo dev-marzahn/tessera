@@ -6,9 +6,12 @@ import dev.marzahn.sankaku.api.LoginResult
 import dev.marzahn.sankaku.api.RefreshResult
 import dev.marzahn.sankaku.auth.AuthState.SignedOut.Reason
 import io.ktor.client.plugins.auth.providers.BearerTokens
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
@@ -36,6 +39,9 @@ class AuthSession(
 
   val state: StateFlow<AuthState> = _state.asStateFlow()
   val isSignedIn: StateFlow<Boolean> = _isSignedIn.asStateFlow()
+
+  val restoredUserId: Flow<String?> =
+    state.filter { it !is AuthState.Restoring }.map { (it as? AuthState.SignedIn)?.user?.id }
 
   var onTokensChanged: () -> Unit = {}
 

@@ -222,6 +222,8 @@ class SeenStoreTest {
   }
 
   private class RecordingTextFile(private var text: String? = null, var failNextWrite: Boolean = false) : TextFile {
+    override val name = "seen.json"
+
     var attempts: Int = 0
       private set
 

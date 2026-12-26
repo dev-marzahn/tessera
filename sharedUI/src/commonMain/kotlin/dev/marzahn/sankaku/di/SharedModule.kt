@@ -1,6 +1,8 @@
 package dev.marzahn.sankaku.di
 
 import coil3.ImageLoader
+import dev.marzahn.sankaku.BROKEN_OUTBOX_FILE
+import dev.marzahn.sankaku.BROKEN_READING_FILE
 import dev.marzahn.sankaku.CACHE_DIR
 import dev.marzahn.sankaku.KNOWN_TAGS_FILE
 import dev.marzahn.sankaku.PRIVACY_FILE
@@ -108,10 +110,14 @@ val sharedModule = module {
   single { TagsApi(get(MAIN_CLIENT)) }
   single { BooksApi(get(MAIN_CLIENT)) }
   single { BlacklistApi(get(MAIN_CLIENT)) }
-  single { ReadingProgress(get(), get(), get(), get(READING_FILE), get()) }
+  single { ReadingProgress(get(), get(), get(), get(READING_FILE), get(), get(BROKEN_READING_FILE)) }
 
   single { PostStateStore() }
-  single { Outbox(get(OUTBOX_FILE)) { (get<AuthSession>().state.value as? AuthState.SignedIn)?.user?.id } }
+  single {
+    Outbox(get(OUTBOX_FILE), get(BROKEN_OUTBOX_FILE)) {
+      (get<AuthSession>().state.value as? AuthState.SignedIn)?.user?.id
+    }
+  }
   single {
     PostsRepository(
       api = get(),

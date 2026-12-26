@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 private data class SavedGrid(val cellWidth: Int? = null)
@@ -29,8 +28,7 @@ data class PostSizes(val min: Int, val max: Int, val step: Int, val default: Int
 }
 
 class GridSettings(private val file: TextFile, val sizes: PostSizes = PostSizes.Desktop) {
-  private val saved = file.read()?.let { runCatching { json.decodeFromString(SavedGrid.serializer(), it) }.getOrNull() }
-    ?: SavedGrid()
+  private val saved = file.readSaved<SavedGrid>() ?: SavedGrid()
 
   private val _cellWidth = MutableStateFlow(saved.cellWidth?.let(sizes::snap))
   val cellWidth: StateFlow<Int?> = _cellWidth.asStateFlow()
@@ -39,10 +37,6 @@ class GridSettings(private val file: TextFile, val sizes: PostSizes = PostSizes.
     val snapped = sizes.snap(dp)
     if (_cellWidth.value == snapped) return
     _cellWidth.value = snapped
-    bestEffort { file.write(json.encodeToString(SavedGrid.serializer(), SavedGrid(snapped))) }
-  }
-
-  private companion object {
-    val json = Json { ignoreUnknownKeys = true }
+    bestEffort { file.writeSaved(SavedGrid(snapped)) }
   }
 }

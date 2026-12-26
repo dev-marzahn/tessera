@@ -1,5 +1,7 @@
 package dev.marzahn.sankaku.di
 
+import dev.marzahn.sankaku.BROKEN_OUTBOX_FILE
+import dev.marzahn.sankaku.BROKEN_READING_FILE
 import dev.marzahn.sankaku.CACHE_FILE
 import dev.marzahn.sankaku.FEED_MARKS_FILE
 import dev.marzahn.sankaku.FIRST_LAUNCH_FILE
@@ -38,7 +40,9 @@ val storedFilesModule = module {
     FEED_MARKS_FILE to "feed-marks.json",
     TODAY_FILE to "today.json",
     READING_FILE to "readings.json",
+    BROKEN_READING_FILE to "readings.json.broken",
     OUTBOX_FILE to "outbox.json",
+    BROKEN_OUTBOX_FILE to "outbox.json.broken",
   ).forEach { (file, name) -> single(file) { get<TextFiles>().named(name) } }
   single<TabStateStore> {
     val files = get<TextFiles>()

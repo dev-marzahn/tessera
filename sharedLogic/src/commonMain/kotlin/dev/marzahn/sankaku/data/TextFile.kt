@@ -4,6 +4,8 @@ import kotlinx.serialization.SerializationStrategy
 import kotlinx.serialization.json.Json
 
 interface TextFile {
+  val name: String
+
   fun read(): String?
 
   fun write(text: String)
@@ -19,7 +21,7 @@ fun interface TextFiles {
   fun named(name: String): TextFile
 }
 
-class InMemoryTextFile(private var text: String? = null) : TextFile {
+class InMemoryTextFile(private var text: String? = null, override val name: String = "in memory") : TextFile {
   override fun read(): String? = text
 
   override fun write(text: String) {

@@ -20,7 +20,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 data class BookPlace(val sequence: Int, val page: Int, val pages: Int) {
   val finished: Boolean get() = page >= pages
@@ -36,7 +35,10 @@ class ReadingProgress(
   private val connectivity: ConnectivityState,
   private val file: TextFile,
   private val scope: CoroutineScope,
+  broken: TextFile,
 ) {
+  private val brokenCopy = KeptCopy(broken)
+
   private val saved = load()
 
   private val device = MutableStateFlow(saved.books.associate { it.id to it.place() })
@@ -97,15 +99,14 @@ class ReadingProgress(
     scope.launch {
       var last: String? = null
       var known = false
-      session.state.collect { state ->
-        if (state is AuthState.Restoring) return@collect
-        val now = (state as? AuthState.SignedIn)?.user?.id
+      session.restoredUserId.collect { now ->
         if (known && last != now) {
           sent.value = emptyMap()
           finished.value = emptyMap()
           unsent.value = emptyMap()
           unreachable.value = emptySet()
           changed()
+          if (last != null) fileLock.withLock { bestEffort { brokenCopy.delete() } }
           writes.trySend(Unit)
         }
         if (!known) {
@@ -175,6 +176,7 @@ class ReadingProgress(
       unsent.value = emptyMap()
       unreachable.value = emptySet()
       sent.value = emptyMap()
+      bestEffort { brokenCopy.delete() }
       bestEffort { file.delete() }
     }
     changed()
@@ -183,7 +185,7 @@ class ReadingProgress(
   private fun changed() = _revision.update { it + 1 }
 
   private fun load(): ReadingsFile =
-    file.read()?.let { text -> runCatching { json.decodeFromString(ReadingsFile.serializer(), text) }.getOrNull() }
+    file.readSaved<ReadingsFile>(whenDamaged = brokenCopy::keep)
       ?: ReadingsFile(VERSION)
 
   private fun write() {
@@ -193,10 +195,11 @@ class ReadingProgress(
       UnsentEntry(id, u.place.sequence, u.place.page, u.place.pages, u.account)
     }
     bestEffort {
+      brokenCopy.flush()
       if (books.isEmpty() && read.isEmpty() && unsent.isEmpty()) {
         file.delete()
       } else {
-        file.write(json.encodeToString(ReadingsFile.serializer(), ReadingsFile(VERSION, books, read, unsent)))
+        file.writeSaved(ReadingsFile(VERSION, books, read, unsent))
       }
     }
   }
@@ -212,8 +215,6 @@ class ReadingProgress(
     const val LIMIT = 1_000
 
     private const val VERSION = 1
-
-    private val json = Json { ignoreUnknownKeys = true }
   }
 }
 

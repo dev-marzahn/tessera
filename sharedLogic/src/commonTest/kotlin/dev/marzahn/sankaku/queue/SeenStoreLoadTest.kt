@@ -30,6 +30,8 @@ class SeenStoreLoadTest {
   }
 
   private class SlowFile(private var text: String?, var whileReading: () -> Unit = {}) : TextFile {
+    override val name = "seen.json"
+
     var writes = 0
       private set
 
