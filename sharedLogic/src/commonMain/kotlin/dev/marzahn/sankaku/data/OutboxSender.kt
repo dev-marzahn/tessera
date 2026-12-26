@@ -37,14 +37,13 @@ class OutboxSender(
 
   fun start() {
     scope.launch {
-      session.state.collect { state ->
-        if (state is AuthState.Restoring) return@collect
-        val user = (state as? AuthState.SignedIn)?.user?.id
-        val owner = outbox.owner
-        if (owner != null && owner != user) {
+      var lastUser: String? = null
+      session.restoredUserId.collect { user ->
+        if (user == null || listOfNotNull(lastUser, outbox.owner).any { it != user }) {
           outbox.clear()
           follows.clear()
         }
+        lastUser = user
       }
     }
     scope.launch {

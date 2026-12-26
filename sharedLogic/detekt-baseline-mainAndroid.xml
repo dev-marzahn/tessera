@@ -15,7 +15,6 @@
     <ID>FallbackWithoutCause:RateLimiter.kt:getOrNull()</ID>
     <ID>FallbackWithoutCause:SankakuHttpClients.kt:getOrNull()</ID>
     <ID>FallbackWithoutCause:SignedUrl.kt:getOrNull()</ID>
-    <ID>FallbackWithoutCause:TagsRepository.kt:TagsRepository$getOrDefault(emptyMap())</ID>
     <ID>FallbackWithoutCause:TagsRepository.kt:TagsRepository$getOrNull()</ID>
     <ID>FallbackWithoutCause:TinkTokenStore.kt:TinkTokenStore$getOrNull()</ID>
     <ID>ForbiddenMethodCall:Request.kt:bodyAsText()</ID>

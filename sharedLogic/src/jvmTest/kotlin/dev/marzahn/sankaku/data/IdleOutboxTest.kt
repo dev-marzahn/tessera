@@ -31,7 +31,9 @@ class IdleOutboxTest {
     val h = Harness(InMemoryTokenStore(storedTokens())) {
       if (up) json("""{"success":true}""") else throw IOException("unreachable")
     }
-    val outbox = Outbox(InMemoryTextFile()) { (h.session.state.value as? AuthState.SignedIn)?.user?.id }
+    val outbox = Outbox(InMemoryTextFile(), broken = InMemoryTextFile()) {
+      (h.session.state.value as? AuthState.SignedIn)?.user?.id
+    }
     val store = PostStateStore()
     val posts = PostsRepository(h.posts, store, h.session, backgroundScope, outbox = outbox)
     val follows = TagFollows(h.tags, FollowChanges(), outbox)

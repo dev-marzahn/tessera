@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal class MemoryTextFiles : TextFiles {
   private val files = ConcurrentHashMap<String, TextFile>()
 
-  override fun named(name: String): TextFile = files.computeIfAbsent(name) { InMemoryTextFile() }
+  override fun named(name: String): TextFile = files.computeIfAbsent(name) { InMemoryTextFile(name = name) }
 }
 
 internal class MemorySaveFolder : SaveFolder {

@@ -48,8 +48,12 @@ class ReadingProgressTest {
 
   private fun HttpRequestData.bookId() = url.encodedPath.removePrefix("/pools/").removeSuffix("/reading")
 
-  private fun progress(h: Harness, file: TextFile, scope: CoroutineScope) =
-    ReadingProgress(BooksApi(h.mainClient), h.session, h.connectivity, file, scope)
+  private fun progress(
+    h: Harness,
+    file: TextFile,
+    scope: CoroutineScope,
+    broken: TextFile = InMemoryTextFile(),
+  ) = ReadingProgress(BooksApi(h.mainClient), h.session, h.connectivity, file, scope, broken)
 
   private fun Harness.puts() = requests.filter { it.method == HttpMethod.Put }.map { it.bookId() to it.sequence() }
 
@@ -299,7 +303,57 @@ class ReadingProgressTest {
     assertNull(progress.savedOf(book, signedIn = false))
   }
 
+  @Test
+  fun damagedReadingsAreKeptBesideTheOnesWithTheNextPlaceUntilTheUserSignsOut() = runTest {
+    for (signedIn in listOf(false, true)) {
+      val h = harness(signedIn)
+      h.session.restore()
+      val file = InMemoryTextFile(DAMAGED)
+      val broken = InMemoryTextFile()
+      val progress = progress(h, file, backgroundScope, broken)
+      runCurrent()
+      assertEquals(DAMAGED, broken.read())
+
+      progress.save("b1", BookPlace(sequence = 9, page = 10, pages = 10))
+      runCurrent()
+      assertEquals(DAMAGED, broken.read())
+      val book = BookDto(id = "b1", postCount = 34, reading = ReadingDto(currentPage = 10, sequence = 9))
+      assertTrue(progress(h, file, backgroundScope).savedOf(book)!!.finished)
+
+      h.store.save(storedTokens())
+      h.session.restore()
+      runCurrent()
+      assertEquals(DAMAGED, broken.read())
+
+      h.session.signOut()
+      runCurrent()
+      assertNull(broken.read())
+    }
+  }
+
+  @Test
+  fun damagedReadingsAreOverwrittenOnlyOnceTheirCopyIsWritten() = runTest {
+    val h = harness(signedIn = false)
+    h.session.restore()
+    val file = InMemoryTextFile(DAMAGED)
+    val broken = FileOnAFullDisk()
+    val progress = progress(h, file, backgroundScope, broken)
+    runCurrent()
+
+    h.store.save(storedTokens())
+    h.session.restore()
+    runCurrent()
+    assertEquals(DAMAGED, file.read())
+
+    broken.full = false
+    progress.save("b1", BookPlace(sequence = 9, page = 10, pages = 10))
+    runCurrent()
+    assertEquals(DAMAGED, broken.read())
+    assertTrue("b1" in file.read().orEmpty())
+  }
+
   private companion object {
     const val SENTINEL = "sentinel"
+    const val DAMAGED = """{"version":1,"books":[{"i":"b9","s":4"""
   }
 }

@@ -143,6 +143,8 @@ class TabsMigrationTest {
     val text = "{not json"
     val file = InMemoryTextFile(text)
     val broken = object : TextFile {
+      override val name = "tabs.json.broken"
+
       override fun read(): String? = null
 
       override fun write(text: String) = throw java.io.IOException("disk full")
@@ -165,6 +167,8 @@ class TabsMigrationTest {
     val file = InMemoryTextFile(v1)
     var fail = true
     val backup = object : TextFile {
+      override val name = "tabs.v1.bak"
+
       var text: String? = null
 
       override fun read() = text

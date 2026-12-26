@@ -12,6 +12,7 @@ import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.serializer
 import kotlin.time.Instant
 
 @Serializable
@@ -163,16 +164,16 @@ object SankakuInstantSerializer : KSerializer<Instant> {
   @Serializable
   private data class Surrogate(val s: Long, val n: Long = 0)
 
-  override val descriptor: SerialDescriptor = Surrogate.serializer().descriptor
+  override val descriptor: SerialDescriptor = serializer<Surrogate>().descriptor
 
   override fun deserialize(decoder: Decoder): Instant {
-    val raw = decoder.decodeSerializableValue(Surrogate.serializer())
+    val raw = decoder.decodeSerializableValue(serializer<Surrogate>())
     return Instant.fromEpochSeconds(raw.s, raw.n)
   }
 
   override fun serialize(encoder: Encoder, value: Instant) {
     encoder.encodeSerializableValue(
-      Surrogate.serializer(),
+      serializer<Surrogate>(),
       Surrogate(value.epochSeconds, value.nanosecondsOfSecond.toLong()),
     )
   }

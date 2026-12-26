@@ -5,6 +5,8 @@ import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.AuthState
 import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.data.TextFile
+import dev.marzahn.sankaku.data.readSaved
+import dev.marzahn.sankaku.data.writeSaved
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -20,7 +22,6 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
@@ -71,8 +72,7 @@ class FeedMarksStore(
   }
 
   private fun load(): Map<String, FeedMarks> =
-    file.read()?.let { text -> runCatching { json.decodeFromString(MarksFile.serializer(), text) }.getOrNull() }
-      ?.takeIf { it.version == VERSION }?.feeds.orEmpty()
+    file.readSaved<MarksFile>()?.takeIf { it.version == MarksFile.VERSION }?.feeds.orEmpty()
 
   @OptIn(FlowPreview::class)
   private fun startSaving() {
@@ -83,21 +83,17 @@ class FeedMarksStore(
   }
 
   private fun write(feeds: Map<String, FeedMarks>) {
-    bestEffort {
-      if (feeds.isEmpty()) {
-        file.delete()
-      } else {
-        file.write(json.encodeToString(MarksFile.serializer(), MarksFile(VERSION, feeds)))
-      }
-    }
+    bestEffort { if (feeds.isEmpty()) file.delete() else file.writeSaved(MarksFile(MarksFile.VERSION, feeds)) }
   }
 
   private companion object {
-    const val VERSION = 1
     val SAVE_DELAY = 1.seconds
-    val json = Json { ignoreUnknownKeys = true }
   }
 }
 
 @Serializable
-private data class MarksFile(val version: Int, val feeds: Map<String, FeedMarks> = emptyMap())
+private data class MarksFile(val version: Int, val feeds: Map<String, FeedMarks> = emptyMap()) {
+  companion object {
+    const val VERSION = 1
+  }
+}

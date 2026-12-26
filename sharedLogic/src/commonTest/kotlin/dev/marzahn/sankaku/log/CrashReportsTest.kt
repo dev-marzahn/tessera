@@ -101,6 +101,7 @@ class CrashReportsTest {
   @Test
   fun aFileThatCantBeWrittenDoesntThrowOutOfTheHandler() {
     val broken = object : TextFile {
+      override val name = "crash.txt"
       override fun read(): String? = null
       override fun write(text: String) = error("disk full")
       override fun delete() = error("disk full")

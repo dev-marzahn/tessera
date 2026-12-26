@@ -5,6 +5,7 @@ import dev.marzahn.sankaku.Harness
 import dev.marzahn.sankaku.api.SankakuJson
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.api.dto.TagDto
+import dev.marzahn.sankaku.api.dto.UserSummary
 import dev.marzahn.sankaku.auth.InMemoryTokenStore
 import dev.marzahn.sankaku.auth.TokenStore
 import dev.marzahn.sankaku.json
@@ -25,6 +26,7 @@ import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,6 +41,7 @@ class OutboxSenderTest {
     val file: TextFile = InMemoryTextFile(),
     tokens: TokenStore = InMemoryTokenStore(storedTokens()),
     var net: Net = Net.Down,
+    val broken: TextFile = InMemoryTextFile(),
   ) {
     val h = Harness(tokens) { request ->
       when (net) {
@@ -52,7 +55,7 @@ class OutboxSenderTest {
         }
       }
     }
-    val outbox = Outbox(file) {
+    val outbox = Outbox(file, broken) {
       h.session.state.value.let { (it as? dev.marzahn.sankaku.auth.AuthState.SignedIn)?.user?.id }
     }
     val store = PostStateStore()
@@ -71,8 +74,11 @@ class OutboxSenderTest {
     rig.roundDone()
   }
 
-  private suspend fun TestScope.rig(file: TextFile = InMemoryTextFile()): Rig {
-    val rig = Rig(backgroundScope, file)
+  private suspend fun TestScope.rig(
+    file: TextFile = InMemoryTextFile(),
+    tokens: TokenStore = InMemoryTokenStore(storedTokens()),
+  ): Rig {
+    val rig = Rig(backgroundScope, file, tokens)
     rig.h.session.restore()
     rig.sender.start()
     runCurrent()
@@ -120,7 +126,7 @@ class OutboxSenderTest {
       json("""{"success":true}""")
     }
     gated.session.restore()
-    val outbox = Outbox(InMemoryTextFile()) { "42" }
+    val outbox = Outbox(InMemoryTextFile(), broken = InMemoryTextFile()) { "42" }
     val store = PostStateStore()
     val repository = PostsRepository(gated.posts, store, gated.session, backgroundScope, outbox = outbox)
     val a = async { repository.toggleFavourite(post) }
@@ -220,5 +226,51 @@ class OutboxSenderTest {
     val tried = rig.h.requests.size
     retry(rig)
     assertEquals(tried, rig.h.requests.size)
+  }
+
+  @Test
+  fun signingOutDeletesADamagedOutboxAndItsCopy() = runTest {
+    val rig = rig(InMemoryTextFile("not json"))
+    assertEquals("not json", rig.file.read())
+    assertEquals("not json", rig.broken.read())
+
+    rig.h.session.signOut()
+    runCurrent()
+
+    assertNull(rig.file.read())
+    assertNull(rig.broken.read())
+  }
+
+  @Test
+  fun signingOutDeletesAnOutboxOfAnUnknownVersion() = runTest {
+    val newer = """{"version":2,"owner":"42","changes":[]}"""
+    val rig = rig(InMemoryTextFile(newer))
+    assertEquals(newer, rig.file.read())
+
+    rig.h.session.signOut()
+    runCurrent()
+
+    assertNull(rig.file.read())
+  }
+
+  @Test
+  fun anotherAccountSigningInDeletesADamagedOutboxAndItsCopy() = runTest {
+    val rig = rig(InMemoryTextFile("not json"))
+    assertEquals("not json", rig.broken.read())
+
+    rig.h.store.save(storedTokens().copy(user = UserSummary(id = "99", name = "other", avatarUrl = null)))
+    rig.h.session.restore()
+    runCurrent()
+
+    assertNull(rig.file.read())
+    assertNull(rig.broken.read())
+  }
+
+  @Test
+  fun startingSignedOutDeletesADamagedOutboxAndItsCopy() = runTest {
+    val rig = rig(InMemoryTextFile("not json"), InMemoryTokenStore())
+
+    assertNull(rig.file.read())
+    assertNull(rig.broken.read())
   }
 }

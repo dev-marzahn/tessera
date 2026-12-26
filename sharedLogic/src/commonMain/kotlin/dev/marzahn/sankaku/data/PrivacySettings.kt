@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 enum class StartOn {
@@ -23,10 +22,7 @@ private data class SavedPrivacy(
 )
 
 class PrivacySettings(private val file: TextFile, val gOnlyForced: Boolean = false) {
-  private val saved = file.read()?.let {
-    runCatching { json.decodeFromString(SavedPrivacy.serializer(), it) }.getOrNull()
-  }
-    ?: SavedPrivacy()
+  private val saved = file.readSaved<SavedPrivacy>() ?: SavedPrivacy()
 
   private val _hideInRecents = MutableStateFlow(saved.hideInRecents)
   val hideInRecents: StateFlow<Boolean> = _hideInRecents.asStateFlow()
@@ -73,11 +69,7 @@ class PrivacySettings(private val file: TextFile, val gOnlyForced: Boolean = fal
   private fun save() {
     bestEffort {
       val state = SavedPrivacy(_hideInRecents.value, _gOnlySwitch.value, _startOn.value, _alwaysStartGOnly.value)
-      file.write(json.encodeToString(SavedPrivacy.serializer(), state))
+      file.writeSaved(state)
     }
-  }
-
-  private companion object {
-    val json = Json { ignoreUnknownKeys = true }
   }
 }

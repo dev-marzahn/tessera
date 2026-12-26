@@ -11,7 +11,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlin.concurrent.Volatile
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 sealed interface PendingChange {
@@ -36,8 +35,13 @@ sealed interface PendingChange {
   }
 }
 
-class Outbox(private val file: TextFile, private val currentUser: () -> String?) {
+class Outbox(
+  private val file: TextFile,
+  broken: TextFile,
+  private val currentUser: () -> String?,
+) {
   private val lock = Mutex()
+  private val brokenCopy = KeptCopy(broken)
   private val _changes: MutableStateFlow<List<PendingChange>>
 
   @Volatile
@@ -45,9 +49,7 @@ class Outbox(private val file: TextFile, private val currentUser: () -> String?)
     private set
 
   init {
-    val saved = file.read()?.let { text ->
-      runCatching { json.decodeFromString(OutboxFile.serializer(), text) }.getOrNull()
-    }
+    val saved = file.readSaved<OutboxFile>(whenDamaged = brokenCopy::keep)
       ?.takeIf { it.version == VERSION && it.owner != null }
     owner = saved?.owner
     _changes = MutableStateFlow(saved?.changes.orEmpty())
@@ -79,16 +81,16 @@ class Outbox(private val file: TextFile, private val currentUser: () -> String?)
   }
 
   suspend fun clear() = lock.withLock {
-    if (owner != null || _changes.value.isNotEmpty()) set(null, emptyList())
+    bestEffort { brokenCopy.delete() }
+    set(null, emptyList())
   }
 
   private fun set(user: String?, changes: List<PendingChange>) {
     _changes.value = changes
     owner = user.takeIf { changes.isNotEmpty() }
-    if (changes.isEmpty()) {
-      bestEffort { file.delete() }
-    } else {
-      bestEffort { file.write(json.encodeToString(OutboxFile.serializer(), OutboxFile(VERSION, user, changes))) }
+    bestEffort {
+      brokenCopy.flush()
+      if (changes.isEmpty()) file.delete() else file.writeSaved(OutboxFile(VERSION, user, changes))
     }
   }
 
@@ -99,7 +101,6 @@ class Outbox(private val file: TextFile, private val currentUser: () -> String?)
 
   private companion object {
     const val VERSION = 1
-    val json = Json { ignoreUnknownKeys = true }
   }
 }
 
@@ -128,7 +129,7 @@ private fun PendingChange.after(earlier: PendingChange): PendingChange? = when (
   is PendingChange.Follow -> takeIf { following == (earlier as PendingChange.Follow).following }
 }
 
-internal fun outboxThatKeepsNothing() = Outbox(InMemoryTextFile()) { null }
+internal fun outboxThatKeepsNothing() = Outbox(InMemoryTextFile(), broken = InMemoryTextFile()) { null }
 
 internal inline fun errorOf(send: () -> Unit): ApiError? = try {
   send()

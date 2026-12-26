@@ -98,9 +98,9 @@ Tessera stores this data on your device:
 | Queue and recently closed tabs, including searches, places, kept items, preview MD5s and ratings (`tabs.json`, backup `tabs.v1.bak` and unreadable data in `tabs.json.broken`) | App data | App storage |
 | Tags learnt from Sankaku, for search chips and autocomplete (`tags.json`) | App data | App storage |
 | Seen history (`seen.json`): up to 50,000 post and book IDs combined, with timestamps and available post MD5s. Cleanup removes entries older than 90 days. The file also holds up to 5,000 preview hashes with post IDs and available parent IDs and upload times. | App data | App storage |
-| Favourites, votes and follows you made while Sankaku couldn't be reached, with your account's id, until they're sent; signing out deletes them (`outbox.json`) | App data | App storage |
+| Favourites, votes and follows you made while Sankaku couldn't be reached, with your account's id, until they're sent (`outbox.json`). If that file is damaged, Tessera keeps its contents in `outbox.json.broken`. Both files are deleted when you sign out, when another account signs in and when Tessera starts with nobody signed in. | App data | App storage |
 | [Feed marks](GLOSSARY.md#browsing) (`feed-marks.json`): post IDs and upload times for Following and For you, plus unread gaps for Following only. Signing out clears these marks. | App data | App storage |
-| Book places (`readings.json`): where you left each book while signed out. While signed in, Tessera records finished books and unsent places. Only unsent places include your account ID. Signing out clears both the finished markers and unsent places. | App data | App storage |
+| Book places (`readings.json`): where you left each book while signed out. While signed in, Tessera records finished books and unsent places. Only unsent places include your account ID. Signing out clears both the finished markers and unsent places. If the file is damaged, Tessera keeps its contents, including places from while you were signed out, in `readings.json.broken` until you sign out or use **Clear everything**. | App data | App storage |
 | That you accepted the first-launch screen (`first-launch.json`) | App data | App storage |
 | Settings: G only and Always start in G only (`privacy.json`), the update check and the newest release it found (`updates.json`), the queue (`queue.json`), video volume and mute settings (`player.json`), post size (`grid.json`), tips already shown (`tips.json`) | App data | App storage |
 | Android-only settings: Hide in Recents and Start on (`privacy.json`), queue buttons and Left-handed (`accessibility.json`) | — | App storage |
@@ -117,17 +117,21 @@ Tessera stores this data on your device:
 - **App storage** on Android is the app's private storage. Tessera opts out of Android's cloud backup, so none of it
   goes to Google. A device-to-device transfer to a new phone can still copy it; the tokens can't be decrypted there,
   so you sign in again. Uninstalling Tessera deletes it all, except the posts you saved.
+- **Damaged files:** when Tessera finds one of its saved JSON files damaged, it uses that file's defaults and writes an
+  entry to the platform's log: logcat on Android, standard error on macOS. The entry has the file's name, the exception
+  classes and the stack frames. It leaves out the exception messages, which can quote IDs from the file.
 
 ### Clear local data
 
 - **Settings → Account → Sign out** deletes your tokens, seen history and the cached Android queue export, along
-  with the account data marked above.
+  with the account data marked above, `outbox.json.broken` and `readings.json.broken`.
 - **Settings → Storage → Clear cache** empties the image cache and, on Android, the video cache.
-  **Clear saved tabs** (**Clear the queue** on a phone) removes open and recently closed tabs and the
-  cached Android queue export.
+  **Clear saved tabs** (**Clear the queue** on a phone) removes open and recently closed tabs, `tabs.v1.bak`,
+  `tabs.json.broken` and the cached Android queue export.
 - **Settings → Privacy → Clear everything** clears those caches and tabs, seen history, the cached queue export,
-  recent searches, learned tags, feed marks, today's queue activity and book places. You stay signed in.
-  Your settings, pending changes in `outbox.json` and downloaded posts remain.
+  recent searches, learned tags, feed marks, today's queue activity and book places, including
+  `readings.json.broken`. You stay signed in. Your settings, pending changes in `outbox.json` and
+  `outbox.json.broken`, and downloaded posts remain.
 
 ## Report a bug
 

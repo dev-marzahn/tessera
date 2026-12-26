@@ -11,6 +11,8 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 class DiskTextFile(private val file: File) : TextFile {
+  override val name: String get() = file.name
+
   override fun read(): String? = runCatching { file.readText() }.getOrNull()
 
   override fun write(text: String) {

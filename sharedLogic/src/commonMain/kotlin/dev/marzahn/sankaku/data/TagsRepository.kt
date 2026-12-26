@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 
 class TagsRepository(private val api: TagsApi, private val file: TextFile = InMemoryTextFile()) {
   private val lock = Mutex()
@@ -106,17 +105,15 @@ class TagsRepository(private val api: TagsApi, private val file: TextFile = InMe
   }
 
   private suspend fun save(tags: List<TagSuggestion>) = withContext(Dispatchers.Default) {
-    bestEffort { file.write(json.encodeToString(tags)) }
+    bestEffort { file.writeSaved(tags) }
   }
 
-  private fun load(): Map<String, TagSuggestion> = runCatching {
-    file.read()?.let { json.decodeFromString<List<TagSuggestion>>(it) }.orEmpty().associateBy { it.tagName.lowercase() }
-  }.getOrDefault(emptyMap())
+  private fun load(): Map<String, TagSuggestion> =
+    file.readSaved<List<TagSuggestion>>().orEmpty().associateBy { it.tagName.lowercase() }
 
   companion object {
     const val MIN_PREFIX = 2
     private const val CACHE_SIZE = 100
     private const val KNOWN_SIZE = 5000
-    private val json = Json { ignoreUnknownKeys = true }
   }
 }

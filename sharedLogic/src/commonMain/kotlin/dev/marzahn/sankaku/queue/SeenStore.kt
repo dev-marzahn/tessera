@@ -5,7 +5,9 @@ import dev.marzahn.sankaku.auth.AuthState
 import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.data.HashedPost
 import dev.marzahn.sankaku.data.PreviewHash
+import dev.marzahn.sankaku.data.SavedJson
 import dev.marzahn.sankaku.data.TextFile
+import dev.marzahn.sankaku.data.nullIfDamaged
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +28,7 @@ import kotlinx.serialization.encoding.CompositeEncoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.encoding.encodeCollection
 import kotlinx.serialization.encoding.encodeStructure
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.serializer
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -150,9 +152,9 @@ class SeenStore(
     snapshot?.let(::write)
   }
 
-  private fun readStored(): SeenHistory = runCatching {
-    file.read()?.let { json.decodeFromString(SeenFile.serializer(), it).toHistory(limit) }
-  }.getOrNull() ?: SeenHistory(SeenPosts(limit))
+  private fun readStored(): SeenHistory = file.nullIfDamaged {
+    file.read()?.let { SavedJson.decodeFromString<SeenFile>(it).toHistory(limit) }
+  } ?: SeenHistory(SeenPosts(limit))
 
   @OptIn(FlowPreview::class)
   private suspend fun saveChanges() {
@@ -174,7 +176,7 @@ class SeenStore(
     WriteSnapshot(mutation, history.pruned, history.posts.snapshot(), ArrayList(history.pictures))
 
   private fun write(snapshot: WriteSnapshot): Boolean =
-    runCatching { file.writeJson(json, snapshotSerializer, snapshot) }.isSuccess
+    runCatching { file.writeJson(SavedJson, snapshotSerializer, snapshot) }.isSuccess
 
   private class StructureSerializer<T>(
     override val descriptor: SerialDescriptor,
@@ -189,7 +191,7 @@ class SeenStore(
     override val descriptor: SerialDescriptor,
   ) : SerializationStrategy<PostsSnapshot> {
     override fun serialize(encoder: Encoder, value: PostsSnapshot) {
-      val entrySerializer = SeenEntry.serializer()
+      val entrySerializer = serializer<SeenEntry>()
       encoder.encodeCollection(descriptor, value.size) {
         for (i in 0 until value.size) {
           encodeSerializableElement(
@@ -238,11 +240,11 @@ class SeenStore(
 
     private const val BOOK_PREFIX = "book:"
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val seenFileDescriptor = serializer<SeenFile>().descriptor
 
-    private val seenFileDescriptor = SeenFile.serializer().descriptor
+    private val pictureDescriptor = serializer<PictureEntry>().descriptor
 
-    private val hashedPostSerializer = StructureSerializer<HashedPost>(PictureEntry.serializer().descriptor) { d, pic ->
+    private val hashedPostSerializer = StructureSerializer<HashedPost>(pictureDescriptor) { d, pic ->
       encodeStringElement(d, 0, pic.id)
       encodeStringElement(d, 1, pic.hash.encode())
       if (pic.parentId != null) encodeStringElement(d, 2, pic.parentId)

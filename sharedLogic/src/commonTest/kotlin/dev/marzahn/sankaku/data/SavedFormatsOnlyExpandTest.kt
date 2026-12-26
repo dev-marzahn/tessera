@@ -112,7 +112,7 @@ class SavedFormatsOnlyExpandTest {
       }
     """
     val file = InMemoryTextFile(newer)
-    val outbox = Outbox(file) { "42" }
+    val outbox = Outbox(file, broken = InMemoryTextFile()) { "42" }
 
     assertEquals("42", outbox.owner)
     assertEquals(
@@ -191,7 +191,8 @@ class SavedFormatsOnlyExpandTest {
     """
     val file = InMemoryTextFile(newer)
     val h = Harness { error("no requests") }
-    val progress = ReadingProgress(BooksApi(h.mainClient), h.session, h.connectivity, file, backgroundScope)
+    val broken = InMemoryTextFile()
+    val progress = ReadingProgress(BooksApi(h.mainClient), h.session, h.connectivity, file, backgroundScope, broken)
     val finishedHere = BookDto(id = "b2", postCount = 20, reading = ReadingDto(currentPage = 7, sequence = 6))
 
     assertEquals(SavedReading(4, 5, 10, finished = false), progress.savedOf(BookDto(id = "b1"), signedIn = false))
