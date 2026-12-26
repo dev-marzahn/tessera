@@ -327,6 +327,18 @@ Someone can [go back from a canary or nightly](README.md#go-back-from-a-canary-o
 based on, or to any older version on a Mac, and that build has to read the file. Its next save drops only the fields
 it doesn't know.
 
+Read a saved file with `readSaved<T>()` from
+[`SavedFile.kt`](sharedLogic/src/commonMain/kotlin/dev/marzahn/sankaku/data/SavedFile.kt). It returns null if the file
+is damaged and leaves [an entry in the platform's log](README.md#privacy). It also returns null, without an entry, if
+the file is missing or the system can't read it. Don't catch a decoding error yourself: the damage would go unlogged.
+
+- If decoding takes more than one call, as in `SeenStore`, put all of it in `nullIfDamaged { … }`, which logs any
+  exception from the block.
+- If the file holds something the user would lose, such as unsent changes, keep the damaged text in a
+  [`KeptCopy`](sharedLogic/src/commonMain/kotlin/dev/marzahn/sankaku/data/KeptCopy.kt), as `Outbox` does: pass its
+  `keep` as `whenDamaged`, and call `flush` before each save, so that the damaged file isn't overwritten before its
+  copy is written. Delete the copy whenever the user clears the data it came from.
+
 ## Versions
 
 Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins
