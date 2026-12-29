@@ -35,18 +35,8 @@ jobs:
       channel: canary
       application-id: dev.marzahn.tessera
       smoke-task: ':smoke-test:connectedSmokeAndroidTest'
-  installers:
-    needs: version
-    permissions:
-      contents: read
-    uses: dev-marzahn/conventions/.github/workflows/desktop-installers.yml@109.0.0
-    with:
-      app-name: Tessera
-      version: ${{ needs.version.outputs.version }}
-      channel: canary
-      macos-app-task: ':desktopApp:createDistributable'
   publish:
-    needs: [version, apk, smoke, installers]
+    needs: [version, apk, smoke]
     if: needs.apk.outputs.built == 'true'
     permissions:
       contents: write
@@ -54,9 +44,7 @@ jobs:
     with:
       channel: canary
       built-version: ${{ needs.version.outputs.version }}
-      assets-artifact: '{android-apk,desktop-installers-*}'
+      assets-artifact: android-apk
       required-assets: |
         Tessera-canary.apk
         Tessera-canary-mapping.txt
-        Tessera-canary-macos-arm64.dmg
-        Tessera-canary-macos-x64.dmg
