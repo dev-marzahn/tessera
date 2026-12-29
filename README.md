@@ -32,7 +32,7 @@ Google Play Protect may offer to scan the APK. You can also [check the download]
 | Your Mac | Releases after 100.4.0 | 100.4.0 and older |
 | --- | --- | --- |
 | Apple silicon | `Tessera-<version>-macos-arm64.dmg` | `Tessera-<version>.dmg` |
-| Intel | `Tessera-<version>-macos-x64.dmg`. CI starts releases after 100.5.0 on an Intel Mac and checks only their first screen. | — |
+| Intel | `Tessera-<version>-macos-x64.dmg`. CI starts releases after 100.5.0 on an Intel Mac and checks their first screen. For releases after 100.5.2, it also loads every class of the app there. It checks no other screen on an Intel Mac. | — |
 
 1. Download the DMG for your Mac, open it and drag Tessera to Applications.
 2. Open Tessera. Apple hasn't notarized the DMG. If macOS blocks the app, dismiss the warning.
