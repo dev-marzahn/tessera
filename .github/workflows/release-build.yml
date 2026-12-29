@@ -9,4 +9,4 @@ jobs:
   release:
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/release-build.yml@108.1.0
+    uses: dev-marzahn/conventions/.github/workflows/release-build.yml@109.0.0

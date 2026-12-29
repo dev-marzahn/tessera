@@ -399,9 +399,10 @@ It leaves the rest to CI:
 
 | Left to CI | Runs in |
 | --- | --- |
-| The other fast tests, Android host tests, detekt on whole modules, the [copy-paste check](#copy-paste-check), the crash report script's tests, the check that [no shipped app contains `:demo`](#module-boundaries), and compiling the walk | **check / Run fastCheck**, on every PR |
+| The other fast tests, Android host tests, detekt on whole modules, the [copy-paste check](#copy-paste-check), the crash report script's tests, the check that [no shipped app contains `:demo`](#module-boundaries), and compiling the walk | **check / Run fastCheck**, on every PR, and the nightly |
 | The size of the PR | **pr-size / Count changed lines**, on every PR |
-| The release variant with its Android Lint, compiling the smoke build, and `detektNonDebug` | **release / Build the release variant**, on every PR |
+| The release variant with its Android Lint, and compiling the smoke build | **release / Build the release variant**, on every PR, and canary and nightly |
+| `detektNonDebug` | **release / Build the release variant**, on every PR, and the nightly |
 | [The walk](#the-walk), and building and checking the [DMGs](#canary-and-nightly) | Canary and nightly |
 | Heavy tests, and Android Lint in every module | Nightly |
 
@@ -422,6 +423,12 @@ To run one fast test class, use its module's test task, such as
 
 Detekt's `NewApi` rule flags unguarded calls that require a higher API level than the
 [Android minimum](README.md#android). Kotlin warnings count as errors in every compilation.
+
+Detekt's `UnresolvedCode` rule fails on code that detekt can't resolve. `fastCheck`, `check` and `detektNonDebug` run it.
+`affectedCheck` doesn't, so code that passes there can still fail on the PR. For a `@Serializable` class `X` in the same
+module, write `serializer<X>()` instead of `X.serializer()`, which detekt can't resolve.
+[The rule's documentation](https://github.com/dev-marzahn/conventions/blob/main/docs/rules.md#conventions--unresolvedcode)
+covers other causes.
 
 The fast tier excludes heavy tests: tests tagged `heavy`, and Android device tests. Don't run the heavy tier locally,
 not even one class: the nightly runs `heavyTest` and `connectedAndroidDeviceTest`, and a heavy test you write or change
@@ -448,9 +455,12 @@ Three checks run on every PR:
 - **release / Build the release variant** (`release-build.yml`) is [the release build](#the-release-build).
 
 If a fast test that your change can't reach fails, **check / Run fastCheck** passes and opens a `flaky-test` issue for
-it, and the test's failures count again only once you close that issue; this doesn't apply to Android host tests, and
-[Flaky tests](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#flaky-tests) has the other
+it. The test's failures count again in that check only once you close the issue. This doesn't apply to Android host
+tests, and [Flaky tests](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#flaky-tests) has the other
 exceptions.
+
+In a [nightly](#canary-and-nightly), every failed fast test counts, even one with an open `flaky-test` issue. If a flaky
+test fails a nightly, fix the test, or open the run and choose **Re-run failed jobs**.
 
 PRs merge through GitHub's merge queue. Queue a PR only when all three checks are green on it. GitHub merges it once
 they also pass on `main` plus that PR and any PRs ahead of it in the queue. The size check is skipped there, which
@@ -518,10 +528,14 @@ lists the errors and what to do.
 - **Canary (`canary.yml`):** runs on every push to `main`. Its only tests are the walk and the checks of the DMGs. The
   conventions' [Canary and nightly](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#canary-and-nightly)
   explains why some commits get no canary of their own.
-- **Nightly (`nightly.yml`):** runs every night, and when you start it by hand on `main`. It first runs `heavyTest`,
-  `lint`, `detektNonDebug` and, on emulators, `connectedAndroidDeviceTest`. Then it sends the app random events after
-  the walk. If any of these fails, the last nightly stays in place. A scheduled run tests and publishes nothing if an
-  earlier `Nightly` run passed on the same commit. A run you start by hand always tests and publishes.
+- **Nightly (`nightly.yml`):** runs every night, and when you start it by hand on `main`. It first runs `fastCheck`,
+  `heavyTest`, `lint`, `detektNonDebug` and, on emulators, `connectedAndroidDeviceTest`. Then it sends the app random
+  events after the walk. If any of these fails, the last nightly stays in place. The device tests also fail when
+  [no test ran](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-the-reports-fail-a-device-test-job)
+  or when they reach
+  [their time limit](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#the-time-limit-of-a-device-test-run).
+  A scheduled run tests and publishes nothing if an earlier `Nightly` run passed on the same commit. A run you start by
+  hand always tests, and publishes if everything passes.
 
 Neither runs on a PR. A run also publishes nothing, and still ends green, when
 [a workflow change overtakes it](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-a-workflow-change-overtakes-a-run),
@@ -541,7 +555,7 @@ the same from build to build:
 | The APK | `Tessera-canary.apk` |
 | Its R8 mapping, which [translates its crash reports](#reading-a-crash-report) | `Tessera-canary-mapping.txt` |
 | The DMG for Apple silicon | `Tessera-canary-macos-arm64.dmg` |
-| The DMG for Intel Macs. CI starts it on one and checks only its first screen. | `Tessera-canary-macos-x64.dmg` |
+| The DMG for Intel Macs. On one, CI loads every class of the app, starts it and checks its first screen, but no other screen. | `Tessera-canary-macos-x64.dmg` |
 | [The checksums](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#checksums-and-file-names) of the other files | `SHA256SUMS` |
 
 The app and Android's `versionName` show the prerelease's version with its commit, such as `100.4.0+10.41cebfe`. The
@@ -644,8 +658,11 @@ PATCH stay below 100, or the APK doesn't build.
    stable release and the nightly. The run then waits for
    [one approval](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#the-review-before-a-release) in
    the `release` environment. Until then, nothing is attested, tagged or published.
-6. Open the run and read the notes in its summary, under **Prepare the release**. The files are among the run's
-   artifacts. Then choose **Review deployments**, select `release` and choose one:
+6. Open the run and read the notes in its summary, under **Prepare the release**. A warning above them says when they
+   list no commit.
+   [When the notes list no commit](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-the-notes-list-no-commit)
+   explains what to do then. The files are among the run's artifacts. Then choose **Review deployments**, select
+   `release` and choose one:
 
    - **Approve and deploy** publishes the release with exactly these files and notes.
    - **Reject** fails the run and publishes nothing. The version stays free.
