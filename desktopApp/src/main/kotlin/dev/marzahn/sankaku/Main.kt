@@ -21,6 +21,7 @@ import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import androidx.compose.ui.window.awaitApplication
 import androidx.compose.ui.window.rememberWindowState
 import dev.marzahn.sankaku.data.FirstLaunch
+import dev.marzahn.sankaku.data.SaveOnClose
 import dev.marzahn.sankaku.di.appModules
 import dev.marzahn.sankaku.di.startLoadingSeenHistory
 import dev.marzahn.sankaku.di.startLoadingTabs
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.koin.core.context.startKoin
+import java.awt.Desktop
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.system.exitProcess
 
@@ -72,6 +74,7 @@ suspend fun runApp(launch: DesktopLaunch) {
   keepAccessibleFocusInBackground()
   withContext(controlPort?.animationSlowdown ?: EmptyCoroutineContext) {
     awaitApplication {
+      LaunchedEffect(Unit) { Desktop.getDesktop().setQuitHandler { _, _ -> exitApplication() } }
       val windowState = rememberWindowState(width = 1280.dp, height = 860.dp)
       CompositionLocalProvider(
         LocalWindowExceptionHandlerFactory provides recordingWindowCrashes(launch.crashReports),
@@ -103,6 +106,7 @@ suspend fun runApp(launch: DesktopLaunch) {
       }
     }
   }
+  koin.get<SaveOnClose>().start().join()
   exitProcess(0)
 }
 

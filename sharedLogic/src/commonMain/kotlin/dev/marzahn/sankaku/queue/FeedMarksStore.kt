@@ -2,23 +2,16 @@ package dev.marzahn.sankaku.queue
 
 import dev.marzahn.sankaku.api.Feed
 import dev.marzahn.sankaku.auth.AuthSession
-import dev.marzahn.sankaku.auth.AuthState
-import dev.marzahn.sankaku.bestEffort
+import dev.marzahn.sankaku.auth.signOuts
 import dev.marzahn.sankaku.data.TextFile
+import dev.marzahn.sankaku.data.WaitingSave
+import dev.marzahn.sankaku.data.changeSaver
 import dev.marzahn.sankaku.data.readSaved
 import dev.marzahn.sankaku.data.writeSaved
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -28,18 +21,20 @@ import kotlin.time.Duration.Companion.seconds
 class FeedMarksStore(
   private val file: TextFile,
   private val clock: Clock = Clock.System,
-  private val scope: CoroutineScope? = null,
+  scope: CoroutineScope? = null,
 ) {
   private val state = MutableStateFlow(load())
 
-  private val flushes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val saver = changeSaver(scope, SAVE_DELAY, ::write)
+
+  val saving: WaitingSave get() = saver
 
   private val _clears = MutableStateFlow(0)
 
   val clears: StateFlow<Int> = _clears.asStateFlow()
 
   init {
-    startSaving()
+    saver.start()
   }
 
   fun get(feed: Feed): FeedMarks? = state.value[feed.tag]?.takeUnless { FeedReading.expired(feed, it, clock.now()) }
@@ -49,44 +44,29 @@ class FeedMarksStore(
   fun set(feed: Feed, marks: FeedMarks) {
     if (state.value[feed.tag] == marks) return
     state.update { it + (feed.tag to marks) }
-    if (scope == null) write(state.value)
+    saver.changed()
   }
 
   fun clear() {
     state.value = emptyMap()
     _clears.update { it + 1 }
-    if (scope == null) write(state.value) else flushes.tryEmit(Unit)
+    saver.changed()
+    saver.skipDelay()
   }
 
   fun clearOnSignOut(session: AuthSession, scope: CoroutineScope) {
-    scope.launch {
-      var signedIn: Boolean? = null
-      session.state.collect { state ->
-        if (state is AuthState.Restoring) return@collect
-        val now = state is AuthState.SignedIn
-        val expired = state is AuthState.SignedOut && state.reason == AuthState.SignedOut.Reason.Expired
-        if ((signedIn == true && !now) || (signedIn == null && expired)) clear()
-        signedIn = now
-      }
-    }
+    scope.launch { session.signOuts().collect { clear() } }
   }
 
   private fun load(): Map<String, FeedMarks> =
     file.readSaved<MarksFile>()?.takeIf { it.version == MarksFile.VERSION }?.feeds.orEmpty()
 
-  @OptIn(FlowPreview::class)
-  private fun startSaving() {
-    val scope = scope ?: return
-    scope.launch(Dispatchers.Default) {
-      merge(state.drop(1).debounce(SAVE_DELAY), flushes.map { state.value }).collect(::write)
-    }
+  private fun write() {
+    val feeds = state.value
+    if (feeds.isEmpty()) file.delete() else file.writeSaved(MarksFile(MarksFile.VERSION, feeds))
   }
 
-  private fun write(feeds: Map<String, FeedMarks>) {
-    bestEffort { if (feeds.isEmpty()) file.delete() else file.writeSaved(MarksFile(MarksFile.VERSION, feeds)) }
-  }
-
-  private companion object {
+  companion object {
     val SAVE_DELAY = 1.seconds
   }
 }
