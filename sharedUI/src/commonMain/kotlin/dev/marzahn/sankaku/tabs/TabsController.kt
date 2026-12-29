@@ -25,7 +25,6 @@ import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.queue.SessionClock
 import dev.marzahn.sankaku.queue.SessionId
 import dev.marzahn.sankaku.queue.SourceKey
-import dev.marzahn.sankaku.queue.TodayStore
 import dev.marzahn.sankaku.ui.components.CLOSE_LABEL
 import dev.marzahn.sankaku.ui.components.ShortSource
 import kotlin.coroutines.CoroutineContext
@@ -142,7 +141,7 @@ class TabsController(
   background: TabsBackground? = null,
   private val clock: Clock = Clock.System,
   knownTags: StateFlow<Map<String, TagSuggestion>>? = null,
-  private val today: TodayStore? = null,
+  private val history: QueueHistory = QueueHistory(),
   private val zone: () -> TimeZone = TimeZoneContext.System::currentTimeZone,
 ) {
   private var known by mutableStateOf(knownTags?.value.orEmpty())
@@ -158,7 +157,9 @@ class TabsController(
 
   private val jumps = JumpHistory()
 
-  private val stepsBack = StepsBack(jumps, { _tabs.value }, ::openerOf, ::inKeptRun) { show(it, Arrival.Back) }
+  private val stepsBack = StepsBack(jumps, { _tabs.value }, ::openerOf, ::inKeptRun) {
+    show(it, Arrival.Back, KeptRun::shownAgain)
+  }
 
   private val _closed = MutableStateFlow<List<ClosedTab>>(emptyList())
 
@@ -207,7 +208,7 @@ class TabsController(
     if (ids.isEmpty()) return
     val members = ids.toSet()
     val later = _tabs.value.asSequence().filter { it.later && it.id in members }.map { it.id }.toSet()
-    keptRun = KeptRun(KeptRunKind.Kept, ids, at, decided = later, endCard = endCard)
+    keptRun = KeptRun(KeptRunKind.Kept, ids, at, clock.now(), decided = later, endCard = endCard)
     activate(at)
   }
 
@@ -219,7 +220,7 @@ class TabsController(
 
   private fun startFilteredRun(kind: KeptRunKind, ids: List<TabId>, at: TabId?, endCard: TabId?) {
     val first = at?.takeIf { it in ids } ?: ids.firstOrNull() ?: return
-    keptRun = KeptRun(kind, ids, first, endCard = endCard)
+    keptRun = KeptRun(kind, ids, first, clock.now(), endCard = endCard)
     activate(first)
   }
 
@@ -289,6 +290,8 @@ class TabsController(
   private val liveRun get() = keptRun?.takeUnless { it.over }
 
   private fun inKeptRun(id: TabId) = liveRun?.contains(id) == true
+
+  private fun runQueue(all: List<TabState>, gone: Set<TabId> = emptySet()) = RunQueue(all, gone, history::viewed)
 
   private fun endExhaustedRun(rest: List<TabState>) {
     if (liveRun?.survivors(rest)?.isEmpty() == true) endKeptRun()
@@ -429,7 +432,7 @@ class TabsController(
   private var counting = false
 
   private fun countToday(before: List<TabState>, after: List<TabState>, notToday: Set<TabId>) {
-    val today = today?.takeIf { counting } ?: return
+    val today = history.today?.takeIf { counting } ?: return
     if (before === after) return
     val beforeSet = before.toHashSet()
     val afterSet = after.toHashSet()
@@ -484,6 +487,7 @@ class TabsController(
     counting = true
     if (background != null) {
       startSaving(background, launchRevision)
+      history.followSeen(background)
       if (knownTags != null) background.scope.launch {
         knownTags.collect {
           if (it != known) {
@@ -664,7 +668,7 @@ class TabsController(
 
   private fun jump(target: TabState) {
     val from = activeTab
-    showWithoutAdvancingRun(target, Arrival.GoTo)
+    show(target, inRun = KeptRun::opened)
     jumps.remember(Jump(target.id, from.id))
   }
 
@@ -770,7 +774,7 @@ class TabsController(
         openedFrom = all[index].id,
       )
       insert(index + 1, tab)
-      show(tab, Arrival.Opened)
+      show(tab, Arrival.Opened, KeptRun::opened)
     }
   }
 
@@ -827,7 +831,7 @@ class TabsController(
   private fun counted(tab: TabState, change: () -> Unit) {
     val was = tab.countedKey
     change()
-    if (counting) tab.countedKey?.let { today?.replaced(was, it) }
+    if (counting) tab.countedKey?.let { history.today?.replaced(was, it) }
   }
 
   private sealed interface TabMove {
@@ -857,6 +861,7 @@ class TabsController(
 
   fun wrapToFirst() {
     val first = _tabs.value.firstOrNull() ?: return
+    if (!inKeptRun(_active.value)) leaveKeptRunUnless(first.id)
     moveTo(first, TabMove.Next, wayOut = null)
   }
 
@@ -865,16 +870,17 @@ class TabsController(
     val index = activeIndex(all)
     val from = all.getOrNull(index)
     if (move.forward) from?.let(::movedOnFrom)
-    val fromRun = from?.id?.let(::inKeptRun) == true
-    if (!fromRun) leaveKeptRunUnless(landing.id)
-    show(landing)
+    if (liveRun == null) endKeptRun()
+    val leftRunPost = from?.id?.takeIf { it == liveRun?.current }
+    val backToDetourSource = liveRun != null && !landing.kind.isKept
+    show(landing, if (backToDetourSource) Arrival.Back else Arrival.GoTo)
     when {
-      fromRun -> jumps.forgetInto(listOf(from.id, landing.id))
+      leftRunPost != null -> jumps.forgetInto(listOf(leftRunPost, landing.id))
       move is TabMove.StepBack -> from?.let { stepsBack.withdrawStepBack(it, landing, move.moves) }
-      inKeptRun(landing.id) -> jumps.forgetInto(listOf(landing.id))
+      landing.id == liveRun?.current -> jumps.forgetInto(listOf(landing.id))
       else -> from?.let { jumps.remember(Jump(landing.id, it.id, moved = true)) }
     }
-    if (fromRun || inKeptRun(landing.id)) return@mutate
+    if (liveRun != null) return@mutate
     if (from != null && wayOut?.to?.id == landing.id) _wayBacks.tryEmit(wayOut.opener.title)
     if (move.forward) leftBlock(all, index, landing)
   }
@@ -889,7 +895,7 @@ class TabsController(
   val wayBacks: SharedFlow<String> = _wayBacks.asSharedFlow()
 
   private fun landing(all: List<TabState>, index: Int, forward: Boolean, wrap: Boolean, wayOut: TabState?): TabState? {
-    liveRun?.let { return it.landing(all, all[index].id, forward) }
+    liveRun?.let { return it.landing(runQueue(all), all[index].id, forward) }
     wayOut?.let { return it }
     val next = index + if (forward) 1 else -1
     if (!wrap && next !in all.indices) return null
@@ -914,12 +920,12 @@ class TabsController(
     order = _tabs.value.toMutableList().apply { add(at.coerceIn(0, size), tab) }
   }
 
-  private fun show(tab: TabState, arrival: Arrival = Arrival.GoTo) {
-    liveRun?.let { run -> if (tab.id != run.current && tab.id in run) keptRun = run.copy(current = tab.id) }
-    showWithoutAdvancingRun(tab, arrival)
-  }
-
-  private fun showWithoutAdvancingRun(tab: TabState, arrival: Arrival) {
+  private fun show(
+    tab: TabState,
+    arrival: Arrival = Arrival.GoTo,
+    inRun: KeptRun.(tab: TabState, from: TabId) -> KeptRun = KeptRun::shown,
+  ) {
+    liveRun?.let { keptRun = it.inRun(tab, _active.value) }
     justOpened = tab.id.takeIf { arrival == Arrival.Opened }
     backClosedTo = null
     clearedTo = null
@@ -1004,7 +1010,7 @@ class TabsController(
         if (inKeptRun(id)) leaveKeptRunUnless(opener.id)
         opener
       } else {
-        val runTarget = liveRun?.landing(rest, id, !toPrevious)
+        val runTarget = liveRun?.landing(runQueue(all, gone = setOf(id)), id, !toPrevious)
         if (runTarget == null && inKeptRun(id)) keptRun = keptRun?.copy(over = true)
         val back = wayOutAt(all, index, forward = !toPrevious, targets = rest)?.to
         runTarget ?: back
@@ -1207,7 +1213,9 @@ class TabsController(
         }
       }
       order = strip
-      activate?.let { show(it, if (it.openedFrom != null) Arrival.Opened else Arrival.GoTo) }
+      activate?.let {
+        show(it, if (it.openedFrom != null) Arrival.Opened else Arrival.GoTo, KeptRun::shownAgain)
+      }
       activate?.let { grid ->
         openerOf(grid)?.let { opener ->
           if (opener.head != grid.head && wayBackPath[grid.head] == null) wayBackPath.record(grid.head, opener.id)
@@ -1349,7 +1357,7 @@ class TabsController(
     if (wanted.isEmpty()) return null
     val all = _tabs.value
     val indices = all.indices.filter { all[it].id in wanted }
-    val notToday = today?.startOfToday()?.let { since ->
+    val notToday = history.today?.startOfToday()?.let { since ->
       indices.map(all::get).filter { !it.seenSinceKept(seen, since) }.mapTo(HashSet()) { it.id }
     }
     val batch = closeBatch(all, indices, cleared = true, keptNotToday = notToday.orEmpty()) { closing, _ ->
@@ -1364,7 +1372,7 @@ class TabsController(
   private fun closedLanding(all: List<TabState>, index: Int, gone: Set<TabId>): TabState? {
     val shown = all[index]
     val rest = all.filter { it.id !in gone }
-    liveRun?.landing(rest, shown.id, forward = true)?.let { return it }
+    liveRun?.landing(runQueue(all, gone), shown.id, forward = true)?.let { return it }
     val next = after(all, index, gone)
     if (next?.head != shown.head) {
       val standing = all.filter { it.id !in gone || it === shown }

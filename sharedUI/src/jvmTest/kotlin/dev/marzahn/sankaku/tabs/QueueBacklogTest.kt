@@ -71,7 +71,8 @@ class QueueBacklogTest {
   private val seen = SeenStore(InMemoryTextFile(), clock)
   private val today = TodayStore(InMemoryTextFile(), clock, { TimeZone.UTC })
   private val privacy = PrivacySettings(InMemoryTextFile())
-  private var tabs = TabsController(clock = clock, today = today)
+  private val history = QueueHistory(seen, today)
+  private var tabs = TabsController(clock = clock, history = history)
 
   private val pageRequests: MutableList<String> = CopyOnWriteArrayList()
   private val engine = MockEngine { request ->
@@ -371,7 +372,7 @@ class QueueBacklogTest {
       """{"id":"t$n","routes":[{"type":"dev.marzahn.sankaku.Route.Grid","tags":["artist_$n"]}],""" +
         """"kind":"source","touched":1000,"addedIn":"s1"}"""
     } + "]}"
-    tabs = TabsController(FileTabStateStore(InMemoryTextFile(saved)), clock = clock, today = today)
+    tabs = TabsController(FileTabStateStore(InMemoryTextFile(saved)), clock = clock, history = history)
     val previews = previews()
     assertEquals(emptyList(), pageRequests)
 

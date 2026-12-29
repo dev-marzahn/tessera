@@ -74,6 +74,7 @@ import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.tabs.CachedTabPosts
 import dev.marzahn.sankaku.tabs.migrateReopenHint
 import dev.marzahn.sankaku.tabs.TabPosts
+import dev.marzahn.sankaku.tabs.QueueHistory
 import dev.marzahn.sankaku.tabs.QueueStart
 import dev.marzahn.sankaku.tabs.UpNextState
 import dev.marzahn.sankaku.tabs.pinnedFeeds
@@ -92,7 +93,7 @@ val shellModule = module {
       TabsBackground(get(), get(SNAPSHOT_THREAD)),
       clock = get(),
       knownTags = getOrNull<TagsRepository>()?.known,
-      today = getOrNull(),
+      history = QueueHistory(getOrNull(), getOrNull()),
     )
       .also { it.pinFeeds(pinnedFeeds(getOrNull(), getOrNull())) }
   }

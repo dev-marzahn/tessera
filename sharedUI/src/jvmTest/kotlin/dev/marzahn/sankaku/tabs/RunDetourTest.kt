@@ -7,9 +7,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
-private class RunFixture {
-  val tabs = TabsController()
+internal class RunFixture(val tabs: TabsController = TabsController()) {
   val navigator = TabsNavigator(tabs)
   val source = tabs.openSource("artist")
   val posts = List(3) { tabs.keepInto(source, "p$it") }
@@ -48,8 +48,7 @@ class RunDetourTest {
 
   @Test
   fun movingOnFromATagSearchReturnsToItsRunPost() = checkReturn {
-    navigator.goTo(Route.Grid(listOf("tag${tabs.tabs.value.size}")))
-    tabs.keep("extra${tabs.tabs.value.size}")
+    navigator.goTo(Route.Grid(listOf("tag")))
   }
 
   @Test
@@ -85,15 +84,39 @@ class RunDetourTest {
 
   @Test
   fun aMissingCurrentPostFallsBackInReverseAtTheEndOfTheRun() = with(RunFixture()) {
-    val run = KeptRun(KeptRunKind.Kept, ids, ids.last())
-    assertNull(run.landing(posts, ids.last(), forward = true))
-    assertSame(posts[1], run.landing(posts.take(2), source.id, forward = true))
+    val run = KeptRun(KeptRunKind.Kept, ids, ids.last(), Clock.System.now())
+    val queue = RunQueue(posts, viewed = TabState::later)
+    val withoutLast = RunQueue(posts, gone = setOf(ids.last()), viewed = TabState::later)
+    assertNull(run.landing(queue, ids.last(), forward = true))
+    assertSame(posts[1], run.landing(withoutLast, source.id, forward = true))
   }
 
   @Test
   fun closingTheCurrentPostPrefersTheNextSurvivor() = with(RunFixture()) {
-    val run = KeptRun(KeptRunKind.Kept, ids, ids[1])
-    assertSame(posts.last(), run.landing(posts - posts[1], ids[1], forward = true))
+    val run = KeptRun(KeptRunKind.Kept, ids, ids[1], Clock.System.now())
+    val withoutCurrent = RunQueue(posts, gone = setOf(ids[1]), viewed = TabState::later)
+    assertSame(posts.last(), run.landing(withoutCurrent, ids[1], forward = true))
+  }
+
+  @Test
+  fun closingTheCurrentPostFromOneFurtherOnShowsThePostsBetween() = with(RunFixture()) {
+    tabs.startKeptRun(ids, ids.first())
+    navigator.goTo(keptPost("p2"))
+    tabs.close(ids.first())
+    assertSame(posts[1], tabs.neighbour(forward = true))
+    assertTrue(tabs.next())
+    assertSame(posts[1], tabs.activeTab)
+    assertTrue(tabs.next())
+    assertSame(posts[2], tabs.activeTab)
+  }
+
+  @Test
+  fun closingTheCurrentPostFromTheNextOneMovesPastIt() = with(RunFixture()) {
+    tabs.startKeptRun(ids, ids.first())
+    navigator.goTo(keptPost("p1"))
+    tabs.close(ids.first())
+    assertTrue(tabs.next())
+    assertSame(posts[2], tabs.activeTab)
   }
 
   @Test
