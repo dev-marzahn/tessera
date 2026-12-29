@@ -1,7 +1,7 @@
 name: Retry unacquired jobs
 on:
   workflow_run:
-    workflows: [Canary, Nightly]
+    workflows: [Canary, Nightly, Promote a nightly]
     types: [completed]
 permissions: {}
 jobs:

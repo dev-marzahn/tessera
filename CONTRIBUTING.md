@@ -403,8 +403,8 @@ It leaves the rest to CI:
 | The size of the PR | **pr-size / Count changed lines**, on every PR |
 | The release variant with its Android Lint, and compiling the smoke build | **release / Build the release variant**, on every PR, and canary and nightly |
 | `detektNonDebug` | **release / Build the release variant**, on every PR, and the nightly |
-| [The walk](#the-walk), and building and checking the [DMGs](#canary-and-nightly) | Canary and nightly |
-| Heavy tests, and Android Lint in every module | Nightly |
+| [The walk](#the-walk) | Canary and nightly |
+| Heavy tests, Android Lint in every module, and building and checking the [DMGs](#canary-and-nightly) | Nightly |
 
 `affectedCheck` can't link every change to the tests it breaks, for example when code finds a class by reflection.
 [What it can't see](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#what-it-cant-see) lists these
@@ -518,15 +518,17 @@ static initializer.
 
 ### Canary and nightly
 
-Canary and nightly publish only after the APK and both DMGs are built, each DMG has passed
-[its checks](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#what-is-checked-in-each-installer)
-and [the walk](#the-walk) has passed on [the smoke build](#the-smoke-build). If a build, a check of a DMG or the walk
-fails, or the app crashes or stops responding during the walk, the channel stays on its last published build. For a DMG,
+Canary and nightly publish only after the APK is built and [the walk](#the-walk) has passed on
+[the smoke build](#the-smoke-build). A nightly also needs both DMGs, and each must pass
+[its checks](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#what-is-checked-in-each-installer).
+If a build, a check of a DMG or the walk fails, or the app crashes or stops responding during the walk, the channel stays
+on its last published build. For a DMG,
 [When an installer fails a check](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-an-installer-fails-a-check)
 lists the errors and what to do.
 
-- **Canary (`canary.yml`):** runs on every push to `main`. Its only tests are the walk and the checks of the DMGs. The
-  conventions' [Canary and nightly](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#canary-and-nightly)
+- **Canary (`canary.yml`):** runs on every push to `main`. Its only test is the walk. It builds no DMG, because GitHub is
+  often short of Apple silicon runners, so a change that breaks the DMGs first fails in the nightly. The conventions'
+  [Canary and nightly](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#canary-and-nightly)
   explains why some commits get no canary of their own.
 - **Nightly (`nightly.yml`):** runs every night, and when you start it by hand on `main`. It first runs `fastCheck`,
   `heavyTest`, `lint`, `detektNonDebug` and, on emulators, `connectedAndroidDeviceTest`. Then it sends the app random
@@ -542,20 +544,19 @@ Neither runs on a PR. A run also publishes nothing, and still ends green, when
 [the channel is on a newer commit](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-the-channel-is-on-a-newer-commit)
 or a [signing secret](#signing) is missing.
 
-When GitHub has no runner for a job of a Canary or Nightly run, `retry.yml` reruns the job.
+When GitHub has no runner for a job of a canary, nightly or [release](#releases) run, `retry.yml` reruns the job.
 [When GitHub has no runner](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-github-has-no-runner)
-lists when it leaves a run alone, and says which names it relies on. `retry.yml` doesn't cover `promote.yml`: rerun the
-failed jobs of a [release](#releases) run yourself.
+says how long it keeps trying, when it leaves a run alone and which names it relies on.
 
-Each prerelease has the same files as a release, with `canary` or `nightly` in place of the version, so the names stay
-the same from build to build:
+A nightly has the same files as a release, with `nightly` in place of the version, so the names stay the same from build
+to build. A canary has them without the DMGs, with `canary` in their names:
 
-| File | On a canary |
+| File | On a nightly |
 | --- | --- |
-| The APK | `Tessera-canary.apk` |
-| Its R8 mapping, which [translates its crash reports](#reading-a-crash-report) | `Tessera-canary-mapping.txt` |
-| The DMG for Apple silicon | `Tessera-canary-macos-arm64.dmg` |
-| The DMG for Intel Macs. On one, CI loads every class of the app, starts it and checks its first screen, but no other screen. | `Tessera-canary-macos-x64.dmg` |
+| The APK | `Tessera-nightly.apk` |
+| Its R8 mapping, which [translates its crash reports](#reading-a-crash-report) | `Tessera-nightly-mapping.txt` |
+| The DMG for Apple silicon | `Tessera-nightly-macos-arm64.dmg` |
+| The DMG for Intel Macs. On one, CI loads every class of the app, starts it and checks its first screen, but no other screen. | `Tessera-nightly-macos-x64.dmg` |
 | [The checksums](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#checksums-and-file-names) of the other files | `SHA256SUMS` |
 
 The app and Android's `versionName` show the prerelease's version with its commit, such as `100.4.0+10.41cebfe`. The
@@ -670,7 +671,7 @@ PATCH stay below 100, or the APK doesn't build.
      explains how to release after that.
 
 7. Once approved, the run attests the files, tags the nightly's commit, such as `v100.5.0`, and publishes the release
-   with [the same files as a prerelease](#canary-and-nightly), named by version. Download the APK and the DMGs and
+   with [the same files as a nightly](#canary-and-nightly), named by version. Download the APK and the DMGs and
    [verify their attestations](README.md#check-a-download).
 
 The promotion doesn't run the nightly's tests again. If it stops, see
