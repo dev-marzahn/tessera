@@ -12,4 +12,4 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: dev-marzahn/conventions/.github/workflows/gradle-check.yml@108.1.0
+    uses: dev-marzahn/conventions/.github/workflows/gradle-check.yml@109.0.0

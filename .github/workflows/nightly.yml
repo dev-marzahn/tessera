@@ -13,7 +13,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@108.1.0
+    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@109.0.0
     with:
       device-test-task: connectedAndroidDeviceTest
       device-api-levels: '[31, "37.0"]'
@@ -22,12 +22,12 @@ jobs:
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@108.1.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@109.0.0
   apk:
     needs: version
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/android-apk.yml@108.1.0
+    uses: dev-marzahn/conventions/.github/workflows/android-apk.yml@109.0.0
     with:
       app-name: Tessera
       version: ${{ needs.version.outputs.version }}
@@ -43,7 +43,7 @@ jobs:
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@108.1.0
+    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@109.0.0
     with:
       channel: nightly
       application-id: dev.marzahn.tessera
@@ -53,7 +53,7 @@ jobs:
     needs: version
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/desktop-installers.yml@108.1.0
+    uses: dev-marzahn/conventions/.github/workflows/desktop-installers.yml@109.0.0
     with:
       app-name: Tessera
       version: ${{ needs.version.outputs.version }}
@@ -64,7 +64,7 @@ jobs:
     if: needs.apk.outputs.built == 'true'
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@108.1.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@109.0.0
     with:
       channel: nightly
       built-version: ${{ needs.version.outputs.version }}
