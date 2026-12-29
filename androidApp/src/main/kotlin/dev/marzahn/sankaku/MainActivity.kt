@@ -15,4 +15,9 @@ class MainActivity : ComponentActivity() {
       App(onQuit = ::finishAndRemoveTask)
     }
   }
+
+  override fun onStop() {
+    super.onStop()
+    (application as SankakuApplication).leftTheScreen()
+  }
 }

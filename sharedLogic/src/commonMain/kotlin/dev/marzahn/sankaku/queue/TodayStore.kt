@@ -1,24 +1,19 @@
 package dev.marzahn.sankaku.queue
 
 import dev.marzahn.sankaku.auth.AuthSession
-import dev.marzahn.sankaku.auth.AuthState
-import dev.marzahn.sankaku.bestEffort
+import dev.marzahn.sankaku.auth.SignOut
+import dev.marzahn.sankaku.auth.signOuts
 import dev.marzahn.sankaku.data.TextFile
+import dev.marzahn.sankaku.data.WaitingSave
+import dev.marzahn.sankaku.data.changeSaver
 import dev.marzahn.sankaku.data.readSaved
 import dev.marzahn.sankaku.data.writeSaved
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -40,16 +35,18 @@ class TodayStore(
   private val file: TextFile,
   private val clock: Clock = Clock.System,
   private val zone: () -> TimeZone = TimeZoneContext.System::currentTimeZone,
-  private val scope: CoroutineScope? = null,
+  scope: CoroutineScope? = null,
 ) {
   private val state = MutableStateFlow(load())
 
-  private val flushes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+  private val saver = changeSaver(scope, SAVE_DELAY, ::write)
+
+  val saving: WaitingSave get() = saver
 
   val changes: StateFlow<Any?> = state.asStateFlow()
 
   init {
-    startSaving()
+    saver.start()
   }
 
   fun counts(): TodayCounts =
@@ -89,18 +86,15 @@ class TodayStore(
 
   fun clear() {
     state.value = null
-    if (scope == null) write(null) else flushes.tryEmit(Unit)
+    saver.changed()
+    saver.skipDelay()
   }
 
   fun clearLikedOnSignOut(session: AuthSession, on: CoroutineScope) {
     on.launch {
-      var signedIn: Boolean? = null
-      session.state.collect { auth ->
-        if (auth is AuthState.Restoring) return@collect
-        val now = auth is AuthState.SignedIn
-        if (signedIn == true && !now) change { it.copy(liked = emptySet()) }
-        signedIn = now
-      }
+      session.signOuts()
+        .filter { it == SignOut.WhileRunning }
+        .collect { change { day -> day.copy(liked = emptySet()) } }
     }
   }
 
@@ -110,14 +104,8 @@ class TodayStore(
 
   private fun change(next: (TodayFile) -> TodayFile) {
     val day = date().toString()
-    var changed: TodayFile? = null
-    state.update { saved ->
-      val current = saved?.takeIf { it.day == day } ?: TodayFile(VERSION, day)
-      val new = next(current)
-      changed = new.takeIf { it != saved }
-      new
-    }
-    if (scope == null) changed?.let(::write)
+    val before = state.getAndUpdate { saved -> next(saved?.takeIf { it.day == day } ?: TodayFile(VERSION, day)) }
+    if (state.value != before) saver.changed()
   }
 
   private fun load(): TodayFile? =
@@ -127,20 +115,13 @@ class TodayStore(
 
   private fun Set<String>.rekeyed(): Set<String> = mapNotNullTo(mutableSetOf()) { SourceKey.ofSaved(it)?.value }
 
-  @OptIn(FlowPreview::class)
-  private fun startSaving() {
-    val scope = scope ?: return
-    scope.launch(Dispatchers.Default) {
-      merge(state.drop(1).debounce(SAVE_DELAY), flushes.map { state.value }).collect(::write)
-    }
+  private fun write() {
+    val day = state.value
+    if (day == null) file.delete() else file.writeSaved(day)
   }
 
-  private fun write(day: TodayFile?) {
-    bestEffort { if (day == null) file.delete() else file.writeSaved(day) }
-  }
-
-  private companion object {
-    const val VERSION = 1
+  companion object {
+    private const val VERSION = 1
     val SAVE_DELAY = 1.seconds
   }
 }

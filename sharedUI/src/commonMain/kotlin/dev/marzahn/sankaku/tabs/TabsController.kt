@@ -13,6 +13,7 @@ import dev.marzahn.sankaku.api.dto.TagSuggestion
 import dev.marzahn.sankaku.api.dto.TagType
 import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.data.BookSearch
+import dev.marzahn.sankaku.data.DelayedSave
 import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.PostTitle
 import dev.marzahn.sankaku.data.SearchTags
@@ -33,9 +34,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,9 +43,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
@@ -155,6 +152,8 @@ class TabsController(
   private val _active: MutableStateFlow<TabId>
 
   val sessions: SessionClock
+
+  val saving: DelayedSave?
 
   private val jumps = JumpHistory()
 
@@ -482,14 +481,12 @@ class TabsController(
     val restoredFadedItems = !saved?.faded.isNullOrEmpty()
     val launchRevision = if (restoredFadedItems) -1L else revisions.value
     counting = true
-    if (background != null) {
-      startSaving(background, launchRevision)
-      if (knownTags != null) background.scope.launch {
-        knownTags.collect {
-          if (it != known) {
-            known = it
-            tagNamesRevisions.update { v -> v + 1 }
-          }
+    saving = background?.let { startSaving(it, launchRevision) }
+    if (knownTags != null) background?.scope?.launch {
+      knownTags.collect {
+        if (it != known) {
+          known = it
+          tagNamesRevisions.update { v -> v + 1 }
         }
       }
     }
@@ -1467,28 +1464,22 @@ class TabsController(
     }
   }
 
-  @OptIn(FlowPreview::class)
-  private fun startSaving(background: TabsBackground, launchRevision: Long) {
-    background.scope.launch {
-      var lastSavedDigest: ByteString? = null
-      revisions
-        .filter { it != launchRevision }
-        .debounce(SAVE_DELAY)
-        .collect {
-          runCatching {
-            val saved = readInSnapshot(
-              background.snapshotThread,
-              capture = { Triple(_tabs.value, _active.value, _closed.value) },
-              read = { (tabs, active, closed) -> savedState(tabs, active, closed) },
-            )
-            val digest = savedTabsDigest(saved)
-            if (digest != lastSavedDigest) {
-              store.save(saved)
-              lastSavedDigest = digest
-            }
-          }.onFailure { if (it is CancellationException) throw it }
-        }
+  private fun startSaving(background: TabsBackground, launchRevision: Long): DelayedSave {
+    var lastSavedDigest: ByteString? = null
+    val saving = DelayedSave(revision, SAVE_DELAY, saved = launchRevision) {
+      val saved = readInSnapshot(
+        background.snapshotThread,
+        capture = { Triple(_tabs.value, _active.value, _closed.value) },
+        read = { (tabs, active, closed) -> savedState(tabs, active, closed) },
+      )
+      val digest = savedTabsDigest(saved)
+      if (digest != lastSavedDigest) {
+        store.save(saved)
+        lastSavedDigest = digest
+      }
     }
+    background.scope.launch { saving.keepSaving() }
+    return saving
   }
 
   internal fun saved(): SavedTabs = savedState(_tabs.value, _active.value)
