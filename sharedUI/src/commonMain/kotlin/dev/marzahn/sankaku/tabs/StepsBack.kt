@@ -35,7 +35,7 @@ internal class StepsBack(
   }
 
   fun handedOver(shown: TabState, landing: TabState?, gone: Set<TabId>): Jump? {
-    if (landing == null || inKeptRun(shown.id)) return null
+    if (landing == null || inKeptRun(shown.id) || inKeptRun(landing.id)) return null
     val step = newestJump(shown, moves = true)
       ?.first
       ?.takeIf { it.from !in gone && it.from != landing.id }

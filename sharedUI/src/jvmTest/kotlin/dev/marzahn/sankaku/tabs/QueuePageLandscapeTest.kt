@@ -41,7 +41,7 @@ class QueuePageLandscapeTest {
     override fun now() = Instant.parse("2026-11-14T12:00:00Z")
   }
   private val today = TodayStore(InMemoryTextFile(), clock, { TimeZone.UTC })
-  private val tabs = TabsController(clock = clock, today = today)
+  private val tabs = TabsController(clock = clock, history = QueueHistory(today = today))
   private val seen = SeenStore(InMemoryTextFile(), clock)
 
   private fun ComposeUiTest.show(width: Dp, height: Dp, fontScale: Float) {

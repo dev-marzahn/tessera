@@ -18,52 +18,6 @@ data class RunProgress(val place: Int, val decisions: KeptProgress)
 
 data class KeptTally(val kind: KeptRunKind, val goneThrough: Int, val dropped: List<String?>, val later: Int)
 
-internal data class KeptRun(
-  val kind: KeptRunKind,
-  val ids: List<TabId>,
-  val current: TabId,
-  val decided: Set<TabId> = emptySet(),
-  val dropped: Map<TabId, String?> = emptyMap(),
-  val over: Boolean = false,
-  val endCard: TabId? = null,
-) {
-  operator fun contains(id: TabId) = id in ids
-
-  fun survivors(all: List<TabState>): Map<TabId, TabState> {
-    val present = all.associateBy { it.id }
-    return buildMap { for (id in ids) present[id]?.let { put(id, it) } }
-  }
-
-  fun landing(all: List<TabState>, from: TabId, forward: Boolean): TabState? {
-    val left = survivors(all)
-    val onCurrent = from == current
-    if (!onCurrent) left[current]?.let { return it }
-    val at = ids.indexOf(current)
-    val next = neighbourOf(left, at, forward)
-    if (current in left) return next
-    return next ?: neighbourOf(left, at, !forward)
-  }
-
-  private fun neighbourOf(left: Map<TabId, TabState>, at: Int, forward: Boolean): TabState? {
-    val indices = if (forward) at + 1..ids.lastIndex else at - 1 downTo 0
-    return indices.firstNotNullOfOrNull { left[ids[it]] }
-  }
-
-  fun reopened(renamed: Map<TabId, TabId>, stillLater: (TabId) -> Boolean): KeptRun {
-    val back = ids.any { it in renamed }
-    return copy(
-      ids = ids.map { renamed[it] ?: it },
-      current = renamed[current] ?: current,
-      endCard = endCard?.let { renamed[it] ?: it },
-      decided = decided.mapNotNullTo(mutableSetOf()) { id ->
-        renamed[id]?.takeIf(stillLater) ?: id.takeIf { it !in renamed }
-      },
-      dropped = dropped.filterKeys { it !in renamed },
-      over = over && !back,
-    )
-  }
-}
-
 internal fun keptLeftByGOnly(tabs: List<TabState>, gOnly: Boolean, post: (TabState) -> TabPost?): List<TabState> =
   tabs.filter { it.kind.isKept && !(gOnly && isAdult(it, post(it))) }
 

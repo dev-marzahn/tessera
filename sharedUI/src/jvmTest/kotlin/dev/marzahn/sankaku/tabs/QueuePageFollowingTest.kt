@@ -69,7 +69,7 @@ class QueuePageFollowingTest {
   private val seen = SeenStore(InMemoryTextFile(), clock)
   private val today = TodayStore(InMemoryTextFile(), clock, { TimeZone.UTC })
   private val privacy = PrivacySettings(InMemoryTextFile())
-  private val tabs = TabsController(clock = clock, today = today)
+  private val tabs = TabsController(clock = clock, history = QueueHistory(today = today))
   private val marks = FeedMarksStore(InMemoryTextFile(), clock)
   private val catchUp = FeedCatchUp()
   private var dismissed = 0
