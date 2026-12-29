@@ -11,6 +11,8 @@ internal class SeenHistory(val posts: SeenPosts, pruned: Instant? = null) {
   var pruned: Instant? = pruned
     private set
 
+  val isEmpty: Boolean get() = posts.size == 0 && picturesById.isEmpty()
+
   fun picture(postId: String): HashedPost? = picturesById[postId]
 
   fun recordPicture(post: HashedPost): Boolean {

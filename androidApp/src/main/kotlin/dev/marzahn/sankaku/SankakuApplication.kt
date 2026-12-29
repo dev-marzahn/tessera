@@ -14,6 +14,7 @@ import org.koin.mp.KoinPlatform
 class SankakuApplication : Application() {
   private lateinit var installed: AndroidLaunch
   private lateinit var crashes: LaunchCrashes
+  private lateinit var aliveUntilSaved: AliveUntilSaved
 
   override fun attachBaseContext(base: Context) {
     super.attachBaseContext(base)
@@ -27,11 +28,14 @@ class SankakuApplication : Application() {
     val launch = launchChoice.launch(this, intent, installed)
     crashes.follow(launch)
     val platform = androidPlatformModule(launchDebugFlags(this, intent), launch.crashReports)
-    startKoin {
+    val koin = startKoin {
       androidContext(this@SankakuApplication)
       modules(appModules(platform, launch.overrides))
       startLoadingTabs()
       startLoadingSeenHistory()
-    }
+    }.koin
+    aliveUntilSaved = AliveUntilSaved(this, koin.inject())
   }
+
+  fun leftTheScreen() = aliveUntilSaved.save()
 }

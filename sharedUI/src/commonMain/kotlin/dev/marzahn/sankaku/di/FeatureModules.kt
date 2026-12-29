@@ -61,6 +61,9 @@ import dev.marzahn.sankaku.tabs.ClearedUndoOnTopLine
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.Closing
 import dev.marzahn.sankaku.tabs.SortDeck
+import dev.marzahn.sankaku.data.SaveOnClose
+import dev.marzahn.sankaku.queue.FeedMarksStore
+import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.queue.TodayStore
 import dev.marzahn.sankaku.tabs.BlockFinds
 import dev.marzahn.sankaku.tabs.BlockOffer
@@ -96,6 +99,15 @@ val shellModule = module {
       history = QueueHistory(getOrNull(), getOrNull()),
     )
       .also { it.pinFeeds(pinnedFeeds(getOrNull(), getOrNull())) }
+  }
+  single {
+    val saves = listOf(
+      checkNotNull(get<TabsController>().saving) { "Without a TabsBackground, closing would leave the queue unsaved" },
+      get<SeenStore>().saving,
+      get<TodayStore>().saving,
+      get<FeedMarksStore>().saving,
+    )
+    SaveOnClose(saves, get())
   }
   single<Navigator> { TabsNavigator(get(), get()) }
   single { NewTab(get()) }

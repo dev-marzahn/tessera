@@ -1,25 +1,23 @@
 package dev.marzahn.sankaku.queue
 
 import dev.marzahn.sankaku.auth.AuthSession
-import dev.marzahn.sankaku.auth.AuthState
+import dev.marzahn.sankaku.auth.signOuts
 import dev.marzahn.sankaku.bestEffort
 import dev.marzahn.sankaku.data.HashedPost
 import dev.marzahn.sankaku.data.PreviewHash
 import dev.marzahn.sankaku.data.SavedJson
 import dev.marzahn.sankaku.data.TextFile
+import dev.marzahn.sankaku.data.WaitingSave
+import dev.marzahn.sankaku.data.changeSaver
 import dev.marzahn.sankaku.data.nullIfDamaged
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationStrategy
@@ -40,16 +38,17 @@ data class SeenPost(val id: String, val md5: String?, val at: Instant)
 class SeenStore(
   private val file: TextFile,
   private val clock: Clock = Clock.System,
-  private val scope: CoroutineScope? = null,
+  scope: CoroutineScope? = null,
   private val limit: Int = LIMIT,
   private val onClear: () -> Unit = {},
-  private val io: CoroutineDispatcher = Dispatchers.IO,
+  io: CoroutineDispatcher = Dispatchers.IO,
 ) {
   private val lock = Any()
   private var history = SeenHistory(SeenPosts(limit))
-  private var mutation = 0
 
-  private val flushes = Channel<Unit>(Channel.CONFLATED)
+  private val saver = changeSaver(scope?.plus(io), SAVE_DELAY, ::write)
+
+  val saving: WaitingSave get() = saver
 
   private val _revision = MutableStateFlow(0)
 
@@ -60,14 +59,7 @@ class SeenStore(
   val known: StateFlow<Boolean> get() = _known
 
   init {
-    if (scope == null) {
-      load()
-    } else {
-      scope.launch(io) {
-        load()
-        saveChanges()
-      }
-    }
+    saver.start(::load)
   }
 
   val size: Int get() = synchronized(lock) { history.posts.size }
@@ -103,80 +95,51 @@ class SeenStore(
   }
 
   fun clear() {
-    mutate(flush = true) {
+    mutate {
       history.clear()
       _known.value = true
       true
     }
+    saver.skipDelay()
     bestEffort(onClear)
   }
 
   fun clearOnSignOut(session: AuthSession, scope: CoroutineScope) {
-    scope.launch {
-      var signedIn: Boolean? = null
-      session.state.collect { state ->
-        if (state is AuthState.Restoring) return@collect
-        val now = state is AuthState.SignedIn
-        val expired = state is AuthState.SignedOut && state.reason == AuthState.SignedOut.Reason.Expired
-        if ((signedIn == true && !now) || (signedIn == null && expired)) clear()
-        signedIn = now
-      }
-    }
+    scope.launch { session.signOuts().collect { clear() } }
   }
 
-  private inline fun mutate(flush: Boolean = false, block: () -> Boolean) {
-    var changed = false
-    val snapshot = synchronized(lock) {
-      changed = block()
-      if (changed) changedLocked() else null
+  private inline fun mutate(block: () -> Boolean) {
+    val changed = synchronized(lock) {
+      block().also { if (it && _known.value) saver.changed() }
     }
-    if (!changed) return
-    _revision.update { it + 1 }
-    when {
-      snapshot != null -> write(snapshot)
-      flush -> flushes.trySend(Unit)
-    }
+    if (changed) _revision.update { it + 1 }
   }
 
   private fun load() {
     val stored = readStored()
-    val snapshot = synchronized(lock) {
+    synchronized(lock) {
+      val seenWhileLoading = !_known.value && !history.isEmpty
       if (!_known.value) {
         stored.recordAll(history)
         history = stored
         _known.value = true
       }
-      if (history.prune(clock.now())) changedLocked() else null
+      val pruned = history.prune(clock.now())
+      if (seenWhileLoading || pruned) saver.changed()
     }
     _revision.update { it + 1 }
-    snapshot?.let(::write)
   }
 
   private fun readStored(): SeenHistory = file.nullIfDamaged {
     file.read()?.let { SavedJson.decodeFromString<SeenFile>(it).toHistory(limit) }
   } ?: SeenHistory(SeenPosts(limit))
 
-  @OptIn(FlowPreview::class)
-  private suspend fun saveChanges() {
-    var savedMutation = 0
-    merge(_revision.debounce(SAVE_DELAY), flushes.receiveAsFlow()).collect {
-      val snapshot = synchronized(lock) {
-        if (mutation == savedMutation) null else snapshotLocked()
-      } ?: return@collect
-      if (write(snapshot)) savedMutation = snapshot.mutation
+  private fun write() {
+    val snapshot = synchronized(lock) {
+      WriteSnapshot(history.pruned, history.posts.snapshot(), ArrayList(history.pictures))
     }
+    file.writeJson(SavedJson, snapshotSerializer, snapshot)
   }
-
-  private fun changedLocked(): WriteSnapshot? {
-    ++mutation
-    return if (scope == null) snapshotLocked() else null
-  }
-
-  private fun snapshotLocked(): WriteSnapshot =
-    WriteSnapshot(mutation, history.pruned, history.posts.snapshot(), ArrayList(history.pictures))
-
-  private fun write(snapshot: WriteSnapshot): Boolean =
-    runCatching { file.writeJson(SavedJson, snapshotSerializer, snapshot) }.isSuccess
 
   private class StructureSerializer<T>(
     override val descriptor: SerialDescriptor,
@@ -219,7 +182,6 @@ class SeenStore(
   }
 
   private class WriteSnapshot(
-    val mutation: Int,
     val pruned: Instant?,
     val posts: PostsSnapshot,
     val pictures: List<HashedPost>,
