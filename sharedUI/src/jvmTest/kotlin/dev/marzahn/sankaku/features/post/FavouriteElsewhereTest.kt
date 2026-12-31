@@ -9,11 +9,13 @@ import dev.marzahn.sankaku.api.dto.UserSummary
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.InMemoryTokenStore
 import dev.marzahn.sankaku.auth.StoredTokens
+import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PostStateStore
 import dev.marzahn.sankaku.data.PostsRepository
 import dev.marzahn.sankaku.data.merge
 import dev.marzahn.sankaku.log.RequestLog
 import dev.marzahn.sankaku.net.ConnectivityState
+import dev.marzahn.sankaku.queue.KeptPostStore
 import dev.marzahn.sankaku.tabs.CachedTabPosts
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -100,7 +102,8 @@ class FavouriteElsewhereTest {
     val sheet = PostViewModel("p1", repository, store, session)
     assertEquals(true, (sheet.state.value as PostUiState.Loaded).post.isFavorited, "the post's sheet")
     assertEquals(8, (sheet.state.value as PostUiState.Loaded).post.favCount)
-    assertEquals(true, CachedTabPosts(repository, store).of(setOf("p1")).first()["p1"]?.favourited, "the queue page")
+    val tabPosts = CachedTabPosts(repository, store, KeptPostStore(InMemoryTextFile(), scope))
+    assertEquals(true, tabPosts.of(setOf("p1")).first()["p1"]?.favourited, "the queue page")
     assertEquals(true, origin.merge(store.overrides.value["p1"]).isFavorited, "the grid's cell")
   }
 }

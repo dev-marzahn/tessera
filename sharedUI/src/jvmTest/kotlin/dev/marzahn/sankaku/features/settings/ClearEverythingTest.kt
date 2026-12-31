@@ -91,8 +91,7 @@ class ClearEverythingTest {
     val marksFile = InMemoryTextFile()
     val marks = FeedMarksStore(marksFile).apply { set(Feed.Following, FeedMarks(FeedMark("p1", 1), at = 1)) }
     val clear = ClearEverything(
-      tabs,
-      tabStore,
+      ClearSavedTabs(tabs, tabStore, saveKeptPosts = {}),
       RecentSearches(),
       TagsRepository(TagsApi(client)),
       PostsRepository(PostsApi(client), PostStateStore(), session, scope),
@@ -136,8 +135,7 @@ class ClearEverythingTest {
     val following = Route.Grid(listOf(Feed.Following.tag))
     tabs.tabs.value.single { it.feed == Feed.Following }.reportPlace(following, GridPlace("p9", cursor = "c", page = 3))
     val clear = ClearEverything(
-      tabs,
-      tabStore,
+      ClearSavedTabs(tabs, tabStore, saveKeptPosts = {}),
       RecentSearches(),
       TagsRepository(TagsApi(client)),
       PostsRepository(PostsApi(client), PostStateStore(), session, scope),

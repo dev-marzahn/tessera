@@ -71,7 +71,8 @@ class QueuePageScaleTest {
     tabs.open(Route.Grid(listOf("blue_hair")), background = true)
     tabs.open(post("p1", label = "Seele Vollerei"), background = true)
     tabs.open(post("p2", label = "Furina"), background = true)
-    show(TabPosts { flowOf(mapOf("p2" to TabPost(favourited = false, tags = listOf("long_hair", "blue_hair")))) })
+    val furina = TabPost(favourited = false, lowercaseTags = listOf("long_hair", "blue_hair"))
+    show(TabPosts { flowOf(mapOf("p2" to furina)) })
 
     onNodeWithContentDescription("Find in queue").performClick()
     onNodeWithText("Find by title or tag").performTextInput("blue hair")
@@ -115,7 +116,7 @@ class QueuePageScaleTest {
     listOf("a", "b", "a", "c", "b").forEach { tabs.open(post(it), background = true) }
     tabs.activate(tabs.tabs.value.last().id)
     val before = titles()
-    show(TabPosts { flowOf(mapOf("c" to TabPost(favourited = true, tags = emptyList()))) })
+    show(TabPosts { flowOf(mapOf("c" to TabPost(favourited = true, lowercaseTags = emptyList()))) })
 
     onNodeWithContentDescription("More").performClick()
     onNodeWithText("Close everything below (0)").assertIsNotEnabled()

@@ -82,7 +82,7 @@ class QueueRowsTest {
     keep("p1", "a", rating = null)
 
     assertEquals(listOf("1 Browse", "2 A", "Hidden 1"), rows(gOnly = true).described())
-    val known = mapOf("p1" to TabPost(favourited = false, tags = emptyList(), rating = "s"))
+    val known = mapOf("p1" to TabPost(favourited = false, lowercaseTags = emptyList(), rating = "s"))
     assertEquals(listOf("1 Browse", "2 A", "  3 p1"), rows(gOnly = true, known = known).described())
   }
 

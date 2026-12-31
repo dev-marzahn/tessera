@@ -65,6 +65,7 @@ class CacheLimits(
 class ClearSavedTabs(
   private val tabs: TabsController,
   private val tabStore: TabStateStore,
+  private val saveKeptPosts: () -> Unit,
   private val clearExports: () -> Unit = ::platformClearExports,
 ) {
   fun run() {
@@ -74,6 +75,7 @@ class ClearSavedTabs(
     tabs.forgetTitles()
     bestEffort { tabStore.clear() }
     bestEffort { tabStore.clearBackups() }
+    saveKeptPosts()
   }
 }
 

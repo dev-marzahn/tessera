@@ -6,12 +6,20 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.PostStateStore
+import dev.marzahn.sankaku.data.PostType
 import dev.marzahn.sankaku.data.PostsRepository
+import dev.marzahn.sankaku.queue.KeptPost
+import dev.marzahn.sankaku.queue.KeptPostStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 
-class TabPost(val favourited: Boolean, val tags: List<String>, val rating: String? = null)
+class TabPost(
+  val favourited: Boolean,
+  val lowercaseTags: List<String>,
+  val rating: String? = null,
+  val type: PostType? = null,
+)
 
 fun interface TabPosts {
   fun of(ids: Set<String>): Flow<Map<String, TabPost>>
@@ -21,13 +29,19 @@ fun interface TabPosts {
   }
 }
 
-class CachedTabPosts(private val posts: PostsRepository, private val state: PostStateStore) : TabPosts {
-  override fun of(ids: Set<String>): Flow<Map<String, TabPost>> = state.overrides.map { overrides ->
+class CachedTabPosts(
+  private val posts: PostsRepository,
+  private val state: PostStateStore,
+  private val store: KeptPostStore,
+) : TabPosts {
+  override fun of(ids: Set<String>) = combine(state.overrides, store.posts) { overrides, kept ->
     val cached = posts.cachedPosts(ids)
     ids.mapNotNull { id ->
       val post = cached[id]
-      val favourited = overrides[id]?.isFavourited ?: post?.isFavorited ?: return@mapNotNull null
-      id to TabPost(favourited, post?.tagNames.orEmpty(), post?.rating)
+      val known = post?.let(KeptPost::of)?.over(kept[id]) ?: kept[id]
+      val favourited = overrides[id]?.isFavourited ?: post?.isFavorited
+      if (known == null && favourited == null) return@mapNotNull null
+      id to TabPost(favourited == true, known?.lowercaseTags.orEmpty(), known?.rating, known?.type)
     }.toMap()
   }
 }
@@ -42,17 +56,16 @@ internal fun TabPosts.rememberOpenPosts(
 }
 
 internal fun matchesFind(query: String, tab: TabState, post: TabPost?): Boolean {
-  val words = findText(query).split(' ').filter { it.isNotEmpty() }
+  val words = query.lowercase().split(' ', '_').filter { it.isNotEmpty() }
   if (words.isEmpty()) return true
-  val tags = when (val top = tab.top) {
+  val searched = when (val top = tab.top) {
     is Route.Grid -> top.tags
-    is Route.Post -> top.originTags + post?.tags.orEmpty()
+    is Route.Post -> top.originTags
     is Route.Books -> top.tags
     is Route.BookSeries -> top.tags
     else -> emptyList()
   }
-  val text = (listOf(tab.title) + tags).joinToString(" ", transform = ::findText)
-  return words.all { it in text }
+  val titleAndSearch = (searched + tab.title).map(String::lowercase)
+  val postTags = post?.lowercaseTags.orEmpty()
+  return words.all { word -> titleAndSearch.any { word in it } || postTags.any { word in it } }
 }
-
-internal fun findText(text: String) = text.lowercase().replace('_', ' ')

@@ -1,6 +1,6 @@
 package dev.marzahn.sankaku.data
 
-import kotlinx.coroutines.CancellationException
+import dev.marzahn.sankaku.succeeds
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.debounce
@@ -22,8 +22,6 @@ class DelayedSave(
   override suspend fun saveNow(): Unit = writing.withLock {
     val latest = changes.value
     if (latest == saved) return@withLock
-    runCatching { writeLatest() }
-      .onSuccess { saved = latest }
-      .onFailure { if (it is CancellationException) throw it }
+    if (succeeds(writeLatest)) saved = latest
   }
 }

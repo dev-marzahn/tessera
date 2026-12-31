@@ -3,8 +3,10 @@ package dev.marzahn.sankaku.di
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.SEEN_FILE
 import dev.marzahn.sankaku.api.Feed
+import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.data.InMemoryTextFile
+import dev.marzahn.sankaku.data.PostsRepository
 import dev.marzahn.sankaku.data.SaveOnClose
 import dev.marzahn.sankaku.data.TextFile
 import dev.marzahn.sankaku.data.TextFiles
@@ -43,6 +45,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -83,7 +86,8 @@ class SaveOnCloseTest {
   private val seenFile get() = file("seen.json")
   private val todayFile get() = file("today.json")
   private val marksFile get() = file("feed-marks.json")
-  private val savedFiles get() = listOf(queueFile, seenFile, todayFile, marksFile)
+  private val keptPostsFile get() = file("kept-posts.json")
+  private val savedFiles get() = listOf(queueFile, seenFile, todayFile, marksFile, keptPostsFile)
 
   private val queue get() = app.get<TabsController>()
   private val seen get() = app.get<SeenStore>()
@@ -123,8 +127,11 @@ class SaveOnCloseTest {
 
   private fun marksAt(post: String) = FeedMarks(FeedMark(post, 1), at = clock.now.epochSeconds)
 
-  private fun changeEverything(id: String) {
+  private suspend fun changeEverything(id: String) {
     queue.open(Route.Grid(listOf(id)), background = true)
+    val loaded = PostDto(id, "md5$id", rating = "s", status = "active", tagNames = listOf("tag_$id"))
+    app.get<PostsRepository>().hold(loaded)
+    queue.openInBlock(listOf(Route.Post(id, "md5$id", listOf("artist_a"))))
     seen.record(id, null)
     today.liked(id, on = true)
     marks.set(Feed.Following, marksAt(id))
@@ -163,6 +170,7 @@ class SaveOnCloseTest {
     launchApp()
 
     assertEverythingHas("last")
+    assertContains(keptPostsFile.read().orEmpty(), "tag_last")
   }
 
   @Test
@@ -206,7 +214,7 @@ class SaveOnCloseTest {
 
     closeApp()
 
-    assertEquals(listOf(0, 0, 0, 0), savedFiles.map { it.writes })
+    assertEquals(savedFiles.map { 0 }, savedFiles.map { it.writes })
   }
 
   @Test
@@ -219,9 +227,9 @@ class SaveOnCloseTest {
       changeEverything("burst$it")
       advanceTimeBy(100.milliseconds)
     }
-    assertEquals(listOf(0, 0, 0, 0), savedFiles.map { it.writes })
+    assertEquals(savedFiles.map { 0 }, savedFiles.map { it.writes })
     advanceTimeBy(SeenStore.SAVE_DELAY)
-    assertEquals(listOf(1, 1, 1, 1), savedFiles.map { it.writes })
+    assertEquals(savedFiles.map { 1 }, savedFiles.map { it.writes })
   }
 
   @Test

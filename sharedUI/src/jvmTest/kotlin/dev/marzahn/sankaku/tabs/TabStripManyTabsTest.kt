@@ -78,7 +78,7 @@ class TabStripManyTabsTest {
             seen,
             ClearedUndoOnTopLine(ClosedTabUndo(tabs), Messages()),
           ),
-          tabPosts = { ids -> flowOf(ids.associateWith { TabPost(favourited = true, tags = emptyList()) }) },
+          tabPosts = { ids -> flowOf(ids.associateWith { TabPost(favourited = true, lowercaseTags = emptyList()) }) },
           seen = seen,
           onShowAll = {},
         )

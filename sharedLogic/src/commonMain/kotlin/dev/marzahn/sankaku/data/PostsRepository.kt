@@ -19,10 +19,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -55,6 +58,10 @@ class PostsRepository(
   private val latestPosts = LinkedHashMap<String, PostDto>()
   private val strips = LinkedHashMap<StripKey, List<PostDto>>()
   private val stripFetches = mutableMapOf<StripKey, Deferred<List<PostDto>>>()
+
+  private val _loads = MutableStateFlow(0L)
+
+  val loads: StateFlow<Long> = _loads.asStateFlow()
 
   private var account = 0
 
@@ -262,7 +269,7 @@ class PostsRepository(
       if (current && account == asked) {
         store.takeListed(page.data, overridesWhenAsked)
         pages.putBounded(key, CachedPage(page, clock.now()), PAGE_CACHE_SIZE)
-        page.data.forEach { latestPosts.putBounded(it.id, it, POST_CACHE_SIZE) }
+        cacheLatest(page.data)
       }
     }
     Result.success(page)
@@ -296,11 +303,18 @@ class PostsRepository(
   }
 
   suspend fun hold(post: PostDto) {
-    lock.withLock { if (held(post.id) == null) latestPosts.putBounded(post.id, post, POST_CACHE_SIZE) }
+    lock.withLock { if (held(post.id) == null) cacheLatest(listOf(post)) }
   }
 
-  suspend fun cachedPosts(postIds: Collection<String>): Map<String, PostDto> = lock.withLock {
-    postIds.mapNotNull { id -> held(id)?.let { id to it } }.toMap()
+  suspend fun cachedPosts(postIds: Set<String>): Map<String, PostDto> = lock.withLock {
+    (strips.values.asSequence().flatten() + latestPosts.values + fullPosts.values)
+      .filter { it.id in postIds }
+      .associateBy { it.id }
+  }
+
+  private fun cacheLatest(posts: List<PostDto>) {
+    posts.forEach { latestPosts.putBounded(it.id, it, POST_CACHE_SIZE) }
+    _loads.update { it + 1 }
   }
 
   private fun held(postId: String): PostDto? = fullPosts[postId] ?: latestPosts[postId]
@@ -421,7 +435,7 @@ class PostsRepository(
         lock.withLock {
           if (account != asked) return@withLock
           store.setUrls(post)
-          latestPosts.putBounded(postId, post, POST_CACHE_SIZE)
+          cacheLatest(listOf(post))
         }
       }
     }
@@ -441,6 +455,7 @@ class PostsRepository(
           store.setUrls(post)
           store.setServerVote(post)
           fullPosts.putBounded(postId, post, FULL_POST_CACHE_SIZE)
+          _loads.update { it + 1 }
         }
       }
     }
@@ -476,7 +491,11 @@ class PostsRepository(
     return singleFlight(stripFetches, key) {
       val asked = lock.withLock { account }
       val posts = fetch()
-      lock.withLock { if (account == asked) strips.putBounded(key, posts, STRIP_CACHE_SIZE) }
+      lock.withLock {
+        if (account != asked) return@withLock
+        strips.putBounded(key, posts, STRIP_CACHE_SIZE)
+        _loads.update { it + 1 }
+      }
       posts
     }
   }
