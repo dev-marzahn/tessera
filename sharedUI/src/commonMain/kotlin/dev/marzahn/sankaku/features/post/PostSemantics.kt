@@ -11,6 +11,8 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.data.PostTitle
+import dev.marzahn.sankaku.data.PostType
+import dev.marzahn.sankaku.data.type
 import dev.marzahn.sankaku.platformIsTouch
 import dev.marzahn.sankaku.ui.components.KEPT_AGAIN
 import dev.marzahn.sankaku.ui.components.alreadySpoken
@@ -19,11 +21,11 @@ import kotlin.math.roundToInt
 
 internal fun spokenTitle(post: PostDto): String = PostTitle.of(post) ?: PostTitle.UNTITLED
 
-internal fun postKind(post: PostDto): String = when {
-  isVideo(post) -> "video"
-  post.fileType == "image/gif" -> "animated GIF"
-  isFlash(post) -> "Flash animation"
-  else -> "image"
+internal fun postKind(post: PostDto): String = when (post.type) {
+  PostType.Video -> "video"
+  PostType.Gif -> "animated GIF"
+  PostType.Flash -> "Flash animation"
+  PostType.Picture, null -> "image"
 }
 
 internal fun pictureDescription(post: PostDto): String = "${spokenTitle(post)}, ${postKind(post)}"

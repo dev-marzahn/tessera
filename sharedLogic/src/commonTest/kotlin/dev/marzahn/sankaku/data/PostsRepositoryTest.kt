@@ -413,7 +413,7 @@ class PostsRepositoryTest {
 
     repo.fullPost("p1")
     assertEquals(9, repo.cachedPost("p1")?.tags?.size)
-    assertEquals(mapOf("p1" to 9), repo.cachedPosts(listOf("p1", "p9")).mapValues { it.value.tags.size })
+    assertEquals(mapOf("p1" to 9), repo.cachedPosts(setOf("p1", "p9")).mapValues { it.value.tags.size })
   }
 
   @Test

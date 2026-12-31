@@ -7,6 +7,7 @@ import androidx.navigation3.ui.NavDisplay
 import dev.marzahn.sankaku.Navigator
 import dev.marzahn.sankaku.auth.AuthSession
 import dev.marzahn.sankaku.auth.AuthState
+import dev.marzahn.sankaku.KEPT_POSTS_FILE
 import dev.marzahn.sankaku.PLAYER_FILE
 import dev.marzahn.sankaku.REOPEN_HINT_FILE
 import dev.marzahn.sankaku.TIPS_FILE
@@ -63,6 +64,7 @@ import dev.marzahn.sankaku.tabs.Closing
 import dev.marzahn.sankaku.tabs.SortDeck
 import dev.marzahn.sankaku.data.SaveOnClose
 import dev.marzahn.sankaku.queue.FeedMarksStore
+import dev.marzahn.sankaku.queue.KeptPostStore
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.queue.TodayStore
 import dev.marzahn.sankaku.tabs.BlockFinds
@@ -75,6 +77,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.plus
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.tabs.CachedTabPosts
+import dev.marzahn.sankaku.tabs.KeptPostTracker
 import dev.marzahn.sankaku.tabs.migrateReopenHint
 import dev.marzahn.sankaku.tabs.TabPosts
 import dev.marzahn.sankaku.tabs.QueueHistory
@@ -106,8 +109,13 @@ val shellModule = module {
       get<SeenStore>().saving,
       get<TodayStore>().saving,
       get<FeedMarksStore>().saving,
+      get<KeptPostTracker>(),
     )
     SaveOnClose(saves, get())
+  }
+  single { KeptPostStore(get(KEPT_POSTS_FILE), get()) }
+  single(createdAtStart = true) {
+    KeptPostTracker(get(), get(), get(), TabsBackground(get(), get(SNAPSHOT_THREAD)))
   }
   single<Navigator> { TabsNavigator(get(), get()) }
   single { NewTab(get()) }
@@ -157,15 +165,27 @@ val shellModule = module {
     if (platformIsTouch) ClearedUndo { undo.opened(it, Closing.Cleared) } else ClearedUndoOnTopLine(undo, get())
   }
   single { ClearViewed(get(), get(), get()) }
-  single<TabPosts> { CachedTabPosts(get(), get()) }
+  single<TabPosts> { CachedTabPosts(get(), get(), get()) }
   single { UpNextState(get(), get(), get(), get()) }
   single { QueueStart(get(), get(), get(), get(), get(), get()) }
   single { SettingsController() }
   single { ShortcutSheetController() }
-  single { ClearEverything(get(), get(), get(), get(), get(), get(), get(), get(), get(), today = getOrNull()) }
+  single {
+    ClearEverything(
+      savedTabs = get(),
+      recent = get(),
+      knownTags = get(),
+      posts = get(),
+      images = get(),
+      seen = get(),
+      readings = get(),
+      feedMarks = get(),
+      today = getOrNull(),
+    )
+  }
   single { ClearCache(get()) }
   single { CacheLimits(get(), get()) }
-  single { ClearSavedTabs(get(), get()) }
+  single { ClearSavedTabs(get(), get(), get<KeptPostTracker>()::saveSoon) }
 }
 
 val authModule = module {

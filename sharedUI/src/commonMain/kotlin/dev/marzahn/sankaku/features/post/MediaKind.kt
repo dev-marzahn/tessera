@@ -5,6 +5,8 @@ import androidx.compose.ui.Modifier
 import com.google.fonts.icons.play_arrow_filled
 import com.google.fonts.icons.play_disabled_filled
 import dev.marzahn.sankaku.api.dto.PostDto
+import dev.marzahn.sankaku.data.PostType
+import dev.marzahn.sankaku.data.type
 import dev.marzahn.sankaku.ui.components.MediaBadge
 
 enum class MediaKind {
@@ -17,11 +19,11 @@ enum class MediaKind {
   Flash,
 }
 
-fun mediaKind(post: PostDto, playsVideo: Boolean = platformPlaysVideo(post)): MediaKind? = when {
-  isVideo(post) -> if (playsVideo) MediaKind.Video else MediaKind.CantPlayVideo
-  isFlash(post) -> MediaKind.Flash
-  post.fileType == "image/gif" -> MediaKind.Gif
-  else -> null
+fun mediaKind(post: PostDto, playsVideo: Boolean = platformPlaysVideo(post)): MediaKind? = when (post.type) {
+  PostType.Video -> if (playsVideo) MediaKind.Video else MediaKind.CantPlayVideo
+  PostType.Flash -> MediaKind.Flash
+  PostType.Gif -> MediaKind.Gif
+  PostType.Picture, null -> null
 }
 
 internal fun mediaDescription(post: PostDto, kind: MediaKind): String = when (kind) {

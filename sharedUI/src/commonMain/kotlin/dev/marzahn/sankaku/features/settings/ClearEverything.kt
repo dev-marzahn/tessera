@@ -9,12 +9,9 @@ import dev.marzahn.sankaku.features.post.clearVideoCache
 import dev.marzahn.sankaku.queue.FeedMarksStore
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.queue.TodayStore
-import dev.marzahn.sankaku.tabs.TabStateStore
-import dev.marzahn.sankaku.tabs.TabsController
 
 class ClearEverything(
-  private val tabs: TabsController,
-  private val tabStore: TabStateStore,
+  private val savedTabs: ClearSavedTabs,
   private val recent: RecentSearches,
   private val knownTags: TagsRepository,
   private val posts: PostsRepository,
@@ -26,7 +23,7 @@ class ClearEverything(
   private val today: TodayStore? = null,
 ) {
   suspend fun run() {
-    ClearSavedTabs(tabs, tabStore).run()
+    savedTabs.run()
     seen.clear()
     feedMarks.clear()
     today?.clear()

@@ -73,6 +73,8 @@ import com.google.fonts.icons.play_arrow
 import com.google.fonts.icons.volume_off
 import com.google.fonts.icons.volume_up
 import dev.marzahn.sankaku.api.dto.PostDto
+import dev.marzahn.sankaku.data.PostType
+import dev.marzahn.sankaku.data.type
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.marzahn.sankaku.platformIsTouch
@@ -86,7 +88,7 @@ import dev.marzahn.sankaku.ui.components.effectsSpec
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import org.koin.compose.koinInject
 
-fun isVideo(post: PostDto): Boolean = post.fileType?.startsWith("video/") == true
+fun isVideo(post: PostDto): Boolean = post.type == PostType.Video
 
 internal fun videoBadgeDuration(post: PostDto): String? = post.videoDuration?.takeIf { it > 0 }?.let(::videoTime)
 
@@ -100,8 +102,7 @@ internal fun platformPlaysVideo(post: PostDto): Boolean =
 internal fun videoCacheKey(post: PostDto, source: String): String =
   if (post.md5.isNotEmpty()) "${post.md5}/${source.substringAfterLast('/')}" else source
 
-fun isFlash(post: PostDto): Boolean =
-  post.fileExt.equals("swf", ignoreCase = true) || post.fileType?.contains("flash") == true
+fun isFlash(post: PostDto): Boolean = post.type == PostType.Flash
 
 @Stable
 class VideoKeys(private val preferences: PlayerPreferences) {
