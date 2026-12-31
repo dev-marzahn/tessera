@@ -18,7 +18,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -70,8 +69,6 @@ import dev.marzahn.sankaku.data.BooksRepository
 import dev.marzahn.sankaku.features.post.aspectRatio
 import dev.marzahn.sankaku.tabs.LocalQueueSwipe
 import dev.marzahn.sankaku.tabs.QueueExit
-import dev.marzahn.sankaku.tabs.QueueSwipeState
-import dev.marzahn.sankaku.tabs.SwipeWays
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.ui.components.Shortcuts
 import dev.marzahn.sankaku.ui.components.effectsSpec
@@ -108,7 +105,6 @@ fun BookReaderPage(reader: BookReader = koinInject(), over: TabId? = null, flags
 @Composable
 private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: TabId?) {
   val results = session.results
-  val queue = LocalQueueSwipe.current
   val scope = rememberCoroutineScope()
   val density = LocalDensity.current
   var frame by remember { mutableStateOf(Rect.Zero) }
@@ -138,7 +134,7 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
 
   suspend fun revealRow(): BookDto? = reader.session.value?.revealRow()
 
-  val swipe = remember(queue, over) { if (queue == null || over == null) null else SwipeOffItem(queue, over) }
+  val swipe = rememberSwipeOff(session, reader, over)
   LaunchedEffect(swipe) { snapshotFlow { swipe?.moving == true }.filter { it }.collect { revealRow() } }
 
   fun close() {
@@ -208,17 +204,19 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
         .background(Color.Black),
     ) {
       Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (grows) stripAlpha(progress.value) else 1f }) {
-        ResultsPager(
-          reader = reader,
-          pager = pager,
-          session = session,
-          results = results,
-          closing = closing,
-          neighbours = bookShown,
-          queueExit = { page -> swipe?.exit(session.waysPast(page)) },
-          onClose = ::close,
-          onLoaded = { bookShown = true },
-        )
+        CompositionLocalProvider(LocalQueueSwipe provides swipe?.state) {
+          ResultsPager(
+            reader = reader,
+            pager = pager,
+            session = session,
+            results = results,
+            closing = closing,
+            neighbours = bookShown,
+            queueExit = { page -> swipe?.exit(session.waysPast(page)) },
+            onClose = ::close,
+            onLoaded = { bookShown = true },
+          )
+        }
       }
     }
     val flying = coverPost
@@ -240,15 +238,6 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
       )
     }
   }
-}
-
-@Stable
-private class SwipeOffItem(private val queue: QueueSwipeState, private val item: TabId) {
-  val moving: Boolean get() = translation != 0f
-
-  val translation: Float get() = queue.offsetFor(item) * queue.direction
-
-  fun exit(waysPastTheBook: SwipeWays) = QueueExit(item, waysPastTheBook and queue.ways)
 }
 
 @Composable

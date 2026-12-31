@@ -195,6 +195,7 @@ import dev.marzahn.sankaku.openUrl
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.platformShareText
 import dev.marzahn.sankaku.shell.CoverChrome
+import dev.marzahn.sankaku.tabs.BarSwipe
 import dev.marzahn.sankaku.tabs.QueueBar
 import dev.marzahn.sankaku.tabs.UndoHiddenWhile
 import dev.marzahn.sankaku.shell.LocalTabBarSlide
@@ -505,6 +506,7 @@ internal fun SharedTransitionScope.PhoneViewer(
     if (at.y < sheetTop) pictureDrag else sheetDrag
   }
   val currentBarDragAt by rememberUpdatedState(barDragAt)
+  val queueSwipeHeld = closing || zoom.zoomed || pulled
   BoxWithConstraints(
     Modifier
       .fillMaxSize()
@@ -688,7 +690,7 @@ internal fun SharedTransitionScope.PhoneViewer(
                 Modifier.trackSwipes(swipeFling.path)
               } else {
                 Modifier.queueSwipe(
-                  enabled = !closing && !zoom.zoomed && dismiss.atRest,
+                  enabled = !queueSwipeHeld,
                   from = queueFrom,
                   claimSideways = true,
                 )
@@ -1030,7 +1032,11 @@ internal fun SharedTransitionScope.PhoneViewer(
     UndoHiddenWhile(!chromeShown || pillAway)
     if (!replaced) QueueBar(
       onOpenQueue = LocalOpenTabList.current,
-      swipesQueue = mode.swipesQueue,
+      swipe = when {
+        !mode.swipesQueue -> BarSwipe.LeftToThePage
+        queueSwipeHeld -> BarSwipe.Held
+        else -> BarSwipe.MovesQueue
+      },
       overPicture = true,
       modifier = Modifier
         .passTouchesThrough(touchesPass || pillAway)

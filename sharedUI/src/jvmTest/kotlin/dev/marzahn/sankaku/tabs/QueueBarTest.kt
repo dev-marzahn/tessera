@@ -96,6 +96,7 @@ class QueueBarTest {
     width: Dp = 412.dp,
     endsAtNextAction: Boolean = true,
     fontScale: Float = 1f,
+    openOnly: Boolean = false,
   ) {
     setContent {
       SankakuTheme {
@@ -110,6 +111,7 @@ class QueueBarTest {
               settings = settings,
               tips = noTips(),
               upNext = noUpNext(controller),
+              openOnly = openOnly,
               modifier = Modifier.align(Alignment.BottomCenter),
             )
           }
@@ -646,7 +648,7 @@ class QueueBarTest {
     val queue = TabsController()
     tips.counted(2)
     queue.open(Route.Grid(listOf("cat")), background = true)
-    var swipesQueue by mutableStateOf(false)
+    var swipe by mutableStateOf(BarSwipe.LeftToThePage)
     setContent {
       SankakuTheme {
         QueueBar(
@@ -656,7 +658,7 @@ class QueueBarTest {
           settings = settings,
           tips = tips,
           upNext = noUpNext(queue),
-          swipesQueue = swipesQueue,
+          swipe = swipe,
         )
         TipLayer(tips)
       }
@@ -666,7 +668,7 @@ class QueueBarTest {
     assertTrue(tips.current != Tip.QueueSwipe)
     assertTrue(tips.pending(Tip.QueueSwipe))
 
-    runOnIdle { swipesQueue = true }
+    runOnIdle { swipe = BarSwipe.MovesQueue }
     mainClock.advanceTimeBy(1_000)
     assertEquals(Tip.QueueSwipe, tips.current)
     onNodeWithText(Tip.QueueSwipe.text).assertExists()
@@ -938,6 +940,29 @@ class QueueBarTest {
     onNodeWithText("later", substring = true, ignoreCase = true).assertDoesNotExist()
     onNodeWithContentDescription("Kept, 2 of 5. Open the queue").assertExists()
     assertEquals(2f / 5f, queue.runProgress()?.decisions?.fraction)
+  }
+
+  @Test
+  fun theOpenOnlyPillOverABookReadsAsTheRunsPostUnderIt() = runComposeUiTest {
+    val queue = TabsController()
+    val source = queue.openSource("landscape")
+    val kept = (1..3).map { queue.keepInto(source, "p$it").id }
+    showBar(controller = queue, closedUndo = ClosedTabUndo(queue), openOnly = true)
+    val runs = mapOf(
+      "Unseen" to { queue.startUnseenRun(kept) },
+      "Kept" to { queue.startKeptRun(kept, kept.first()) },
+      "Later" to { queue.startLaterRun(kept) },
+    )
+
+    for ((name, start) in runs) {
+      runOnIdle {
+        start()
+        queue.next()
+      }
+      onNodeWithText(name).assertExists()
+      onNodeWithText("2 of 3").assertExists()
+      onNodeWithContentDescription("$name, 2 of 3. Open the queue").assertExists()
+    }
   }
 }
 

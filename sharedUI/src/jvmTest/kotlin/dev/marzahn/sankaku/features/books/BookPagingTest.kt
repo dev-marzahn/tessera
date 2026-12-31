@@ -683,7 +683,7 @@ class BookPagingTest {
   }
 
   @Test
-  fun aBookOpenedFromAKeptPostIsLeftBothWaysForThePostsNeighbours() = runDesktopComposeUiTest(
+  fun aBookOpenedFromAKeptPostLeadsBackToItBothWaysAndTheNextSwipeGoesOnFromThePost() = runDesktopComposeUiTest(
     width = WIDTH,
     height = HEIGHT,
   ) {
@@ -692,33 +692,35 @@ class BookPagingTest {
     key(Key.PageDown)
 
     touch { swipeLeft() }
-    assertEquals("Cat", itemShown)
     assertNull(reader.session.value)
+    assertEquals(post, tabs.activeTab.id)
     assertEquals(listOf("b1"), placesSent)
     assertTrue(fixture.get<SeenStore>().isSeen(bookSeenId("b1")))
+    touch { swipeLeft() }
+    assertEquals("Cat", itemShown)
 
     runOnIdle { tabs.activate(post) }
     openFromThePost()
     touch { swipeRight() }
-    assertEquals("Browse", itemShown)
     assertNull(reader.session.value)
+    assertEquals(post, tabs.activeTab.id)
+    touch { swipeRight() }
+    assertEquals("Browse", itemShown)
   }
 
   @Test
-  fun aBookOpenedFromTheOnlyQueueItemStaysOnASwipeBackAndEndsTheQueueOnASwipeForward() = runDesktopComposeUiTest(
+  fun aBookOpenedFromTheOnlyQueueItemLeadsBackToItBothWays() = runDesktopComposeUiTest(
     width = WIDTH,
     height = HEIGHT,
   ) {
     val post = showAKeptPostInTheQueue(catAfter = false)
-    openFromThePost()
-
-    touch { swipeRight() }
-    assertEquals("b1", reader.shown.value?.id)
-
-    touch { swipeLeft() }
-    assertEquals(UpNextCard.End, upNext.card)
-    assertEquals(post, tabs.activeTab.id)
-    assertNull(reader.session.value)
+    for (swipe in listOf<TouchInjectionScope.() -> Unit>({ swipeRight() }, { swipeLeft() })) {
+      openFromThePost()
+      touch(swipe)
+      assertNull(reader.session.value)
+      assertNull(upNext.card)
+      assertEquals(post, tabs.activeTab.id)
+    }
   }
 
   @Test

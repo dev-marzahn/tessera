@@ -20,6 +20,7 @@ import dev.marzahn.sankaku.features.grid.DragOutcome.HoldsStill
 import dev.marzahn.sankaku.features.grid.DragOutcome.KeepsDocking
 import dev.marzahn.sankaku.features.grid.DragOutcome.NoFling
 import dev.marzahn.sankaku.features.grid.DragOutcome.OpensTheNextQueueItem
+import dev.marzahn.sankaku.features.grid.DragOutcome.OpensThePreviousQueueItem
 import dev.marzahn.sankaku.features.grid.DragOutcome.ReturnsToTheLastPost
 import dev.marzahn.sankaku.features.grid.DragOutcome.ScrollsTheGrid
 import dev.marzahn.sankaku.features.grid.DragOutcome.SettlesAtNearestStop
@@ -42,8 +43,12 @@ import dev.marzahn.sankaku.features.grid.Place.OpenedCell
 import dev.marzahn.sankaku.features.grid.Place.Picture
 import dev.marzahn.sankaku.features.grid.Place.SheetContent
 import dev.marzahn.sankaku.features.grid.Place.StatsRow
+import dev.marzahn.sankaku.features.grid.Place.UndoArrow
+import dev.marzahn.sankaku.features.grid.Scene.AfterADrop
 import dev.marzahn.sankaku.features.grid.Scene.EndOfSource
 import dev.marzahn.sankaku.features.grid.Scene.LandscapeVideo
+import dev.marzahn.sankaku.features.grid.Scene.LonePost
+import dev.marzahn.sankaku.features.grid.Scene.LoneVideo
 import dev.marzahn.sankaku.features.grid.Scene.OverTheGrid
 import dev.marzahn.sankaku.features.grid.TapOutcome.HidesChrome
 import dev.marzahn.sankaku.features.grid.TapOutcome.OpensThePostOfAnotherCell
@@ -52,6 +57,8 @@ import dev.marzahn.sankaku.features.grid.TapOutcome.ReachesBar
 import dev.marzahn.sankaku.features.grid.TapOutcome.ReachesNothing
 import dev.marzahn.sankaku.features.grid.TapOutcome.ReachesVotes
 import dev.marzahn.sankaku.features.grid.TapOutcome.StepsSheet
+import dev.marzahn.sankaku.features.grid.TapOutcome.UndoesTheDrop
+import dev.marzahn.sankaku.tabs.TabState
 import dev.marzahn.sankaku.tabs.TabsController
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
@@ -138,6 +145,13 @@ class ViewerTouchContractTest {
 
 private fun sourceWithOneAfterIt() =
   TabsController().apply { open(Route.Grid(listOf("artist_next")), background = true) }
+
+private fun keptPostBetweenTwoItems() = TabsController().apply {
+  val kept = Route.Post("kept", md5 = null, originTags = emptyList())
+  open(kept, background = true)
+  open(Route.Grid(listOf("artist_next")), background = true)
+  activate(tabs.value.first { it.top == kept }.id)
+}
 
 private fun PhoneViewerScreen.swipePastTheLastPost() {
   repeat(lastPostIndex + 1) { step ->
@@ -250,6 +264,13 @@ private val CONTRACT = listOf(
   drag(EndPage, Peek, Swipe, OpensTheNextQueueItem, EndOfSource),
   drag(EndPage, Peek, SwipeBack, ReturnsToTheLastPost, EndOfSource),
 
+  drag(DockedBar, Peek, Swipe, OpensTheNextQueueItem, LonePost),
+  drag(DockedBar, Peek, SwipeBack, OpensThePreviousQueueItem, LonePost),
+  drag(DockedBar, Peek, Swipe, OpensTheNextQueueItem, LoneVideo),
+  tap(UndoArrow, Peek, UndoesTheDrop, AfterADrop),
+  drag(UndoArrow, Peek, Swipe, OpensTheNextQueueItem, AfterADrop),
+  drag(UndoArrow, Peek, SwipeBack, OpensThePreviousQueueItem, AfterADrop),
+
   closing(Picture, ClosingWhileOpening),
   closing(FlyingBar, ClosingWhileOpening),
   closing(Handle, ClosingWhileOpening),
@@ -296,6 +317,24 @@ private enum class Scene(
     { showViewer(sourceWithOneAfterIt(), ViewerPosts.unzoomablePicture, ViewerPosts.nextPicture) },
   ),
   OverTheGrid(PhoneWindow.Portrait, " (over the grid)", { openFromGrid(OPENED_CELL) }),
+  LonePost(
+    PhoneWindow.Portrait,
+    " (a kept post)",
+    { showLonePost(keptPostBetweenTwoItems(), ViewerPosts.unzoomablePicture) },
+  ),
+  LoneVideo(
+    PhoneWindow.Portrait,
+    " (a kept video)",
+    { showLonePost(keptPostBetweenTwoItems(), ViewerPosts.landscapeVideo) },
+  ),
+  AfterADrop(
+    PhoneWindow.Portrait,
+    " (a kept post after a drop)",
+    {
+      showLonePost(keptPostBetweenTwoItems(), ViewerPosts.unzoomablePicture)
+      offerUndoOfADrop()
+    },
+  ),
 }
 
 private enum class Phase(
@@ -315,7 +354,7 @@ private enum class Phase(
   ;
 
   companion object {
-    fun allButClosing(reason: String): Map<Phase, String> = (entries - Closing).associateWith { reason }
+    fun allBut(phase: Phase, reason: String): Map<Phase, String> = (entries - phase).associateWith { reason }
   }
 }
 
@@ -375,6 +414,7 @@ private const val THE_BAR_IS_STILL_AT_THE_GRIDS_PLACE = "on the open's first fra
 private const val ONLY_THE_HEADER_SHOWS = "at peek the sheet shows only its header"
 private const val THE_OPEN_HAS_SETTLED = "the end page lies past the last post, and the swipes there outlast the open"
 private const val THE_END_PAGE_HAS_NO_SHEET = "the end page has no sheet to raise to half"
+private const val THE_NEXT_TOUCH_TAKES_THE_ARROW_AWAY = "a drop lands at peek, and the next touch takes its arrow away"
 
 private enum class Place(private val absences: Map<Phase, String>, val find: PhoneViewerScreen.() -> Offset) {
   Picture(mapOf(Closing to THE_CLOSE_HAS_STARTED), { pictureClearOfItsRetryButton() }),
@@ -445,8 +485,9 @@ private enum class Place(private val absences: Map<Phase, String>, val find: Pho
       endPage().center
     },
   ),
-  OpenedCell(Phase.allButClosing(THE_VIEWER_COVERS_THE_GRID), { onCell(OPENED_CELL) }),
-  AnotherCell(Phase.allButClosing(THE_VIEWER_COVERS_THE_GRID), { onCell(ANOTHER_CELL) }),
+  UndoArrow(Phase.allBut(Peek, THE_NEXT_TOUCH_TAKES_THE_ARROW_AWAY), { undoArrow().center }),
+  OpenedCell(Phase.allBut(Closing, THE_VIEWER_COVERS_THE_GRID), { onCell(OPENED_CELL) }),
+  AnotherCell(Phase.allBut(Closing, THE_VIEWER_COVERS_THE_GRID), { onCell(ANOTHER_CELL) }),
   ;
 
   fun absenceIn(phase: Phase): String? = absences[phase]
@@ -651,6 +692,10 @@ private enum class TapOutcome(val holds: PhoneViewerScreen.(Before) -> Unit) {
     untilTheSheetRests()
     assertEquals(before.stop.stepped(), sheetStop(), "the tap didn't step the sheet")
   }),
+  UndoesTheDrop({
+    frames(1)
+    assertTrue(dropUndone(), "the tap didn't bring the dropped post back")
+  }),
   OpensThePostOfTheOpenedCell({ assertOpened(OPENED_CELL) }),
   OpensThePostOfAnotherCell({ assertOpened(ANOTHER_CELL) }),
 }
@@ -700,10 +745,10 @@ private enum class DragOutcome(
     assertEquals(1, shownIndex, "the viewer didn't move to the next post")
   }),
   OpensTheNextQueueItem({ drag, _ -> drag.direction == Sideways }, { _, _, _ ->
-    val queue = checkNotNull(queue) { "the viewer isn't in a queue" }
-    val next = queue.tabs.value[1].id
-    framesUntil(SETTLE_FRAMES) { queue.active.value == next }
-    assertEquals(next, queue.active.value, "the swipe on from the end page didn't open the next queue item")
+    assertQueueMovesTo("next") { it.last() }
+  }),
+  OpensThePreviousQueueItem({ drag, _ -> drag.direction == Backwards }, { _, _, _ ->
+    assertQueueMovesTo("previous") { it.first() }
   }),
   ReturnsToTheLastPost({ drag, _ -> drag.direction == Backwards }, { _, _, _ ->
     framesUntil(SETTLE_FRAMES) { !endPageShown() && shownIndex == lastPostIndex }
@@ -776,6 +821,13 @@ private enum class DragOutcome(
     }
     assertTrue(stillOpening(), "the open had settled, so it would have docked the bar anyway")
   }),
+}
+
+private fun PhoneViewerScreen.assertQueueMovesTo(which: String, item: (List<TabState>) -> TabState) {
+  val queue = checkNotNull(queue) { "the viewer isn't in a queue" }
+  val target = item(queue.tabs.value).id
+  framesUntil(SETTLE_FRAMES) { queue.active.value == target }
+  assertEquals(target, queue.active.value, "the swipe didn't open the $which queue item")
 }
 
 private fun PhoneViewerScreen.stopAFlingReaches(lift: Float, direction: Direction): SheetStop {

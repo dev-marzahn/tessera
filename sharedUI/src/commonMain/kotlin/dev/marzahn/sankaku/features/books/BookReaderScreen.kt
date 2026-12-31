@@ -137,6 +137,7 @@ import dev.marzahn.sankaku.platformIsTouch
 import dev.marzahn.sankaku.shell.RetryWhenBack
 import dev.marzahn.sankaku.features.tag.TagPages
 import dev.marzahn.sankaku.features.tag.rememberTagPageShown
+import dev.marzahn.sankaku.tabs.BarSwipe
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
 import dev.marzahn.sankaku.tabs.QueueBar
 import dev.marzahn.sankaku.tabs.QueueExit
@@ -362,6 +363,7 @@ internal fun BookReaderScreen(
             },
             bottom = BottomRowLayout.WindowRoom,
             openOnly = tab == null,
+            swipe = BarSwipe.LeftToThePage,
             overPicture = true,
           )
         }

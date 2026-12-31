@@ -60,7 +60,7 @@ fun QueueBar(
   blockFinds: BlockFinds? = blockFindsOrNull(),
   blockOffer: BlockOffer? = blockOfferOrNull(),
   openOnly: Boolean = false,
-  swipesQueue: Boolean = true,
+  swipe: BarSwipe = BarSwipe.MovesQueue,
   overPicture: Boolean = false,
 ) {
   val queueIndex = controller.queueIndex()
@@ -122,13 +122,13 @@ fun QueueBar(
     place = place,
     card = upNext.card,
     aheadName = aheadName,
-    openOnly = openOnly,
     tapHint = pillTap.hint,
     findsText = findsText,
     queueIndex = queueIndex,
   )
   val endLine = blockEndLine(place, aheadName)
   val fullPill = !cardUp && !openOnly
+  val swipesQueue = swipe != BarSwipe.LeftToThePage
   val keptAfter = (place as? BlockPlace.Head)?.source?.takeIf { fullPill && swipesQueue }
   val pillTip = if (overPicture) null else rememberPillTip(
     tips,
@@ -164,7 +164,7 @@ fun QueueBar(
         onUndo = undo::undo,
         label = chipWords?.undo ?: UNDO_CLOSE_LABEL,
         interactionSource = undoPresses,
-        modifier = slide,
+        modifier = slide.barSwipe(swipe, from = active),
       )
       LiveAnnouncement(undoWords?.let { "${it.spoken}. Undo available" }.orEmpty())
       LiveAnnouncement(doneWith?.let { "Done with $it? Close available" }.orEmpty())
@@ -196,7 +196,7 @@ fun QueueBar(
           nextLabel = aheadLabel(ahead),
           previousEnabled = cardUp || previous != null,
           nextEnabled = ahead != Ahead.Nothing,
-          modifier = Modifier.testTag(COUNT_PILL),
+          modifier = Modifier.testTag(COUNT_PILL).barSwipe(swipe, from = active),
           tip = {
             pillTip?.let {
               TipAnchor(it.tip, tips, it.shown, Modifier.matchParentSize(), text = it.text, action = it.action)
@@ -216,13 +216,12 @@ internal fun queueBarPillText(
   place: BlockPlace? = controller.blockPlace(tabs, index),
   card: UpNextCard? = null,
   aheadName: String? = null,
-  openOnly: Boolean = false,
   tapHint: String = OPEN_QUEUE,
   findsText: CountPillText? = null,
 ): CountPillText {
   if (findsText != null) return findsText
   val runKind = controller.keptRunKind()
-  if (!openOnly && card == null && runKind != null) {
+  if (card == null && runKind != null) {
     controller.runProgress()?.let { return runPillText(runKind, it, tapHint) }
   }
   val feed = tabs.getOrNull(index)?.takeIf { it.kind == QueueKind.Feed }?.title
