@@ -72,8 +72,9 @@ runs and screenshots. The `:demo` module answers Sankaku requests inside the app
 and follows in memory until you quit. Save stores nothing, and “Open in browser” opens the real site.
 
 The books are made of the generated images and GIF. A tag search in Books finds each book with a page that has the
-tag: `filler` finds all of them, `animated` only one. Recommended posts, book series, “Continue reading” and
-“From the book” are empty, and favouriting a book fails.
+tag: `filler` finds all of them, `animated` only one. The details of a bundled image or GIF have a “From the book”
+row that opens the first of these books with that post. Recommended posts, book series and “Continue reading” are
+empty, and favouriting a book fails.
 
 To regenerate the bundled media, run `demo/generate-media.sh` with the path to an OFL font such as Noto Sans as its
 argument. You need FFmpeg with the `drawtext` filter and the `libx264` and `aac` encoders. The script deletes the

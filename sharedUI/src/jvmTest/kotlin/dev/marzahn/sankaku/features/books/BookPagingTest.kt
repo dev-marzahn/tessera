@@ -30,6 +30,7 @@ import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.LocalQueueSwipe
 import dev.marzahn.sankaku.tabs.QueueSwipeHost
+import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.UpNextCard
 import dev.marzahn.sankaku.tabs.bookSeenId
@@ -628,6 +629,13 @@ class BookPagingTest {
     touch { swipe(center + Offset(20f, 150f), center - Offset(20f, 150f), durationMillis = 300) }
     assertEquals("b1" to 0, where)
 
+    zoomInAndPanPastTheEdge()
+
+    assertEquals("b1" to 0, where)
+    assertEquals(books, itemShown)
+  }
+
+  private fun ComposeUiTest.zoomInAndPanPastTheEdge() {
     touch {
       val c = center
       pinch(c - Offset(20f, 0f), c - Offset(200f, 0f), c + Offset(20f, 0f), c + Offset(200f, 0f))
@@ -638,8 +646,6 @@ class BookPagingTest {
     repeat(4) {
       touch { swipe(centerRight - Offset(20f, 0f), centerLeft + Offset(20f, 0f), durationMillis = 200) }
     }
-    assertEquals("b1" to 0, where)
-    assertEquals(books, itemShown)
   }
 
   @Test
@@ -660,17 +666,70 @@ class BookPagingTest {
     }
   }
 
-  @Test
-  fun aBookOpenedOnItsOwnKeepsItsSwipes() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
-    val books = showBooksInTheQueue()
+  private fun ComposeUiTest.showAKeptPostInTheQueue(catAfter: Boolean = true): TabId {
+    val browse = tabs.activeTab
+    tabs.open(Route.Post("p1", md5 = null, originTags = emptyList()), background = true)
+    val post = tabs.tabs.value.last()
+    if (catAfter) tabs.open(Route.Grid(listOf("cat")), background = true)
+    tabs.activate(post.id)
+    if (!catAfter) tabs.close(browse.id)
+    showTheQueue {}
+    return post.id
+  }
+
+  private fun ComposeUiTest.openFromThePost() {
     runOnIdle { reader.open("b1", "Book one") }
     waitForPages("b1")
+  }
+
+  @Test
+  fun aBookOpenedFromAKeptPostIsLeftBothWaysForThePostsNeighbours() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
+    val post = showAKeptPostInTheQueue()
+    openFromThePost()
+    key(Key.PageDown)
 
     touch { swipeLeft() }
+    assertEquals("Cat", itemShown)
+    assertNull(reader.session.value)
+    assertEquals(listOf("b1"), placesSent)
+    assertTrue(fixture.get<SeenStore>().isSeen(bookSeenId("b1")))
+
+    runOnIdle { tabs.activate(post) }
+    openFromThePost()
     touch { swipeRight() }
+    assertEquals("Browse", itemShown)
+    assertNull(reader.session.value)
+  }
+
+  @Test
+  fun aBookOpenedFromTheOnlyQueueItemStaysOnASwipeBackAndEndsTheQueueOnASwipeForward() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
+    val post = showAKeptPostInTheQueue(catAfter = false)
+    openFromThePost()
+
+    touch { swipeRight() }
+    assertEquals("b1", reader.shown.value?.id)
+
+    touch { swipeLeft() }
+    assertEquals(UpNextCard.End, upNext.card)
+    assertEquals(post, tabs.activeTab.id)
+    assertNull(reader.session.value)
+  }
+
+  @Test
+  fun panningAZoomedBookOpenedFromAPostNeverMovesTheQueue() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {
+    val post = showAKeptPostInTheQueue()
+    openFromThePost()
+
+    zoomInAndPanPastTheEdge()
 
     assertEquals("b1", reader.shown.value?.id)
-    assertEquals(books, itemShown)
+    assertEquals(post, tabs.activeTab.id)
   }
 
   private companion object {

@@ -47,7 +47,7 @@ internal class DemoSankaku(private val media: DemoMedia) {
   private fun MockRequestHandleScope.answer(route: DemoRoute): HttpResponseData = when (route) {
     is DemoRoute.Search -> json(encode(Page.serializer(PostDto.serializer()), search(route.query)))
     DemoRoute.Recommended -> json(encode(ListSerializer(PostDto.serializer()), emptyList()))
-    is DemoRoute.Post -> resolvePost(route.id)?.let { json(encode(PostDto.serializer(), it)) } ?: notFound()
+    is DemoRoute.Post -> findPost(route.id)?.let { json(encode(PostDto.serializer(), dto(it))) } ?: notFound()
     is DemoRoute.Favourite -> {
       update { it.copy(favourites = if (route.on) it.favourites + route.id else it.favourites - route.id) }
       json(DemoReplies.favourite(route.id))
@@ -84,7 +84,9 @@ internal class DemoSankaku(private val media: DemoMedia) {
     is DemoRoute.Book -> DemoLibrary.find(route.id)
       ?.let { json(encode(BookDto.serializer(), dto(it).copy(posts = pages(it)))) }
       ?: notFound()
-    DemoRoute.BooksOfPost -> json("[]")
+    is DemoRoute.BooksOfPost -> findPost(route.id)
+      ?.let { json(encode(ListSerializer(BookDto.serializer()), DemoLibrary.holding(it).map(::dto))) }
+      ?: notFound()
     is DemoRoute.Media -> media.find(route.name)?.let {
       respond(it, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, mediaType(route.name)))
     } ?: notFound()
@@ -142,8 +144,8 @@ internal class DemoSankaku(private val media: DemoMedia) {
     else -> tagNames.satisfy(term)
   }
 
-  private fun resolvePost(id: String): PostDto? =
-    (DemoCatalogue.posts.firstOrNull { it.id == id } ?: DemoQueueSeed.resolve(id))?.let(::dto)
+  private fun findPost(id: String): DemoPost? =
+    DemoCatalogue.posts.firstOrNull { it.id == id } ?: DemoQueueSeed.resolve(id)
 
   private fun dto(post: DemoPost): PostDto {
     val now = account.get()
@@ -175,6 +177,7 @@ internal class DemoSankaku(private val media: DemoMedia) {
       tags = post.tags.map { it.followed() },
       tagNames = post.tagNames,
       createdAt = post.postedAt,
+      inVisiblePool = DemoLibrary.holding(post).isNotEmpty(),
     )
   }
 

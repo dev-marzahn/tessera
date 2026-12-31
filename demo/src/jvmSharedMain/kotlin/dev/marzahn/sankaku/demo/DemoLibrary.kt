@@ -16,5 +16,7 @@ internal object DemoLibrary {
 
   fun find(id: String): DemoBook? = books.firstOrNull { it.id == id }
 
+  fun holding(post: DemoPost): List<DemoBook> = books.filter { book -> book.pages.any { it.media == post.media } }
+
   private fun picturesTagged(tag: String) = pictures.filter { tag in it.tagNames }
 }

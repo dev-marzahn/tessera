@@ -2,11 +2,16 @@ package dev.marzahn.sankaku.features.books
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -66,6 +71,7 @@ import dev.marzahn.sankaku.features.post.aspectRatio
 import dev.marzahn.sankaku.tabs.LocalQueueSwipe
 import dev.marzahn.sankaku.tabs.QueueExit
 import dev.marzahn.sankaku.tabs.QueueSwipeState
+import dev.marzahn.sankaku.tabs.SwipeWays
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.ui.components.Shortcuts
 import dev.marzahn.sankaku.ui.components.effectsSpec
@@ -209,7 +215,7 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
           results = results,
           closing = closing,
           neighbours = bookShown,
-          queueExit = { page -> results?.let { swipe?.exitPast(it, page) } },
+          queueExit = { page -> swipe?.exit(session.waysPast(page)) },
           onClose = ::close,
           onLoaded = { bookShown = true },
         )
@@ -242,7 +248,7 @@ private class SwipeOffItem(private val queue: QueueSwipeState, private val item:
 
   val translation: Float get() = queue.offsetFor(item) * queue.direction
 
-  fun exitPast(results: BookResults, index: Int) = QueueExit(item, results.waysPast(index) and queue.ways)
+  fun exit(waysPastTheBook: SwipeWays) = QueueExit(item, waysPastTheBook and queue.ways)
 }
 
 @Composable
@@ -261,13 +267,17 @@ private fun ResultsPager(
   val swipeFling = rememberSwipeFling(pager)
   val keyOf = { page: Int -> results?.keyAt(page) ?: page }
   val restingKey = pager.restingKey(keyOf)
+  val onlyBook = pager.pageCount == 1
   HorizontalPager(
     state = pager,
     flingBehavior = swipeFling,
     key = keyOf,
-    userScrollEnabled = results != null && !closing,
+    userScrollEnabled = !onlyBook && !closing,
     beyondViewportPageCount = if (neighbours) 1 else 0,
-    modifier = Modifier.fillMaxSize().trackSwipes(swipeFling.path),
+    modifier = Modifier
+      .fillMaxSize()
+      .stretchesSideways(enabled = onlyBook && !closing)
+      .trackSwipes(swipeFling.path),
   ) { page ->
     if (!pager.hasNeared(page)) return@HorizontalPager
     val result = if (results == null) null else results.bookAt(page) ?: return@HorizontalPager
@@ -290,6 +300,13 @@ private fun ResultsPager(
       onLoaded = onLoaded,
     )
   }
+}
+
+@Composable
+private fun Modifier.stretchesSideways(enabled: Boolean): Modifier {
+  val stretch = rememberOverscrollEffect()
+  val nothingToScroll = rememberScrollableState { 0f }
+  return overscroll(stretch).scrollable(nothingToScroll, Orientation.Horizontal, stretch, enabled = enabled)
 }
 
 private fun PagerState.isNear(page: Int): Boolean = abs(page - currentPage) <= 1
