@@ -59,6 +59,8 @@ val FEED_MARKS_FILE = named("feedMarksFile")
 
 val TODAY_FILE = named("todayFile")
 
+val KEPT_POSTS_FILE = named("keptPostsFile")
+
 val READING_FILE = named("readingFile")
 
 val BROKEN_READING_FILE = named("brokenReadingFile")

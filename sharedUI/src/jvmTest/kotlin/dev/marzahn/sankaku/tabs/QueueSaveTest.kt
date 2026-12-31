@@ -9,8 +9,6 @@ import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.testing.TestClock
 import java.lang.reflect.Modifier
-import kotlin.coroutines.ContinuationInterceptor
-import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -19,9 +17,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -224,28 +221,17 @@ class QueueSaveTest {
   @Test
   fun aSnapshotReadFailureDoesNotStopLaterSaves() = runTest {
     val base = inTheBackgroundOnTheTestThread()
-    val delegate = coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
-    var failNext = true
-    val flakySnapshotThread = object : CoroutineDispatcher() {
-      override fun dispatch(context: CoroutineContext, block: Runnable) {
-        if (failNext) {
-          failNext = false
-          error("transient snapshot failure")
-        }
-        delegate.dispatch(context, block)
-      }
-    }
+    val snapshotThread = FlakySnapshotThread(StandardTestDispatcher(testScheduler))
     val recording = RecordingTabStateStore()
-    val queue = TabsController(
-      recording,
-      TabsBackground(base.scope, flakySnapshotThread),
-    )
+    val queue = TabsController(recording, TabsBackground(base.scope, snapshotThread))
     runCurrent()
 
+    snapshotThread.failing = true
     queue.open(Route.Grid(listOf("first")), background = false)
     settle()
     assertTrue(recording.saves.isEmpty())
 
+    snapshotThread.failing = false
     queue.open(Route.Grid(listOf("second")), background = false)
     settle()
     assertEquals(1, recording.saves.size)

@@ -102,8 +102,8 @@ class ClosedRowThumbnailTest {
     tabs.open(post("p", rating = null), background = true)
     tabs.close(tabs.tabs.value.last().id)
 
-    val (listed, hidden) =
-      closedRows(tabs.closed.value, gOnly = true) { TabPost(favourited = false, tags = emptyList(), rating = "s") }
+    val loaded = TabPost(favourited = false, lowercaseTags = emptyList(), rating = "s")
+    val (listed, hidden) = closedRows(tabs.closed.value, gOnly = true) { loaded }
 
     assertEquals(1, listed.size)
     assertFalse(listed.single().adult)

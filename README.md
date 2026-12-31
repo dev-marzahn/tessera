@@ -96,6 +96,7 @@ Tessera stores this data on your device:
 | --- | --- | --- |
 | Sign-in tokens, with your account's id, name and avatar address | The login keychain, as `dev.marzahn.tessera`. If Tessera can't open the keychain, it keeps tokens in memory until you quit. | App storage (`files/datastore/tokens.preferences_pb`), encrypted with AES-256-GCM; that key (`shared_prefs/tessera_token_keyset.xml`) is itself encrypted with a key in the Android Keystore |
 | Queue and recently closed tabs, including searches, places, kept items, preview MD5s and ratings (`tabs.json`, backup `tabs.v1.bak` and unreadable data in `tabs.json.broken`) | App data | App storage |
+| Tags, rating and type (video, GIF, picture or Flash) of each post in your queue that has loaded, with its ID (`kept-posts.json`). An entry is deleted when its post leaves the queue. | App data | App storage |
 | Tags learnt from Sankaku, for search chips and autocomplete (`tags.json`) | App data | App storage |
 | Seen history (`seen.json`): up to 50,000 post and book IDs combined, with timestamps and available post MD5s. Cleanup removes entries older than 90 days. The file also holds up to 5,000 preview hashes with post IDs and available parent IDs and upload times. | App data | App storage |
 | Favourites, votes and follows you made while Sankaku couldn't be reached, with your account's id, until they're sent (`outbox.json`). If that file is damaged, Tessera keeps its contents in `outbox.json.broken`. Both files are deleted when you sign out, when another account signs in and when Tessera starts with nobody signed in. | App data | App storage |
@@ -126,8 +127,8 @@ Tessera stores this data on your device:
 - **Settings → Account → Sign out** deletes your tokens, seen history and the cached Android queue export, along
   with the account data marked above, `outbox.json.broken` and `readings.json.broken`.
 - **Settings → Storage → Clear cache** empties the image cache and, on Android, the video cache.
-  **Clear saved tabs** (**Clear the queue** on a phone) removes open and recently closed tabs, `tabs.v1.bak`,
-  `tabs.json.broken` and the cached Android queue export.
+  **Clear saved tabs** (**Clear the queue** on a phone) removes open and recently closed tabs, `kept-posts.json`,
+  `tabs.v1.bak`, `tabs.json.broken` and the cached Android queue export.
 - **Settings → Privacy → Clear everything** clears those caches and tabs, seen history, the cached queue export,
   recent searches, learned tags, feed marks, today's queue activity and book places, including
   `readings.json.broken`. You stay signed in. Your settings, pending changes in `outbox.json` and

@@ -12,6 +12,8 @@ import dev.marzahn.sankaku.queue.FeedMark
 import dev.marzahn.sankaku.queue.FeedMarks
 import dev.marzahn.sankaku.queue.FeedMarksStore
 import dev.marzahn.sankaku.queue.FeedReached
+import dev.marzahn.sankaku.queue.KeptPost
+import dev.marzahn.sankaku.queue.KeptPostStore
 import dev.marzahn.sankaku.queue.SeenPost
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.queue.TimeSpan
@@ -225,6 +227,40 @@ class SavedFormatsOnlyExpandTest {
 
     today.liked("p7", on = true)
     today.liked("p7", on = false)
+    assertOnlyTheAdditionsAreGone(newer, file)
+  }
+
+  @Test
+  fun keptPostsFromANewerBuildAreReadWhole() = runTest {
+    val newer = """
+      {
+        "tags": ["artist_a", "blue_hair", "sky"],
+        "posts": [
+          { "id": "p1", "rating": "s", "tags": [0, 1], "type": "video", "addedLater": 1 },
+          { "id": "p2", "rating": "q", "tags": [0, 2], "type": "gif", "addedLater": 1 },
+          { "id": "p3", "rating": "e", "tags": [2], "type": "picture", "addedLater": 1 },
+          { "id": "p4", "rating": "e", "tags": [1], "type": "flash", "addedLater": 1 },
+          { "id": "p5", "rating": "s", "tags": [1], "addedLater": 1 }
+        ],
+        "addedLater": 1
+      }
+    """
+    val file = InMemoryTextFile(newer)
+    val store = KeptPostStore(file, backgroundScope)
+    runCurrent()
+
+    val saved = mapOf(
+      "p1" to KeptPost(listOf("artist_a", "blue_hair"), "s", PostType.Video),
+      "p2" to KeptPost(listOf("artist_a", "sky"), "q", PostType.Gif),
+      "p3" to KeptPost(listOf("sky"), "e", PostType.Picture),
+      "p4" to KeptPost(listOf("blue_hair"), "e", PostType.Flash),
+      "p5" to KeptPost(listOf("blue_hair"), "s", type = null),
+    )
+    assertEquals(saved, store.posts.value)
+
+    store.update(queued = saved.keys - "p5", reopenable = setOf("p5"), loaded = emptyMap())
+    store.update(queued = saved.keys, reopenable = emptySet(), loaded = emptyMap())
+    store.saveNow()
     assertOnlyTheAdditionsAreGone(newer, file)
   }
 

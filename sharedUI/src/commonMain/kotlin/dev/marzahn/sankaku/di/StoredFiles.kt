@@ -6,6 +6,7 @@ import dev.marzahn.sankaku.CACHE_FILE
 import dev.marzahn.sankaku.FEED_MARKS_FILE
 import dev.marzahn.sankaku.FIRST_LAUNCH_FILE
 import dev.marzahn.sankaku.GRID_FILE
+import dev.marzahn.sankaku.KEPT_POSTS_FILE
 import dev.marzahn.sankaku.KNOWN_TAGS_FILE
 import dev.marzahn.sankaku.OUTBOX_FILE
 import dev.marzahn.sankaku.PLAYER_FILE
@@ -39,6 +40,7 @@ val storedFilesModule = module {
     SEEN_FILE to SEEN_FILE_NAME,
     FEED_MARKS_FILE to "feed-marks.json",
     TODAY_FILE to "today.json",
+    KEPT_POSTS_FILE to "kept-posts.json",
     READING_FILE to "readings.json",
     BROKEN_READING_FILE to "readings.json.broken",
     OUTBOX_FILE to "outbox.json",

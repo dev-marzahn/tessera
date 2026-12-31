@@ -13,7 +13,9 @@ import coil3.compose.LocalPlatformContext
 import coil3.disk.DiskCache
 import coil3.request.ErrorResult
 import dev.marzahn.sankaku.api.dto.PostDto
+import dev.marzahn.sankaku.data.PostType
 import dev.marzahn.sankaku.data.Variant
+import dev.marzahn.sankaku.data.type
 import dev.marzahn.sankaku.images.ImageFailure
 import dev.marzahn.sankaku.images.PostImage
 import dev.marzahn.sankaku.images.imageFailure
@@ -29,7 +31,7 @@ expect val platformAnimatesGifs: Boolean
 @Composable
 expect fun AnimatedImage(file: Path, modifier: Modifier, onShown: () -> Unit)
 
-fun isAnimated(post: PostDto): Boolean = platformAnimatesGifs && post.fileType == "image/gif"
+fun isAnimated(post: PostDto): Boolean = platformAnimatesGifs && post.type == PostType.Gif
 
 @Composable
 fun AnimatedSample(

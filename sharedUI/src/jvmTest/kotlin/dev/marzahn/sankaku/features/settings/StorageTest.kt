@@ -73,7 +73,7 @@ class StorageTest {
     images.diskCache!!.put("a", 1000)
 
     var exportsCleared = 0
-    ClearSavedTabs(tabs, store, clearExports = { exportsCleared++ }).run()
+    ClearSavedTabs(tabs, store, saveKeptPosts = {}, clearExports = { exportsCleared++ }).run()
 
     assertEquals(1, exportsCleared)
     assertEquals(listOf("Browse"), tabs.tabs.value.map { it.title })
