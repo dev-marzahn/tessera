@@ -2,6 +2,7 @@ package dev.marzahn.sankaku.features.books
 
 import dev.marzahn.sankaku.api.dto.BookDto
 import dev.marzahn.sankaku.data.BookPlace
+import dev.marzahn.sankaku.tabs.SwipeWays
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +15,8 @@ data class ReaderSession(
   val index: Int = 0,
   val opening: Int = 0,
 ) {
+  internal fun waysPast(page: Int): SwipeWays = results?.waysPast(page) ?: SwipeWays.Both
+
   suspend fun revealRow(): BookDto? {
     val listed = results ?: return null
     return listed.peek(index)?.book?.takeIf { it.id == book.id }?.also { listed.reveal(index) }

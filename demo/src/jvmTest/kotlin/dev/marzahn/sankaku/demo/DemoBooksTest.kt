@@ -3,6 +3,7 @@ package dev.marzahn.sankaku.demo
 import androidx.paging.testing.asSnapshot
 import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.api.BooksApi
+import dev.marzahn.sankaku.api.PostsApi
 import dev.marzahn.sankaku.data.BookListEntry
 import dev.marzahn.sankaku.data.BookSearch
 import dev.marzahn.sankaku.data.BooksRepository
@@ -17,6 +18,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 class DemoBooksTest {
   private val koin = startKoin {
@@ -43,6 +45,16 @@ class DemoBooksTest {
     val opened = api.pages("demo-book-pictures").posts
     assertEquals(opened.indices.toList(), opened.map { it.sequence })
     assertEquals(opened.take(4).map { it.id }, api.firstPages("demo-book-pictures", limit = 4).map { it.id })
+  }
+
+  private suspend fun bookOf(postId: String): String? =
+    koin.get<BooksRepository>().bookOf(koin.get<PostsApi>().full(postId), signedIn = false, ratingLocked = true)?.title
+
+  @Test
+  fun aPostOnABooksPageNamesItsBook() = runBlocking {
+    assertEquals("Fillers", bookOf("demo-filler-1"))
+    assertEquals("Landscapes", bookOf("demo-seed-1-landscape-image"), "a post of the seeded queue")
+    assertNull(bookOf("demo-portrait-video"))
   }
 
   @Test

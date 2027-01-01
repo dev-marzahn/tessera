@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
@@ -19,6 +23,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -56,6 +61,7 @@ class UpNextCardTest {
   }
   private val tabs = TabsController(clock = clock)
   private val upNext = noUpNext(tabs)
+  private val undo = ClosedTabUndo(tabs)
 
   private fun grid(vararg tags: String) = Route.Grid(tags.toList())
 
@@ -67,19 +73,21 @@ class UpNextCardTest {
     assertEquals(listOf("Browse", "Oldest", "Middle", "Last"), tabs.tabs.value.map { it.title })
   }
 
-  private fun ComposeUiTest.shell() {
+  private fun ComposeUiTest.shell(findsShown: () -> Boolean = { false }, bar: @Composable (BarSwipe) -> Unit = {}) {
     setContent {
       SankakuTheme {
         val activeId by tabs.active.collectAsState()
         val tabList by tabs.tabs.collectAsState()
         val active = tabList.first { it.id == activeId }
+        val queueSwipe = rememberQueueSwipeState(tabs, upNext, undo)
         LaunchedEffect(active.id) { upNext.dismiss() }
         Box(Modifier.size(400.dp).testTag("shell")) {
           QueueSwipeHost(
             active,
             tabs = tabs,
             upNext = upNext,
-            undo = ClosedTabUndo(tabs),
+            undo = undo,
+            state = queueSwipe,
             preload = { _, _ -> emptyMap() },
             content = {
               Box(Modifier.size(400.dp).testTag("grid").queueSwipe(enabled = true, from = active.id)) {
@@ -87,9 +95,14 @@ class UpNextCardTest {
               }
             },
           )
+          ShellBarSwipe(queueSwipe, findsShown(), bar)
         }
       }
     }
+  }
+
+  private fun SemanticsNodeInteraction.swipeSideways(by: Float) {
+    performTouchInput { swipe(center, center + Offset(by, 0f), 300) }
   }
 
   private fun ComposeUiTest.swipeTowardsTheEnd() {
@@ -226,22 +239,75 @@ class UpNextCardTest {
     assertEquals("A", tabs.activeTab.title)
   }
 
+  @Composable
+  private fun Bar(buttons: Boolean, swipe: BarSwipe = BarSwipe.MovesQueue) {
+    QueueBar(
+      onOpenQueue = {},
+      swipe = swipe,
+      controller = tabs,
+      undo = undo,
+      settings = remember { AccessibilitySettings(InMemoryTextFile()).apply { setShowQueueButtons(buttons) } },
+      tips = remember { Tips(InMemoryTextFile(), touch = false) },
+      upNext = upNext,
+    )
+  }
+
   private fun ComposeUiTest.pill(buttons: Boolean) {
-    val settings = AccessibilitySettings(InMemoryTextFile()).apply { setShowQueueButtons(buttons) }
     setContent {
       SankakuTheme {
-        Box(Modifier.size(412.dp, 300.dp)) {
-          QueueBar(
-            onOpenQueue = {},
-            controller = tabs,
-            undo = ClosedTabUndo(tabs),
-            settings = settings,
-            tips = Tips(InMemoryTextFile(), touch = false),
-            upNext = upNext,
-          )
+        Box(Modifier.size(412.dp, 300.dp)) { Bar(buttons) }
+      }
+    }
+  }
+
+  private fun ComposeUiTest.undoAndPillAfterADrop(): List<SemanticsNodeInteraction> {
+    val dropped = tabs.tabs.value.first { it.title == "Oldest" }.id
+    runOnIdle { undo.close(dropped) }
+    return listOf(onNodeWithContentDescription(UNDO_CLOSE_LABEL), onNodeWithTag(COUNT_PILL))
+  }
+
+  @Test
+  @Tag("heavy")
+  fun aSwipeFromUndoOrThePillOverAGridOrTheEndCardMovesTheQueue() = runComposeUiTest {
+    untouchedForWeeks()
+    shell { swipe -> Bar(buttons = false, swipe) }
+
+    for (start in undoAndPillAfterADrop()) {
+      start.swipeSideways(by = 180f)
+      runOnIdle { assertEquals("Middle", tabs.activeTab.title) }
+      start.swipeSideways(by = -180f)
+      runOnIdle { assertEquals("Last", tabs.activeTab.title) }
+
+      start.swipeSideways(by = -180f)
+      runOnIdle { assertEquals(UpNextCard.End, upNext.card) }
+      start.swipeSideways(by = 180f)
+      runOnIdle {
+        assertNull(upNext.card)
+        assertEquals("Last", tabs.activeTab.title)
+      }
+    }
+  }
+
+  @Test
+  @Tag("heavy")
+  fun aSwipeFromUndoOrThePillMovesNothingWhileTheFoundCardCoversTheGrid() = runComposeUiTest {
+    untouchedForWeeks()
+    var findsShown by mutableStateOf(true)
+    shell(findsShown = { findsShown }) { swipe -> Bar(buttons = false, swipe) }
+
+    for (start in undoAndPillAfterADrop()) {
+      for (by in listOf(180f, -180f)) {
+        start.swipeSideways(by)
+        runOnIdle {
+          assertEquals("Last", tabs.activeTab.title)
+          assertNull(upNext.card)
         }
       }
     }
+
+    runOnIdle { findsShown = false }
+    onNodeWithTag(COUNT_PILL).swipeSideways(by = 180f)
+    runOnIdle { assertEquals("Middle", tabs.activeTab.title) }
   }
 
   @Test

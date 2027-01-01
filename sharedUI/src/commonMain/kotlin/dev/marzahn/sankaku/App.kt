@@ -136,6 +136,7 @@ import dev.marzahn.sankaku.shell.rememberSessionExpiry
 import dev.marzahn.sankaku.tabs.LocalTabEntry
 import dev.marzahn.sankaku.tabs.TabStates
 import dev.marzahn.sankaku.tabs.rememberTabStates
+import dev.marzahn.sankaku.tabs.ShellBarSwipe
 import dev.marzahn.sankaku.tabs.QueueBar
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
 import dev.marzahn.sankaku.ui.Tip
@@ -611,12 +612,15 @@ private fun Shell(
         }
       }
       if (tabBarShown && !queuePageOpen && !sortShown) {
-        QueueBar(
-          hideOnScroll = hideTabBar.takeIf { onGrid },
-          onOpenQueue = openQueuePage,
-          bottom = BottomRowLayout.WindowRoom,
-          modifier = Modifier.align(Alignment.BottomCenter).aboveSharedTransitions(),
-        )
+        ShellBarSwipe(queueSwipe, findsShown) { swipe ->
+          QueueBar(
+            hideOnScroll = hideTabBar.takeIf { onGrid },
+            onOpenQueue = openQueuePage,
+            bottom = BottomRowLayout.WindowRoom,
+            swipe = swipe,
+            modifier = Modifier.align(Alignment.BottomCenter).aboveSharedTransitions(),
+          )
+        }
       }
       if (platformIsTouch) {
         QueuePageAndTopLine(snackbar, pageTransitions) { onListTop ->

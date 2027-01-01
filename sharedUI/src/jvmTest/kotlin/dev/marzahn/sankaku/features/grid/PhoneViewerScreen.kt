@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
+import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.data.GridSettings
 import dev.marzahn.sankaku.data.PostSizes
@@ -67,6 +68,7 @@ import dev.marzahn.sankaku.tabs.LocalOpenTabList
 import dev.marzahn.sankaku.tabs.QueueSwipeHost
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.TabsController
+import dev.marzahn.sankaku.tabs.UNDO_CLOSE_LABEL
 import dev.marzahn.sankaku.tabs.noUpNext
 import dev.marzahn.sankaku.testing.TimedMove
 import dev.marzahn.sankaku.ui.components.BottomRowLayout
@@ -163,7 +165,13 @@ internal class PhoneViewerScreen(
   var queue by mutableStateOf<TabsController?>(null)
     private set
 
+  private var mode by mutableStateOf(ViewerMode.Overlay)
+
   val signIn: SignInController get() = GlobalContext.get().get()
+
+  private val undo: ClosedTabUndo get() = GlobalContext.get().get()
+
+  private val barQueue: TabsController get() = GlobalContext.get().get()
 
   val lastPostIndex: Int get() = loadedCount - 1
 
@@ -173,6 +181,23 @@ internal class PhoneViewerScreen(
     show(posts.toList(), queue)
     shown = true
   }
+
+  fun showLonePost(queue: TabsController, post: PostDto) {
+    show(listOf(post), queue, mode = ViewerMode.Tab)
+    shown = true
+  }
+
+  fun offerUndoOfADrop() {
+    val dropped = Route.Post("dropped", md5 = null, originTags = emptyList())
+    barQueue.open(dropped, background = true)
+    undo.close(barQueue.tabs.value.first { it.top == dropped }.id)
+  }
+
+  fun undoArrow(): Rect = skiko.runWithoutImplicitWait {
+    test.onNodeWithContentDescription(UNDO_CLOSE_LABEL).fetchSemanticsNode().boundsInRoot
+  }
+
+  fun dropUndone(): Boolean = undo.pending.value == null && barQueue.closed.value.isEmpty()
 
   fun openFromGrid(cell: Int, chromeAbove: Dp = 0.dp) {
     chromeHeight = chromeAbove
@@ -184,8 +209,16 @@ internal class PhoneViewerScreen(
     check(shown) { "the tap on cell $cell didn't open its post" }
   }
 
-  private fun show(posts: List<PostDto>, queue: TabsController? = null, grid: LazyStaggeredGridState? = null) {
+  private fun show(
+    posts: List<PostDto>,
+    queue: TabsController? = null,
+    grid: LazyStaggeredGridState? = null,
+    mode: ViewerMode = ViewerMode.Overlay,
+  ) {
     signIn.close()
+    undo.pending.value?.let(undo::end)
+    barQueue.forgetClosed()
+    this.mode = mode
     aParentTookOver = false
     queueOpened = 0
     shownIndex = 0
@@ -353,6 +386,7 @@ internal class PhoneViewerScreen(
           onShow = content.onShow,
           onClose = content.onClose,
           opening = ViewerOpening.Overlay(content.post.opening),
+          mode = mode,
           queueFrom = queueFrom,
           barGrace = if (motionSpeed > 1f) Duration.ZERO else BAR_MOVE_GRACE,
         )

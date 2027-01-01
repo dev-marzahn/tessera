@@ -101,6 +101,16 @@ class BookResultsTest {
   }
 
   @Test
+  fun aBookOpenedFromAPostLeadsOutBothWaysAsTheOnlyBookOfAListDoes() {
+    val fromAPost = ReaderSession(OpenBook("1", "One"))
+    val onlyOneListed = ReaderSession(OpenBook("1", "One"), ListResults(listOf(ResultBook(one))))
+    val secondOfThree = ReaderSession(OpenBook("2", "Two"), ListResults(listOf(one, two, three).map { ResultBook(it) }))
+    assertEquals(SwipeWays(back = true, forward = true), fromAPost.waysPast(0))
+    assertEquals(SwipeWays(back = true, forward = true), onlyOneListed.waysPast(0))
+    assertEquals(SwipeWays(back = false, forward = false), secondOfThree.waysPast(1))
+  }
+
+  @Test
   fun aBookOpenedOnItsOwnHasNoResults() {
     val reader = BookReader { _, _ -> }
     reader.open("1", "One")
