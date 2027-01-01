@@ -1,7 +1,6 @@
 package dev.marzahn.sankaku.tabs
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -20,21 +19,21 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 
 @Stable
-internal class WallClosing(private val undo: ClosedTabUndo, private val grid: LazyGridState) {
+internal class WallClosing(private val undo: ClosedTabUndo, private val scroll: WallScroll) {
   private class ClosedFrom(val closed: ClosedTab, val firstItem: Int, val offset: Int)
 
   private var closedFrom: ClosedFrom? = null
   private var passed by mutableStateOf(undo.pending.value)
 
   fun close(tab: TabState) {
-    val firstItem = grid.firstVisibleItemIndex
-    val offset = grid.firstVisibleItemScrollOffset
+    val firstItem = scroll.grid.firstVisibleItemIndex
+    val offset = scroll.grid.firstVisibleItemScrollOffset
     closedFrom = undo.close(tab.id, Closing.OnQueuePage)?.let { ClosedFrom(it, firstItem, offset) }
   }
 
   fun undo(closed: ClosedTab) {
     undo.undo(closed, Closing.OnQueuePage)
-    closedFrom?.takeIf { it.closed == closed }?.let { grid.requestScrollToItem(it.firstItem, it.offset) }
+    closedFrom?.takeIf { it.closed == closed }?.let { scroll.grid.requestScrollToItem(it.firstItem, it.offset) }
   }
 
   fun endLine() {
@@ -46,13 +45,13 @@ internal class WallClosing(private val undo: ClosedTabUndo, private val grid: La
 }
 
 @Composable
-internal fun WallUndoLine(undo: ClosedTabUndo, closing: WallClosing, grid: LazyGridState, gestures: UserGestures) {
+internal fun WallUndoLine(undo: ClosedTabUndo, closing: WallClosing, scroll: WallScroll, gestures: UserGestures) {
   val pending by undo.pending.collectAsStateWithLifecycle()
   val closed = closing.onLine(pending) ?: return
   LaunchedEffect(closed) {
     merge(
       flow { emit(gestures.awaitNext()) },
-      snapshotFlow { grid.isScrollInProgress }.filter { it }.map { },
+      snapshotFlow { scroll.grid.isScrollInProgress }.filter { it }.map { },
     ).first()
     closing.endLine()
   }

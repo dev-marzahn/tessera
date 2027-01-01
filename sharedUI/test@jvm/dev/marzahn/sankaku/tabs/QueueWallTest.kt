@@ -414,6 +414,21 @@ class QueueWallTest {
   }
 
   @Test
+  fun draggingTheScrollbarBackUpShowsTheFirstSource() {
+    repeat(12) { sourceWithPosts("artist_$it", posts = 6) }
+    tabs.activate(tabs.tabs.value.first().id)
+
+    onPhone {
+      dragTheScrollbarToItsEnd()
+      onNodeWithTag(SCRUBBER_TAG).performTouchInput { moveBy(Offset(0f, -2000f)) }
+      waitForIdle()
+
+      onNodeWithContentDescription("artist_0-5", substring = true).assertIsDisplayed()
+      onNodeWithContentDescription("artist_11-5", substring = true).assertDoesNotExist()
+    }
+  }
+
+  @Test
   fun theUndoLineGoesWhileTheScrollbarIsStillHeld() {
     repeat(12) { sourceWithPosts("artist_$it", posts = 6) }
     tabs.activate(tabs.tabs.value.first().id)

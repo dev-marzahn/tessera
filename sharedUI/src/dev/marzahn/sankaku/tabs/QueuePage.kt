@@ -157,7 +157,7 @@ fun QueuePage(
   val liveClosed by controller.closed.collectAsStateWithLifecycle()
   val livePending by undo.pending.collectAsStateWithLifecycle()
   val gOnly by privacy.gOnly.collectAsStateWithLifecycle()
-  val shown = heldWhile(leaving, ShownQueue(liveTabs, liveClosed, livePending, blurAdult = gOnly || !interacted()))
+  val shown = heldWhile(leaving) { ShownQueue(liveTabs, liveClosed, livePending, blurAdult = gOnly || !interacted()) }
   val (tabs, closed, _, blurAdult) = shown
   var reopened by remember { mutableStateOf<Long?>(null) }
   if (!leaving && reopened != null) SideEffect { reopened = null }
