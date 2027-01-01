@@ -1,0 +1,11 @@
+product: jvm/lib
+
+description: Fails a fast test that hangs for 2 minutes, with a dump of all threads. Heavy tests get no such limit.
+
+apply:
+  - //base.module-template.yaml
+
+dependencies:
+  - bom: $conventions.junit.bom
+  - $conventions.junit.platform.launcher: compile-only
+  - com.github.dev-marzahn.conventions:testing:111.0.0: exported

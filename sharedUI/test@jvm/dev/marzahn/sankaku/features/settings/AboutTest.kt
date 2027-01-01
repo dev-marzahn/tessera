@@ -38,7 +38,6 @@ import kotlin.test.assertTrue
 import dev.marzahn.sankaku.testing.awaitUntil
 
 @OptIn(ExperimentalTestApi::class)
-@Tag("heavy")
 @Tag("settings")
 class AboutTest {
   private val export = """
@@ -48,6 +47,7 @@ class AboutTest {
   """.trimIndent()
 
   @Test
+  @Tag("heavy")
   fun aboutShowsTheVersionTheLicenceAndTheSource() = runComposeUiTest {
     setContent { SankakuTheme { Column { AboutRows(messages = Messages()) } } }
 
@@ -60,6 +60,7 @@ class AboutTest {
   }
 
   @Test
+  @Tag("heavy")
   fun theLicencesPageListsEachLibraryAndOpensItsLicenceText() = runComposeUiTest {
     var dismissed = false
     setContent {
@@ -81,6 +82,7 @@ class AboutTest {
   }
 
   @Test
+  @Tag("heavy")
   fun escClosesOnlyTheLicencesPageNotTheSettingsTabBehindIt() = runComposeUiTest {
     var tabClosed = 0
     var pageClosed = 0
@@ -108,6 +110,7 @@ class AboutTest {
   }
 
   @Test
+  @Tag("heavy")
   fun whileTheListIsReadThePageShowsItsLoading() = runComposeUiTest {
     val read = CompletableDeferred<String>()
     setContent { SankakuTheme { OpenSourceLicences(onDismiss = {}, touch = false, load = { read.await() }) } }
@@ -122,6 +125,7 @@ class AboutTest {
   }
 
   @Test
+  @Tag("heavy")
   fun aListThatCantBeReadSaysSo() = runComposeUiTest {
     setContent { SankakuTheme { OpenSourceLicences(onDismiss = {}, touch = true, load = { error("missing") }) } }
 

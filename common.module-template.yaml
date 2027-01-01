@@ -1,0 +1,28 @@
+apply:
+  - //base.module-template.yaml
+
+test-dependencies:
+  - bom: $conventions.junit.bom
+  - //fastTestTimeout
+  - $conventions.kotlinx.coroutines.test
+
+settings:
+  kotlin:
+    serialization:
+      version: $conventions.versions.kotlinx.serialization
+  compose:
+    version: $conventions.versions.compose.multiplatform
+  ktor:
+    version: $conventions.versions.ktor
+  jvm:
+    test:
+      junitPlatformVersion: $conventions.versions.junit.platform
+      freeJvmArgs: [ -Xmx768m ]
+  android:
+    minSdk: $libs.versions.android.minSdk
+    targetSdk: 37
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 1
+    lint:
+      warningsAsErrors: true

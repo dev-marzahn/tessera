@@ -1,0 +1,37 @@
+product: jvm/app
+
+layout: maven-like
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //sharedUI
+  - $compose.desktop.currentOs
+  - $conventions.kotlinx.coroutines.swing
+  - $conventions.jna
+
+test-dependencies:
+  - //desktopApp/demoLauncher
+
+plugins:
+  app-version:
+    enabled: true
+    generateCode: false
+  copy-paste: enabled
+  noDemo: enabled
+
+settings:
+  kotlin:
+    compileIncrementally: false
+    compilerPlugins:
+      - id: io.insert-koin.compiler.plugin
+        dependency: $conventions.koin.compiler.plugin
+        options:
+          moduleId: ":desktopApp"
+  compose: enabled
+  jvm:
+    mainClass: dev.marzahn.sankaku.MainKt
+    test:
+      systemProperties:
+        sankaku.debug.dataDir: ../build/tasks/_desktopApp_testJvm/app-data

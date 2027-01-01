@@ -1,0 +1,45 @@
+product:
+  type: kmp/lib
+  platforms: [ jvm, android ]
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - $conventions.ktor.client.core: exported
+  - $ktor.client.auth: exported
+  - $conventions.ktor.client.content.negotiation
+  - $conventions.ktor.serialization.kotlinx.json
+  - $conventions.kotlinx.serialization.json: exported
+  - $conventions.kotlinx.coroutines.core: exported
+  - $libs.kotlinx.datetime
+  - $libs.androidx.paging.common: exported
+
+dependencies@jvm:
+  - $conventions.ktor.client.okhttp
+  - $conventions.java.keyring
+
+dependencies@android:
+  - $conventions.ktor.client.okhttp
+  - $libs.androidx.datastore.preferences
+  - $conventions.tink.android
+
+test-dependencies:
+  - $ktor.client.mock
+  - $libs.turbine
+  - $libs.androidx.paging.testing
+  - $libs.kotest.property
+
+plugins:
+  app-version: enabled
+  copy-paste: enabled
+  test-tiers: enabled
+
+settings:
+  kotlin:
+    serialization: enabled
+  ktor: enabled
+  android:
+    namespace: dev.marzahn.sankaku.logic
+    lint:
+      baseline: lint-baseline.xml

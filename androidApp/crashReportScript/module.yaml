@@ -1,0 +1,6 @@
+product: jvm/amper-plugin
+
+description: Runs the tests of the script that translates an Android crash report, as the check crashReportScript.
+
+apply:
+  - //base.module-template.yaml
