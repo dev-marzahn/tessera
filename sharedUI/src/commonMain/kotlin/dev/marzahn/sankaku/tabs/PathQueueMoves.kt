@@ -32,8 +32,6 @@ internal class PathQueueMoves(
 
   override val pathNow: PathNow get() = PathNow(fromShown, queue)
 
-  override val pathNow: PathNow get() = PathNow(fromShown, queue)
-
   private val steppedBack: QueuePath? get() = (fromShown.back(queue) as? PathBack.GoesTo)?.path
 
   override fun step(forward: Boolean): Step? {

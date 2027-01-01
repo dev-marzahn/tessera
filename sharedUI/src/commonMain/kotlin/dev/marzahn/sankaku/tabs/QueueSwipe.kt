@@ -938,6 +938,14 @@ private fun CardPeek(words: PeekWords, modifier: Modifier) {
   }
 }
 
+internal fun kindLabel(tab: TabState, source: TabState?): String = when (tab.kind) {
+  QueueKind.KeptPost -> source?.let { "Kept · from ${it.title}" } ?: "Kept post"
+  QueueKind.KeptBook -> source?.let { "Kept book · from ${it.title}" } ?: "Kept book"
+  QueueKind.Source -> "Source"
+  QueueKind.Feed -> "Feed"
+  QueueKind.Other -> "Queue item"
+}
+
 internal fun queueItemDescription(
   position: Int,
   count: Int,

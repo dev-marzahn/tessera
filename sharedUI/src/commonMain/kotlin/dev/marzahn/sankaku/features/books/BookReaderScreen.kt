@@ -181,6 +181,7 @@ import kotlin.math.sqrt
 internal fun BookReaderScreen(
   open: OpenBook,
   onClose: () -> Unit,
+  modifier: Modifier = Modifier,
   onPlace: (BookPlace) -> Unit = {},
   active: Boolean = true,
   end: BookEnd = BookEnd(),
@@ -272,7 +273,7 @@ internal fun BookReaderScreen(
   val appDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   SankakuTheme(isDark = true) {
     Box(
-      Modifier
+      modifier
         .fillMaxSize()
         .graphicsLayer { translationY = dragClose.offset }
         .background(Color.Black)

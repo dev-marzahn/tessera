@@ -275,24 +275,23 @@ private fun ResultsPager(
     val seriesList = results?.seriesId != null
     val resting = keyOf(page) == restingKey
     val current = resting && !closing
-    Box(Modifier.fillMaxSize().graphicsLayer { translationX = if (resting) slide() else 0f }) {
-      ResultPage(
-        reader = reader,
-        start = result?.open ?: session.book,
-        seriesId = result?.seriesId?.takeUnless { seriesList },
-        sheetSeries = result?.seriesId?.let { SheetSeries(it, listed = seriesList) },
-        nextResult = results?.peek(page + 1)?.book,
-        seriesList = seriesList,
-        listed = results != null,
-        current = current,
-        queueExit = if (current) queueExit(page) else null,
-        locked = results?.locked == true,
-        onClose = onClose,
-        onNextResult = { scope.launch { pager.animateScrollToPage(page + 1) } },
-        page = page,
-        onLoaded = onLoaded,
-      )
-    }
+    ResultPage(
+      reader = reader,
+      start = result?.open ?: session.book,
+      seriesId = result?.seriesId?.takeUnless { seriesList },
+      sheetSeries = result?.seriesId?.let { SheetSeries(it, listed = seriesList) },
+      nextResult = results?.peek(page + 1)?.book,
+      seriesList = seriesList,
+      listed = results != null,
+      current = current,
+      queueExit = if (current) queueExit(page) else null,
+      locked = results?.locked == true,
+      onClose = onClose,
+      onNextResult = { scope.launch { pager.animateScrollToPage(page + 1) } },
+      page = page,
+      onLoaded = onLoaded,
+      modifier = Modifier.graphicsLayer { translationX = if (resting) slide() else 0f },
+    )
   }
 }
 
@@ -331,6 +330,7 @@ private fun ResultPage(
   onNextResult: () -> Unit,
   page: Int,
   onLoaded: () -> Unit,
+  modifier: Modifier,
   books: BooksRepository = koinInject(),
 ) {
   var book by remember(start.id) { mutableStateOf(start) }
@@ -362,6 +362,7 @@ private fun ResultPage(
       BookReaderScreen(
         book,
         onClose = onClose,
+        modifier = modifier,
         onPlace = { reader.report(book.id, it) },
         active = current,
         series = sheetSeries,
