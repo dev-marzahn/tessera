@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.fonts.icons.bookmark
 import com.google.fonts.icons.chevron_right
 import com.google.fonts.icons.style
+import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.queue.TodayStore
 import dev.marzahn.sankaku.shell.LocalChromePadding
@@ -317,7 +318,7 @@ internal fun rememberLaterPosts(
   val gOnly by privacy.gOnly.collectAsStateWithLifecycle()
   val ids = controller.openPosts(tabs)
   val known by remember(ids) { posts.of(ids) }.collectAsStateWithLifecycle(emptyMap())
-  return laterPosts(tabs, gOnly, known::postOf)
+  return laterPosts(tabs, gOnly) { tab -> (tab.top as? Route.Post)?.let { known[it.id] } }
 }
 
 @Composable
@@ -383,7 +384,7 @@ private fun rememberEndLeftovers(state: UpNextState, sources: EndLeftoverSources
     endLeftovers(
       tabs = tabs,
       gOnly = gOnly,
-      post = known::postOf,
+      post = { tab -> (tab.top as? Route.Post)?.let { known[it.id] } },
       seen = seenSince,
       foundToday = sources.today?.counts()?.found ?: 0,
       now = Clock.System.now(),

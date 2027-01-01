@@ -17,7 +17,6 @@ import dev.marzahn.sankaku.images.PostImage
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -98,8 +97,6 @@ internal fun oneTag(searched: List<String>): String? {
   return tag.takeUnless { it.startsWith("-") || SearchTags.isFilter(it) }
 }
 
-internal fun TabState.oneTagKey(): String? = (top as? Route.Grid)?.let { oneTag(it.tags) }?.lowercase()
-
 private fun isGSearch(searched: List<String>): Boolean = searched.any { Rating.of(it) == setOf(Rating.G) }
 
 fun hasPreview(route: Route?): Boolean =
@@ -109,10 +106,8 @@ fun isNewSource(tab: TabState): Boolean = hasPreview(tab.top) && !tab.topIsTouch
 
 fun sourceProgress(tab: TabState): SourceProgress? {
   if (!hasPreview(tab.top)) return null
-  return tab.progressIn(tab.preview?.size)
+  return SourceProgress(position = tab.place?.index?.plus(1), size = tab.preview?.size)
 }
-
-internal fun TabState.progressIn(size: SourceSize?) = SourceProgress(position = place?.index?.plus(1), size = size)
 
 class SourcePreviews(
   private val repository: PostsRepository,
@@ -124,8 +119,6 @@ class SourcePreviews(
   private val loading = mutableMapOf<Pair<TabId, List<String>>, CompletableDeferred<Boolean>>()
 
   private val pictures = mutableStateMapOf<String, PostImage>()
-
-  val auth: StateFlow<AuthState> get() = session.state
 
   fun shown(tab: TabState, gOnly: Boolean): SourcePreview? {
     val route = tab.top as? Route.Grid ?: return null

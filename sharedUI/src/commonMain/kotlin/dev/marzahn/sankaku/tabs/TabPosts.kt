@@ -46,8 +46,6 @@ class CachedTabPosts(
   }
 }
 
-internal fun Map<String, TabPost>.postOf(tab: TabState): TabPost? = (tab.top as? Route.Post)?.let { get(it.id) }
-
 @Composable
 internal fun TabPosts.rememberOpenPosts(
   controller: TabsController,

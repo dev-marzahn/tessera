@@ -143,7 +143,6 @@ import dev.marzahn.sankaku.ui.Tip
 import dev.marzahn.sankaku.ui.Tips
 import dev.marzahn.sankaku.ui.wayBackText
 import dev.marzahn.sankaku.tabs.QueuePage
-import dev.marzahn.sankaku.tabs.QueueWall
 import dev.marzahn.sankaku.tabs.SortDeck
 import dev.marzahn.sankaku.tabs.BlockFinds
 import dev.marzahn.sankaku.tabs.BlockFindsCard
@@ -209,7 +208,7 @@ import org.koin.compose.navigation3.koinEntryProvider
 import org.koin.core.annotation.KoinExperimentalAPI
 
 @Composable
-fun App(onQuit: () -> Unit, showsQueueWall: Boolean = false) {
+fun App(onQuit: () -> Unit) {
   val flags = koinInject<DebugFlags>()
   val loader = koinInject<ImageLoader>()
   setSingletonImageLoaderFactory { loader }
@@ -234,9 +233,7 @@ fun App(onQuit: () -> Unit, showsQueueWall: Boolean = false) {
         CrashOnPurpose(flags.crash)
         val tips = koinInject<Tips>()
         Box(Modifier.fillMaxSize().tipGestures(tips)) {
-          Box(if (introShown) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
-            Shell(showsQueueWall)
-          }
+          Box(if (introShown) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) { Shell() }
           if (introShown) {
             PlatformBackHandler(enabled = true, onBack = queueIntro::close)
             QueueIntroScreen(onStart = queueIntro::close)
@@ -266,7 +263,6 @@ private class DebugCrashException : IllegalStateException("Debug crash at https:
 
 @Composable
 private fun Shell(
-  showsQueueWall: Boolean,
   tabs: TabsController = koinInject(),
   navigator: Navigator = koinInject(),
   connectivity: ConnectivityState = koinInject(),
@@ -628,32 +624,20 @@ private fun Shell(
       }
       if (platformIsTouch) {
         QueuePageAndTopLine(snackbar, pageTransitions) { onListTop ->
-          if (showsQueueWall) {
-            QueueWall(
-              leaving = !queuePageOpen,
-              onDismiss = start::closePage,
-              interacted = start.interacted,
-              onInteract = start::interact,
-              onListTop = onListTop,
-              onMenu = toggleSidebar,
-              menuBadge = menuBadge,
-            )
-          } else {
-            QueuePage(
-              onDismiss = start::closePage,
-              undo = undo,
-              onMenu = toggleSidebar,
-              menuBadge = menuBadge,
-              onListTop = onListTop,
-              leaving = !queuePageOpen,
-              previews = koinInject(),
-              today = koinInject(),
-              onSort = { sortDeck.start() },
-              chipMemory = start,
-              following = koinInject(),
-              catchUp = koinInject(),
-            )
-          }
+          QueuePage(
+            onDismiss = start::closePage,
+            undo = undo,
+            onMenu = toggleSidebar,
+            menuBadge = menuBadge,
+            onListTop = onListTop,
+            leaving = !queuePageOpen,
+            previews = koinInject(),
+            today = koinInject(),
+            onSort = { sortDeck.start() },
+            chipMemory = start,
+            following = koinInject(),
+            catchUp = koinInject(),
+          )
         }
         SortDeckPage(
           onGoIn = start::closePage,

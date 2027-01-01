@@ -21,9 +21,7 @@ import kotlin.math.roundToInt
 
 internal fun spokenTitle(post: PostDto): String = PostTitle.of(post) ?: PostTitle.UNTITLED
 
-internal fun postKind(post: PostDto): String = postTypeName(post.type)
-
-internal fun postTypeName(type: PostType?): String = when (type) {
+internal fun postKind(post: PostDto): String = when (post.type) {
   PostType.Video -> "video"
   PostType.Gif -> "animated GIF"
   PostType.Flash -> "Flash animation"

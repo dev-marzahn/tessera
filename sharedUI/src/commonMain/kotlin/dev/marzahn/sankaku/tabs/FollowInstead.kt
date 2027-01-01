@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import org.koin.mp.KoinPlatform
+import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.api.dto.TagType
 import dev.marzahn.sankaku.features.post.FollowOutcome
@@ -28,14 +29,14 @@ class FollowInstead(
 
   fun offer(tab: TabState): TagDto? {
     val account = account() ?: return null
-    val key = tab.oneTagKey() ?: return null
+    val key = keyOf(tab) ?: return null
     val tag = tags[account to key] ?: return null
     return tag.takeIf { it.category == TagType.Artist && it.id != null && !isFollowing(it) }
   }
 
   suspend fun load(tab: TabState) {
     val account = account() ?: return
-    val key = tab.oneTagKey() ?: return
+    val key = keyOf(tab) ?: return
     if ((account to key) in tags) return
     knownType(key)?.let { if (it != TagType.Artist) return }
     val tag = lookUp(key) ?: return
@@ -56,6 +57,8 @@ class FollowInstead(
       }
     }
   }
+
+  private fun keyOf(tab: TabState): String? = (tab.top as? Route.Grid)?.let { oneTag(it.tags) }?.lowercase()
 }
 
 @Composable
