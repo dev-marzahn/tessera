@@ -1,6 +1,5 @@
 package dev.marzahn.sankaku.tabs
 
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import org.junit.jupiter.api.Tag
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,7 +9,7 @@ import kotlin.test.assertNull
 class WallClosingTest {
   private val tabs = TabsController()
   private val undo = ClosedTabUndo(tabs)
-  private val closing = WallClosing(undo, LazyGridState())
+  private val closing = WallClosing(undo, WallScroll(firstItem = 0))
 
   private fun lineTitle() = closing.onLine(undo.pending.value)?.title
 
