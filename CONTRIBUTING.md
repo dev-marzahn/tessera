@@ -518,10 +518,11 @@ and minor version. Tessera gets the change when you pin the conventions release 
 
 ### Versions for the Kotlin Toolchain
 
-For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in two files: the catalog and the plugins
-in [`project.yaml`](project.yaml), and the test library in
-[`common.module-template.yaml`](common.module-template.yaml). A plugin works only with the version of the fork that it
-was built with.
+For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in three files: the catalog and the
+plugins in [`project.yaml`](project.yaml), and the test library in
+[`common.module-template.yaml`](common.module-template.yaml) and
+[`sharedUI/licenceList/module.yaml`](sharedUI/licenceList/module.yaml), which doesn't apply the template. A plugin works
+only with the version of the fork that it was built with.
 
 Write no version of any other library in a module file or the template. Use the first of these that has the library:
 
