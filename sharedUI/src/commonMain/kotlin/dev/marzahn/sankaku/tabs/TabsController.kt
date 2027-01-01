@@ -141,6 +141,7 @@ class TabsController @Suppress("LongParameterList") constructor(
   private val history: QueueHistory = QueueHistory(),
   private val zone: () -> TimeZone = TimeZoneContext.System::currentTimeZone,
   moveRules: MoveRules = MoveRules.ofThisPlatform,
+  private val gOnlyFilter: GOnlyFilter = GOnlyFilter.Off,
 ) {
   private var known by mutableStateOf(knownTags?.value.orEmpty())
 
@@ -228,7 +229,7 @@ class TabsController @Suppress("LongParameterList") constructor(
     activate(run.current)
   }
 
-  fun endKeptRun() {
+  fun endKeptRun() = mutate {
     keptRun = null
     moves.changed(QueueChange.RunEnded)
     syncLiveTabs()
@@ -271,7 +272,7 @@ class TabsController @Suppress("LongParameterList") constructor(
     }
   }
 
-  fun movedOn() {
+  fun movedOn() = mutate {
     activeTab.markMovedThrough()
     decideForLater(activeTab)
     moves.changed(QueueChange.MovedOnToTheEnd)
@@ -478,14 +479,19 @@ class TabsController @Suppress("LongParameterList") constructor(
       (tabs.firstOrNull { it.id.value == activeId } ?: tabs[(saved?.activeIndex ?: 0).coerceIn(tabs.indices)]).id,
     )
     val isJustOpened: (TabState) -> Boolean = { openerOf(it) != null }
+    jumps.restore(saved?.jumps.orEmpty())
     moves = when (moveRules) {
       MoveRules.WayBack -> WayBackMoves(openQueue, ::liveRun, history::viewed, isJustOpened, jumps, wayBackPath)
-      MoveRules.Path -> PathQueueMoves(openQueue, ::liveRun, isJustOpened)
+      MoveRules.Path -> {
+        val queued = saved ?: SavedTabs(activeIndex = 0, tabs = emptyList())
+        val atLaunch = queued.pathAtLaunch(tabs.toPathQueue(), _active.value, clock.now())
+        keptRun = atLaunch.run
+        PathQueueMoves(atLaunch.path, openQueue, ::liveRun, isJustOpened, gOnlyFilter)
+      }
     }
     rememberShown(activeTab)
     saved?.returns.orEmpty().forEach { (head, item) -> wayBackPath.record(TabId(head), TabId(item)) }
     laterOpens.rebuild(tabs) { placer.openSource(searchSource(it.search)) }
-    jumps.restore(saved?.jumps.orEmpty())
     restoreFaded(saved?.faded.orEmpty())
     _closed.value = restoredClosed(saved?.closed.orEmpty())
     syncLiveTabs()
@@ -494,6 +500,7 @@ class TabsController @Suppress("LongParameterList") constructor(
     counting = true
     saving = background?.let { startSaving(it, launchRevision) }
     background?.let(history::followSeen)
+    background?.let(gOnlyFilter::follow)
     if (knownTags != null) background?.scope?.launch {
       knownTags.collect {
         if (it != known) {
@@ -1131,6 +1138,8 @@ class TabsController @Suppress("LongParameterList") constructor(
         tab.openedFrom?.let(renamed::get)?.let { tab.openedFrom = it }
       }
       laterOpens.renamed(renamed)
+      jumps.renamed(renamed)
+      current.handedOver?.let(jumps::withdraw)
       val back = renamed.values.toSet()
       val laterBack = strip.filter { it.id in back && it.later }.mapTo(mutableSetOf()) { it.id }
       renamed.forEach { (old, new) -> droppedFrom.remove(old)?.let { droppedFrom[new] = it } }
@@ -1163,7 +1172,7 @@ class TabsController @Suppress("LongParameterList") constructor(
           strip.addAll(blockEnd(strip, strip.indexOf(item)) + 1, joining)
         }
       }
-      moves.changed(QueueChange.Reopened(current, renamed, activate?.id))
+      moves.changed(QueueChange.Reopened(renamed, activate?.id))
       order = strip
       activate?.let { grid ->
         show(grid, Arrival.Reopened)
@@ -1208,13 +1217,14 @@ class TabsController @Suppress("LongParameterList") constructor(
       jumps.clear()
       keptRun = null
       droppedFrom.clear()
-      moves.changed(QueueChange.Cleared)
       val feeds = _tabs.value.filter(::isFeedItem)
-      if (feeds.isEmpty()) return@mutate
-      feeds.forEach(::clearTab)
-      val browse = newTab(listOf(Route.Grid(emptyList())))
-      order = listOf(browse) + feeds.mapNotNull { it.feed }.map { newTab(listOf(Route.Grid(listOf(it.tag)))) }
-      show(browse)
+      if (feeds.isNotEmpty()) {
+        feeds.forEach(::clearTab)
+        val browse = newTab(listOf(Route.Grid(emptyList())))
+        order = listOf(browse) + feeds.mapNotNull { it.feed }.map { newTab(listOf(Route.Grid(listOf(it.tag)))) }
+        show(browse)
+      }
+      moves.changed(QueueChange.Cleared)
     } finally {
       counting = true
     }
@@ -1494,7 +1504,7 @@ class TabsController @Suppress("LongParameterList") constructor(
     val closedIds by lazy(LazyThreadSafetyMode.NONE) {
       reopenable.flatMapTo(HashSet()) { batch -> batch.members.mapNotNull { it.id } }
     }
-    return SavedTabs(
+    val saved = SavedTabs(
       activeIndex = activeIndex,
       tabs = tabs.map { it.savedForm },
       version = SavedTabs.VERSION,
@@ -1503,6 +1513,7 @@ class TabsController @Suppress("LongParameterList") constructor(
       jumps = jumps.saved { it in ids || it in closedIds },
       closed = reopenable.map(::savedClosed),
     )
+    return moves.path?.let { saved.withPath(it, tabs.toPathQueue(), liveRun) } ?: saved
   }
 
   private fun restoredTab(tab: SavedTab, interner: TabDataInterner): TabState = TabState(

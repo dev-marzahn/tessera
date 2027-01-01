@@ -62,7 +62,7 @@ internal sealed interface QueueChange {
 
   data object MovedOnToTheEnd : QueueChange
 
-  data class Reopened(val closed: ClosedTab, val newIds: Map<TabId, TabId>, val shown: TabId?) : QueueChange
+  data class Reopened(val newIds: Map<TabId, TabId>, val shown: TabId?) : QueueChange
 
   data object Cleared : QueueChange
 
@@ -78,6 +78,8 @@ internal sealed interface QueueChange {
 }
 
 internal interface QueueMoves {
+  val path: QueuePath?
+
   fun step(forward: Boolean): Step?
 
   fun stepOnto(landing: TabState, forward: Boolean): Step

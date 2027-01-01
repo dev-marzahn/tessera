@@ -84,25 +84,4 @@ internal class QueueOrder(
   }
 
   fun all(): Sequence<PathItem> = slots.asSequence().flatMap(::slot)
-
-  fun stretchesAround(ids: Collection<TabId>, reach: Int): List<BaseStretch> {
-    val stretches = mutableListOf<IntRange>()
-    for (held in ids.mapNotNull(::slotOf).sorted()) {
-      val start = maxOf(held - reach, slots.first)
-      val end = minOf(held + reach, slots.last)
-      val previous = stretches.lastOrNull()
-      if (previous == null || start > previous.last + 1) {
-        stretches += start..end
-      } else {
-        stretches[stretches.lastIndex] = previous.first..end
-      }
-    }
-    return stretches.map { BaseStretch(maxOf(it.first - 1, 0), it.flatMap(::slot)) }
-  }
-}
-
-@Serializable
-internal data class BaseStretch(val itemsBefore: Int, val items: List<PathItem>) {
-  fun startIn(queue: PathQueue, atMost: Int): Int =
-    items.firstNotNullOfOrNull { queue.positionOf(it.id) } ?: minOf(itemsBefore, atMost)
 }

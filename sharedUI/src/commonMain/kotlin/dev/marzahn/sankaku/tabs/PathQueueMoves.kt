@@ -5,19 +5,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 internal class PathQueueMoves(
+  path: QueuePath,
   private val open: OpenQueue,
   private val run: () -> KeptRun?,
   private val isJustOpened: (TabState) -> Boolean,
+  private val gOnlyFilter: GOnlyFilter,
 ) : QueueMoves {
-  private var path by mutableStateOf(QueuePath(PathBase.Queue, open.shown))
+  private class ReadQueue(val index: QueueIndex, val hidden: NotG?) {
+    val items = index.tabs.toPathQueue(hidden)
+  }
 
-  private var read: Pair<QueueIndex, PathQueue>? = null
+  override var path by mutableStateOf(path)
+    private set
+
+  private var read: ReadQueue? = null
 
   private val queue: PathQueue
     get() {
-      val now = open.index
-      val (_, queue) = read?.takeIf { it.first === now } ?: (now to now.tabs.toPathQueue()).also { read = it }
-      return queue
+      val index = open.index
+      val hidden = gOnlyFilter.hiddenNow()
+      val last = read?.takeIf { it.index === index && it.hidden == hidden }
+      return (last ?: ReadQueue(index, hidden).also { read = it }).items
     }
 
   private val fromShown: QueuePath
@@ -52,13 +60,15 @@ internal class PathQueueMoves(
   }
 
   override fun left(leaving: Leaving): Departure {
-    val rest = open.items.filter { it.id !in leaving.gone }.toPathQueue()
+    val rest = open.items.filter { it.id !in leaving.gone }.toPathQueue(gOnlyFilter.hiddenNow())
     val landed = (steppedBack.takeIf { leaving.backTo != null } ?: path).itemsLeft(queue, rest)
     val goesOn = landed.shown in rest
     path = if (goesOn) landed else landed.swipeBack(rest) ?: landed
     if (open.shown !in leaving.gone) return Departure(RunAfterwards.GoesOn)
     val isRunOver = !goesOn && path.base.isRunWithoutPostsIn(rest)
-    val landing = leaving.backTo ?: open.index.tabOf(path.shown)?.takeIf { it.id in rest } ?: open.nearestLeft(leaving)
+    val landing = leaving.backTo
+      ?: open.index.tabOf(path.shown)?.takeIf { it.id in rest }
+      ?: open.nearestShown(leaving, rest)
     return Departure(
       run = if (isRunOver) RunAfterwards.ShowsItsEnd else RunAfterwards.GoesOn,
       step = landing?.let { Step(it, Arrival.Back) },
@@ -76,10 +86,17 @@ internal class PathQueueMoves(
   }
 }
 
-private fun List<TabState>.toPathQueue() = PathQueue(map { PathItem(it.id, it.head, isSource = !it.kind.isKept) })
+private fun OpenQueue.nearestShown(leaving: Leaving, rest: PathQueue): TabState? {
+  val goneOrHidden = items.map { it.id }.filterNotTo(HashSet(), rest::shows)
+  return nearestLeft(Leaving(goneOrHidden, leaving.forward)) ?: nearestLeft(leaving)
+}
+
+internal fun List<TabState>.toPathQueue(hidden: NotG? = null) = PathQueue(
+  map { PathItem(it.id, it.head, isSource = !it.kind.isKept, hidden = hidden != null && it in hidden) },
+)
 
 private fun PathBase.isRunWithoutPostsIn(queue: PathQueue): Boolean =
-  this is PathBase.Run && ids.none { it in queue }
+  this is PathBase.Run && ids.none(queue::shows)
 
 private fun QueuePath.standsOnTheRunsClosedLastPost(queue: PathQueue): Boolean =
   base is PathBase.Run && shown !in queue

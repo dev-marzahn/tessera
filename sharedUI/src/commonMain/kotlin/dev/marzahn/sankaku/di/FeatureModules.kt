@@ -71,6 +71,7 @@ import dev.marzahn.sankaku.queue.TodayStore
 import dev.marzahn.sankaku.tabs.BlockFinds
 import dev.marzahn.sankaku.tabs.BlockOffer
 import dev.marzahn.sankaku.tabs.FollowInstead
+import dev.marzahn.sankaku.tabs.GOnlyFilter
 import dev.marzahn.sankaku.api.ApiError
 import dev.marzahn.sankaku.api.dto.TagType
 import kotlinx.coroutines.CoroutineScope
@@ -101,6 +102,7 @@ val shellModule = module {
       clock = get(),
       knownTags = getOrNull<TagsRepository>()?.known,
       history = QueueHistory(getOrNull(), getOrNull()),
+      gOnlyFilter = GOnlyFilter(get<PrivacySettings>().gOnly, get<KeptPostStore>().posts),
     )
       .also { it.pinFeeds(pinnedFeeds(getOrNull(), getOrNull())) }
   }
