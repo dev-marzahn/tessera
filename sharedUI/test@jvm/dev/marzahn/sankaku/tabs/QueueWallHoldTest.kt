@@ -21,9 +21,8 @@ class QueueWallHoldTest {
   private val tabs = TabsController(clock = clock)
   private val seen = SeenStore(InMemoryTextFile(), clock)
   private val announced = mutableListOf<String>()
-  private val closed = mutableListOf<String>()
-  private val actions =
-    WallActions(tabs, announced::add, onShow = {}, onShowFind = {}, onClose = { closed += it.title })
+  private val undo = ClosedTabUndo(tabs)
+  private val actions = wallActions(tabs, undo, announced::add)
 
   private fun keep(id: String, from: TabState) {
     val current = tabs.active.value
@@ -40,7 +39,8 @@ class QueueWallHoldTest {
       tabs.tabs.value, emptyList(), inline = null, query = null, gOnly = false, seen = seen, known = emptyMap(),
     )
     val size = { _: TabState -> SourceSize.Counted(310, more = false) }
-    return queueWall(listing, QueueFilter.All, WallFacts(tabs.active.value, emptyMap(), seen, size, tabs.tagType))
+    val facts = WallFacts(tabs.active.value, emptyMap(), seen, size, tabs.tagType, keptTime = { null })
+    return queueWall(WallPosts(listing, QueueFilter.All, query = null, facts), facts)
   }
 
   private fun tile(title: String) =
@@ -82,7 +82,7 @@ class QueueWallHoldTest {
     assertEquals("Newest · 96 of 310", hold.line.text)
     assertEquals("Close A · 1 kept stay", hold.entries.single().spoken)
     hold.choose("Close")
-    assertEquals(listOf("A"), closed)
+    assertEquals("A", undo.pending.value?.closed?.title)
   }
 
   @Test

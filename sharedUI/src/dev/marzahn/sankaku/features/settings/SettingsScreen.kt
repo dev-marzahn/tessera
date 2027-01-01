@@ -396,7 +396,6 @@ private fun PrivacySettings(
   val startOn by privacy.startOn.collectAsStateWithLifecycle()
   val alwaysStartGOnly by privacy.alwaysStartGOnly.collectAsStateWithLifecycle()
   var confirming by remember { mutableStateOf(false) }
-  val scope = koinInject<CoroutineScope>()
   if (touch) {
     SwitchRow("Hide in Recents", HideInRecentsHelp, hideInRecents, privacy::setHideInRecents, firstRow)
     StartOnChoice(startOn, privacy::setStartOn)
@@ -409,9 +408,7 @@ private fun PrivacySettings(
     if (touch) Modifier else firstRow,
   )
   ActionRow("Clear everything…", help = null, onClick = { confirming = true }, destructive = true)
-  if (confirming) {
-    ClearEverythingConfirm(scope = scope, onDismiss = { confirming = false }, onConfirm = onClearedEverything)
-  }
+  if (confirming) ClearEverythingConfirm(onDismiss = { confirming = false }, onConfirm = onClearedEverything)
 }
 
 @Composable
@@ -685,11 +682,11 @@ private fun RadioRow(label: String, selected: Boolean, onSelect: () -> Unit) {
 
 @Composable
 internal fun ClearEverythingConfirm(
-  scope: CoroutineScope,
   onDismiss: () -> Unit,
   onConfirm: () -> Unit = {},
   clear: ClearEverything = koinInject(),
   messages: Messages = koinInject(),
+  appScope: CoroutineScope = koinInject(),
 ) {
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -700,7 +697,7 @@ internal fun ClearEverythingConfirm(
         onClick = {
           onDismiss()
           onConfirm()
-          scope.launch(Dispatchers.Main) {
+          appScope.launch(Dispatchers.Main) {
             clear.run()
             messages.show("Everything cleared")
           }

@@ -29,10 +29,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,8 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -433,7 +428,12 @@ internal fun QueueListHeader(
         modifier = Modifier.weight(1f).testTag(QUEUE_LIST_COUNT_TAG),
       )
     } else {
-      FindField(query, onQuery, Modifier.weight(1f))
+      FindTextField(
+        query,
+        onQuery,
+        MaterialTheme.colorScheme.surfaceContainerHighest,
+        Modifier.weight(1f).testTag(QUEUE_LIST_FIND_TAG),
+      )
     }
     if (viewed > 0) TonalButton("Clear viewed · $viewed", check, onClearViewed)
     modeToggle()
@@ -464,26 +464,6 @@ internal fun QueueListHeader(
 private fun itemsText(count: Int) = if (count == 1) "1 item" else "$count items"
 
 internal class SwitcherBulkClose(val label: String, val ids: List<TabId>)
-
-@Composable
-private fun FindField(query: String, onQuery: (String) -> Unit, modifier: Modifier) {
-  val focus = remember { FocusRequester() }
-  LaunchedEffect(Unit) { focus.requestFocus() }
-  TextField(
-    value = query,
-    onValueChange = onQuery,
-    singleLine = true,
-    placeholder = { Text("Find by title or tag") },
-    colors = TextFieldDefaults.colors(
-      focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-      unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-      focusedIndicatorColor = Color.Transparent,
-      unfocusedIndicatorColor = Color.Transparent,
-    ),
-    shape = RoundedCornerShape(28.dp),
-    modifier = modifier.focusRequester(focus).testTag(QUEUE_LIST_FIND_TAG),
-  )
-}
 
 @Composable
 internal fun QueueListKeyHints(modifier: Modifier = Modifier) {

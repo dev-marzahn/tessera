@@ -73,7 +73,8 @@ A book counts as seen when you leave it after it opens in the reader.
 _Avoid_: Viewed (except in “Clear viewed”)
 
 **Run**:
-One pass through the kept posts you start with “Go through kept”, “Go through unseen” or “Go through later”.
+One pass through your kept, unseen or Later posts, which you start with a “Go through” button or a tap on one of
+them while the queue page lists only those.
 _Avoid_: Session
 
 **Base**:
@@ -89,7 +90,7 @@ The items you've gone through on a phone and the finds still to come. A swipe ba
 _Avoid_: History
 
 **Queue page**:
-The full-screen list of blocks. With “Start on” set to the queue, you see it at a start if you have a kept item
+The full-screen view of the blocks. With “Start on” set to the queue, you see it at a start if you have a kept item
 or more than one source.
 _Avoid_: Tab list
 
@@ -115,8 +116,7 @@ _Avoid_: Empty state
 Open an item in the background without leaving the current item.
 
 **Later**:
-A decision to come back to a kept post or book during the session. “Go through later” revisits those items
-in queue order.
+A decision to come back to a kept post or book during the session. A run of them goes in queue order.
 Marking a post for Later doesn't mark it seen.
 _Avoid_: Skipped, Later list
 

@@ -26,9 +26,11 @@ internal fun QueueWallHeader(
   onBack: () -> Unit,
   onMenu: () -> Unit,
   menuBadge: MenuBadge,
+  overflow: () -> List<List<QueueMenuEntry>>,
 ) {
   QueueHeader(onMenu, menuBadge, count) {
     if (wayBack != null) WayBackButton(wayBack, blurAdult, onBack)
+    QueueMenuButton(overflow)
   }
 }
 

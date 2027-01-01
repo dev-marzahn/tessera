@@ -14,7 +14,7 @@ internal class WallScroll(firstItem: Int, offset: Int = 0) {
     private set
   var viewport by mutableIntStateOf(0)
 
-  fun jumpTo(item: Int, offset: Int) {
+  fun jumpTo(item: Int, offset: Int = 0) {
     if (isMoreThanAScreenAbove(item)) {
       grid = LazyGridState(item, offset)
     } else {

@@ -201,4 +201,21 @@ private fun HeaderLayout(
 
 private const val ANNOUNCEMENT_MILLIS = 3_000L
 
+@Composable
+internal fun SectionHeading(text: String, modifier: Modifier = Modifier, inset: Dp = 16.dp) {
+  Text(
+    text,
+    style = MaterialTheme.typography.titleSmall,
+    modifier = modifier.padding(start = inset, end = inset, top = 16.dp, bottom = 4.dp).semantics { heading() },
+  )
+}
+
 internal const val ROWS_ABOVE_CURRENT = 2
+
+internal val SIDE_COLUMN_MAX_HEIGHT = 480.dp
+
+internal val SIDE_COLUMN_MIN_WIDTH = 600.dp
+
+internal val SIDE_COLUMN_WIDTH = 300.dp
+
+internal const val SIDE_COLUMN_TAG = "queue side column"

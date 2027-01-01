@@ -52,8 +52,9 @@ internal fun Map<String, TabPost>.postOf(tab: TabState): TabPost? = (tab.top as?
 internal fun TabPosts.rememberOpenPosts(
   controller: TabsController,
   tabs: List<TabState>,
+  closed: List<ClosedTab> = emptyList(),
 ): State<Map<String, TabPost>> {
-  val ids = remember(tabs) { controller.openPosts(tabs) }
+  val ids = remember(tabs, closed) { controller.openPosts(tabs) + closed.postIds() }
   return remember(this, ids) { of(ids) }.collectAsStateWithLifecycle(emptyMap())
 }
 

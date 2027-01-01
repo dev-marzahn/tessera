@@ -2,22 +2,38 @@ package dev.marzahn.sankaku.tabs
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -26,15 +42,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.sankaku.PlatformBackHandler
 import dev.marzahn.sankaku.data.PrivacySettings
+import dev.marzahn.sankaku.features.settings.ClearEverythingConfirm
+import dev.marzahn.sankaku.platformUses24HourClock
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.shell.MenuBadge
 import dev.marzahn.sankaku.ui.UserGestures
 import dev.marzahn.sankaku.ui.components.LARGE_FONT_SCALE
 import dev.marzahn.sankaku.ui.components.LiveAnnouncement
+import kotlinx.datetime.TimeZoneContext
 import org.koin.compose.koinInject
+import kotlin.time.Clock
 
 @Composable
-fun QueueWall(
+internal fun QueueWall(
   leaving: Boolean,
   onDismiss: () -> Unit,
   interacted: Boolean,
@@ -42,11 +62,15 @@ fun QueueWall(
   onListTop: (Dp) -> Unit,
   onMenu: () -> Unit,
   menuBadge: MenuBadge,
+  filter: QueueFilter,
+  onFilter: (QueueFilter) -> Unit,
+  onSort: () -> Unit,
   controller: TabsController = koinInject(),
   privacy: PrivacySettings = koinInject(),
   posts: TabPosts = koinInject(),
   previews: SourcePreviews = koinInject(),
   seen: SeenStore = koinInject(),
+  clearViewed: ClearViewed = koinInject(),
   undo: ClosedTabUndo = koinInject(),
   gestures: UserGestures = koinInject(),
 ) {
@@ -56,53 +80,89 @@ fun QueueWall(
   }
   PlatformBackHandler(!leaving, dismiss)
   val gOnly by privacy.gOnly.collectAsStateWithLifecycle()
-  val wall = heldWhile(leaving) { rememberWall(controller, posts, seen, previews, gOnly) }
+  val page = remember { WallPage() }
+  val wall = heldWhile(leaving) { rememberWall(controller, posts, seen, previews, gOnly, filter, page.query) }
+  val choose = { choice: QueueFilter ->
+    onFilter(choice)
+    page.showListed()
+  }
   val blurAdult = heldWhile(leaving) { gOnly || !interacted }
+  val active by controller.active.collectAsStateWithLifecycle()
   val largeFont = LocalDensity.current.fontScale > LARGE_FONT_SCALE
+  var announcement by rememberPassingAnnouncement()
   QueuePageFrame(leaving, onInteract) {
-    val frameWidth = maxWidth
-    val columns = wallColumns(frameWidth, largeFont)
-    val scroll = rememberSaveable(saver = WallScroll.Saver) { WallScroll(openingItem(wall.blocks, columns)) }
+    val onItsSide = maxHeight + keyboardHeight() < SIDE_COLUMN_MAX_HEIGHT && maxWidth >= SIDE_COLUMN_MIN_WIDTH
+    val wallWidth = if (onItsSide) maxWidth - SIDE_COLUMN_WIDTH else maxWidth
+    val columns = wallColumns(wallWidth, largeFont)
+    val rows = remember(wall, columns) { wallRows(wall.parts, columns) }
+    val scroll = rememberSaveable(saver = WallScroll.Saver) { WallScroll(openingItem(rows)) }
     OnFirstScroll(scroll.grid, onInteract)
     PicturesBackInMemory(scroll.grid, wall.blocks)
-    val active by controller.active.collectAsStateWithLifecycle()
-    var announcement by rememberPassingAnnouncement()
-    val closing = remember(undo, scroll) { WallClosing(undo, scroll) }
-    val actions = rememberWallActions(controller, closing, wall, { announcement = it }, onInteract, onLeave = dismiss)
-    Column(Modifier.fillMaxSize()) {
-      QueueWallHeader(wall.count.takeUnless { largeFont }, wall.wayBack, blurAdult, dismiss, onMenu, menuBadge)
-      Box(Modifier.weight(1f)) {
-        LazyVerticalGrid(
-          GridCells.Fixed(columns.count),
-          Modifier
-            .fillMaxSize()
-            .testTag(QUEUE_WALL_TAG)
-            .reportTop(onListTop)
-            .onSizeChanged { scroll.viewport = it.height },
-          scroll.grid,
-          PaddingValues(start = WALL_START, end = WALL_END, bottom = WALL_END),
-          verticalArrangement = Arrangement.spacedBy(WALL_GAP),
-          horizontalArrangement = Arrangement.spacedBy(WALL_GAP),
-        ) {
-          for (block in wall.blocks) wallBlock(block, active, blurAdult, columns, actions)
+    LaunchedEffect(page.jump) { page.jump?.let { scroll.show(it.to, rows) } }
+    val closing = rememberWallClosing(undo, scroll, onInteract)
+    val actions = rememberWallActions(controller, undo, closing, wall, { announcement = it }, onLeave = dismiss)
+    val menu = {
+      actions.menu(
+        onSort, clearViewed, onClearEverything = { page.clearingEverything = true },
+        onRecentlyClosed = {
+          onFilter(QueueFilter.All)
+          page.showRecentlyClosed()
+        },
+      )
+    }
+    val count = wall.counts.items
+    val headerCount = count.takeUnless { largeFont }
+    WallLayout(
+      onItsSide,
+      header = {
+        when (val query = page.query) {
+          null -> QueueWallHeader(headerCount, wall.wayBack, blurAdult, dismiss, onMenu, menuBadge, menu)
+          else -> FindField(query, page::search, onClose = { page.search(null) })
         }
-        WallScrubber(
-          scroll,
-          wall.blocks,
-          columns,
-          frameWidth,
-          wall.count,
-          blurAdult,
-          onDragStart = closing::endLine,
-          Modifier.matchParentSize(),
-        )
-        WallUndoLine(undo, closing, scroll, gestures)
-      }
+      },
+      bar = {
+        QueueWallBar(wall.posts, largeFont, page::openSearch.takeIf { page.query == null }, choose, actions::goThrough)
+      },
+    ) {
+      WallGrid(scroll, columns, onListTop) { wallItems(wall.parts, columns, active, blurAdult, actions) }
+      WallScrubber(scroll, rows, columns, wallWidth, count, blurAdult, closing::endLine, Modifier.matchParentSize())
+      WallUndoLine(undo, closing, scroll, gestures)
     }
     LiveAnnouncement(announcement)
     WallHoldSheet(actions)
   }
+  if (page.clearingEverything) ClearEverythingConfirm(onDismiss = { page.clearingEverything = false })
 }
+
+private fun LazyGridScope.wallItems(
+  parts: List<WallPart>,
+  columns: WallColumns,
+  active: TabId,
+  blurAdult: Boolean,
+  actions: WallActions,
+) {
+  for (part in parts) {
+    when (part) {
+      is WallBlock -> wallBlock(part, active, blurAdult, columns, actions)
+      is WallFoundSource -> wallLine(part) {
+        QueueWallDivider(part.divider, columns.largeFont, actions, Modifier.animateItem())
+      }
+      is WallHeading -> stickyHeader(part.key, part::class) {
+        SectionHeading(part.name, Modifier.groundToTheEdges(MaterialTheme.colorScheme.surfaceContainerLow), 0.dp)
+      }
+      is WallMessage -> wallLine(part) {
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(part.name, Modifier.padding(vertical = 16.dp), muted, style = MaterialTheme.typography.bodyLarge)
+      }
+      is WallClosed -> wallLine(part) {
+        RecentlyClosedRow(part.row, blurAdult, sharing = false, { actions.reopen(part.row.closed) }, inset = 0.dp)
+      }
+    }
+  }
+}
+
+private fun LazyGridScope.wallLine(part: WallPart, content: @Composable LazyGridItemScope.() -> Unit) =
+  item(part.key, { GridItemSpan(maxLineSpan) }, part::class, content)
 
 private fun LazyGridScope.wallBlock(
   block: WallBlock,
@@ -111,7 +171,7 @@ private fun LazyGridScope.wallBlock(
   columns: WallColumns,
   actions: WallActions,
 ) {
-  stickyHeader(block.divider.key, WallDivider::class) {
+  stickyHeader(block.key, WallFoundSource::class) {
     QueueWallDivider(block.divider, columns.largeFont, actions, Modifier.animateItem())
   }
   items(
@@ -123,11 +183,11 @@ private fun LazyGridScope.wallBlock(
     val sharing = it.tab.id == active
     val moves = Modifier.animateItem()
     when (it) {
-      is WallTile -> QueueWallTile(it, blurAdult, sharing, actions, moves) { actions.onShow(it.tab) }
+      is WallTile -> QueueWallTile(it, blurAdult, sharing, actions, moves) { actions.tap(it.tab) }
       is WallFoundPost -> QueueWallFindFrame(it.place, moves) {
-        QueueWallTile(it.tile, blurAdult, sharing, actions, Modifier) { actions.onShowFind(it) }
+        QueueWallTile(it.tile, blurAdult, sharing, actions, Modifier) { actions.showFind(it) }
       }
-      is WallSearchToCome -> QueueWallSearchToCome(it, columns.isALine(it), moves) { actions.onShowFind(it) }
+      is WallSearchToCome -> QueueWallSearchToCome(it, columns.isALine(it), moves) { actions.showFind(it) }
     }
   }
 }
@@ -135,38 +195,32 @@ private fun LazyGridScope.wallBlock(
 @Composable
 private fun rememberWallActions(
   controller: TabsController,
+  undo: ClosedTabUndo,
   closing: WallClosing,
   wall: Wall,
   announce: (String) -> Unit,
-  onInteract: () -> Unit,
   onLeave: () -> Unit,
 ): WallActions {
   val shown by rememberUpdatedState(wall)
   val say by rememberUpdatedState(announce)
-  val interact by rememberUpdatedState(onInteract)
   val leave by rememberUpdatedState(onLeave)
-  return remember(controller, closing) {
-    WallActions(
-      controller,
-      announce = { say(it) },
-      onShow = {
-        controller.endKeptRun()
-        controller.showAtStart(it.id)
-        leave()
-      },
-      onShowFind = {
-        controller.showFind(it, shown.blocks, shown.run)
-        leave()
-      },
-      onClose = {
-        interact()
-        closing.close(it)
-      },
-    )
+  return remember(controller, undo, closing) {
+    WallActions(controller, undo, closing, { shown }, announce = { say(it) }, onLeave = { leave() })
   }
 }
 
-private class Wall(val blocks: List<WallBlock>, val count: Int, val wayBack: WayBack?, val run: ListedRun?)
+internal class WallCounts(val items: Int, val newSources: Int, val viewed: Int, val closed: Int)
+
+internal class Wall(
+  val posts: WallPosts,
+  val parts: List<WallPart>,
+  val counts: WallCounts,
+  val known: Map<String, TabPost>,
+  val wayBack: WayBack?,
+  val staysListed: Set<TabId>,
+) {
+  val blocks: List<WallBlock> = parts.filterIsInstance<WallBlock>()
+}
 
 @Composable
 private fun rememberWall(
@@ -175,32 +229,134 @@ private fun rememberWall(
   seen: SeenStore,
   previews: SourcePreviews,
   gOnly: Boolean,
+  filter: QueueFilter,
+  query: String?,
 ): Wall {
   val revision by controller.revision.collectAsStateWithLifecycle()
   val tabs by controller.tabs.collectAsStateWithLifecycle()
-  val known by posts.rememberOpenPosts(controller, tabs)
+  val closed by controller.closed.collectAsStateWithLifecycle()
+  val known by posts.rememberOpenPosts(controller, tabs, closed)
   val knownSeen = onceKnown(seen)
   val seenRevision by seen.revision.collectAsStateWithLifecycle()
   val tagNames by controller.tagNamesRevision.collectAsStateWithLifecycle()
   val auth by previews.auth.collectAsStateWithLifecycle()
   val active by controller.active.collectAsStateWithLifecycle()
-  return remember(tabs, active, revision, tagNames, auth, known, knownSeen, seenRevision, gOnly) {
+  val hours24 = platformUses24HourClock()
+  val (facts, finds) = remember(
+    tabs, closed, active, revision, tagNames, auth, known, knownSeen, seenRevision, gOnly, hours24,
+  ) {
     Snapshot.withoutReadObservation {
-      val filter = QueueFilter.All
-      val path = controller.moves.pathNow
+      val now = Clock.System.now()
+      val zone = TimeZoneContext.System.currentTimeZone()
+      val size = { tab: TabState -> previews.shown(tab, gOnly)?.size }
+      val facts = WallFacts(active, known, knownSeen, size, controller.tagType) { keptTime(it, now, zone, hours24) }
+      facts to controller.moves.pathNow?.let { WallFinds(it, controller.queueIndex()) }
+    }
+  }
+  return remember(facts, filter, query) {
+    Snapshot.withoutReadObservation {
+      val staysListed = finds?.staysListed.orEmpty()
       val listing = queueListing(
         tabs, emptyList(), inline = null, query = null, gOnly, filter,
-        seen = knownSeen, known = known, staysListed = path?.staysListed().orEmpty(),
+        seen = knownSeen, known = known, staysListed = staysListed,
       )
-      val facts = WallFacts(active, known, knownSeen, { previews.shown(it, gOnly)?.size }, controller.tagType)
+      val found = WallPosts(listing, filter, query?.takeIf { it.isNotBlank() }, facts)
+      val recent = closedRows(closed, gOnly) { known[it.id] }
+      val viewed = listing.clearStatus?.count ?: 0
       val current = tabs.firstOrNull { it.id == active }
       Wall(
-        blocks = queueWall(listing, filter, facts, path?.let { WallFinds(it, controller.queueIndex()) }),
-        count = listing.counted,
+        found,
+        wallParts(found, queueWall(found, facts, finds), facts, recent),
+        WallCounts(listing.counted, listing.newSources, viewed, recent.rows.size),
+        known,
         wayBack = current?.let { WayBack(it, known.postOf(it)) },
-        run = listing.runOf(filter),
+        staysListed,
       )
     }
+  }
+}
+
+@Composable
+private fun WallGrid(
+  scroll: WallScroll,
+  columns: WallColumns,
+  onListTop: (Dp) -> Unit,
+  items: LazyGridScope.() -> Unit,
+) = LazyVerticalGrid(
+  GridCells.Fixed(columns.count),
+  Modifier.fillMaxSize().testTag(QUEUE_WALL_TAG).reportTop(onListTop).onSizeChanged { scroll.viewport = it.height },
+  scroll.grid,
+  PaddingValues(start = WALL_START, end = WALL_END, bottom = WALL_END),
+  verticalArrangement = Arrangement.spacedBy(WALL_GAP),
+  horizontalArrangement = Arrangement.spacedBy(WALL_GAP),
+  content = items,
+)
+
+@Composable
+private fun WallLayout(
+  onItsSide: Boolean,
+  header: @Composable () -> Unit,
+  bar: @Composable () -> Unit,
+  wall: @Composable BoxScope.() -> Unit,
+) {
+  if (onItsSide) {
+    Row(Modifier.fillMaxSize()) {
+      Column(Modifier.width(SIDE_COLUMN_WIDTH).fillMaxHeight().testTag(SIDE_COLUMN_TAG)) {
+        Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { header() }
+        bar()
+      }
+      Box(Modifier.weight(1f).fillMaxHeight(), content = wall)
+    }
+  } else {
+    val color = MaterialTheme.colorScheme.surfaceContainer
+    val inset = WindowInsets.safeDrawing
+    Column(Modifier.fillMaxSize()) {
+      header()
+      Box(Modifier.weight(1f), content = wall)
+      Box(Modifier.drawBehind { drawRect(color, size = size.copy(height = size.height + inset.getBottom(this))) }) {
+        bar()
+      }
+    }
+  }
+}
+
+@Composable
+private fun keyboardHeight(): Dp = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
+
+private enum class WallPlace { Top, Current, RecentlyClosed }
+
+private class WallJump(val to: WallPlace)
+
+private class WallPage {
+  var query by mutableStateOf<String?>(null)
+    private set
+
+  var jump by mutableStateOf<WallJump?>(null)
+    private set
+
+  var clearingEverything by mutableStateOf(false)
+
+  fun openSearch() = search("")
+
+  fun search(text: String?) {
+    query = text
+    showListed()
+  }
+
+  fun showListed() {
+    jump = WallJump(if (query.isNullOrBlank()) WallPlace.Current else WallPlace.Top)
+  }
+
+  fun showRecentlyClosed() {
+    jump = WallJump(WallPlace.RecentlyClosed)
+  }
+}
+
+private suspend fun WallScroll.show(place: WallPlace, rows: List<WallRow>) {
+  when (place) {
+    WallPlace.Top -> jumpTo(0)
+    WallPlace.Current -> jumpTo(openingItem(rows))
+    WallPlace.RecentlyClosed -> recentlyClosedItem(rows)?.let { grid.animateScrollToItem(it) }
   }
 }
 
