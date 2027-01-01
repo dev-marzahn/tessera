@@ -398,6 +398,7 @@ class QueueWallTest : QueueWallOnAPhone() {
   @Test
   fun clearViewedOffersItsUndoAndRecentlyClosedEndsTheWall() {
     sourceWithPosts("artist_x", posts = 2)
+    tab("Artist X").markTouched(Route.Grid(listOf("artist_x")))
     tab("artist_x-0").markLater()
     tabs.activate(tabs.tabs.value.first().id)
 

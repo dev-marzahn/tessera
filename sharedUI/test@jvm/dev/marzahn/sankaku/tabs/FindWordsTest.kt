@@ -708,6 +708,7 @@ class FindWordsTest {
     assertEquals("Source", user.peekOn)
 
     user.swipesOnTo("stormglass")
+    user.finds.notNow()
     assertNull(user.pill)
     assertEquals("Next: Cat", user.line)
   }

@@ -11,6 +11,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -132,7 +134,8 @@ open class QueueWallOnAPhone {
   internal fun ComposeUiTest.divider(title: String) = onNode(isHeading() and hasText(title))
 
   internal fun ComposeUiTest.closeByItsAction(description: String) {
-    val tile = onNodeWithContentDescription(description, substring = true).fetchSemanticsNode()
+    val hasHoldActions = SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)
+    val tile = onNode(hasContentDescription(description, substring = true) and hasHoldActions).fetchSemanticsNode()
     val actions = tile.config[SemanticsActions.CustomActions]
     runOnIdle { actions.single { it.label == "Close" }.action() }
     waitForIdle()
