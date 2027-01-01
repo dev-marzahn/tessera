@@ -33,7 +33,7 @@ aboutLibraries {
 
 val commonResourcesDir = layout.buildDirectory.dir("generated/commonResources")
 val commonResources = tasks.register<Sync>("commonResources") {
-  from("src/commonMain/composeResources")
+  from("composeResources")
   from(tasks.named("exportLibraryDefinitions")) {
     include("aboutlibraries.json")
     into("files")

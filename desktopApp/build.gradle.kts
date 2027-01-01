@@ -15,6 +15,10 @@ val demoLauncher = sourceSets.create("demoLauncher") {
   compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
 }
 
+kotlin.sourceSets.named(demoLauncher.name) {
+  kotlin.setSrcDirs(listOf("demoLauncher/src"))
+}
+
 dependencies {
   implementation(projects.sharedUI)
   implementation(compose.desktop.currentOs)

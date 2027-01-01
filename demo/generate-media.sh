@@ -2,7 +2,7 @@
 set -euo pipefail
 
 font="${1:?usage: generate-media.sh <path to an OFL font such as NotoSans-Regular.ttf>}"
-out="$(cd "$(dirname "$0")" && pwd)/src/media/demo"
+out="$(cd "$(dirname "$0")" && pwd)/resources/demo"
 mkdir -p "$out"
 rm -f "$out"/*
 

@@ -7,7 +7,7 @@
         errorLine1="      context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(callback)"
         errorLine2="      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/androidMain/kotlin/dev/marzahn/sankaku/net/DefaultNetworkCallback.kt"
+            file="src@android/dev/marzahn/sankaku/net/DefaultNetworkCallback.kt"
             line="22"
             column="7"/>
     </issue>
