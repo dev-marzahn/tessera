@@ -122,10 +122,7 @@ fun QueueBar(
   SideEffect {
     if (openOnly) return@SideEffect
     tips.lineOverPill(isFindLineDue ?: (tips.current == null))
-    blockOffer?.holdBack(
-      card is UpNextCard.Found || isFindLineDue ?: (blockOffer.pending == null),
-      shownBlock = queueIndex.contiguousBlockOf(active)?.head,
-    )
+    blockOffer?.waitUnder(card, isFindLineDue, shownBlock = queueIndex.contiguousBlockOf(active)?.head)
   }
   val swipesQueue = swipe != BarSwipe.LeftToThePage
   val keptAfter = (place as? BlockPlace.Head)?.source?.takeIf { fullPill && swipesQueue }
