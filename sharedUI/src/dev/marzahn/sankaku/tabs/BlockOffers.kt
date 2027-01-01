@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.sankaku.queue.QueueKind
@@ -29,26 +28,54 @@ import org.koin.compose.koinInject
 import org.koin.mp.KoinPlatform
 
 class BlockOffer {
-  internal var shown: LeavingBlock.Done? by mutableStateOf(null)
-    private set
+  private var latest: LeavingBlock.Done? by mutableStateOf(null)
+
+  private var isHeldBack by mutableStateOf(false)
+
+  internal val shown: LeavingBlock.Done? get() = latest.takeUnless { isHeldBack }
+
+  internal val shownOrWaiting: TabId? get() = latest?.head
 
   val pending: TabId? get() = shown?.head
 
   val title: String? get() = shown?.title
 
-  internal val offered = mutableSetOf<TabId>()
+  private val everShown = mutableSetOf<TabId>()
+
+  internal val offered: Set<TabId> get() = everShown
 
   internal fun show(done: LeavingBlock.Done) {
-    offered += done.head
-    shown = done
+    latest = done
+    noteShown()
+  }
+
+  internal fun holdBack(hold: Boolean, shownBlock: TabId?) {
+    endOn(shownBlock)
+    if (hold == isHeldBack) return
+    if (hold) clear()
+    isHeldBack = hold
+    noteShown()
+  }
+
+  private fun noteShown() {
+    pending?.let(everShown::add)
   }
 
   internal fun end(done: LeavingBlock.Done) {
-    if (shown == done) shown = null
+    if (latest == done) clear()
+  }
+
+  internal fun endOn(shownBlock: TabId?) {
+    if (shownBlock != null && shownOrWaiting == shownBlock) clear()
+  }
+
+  internal fun endUnlessOpen(open: List<TabState>) {
+    val head = shownOrWaiting ?: return
+    if (open.none { it.id == head }) clear()
   }
 
   internal fun clear() {
-    shown = null
+    latest = null
   }
 
   fun take(controller: TabsController, messages: Messages): Boolean {
@@ -64,7 +91,7 @@ class BlockOffer {
     return true
   }
 
-  private fun takeHead(): TabId? = pending.also { shown = null }
+  private fun takeHead(): TabId? = pending.also { clear() }
 }
 
 @Composable
@@ -99,7 +126,7 @@ fun LeavingBlockMessages(
       is LeavingBlock.Done -> offer.show(said)
     }
   }
-  OfferLifetime(offer, controller, blockFinds = null)
+  OfferLifetime(offer, controller)
   val shown = offer.shown ?: return
   LaunchedEffect(shown) {
     if (shownOn.showSnackbar(doneWithVisuals(shown)) == SnackbarResult.ActionPerformed &&
@@ -122,7 +149,6 @@ fun LeavingBlockOffers(
   quiet: Boolean,
   controller: TabsController = koinInject(),
   seen: SeenStore = koinInject(),
-  blockFinds: BlockFinds? = blockFindsOrNull(),
 ) {
   val isQuiet by rememberUpdatedState(quiet)
   OnLeavingBlock(
@@ -133,15 +159,15 @@ fun LeavingBlockOffers(
   ) { said ->
     if (said is LeavingBlock.Done && !isQuiet) offer.show(said)
   }
-  OfferLifetime(offer, controller, blockFinds)
+  LaunchedEffect(offer, controller) { controller.tabs.collect(offer::endUnlessOpen) }
+  OfferLifetime(offer, controller)
 }
 
 @Composable
-private fun OfferLifetime(offer: BlockOffer, controller: TabsController, blockFinds: BlockFinds?) {
+private fun OfferLifetime(offer: BlockOffer, controller: TabsController) {
   val shown = offer.shown ?: return
   LaunchedEffect(shown) {
     val shownOn = controller.active.value
-    if (blockFinds != null) snapshotFlow { blockFinds.offer }.first { it == null }
     merge(flow { delay(OFFER_MILLIS); emit(Unit) }, controller.active.filter { it != shownOn }.map {}).first()
     offer.end(shown)
   }
@@ -208,7 +234,7 @@ private fun OnLeavingBlock(
     last.hadKept = hasKept || (head == last.head && last.hadKept)
     last.head = head
     last.hadUnviewed = unviewedNow
-    if (head != null && offer.pending == head) offer.clear()
+    offer.endOn(head)
     onSaid(result)
   }
 }

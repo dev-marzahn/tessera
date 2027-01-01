@@ -257,19 +257,21 @@ internal fun FoundHereSheet(
 
 @Composable
 fun BlockFindsCard(
-  state: BlockFinds = koinInject(),
+  upNext: UpNextState = koinInject(),
   privacy: PrivacySettings? = koinOrNull(),
-  tabs: TabsController = koinInject(),
   contentPadding: PaddingValues = PaddingValues(),
 ) {
+  val state = upNext.finds
+  val tabs = upNext.tabs
   val offer = state.offer ?: return
   tabs.tabs.collectAsStateWithLifecycle().value
+  val behind = upNext.behind()
   val finds = state.finds
   val gOnly = privacy?.gOnly?.collectAsStateWithLifecycle()?.value == true
   val title = "${finds.size} found on ${offer.name}"
   val nextTitle = state.next?.title
   val notNow = if (nextTitle != null) "$NOT_NOW · next: $nextTitle" else NOT_NOW
-  PlatformBackHandler(enabled = true, onBack = state::notNow)
+  PlatformBackHandler(enabled = true, onBack = upNext::dismiss)
   val focus = remember { FocusRequester() }
   LaunchedEffect(offer) { focus.requestFocus() }
   BoxWithConstraints(
@@ -304,9 +306,10 @@ fun BlockFindsCard(
               .focusable()
               .semantics(mergeDescendants = true) {
                 heading()
-                customActions = listOf(
+                customActions = listOfNotNull(
                   CustomAccessibilityAction(SORT_THEM_NOW) { state.sortNow(); true },
-                  CustomAccessibilityAction(notNow) { state.notNow(); true },
+                  CustomAccessibilityAction(notNow) { upNext.dismiss(); true },
+                  behind?.let { CustomAccessibilityAction(it.action) { upNext.back() } },
                 )
               },
           ) {
@@ -335,7 +338,7 @@ fun BlockFindsCard(
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
             PrimaryIconButton(SORT_THEM_NOW, style, onClick = state::sortNow, modifier = Modifier.fillMaxWidth())
-            TextActionButton(notNow, onClick = state::notNow)
+            TextActionButton(notNow, onClick = upNext::dismiss)
           }
         }
       }

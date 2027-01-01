@@ -22,6 +22,7 @@ class FoundHereTest {
   private val undo = ClosedTabUndo(tabs)
   private val deck = SortDeck(tabs, undo)
   private val finds = BlockFinds(tabs, deck)
+  private val pill get() = finds.offer?.let(finds::pillText)
 
   private val artistX = Route.Grid(listOf("artist_x"))
   private val artistY = Route.Grid(listOf("order:popularity", "artist_y"))
@@ -155,9 +156,9 @@ class FoundHereTest {
     assertEquals(tab(landscape).id, offer.next)
     assertEquals(listOf(tab(scenery), tab(artistY)), finds.finds)
     assertEquals(tab(landscape), tabs.activeTab)
-    assertEquals("Found on Artist X", finds.pillText()?.source)
-    assertEquals("2", finds.pillText()?.figures)
-    assertNull(finds.pillText()?.short)
+    assertEquals("Found on Artist X", pill?.source)
+    assertEquals("2", pill?.figures)
+    assertNull(pill?.short)
   }
 
   @Test
@@ -170,8 +171,8 @@ class FoundHereTest {
 
     tabs.next()
 
-    assertEquals("Found on Lighthouse Night", finds.pillText()?.source)
-    assertEquals(ShortSource("Found on Lighthouse", 1), finds.pillText()?.short)
+    assertEquals("Found on Lighthouse Night", pill?.source)
+    assertEquals(ShortSource("Found on Lighthouse", 1), pill?.short)
   }
 
   @Test

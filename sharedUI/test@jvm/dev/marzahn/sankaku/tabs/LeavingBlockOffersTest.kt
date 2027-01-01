@@ -79,7 +79,7 @@ class LeavingBlockOffersTest {
       SankakuTheme {
         LaunchedEffect(tabs) { tabs.wayBacks.collect { messages.show(wayBackText(it)) } }
         MessagesEffect(toasts, gestures, rememberSessionExpiry(auth), messages, SignInController(), afterAction = {})
-        LeavingBlockOffers(offer, quiet = quiet, controller = tabs, seen = seen, blockFinds = null)
+        LeavingBlockOffers(offer, quiet = quiet, controller = tabs, seen = seen)
         Box(Modifier.size(412.dp, 300.dp)) {
           AppSnackbarHost(toasts, swipeable = true, Modifier.align(Alignment.TopCenter))
           QueueBar(
@@ -90,7 +90,6 @@ class LeavingBlockOffersTest {
             settings = AccessibilitySettings(InMemoryTextFile()),
             tips = Tips(InMemoryTextFile(), touch = false),
             upNext = noUpNext(tabs),
-            blockFinds = null,
             blockOffer = offer,
             modifier = Modifier.align(Alignment.BottomCenter),
           )

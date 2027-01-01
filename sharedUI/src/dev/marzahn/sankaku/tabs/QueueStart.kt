@@ -16,7 +16,6 @@ class QueueStart(
   private val time: TimeSource.WithComparableMarks,
   private val upNext: UpNextState,
   private val deck: SortDeck,
-  private val finds: BlockFinds,
 ) {
   var pageOpen by mutableStateOf(false)
     private set
@@ -68,7 +67,6 @@ class QueueStart(
   private fun start() {
     upNext.endAtStart()
     deck.endAtStart()
-    finds.endAtStart()
     chip = QueueFilter.All
     tabs.reachedAgain()
     when (privacy.startOn.value) {

@@ -147,7 +147,8 @@ class KeptEndCardTest {
     val open = tabs.tabs.value
     assertEquals(
       0f,
-      queueBarPillText(tabs, open, open.indexOf(tabs.activeTab), tabs.queueIndexFor(open), card = upNext.card).progress,
+      queueBarPillText(tabs, open, open.indexOf(tabs.activeTab), tabs.queueIndexFor(open), card = upNext.endCard)
+        .progress,
     )
     val undo = ClosedTabUndo(tabs)
     val settings = AccessibilitySettings(InMemoryTextFile())

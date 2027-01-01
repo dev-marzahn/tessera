@@ -230,6 +230,61 @@ class PillSourceTest {
     assertWhole("1 / 55")
   }
 
+  private val twoDeep = place("Lighthouse Starry Sky", listOf("Lighthouse", "Starry Sky"), figures = "3 of 48")
+    .copy(find = PillFind(place = "1 of 2", depth = 2))
+
+  private val nextIsTheBase = CountPillText("Unseen", "3 of 48", "Queue", progress = 0.1f)
+    .copy(find = PillFind(place = "2 of 2", depth = 1, isBaseNext = true))
+
+  @Test
+  fun inAFindThePillShowsItsPlaceBeforeTheItemThatWaits() = runDesktopComposeUiTest(
+    width = px(600.dp),
+    height = px(height),
+  ) {
+    showPill(twoDeep, width = 600.dp)
+
+    val order = listOf("2", "1 of 2", "Lighthouse Starry Sky", "3 of 48")
+    order.forEach { assertWhole(it) }
+    assertEquals(order, order.sortedBy { shown(it).single().positionInRoot.x })
+  }
+
+  @Test
+  fun atALargeFontWithButtonsOnlyThePlaceInTheFindGoes() = runDesktopComposeUiTest(
+    width = px(412.dp),
+    height = px(height),
+  ) {
+    showPill(twoDeep, width = 412.dp, buttons = true, fontScale = 2f)
+
+    assertNotShown("1 of 2")
+    assertWhole("2")
+    assertWhole("3 of 48")
+    val next = onNodeWithContentDescription("Next").getUnclippedBoundsInRoot()
+    val figures = shown("3 of 48").single().boundsInRoot
+    assertTrue(figures.right / scale <= next.left.value, "the figures $figures run into › $next")
+  }
+
+  @Test
+  fun whereItFitsThePillSaysNextBeforeTheItemThatWaits() = runDesktopComposeUiTest(
+    width = px(600.dp),
+    height = px(height),
+  ) {
+    showPill(nextIsTheBase, width = 600.dp)
+
+    listOf("2 of 2", "Next: Unseen", "3 of 48").forEach { assertWhole(it) }
+  }
+
+  @Test
+  fun atALargeFontWithButtonsNextLeavesThePillAndThePlaceInTheFindStays() = runDesktopComposeUiTest(
+    width = px(412.dp),
+    height = px(height),
+  ) {
+    showPill(nextIsTheBase, width = 412.dp, buttons = true, fontScale = 2f)
+
+    assertNotShown("Next: Unseen")
+    assertNotShown("3 of 48")
+    assertWhole("2 of 2")
+  }
+
   private companion object {
     const val PILL = "pill"
   }

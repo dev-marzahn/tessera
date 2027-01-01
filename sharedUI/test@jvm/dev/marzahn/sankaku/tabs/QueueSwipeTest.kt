@@ -78,29 +78,17 @@ class QueueSwipeTest {
 
   @Test
   fun onACardASwipeGoesBackOnlyAndOnAnItemEitherWayWithSomewhereToGo() {
-    val item = Ahead.Item(TabsController().activeTab)
-    val end = Ahead.End(END_PANE)
-    for (ahead in listOf(item, Ahead.Sort, end, Ahead.Nothing)) {
-      for (previous in listOf(true, false)) {
-        assertEquals(
-          SwipeWays(back = true, forward = false),
-          swipeWays(cardUp = true, previous = previous, ahead = ahead),
-          "card, $ahead",
-        )
-      }
-    }
-    assertEquals(SwipeWays(back = true, forward = true), swipeWays(cardUp = false, previous = true, ahead = item))
-    assertEquals(
-      SwipeWays(back = false, forward = true),
-      swipeWays(cardUp = false, previous = false, ahead = Ahead.Sort),
-    )
-    assertEquals(SwipeWays(back = false, forward = true), swipeWays(cardUp = false, previous = false, ahead = end))
-    assertEquals(
-      SwipeWays(back = true, forward = false),
-      swipeWays(cardUp = false, previous = true, ahead = Ahead.Nothing),
-    )
+    val tabs = TabsController()
+    val upNext = noUpNext(tabs)
+    val behind = Behind(tabs.activeTab, isCovered = false)
+    assertEquals(SwipeWays(back = true, forward = true), swipeWays(behind, Ahead.Next(tabs.activeTab)))
+    assertEquals(SwipeWays(back = false, forward = true), swipeWays(behind = null, Ahead.Sort))
+    assertEquals(SwipeWays(back = false, forward = true), swipeWays(upNext.behind(), upNext.ahead()))
 
-    val card = swipeWays(cardUp = true, previous = false, ahead = end)
+    upNext.forward()
+    assertEquals(UpNextCard.End, upNext.card)
+    val card = swipeWays(upNext.behind(), upNext.ahead())
+    assertEquals(SwipeWays(back = true, forward = false), card)
     assertEquals(QueueMove.Stay, swipeTarget(-399f, -1000f, 400f, 400f, card.back, card.forward))
     assertEquals(QueueMove.Previous, swipeTarget(201f, 0f, 400f, 400f, card.back, card.forward))
     assertEquals(QueueMove.Previous, swipeTarget(20f, 1000f, 400f, 400f, card.back, card.forward))

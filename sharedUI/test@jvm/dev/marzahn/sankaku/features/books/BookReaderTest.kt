@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.features.books
 
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -11,6 +12,10 @@ import dev.marzahn.sankaku.tabs.COUNT_PILL
 import dev.marzahn.sankaku.tabs.PREVIOUS_ITEM
 import dev.marzahn.sankaku.data.AccessibilitySettings
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
+import dev.marzahn.sankaku.tabs.LocalQueueSwipe
+import dev.marzahn.sankaku.tabs.QueueExit
+import dev.marzahn.sankaku.tabs.QueueSwipeState
+import dev.marzahn.sankaku.tabs.SwipeWays
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +28,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.SemanticsMatcher
@@ -80,6 +86,7 @@ import java.util.Collections
 import dev.marzahn.sankaku.net.ConnectivityState
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.io.IOException
 import org.koin.mp.KoinPlatform
 import kotlin.concurrent.Volatile
@@ -148,17 +155,20 @@ class BookReaderTest {
     koin: Boolean = true,
     await: Boolean = true,
     dispatcher: TestDispatcher? = null,
+    swipe: QueueSwipeState? = null,
+    queueExit: QueueExit? = tab?.let { QueueExit(it) },
     under: @Composable () -> Unit = {},
   ) {
     bookJson = json
     if (koin) startFixtureKoin(gOnly, signedIn, dispatcher)
     setContent {
-      Box {
-        CompositionLocalProvider(LocalOpenTabList provides { queueOpened++ }) {
+      Box(Modifier.graphicsLayer { translationX = swipe?.offset ?: 0f }) {
+        CompositionLocalProvider(LocalOpenTabList provides { queueOpened++ }, LocalQueueSwipe provides swipe) {
           BookReaderScreen(
             OpenBook(BOOK, "Fixture"),
             series = series,
             tab = tab,
+            queueExit = queueExit,
             touch = touch,
             onClose = { closed++ },
             navigator = navigator,
@@ -495,6 +505,33 @@ class BookReaderTest {
     onRoot().performMouseInput { scroll(3f) }
     waitForIdle()
     assertTrue(onAllNodesWithTag(COUNT_PILL).fetchSemanticsNodes().isEmpty(), "hidden with the chrome")
+  }
+
+  @Test
+  fun overAListASwipeThroughFindsBringsTheHiddenPillInWhereItStands() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
+    val swipe = QueueSwipeState(TestScope(), snap()) { true }.apply {
+      ways = SwipeWays.Both
+      this.width = WIDTH
+      waysThroughFinds = SwipeWays.Both
+    }
+    showBook(touch = true, swipe = swipe, queueExit = QueueExit(TabId("books")))
+    val atRest = onNodeWithTag(COUNT_PILL).getBoundsInRoot()
+    onRoot().performMouseInput { scroll(3f) }
+    waitForIdle()
+    assertTrue(onAllNodesWithTag(COUNT_PILL).fetchSemanticsNodes().isEmpty(), "hidden with the chrome")
+
+    runOnIdle {
+      swipe.start()
+      swipe.dragBy(-100f)
+    }
+    mainClock.advanceTimeBy(1_000)
+    waitForIdle()
+
+    assertEquals(atRest, onNodeWithTag(COUNT_PILL).getBoundsInRoot())
+    assertTrue(!chromeShown(), "the other controls stay hidden")
   }
 
   @Test

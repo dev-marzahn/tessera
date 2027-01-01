@@ -1,7 +1,6 @@
 package dev.marzahn.sankaku.features.books
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
@@ -32,6 +31,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
@@ -135,6 +135,7 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
   suspend fun revealRow(): BookDto? = reader.session.value?.revealRow()
 
   val swipe = rememberSwipeOff(session, reader, over)
+  val slide = { swipe?.translation ?: 0f }
   LaunchedEffect(swipe) { snapshotFlow { swipe?.moving == true }.filter { it }.collect { revealRow() } }
 
   fun close() {
@@ -175,7 +176,6 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
     Modifier
       .fillMaxSize()
       .onGloballyPositioned { frame = it.boundsInWindow() }
-      .graphicsLayer { translationX = swipe?.translation ?: 0f }
       .onKeyEvent { event ->
         if (closing || results == null || event.isCommand || event.tabStep != null) return@onKeyEvent false
         val forward = when {
@@ -201,7 +201,7 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
             alpha = p.coerceIn(0f, 1f)
           }
         }
-        .background(Color.Black),
+        .drawBehind { drawRect(Color.Black, topLeft = Offset(slide(), 0f), size = size) },
     ) {
       Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (grows) stripAlpha(progress.value) else 1f }) {
         CompositionLocalProvider(LocalQueueSwipe provides swipe?.state) {
@@ -213,6 +213,7 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
             closing = closing,
             neighbours = bookShown,
             queueExit = { page -> swipe?.exit(session.waysPast(page)) },
+            slide = slide,
             onClose = ::close,
             onLoaded = { bookShown = true },
           )
@@ -231,7 +232,7 @@ private fun BookReaderFrame(session: ReaderSession, reader: BookReader, over: Ta
           val whole = frame.size
           val width = minOf(whole.width, maxStrip)
           val slot = Rect(Offset((whole.width - width) / 2f, 0f), Size(width, width / aspectRatio(flying)))
-          lerp(from.translate(-frame.topLeft), slot, p)
+          lerp(from.translate(-frame.topLeft), slot, p).translate(slide(), 0f)
         },
         alpha = { if (closing) 1f - stripAlpha(progress.value) else coverFade.value },
         corner = { lerp(cornerPx, 0f, progress.value.coerceIn(0f, 1f)) },
@@ -249,6 +250,7 @@ private fun ResultsPager(
   closing: Boolean,
   neighbours: Boolean,
   queueExit: (page: Int) -> QueueExit?,
+  slide: () -> Float,
   onClose: () -> Unit,
   onLoaded: () -> Unit,
 ) {
@@ -271,7 +273,8 @@ private fun ResultsPager(
     if (!pager.hasNeared(page)) return@HorizontalPager
     val result = if (results == null) null else results.bookAt(page) ?: return@HorizontalPager
     val seriesList = results?.seriesId != null
-    val current = keyOf(page) == restingKey && !closing
+    val resting = keyOf(page) == restingKey
+    val current = resting && !closing
     ResultPage(
       reader = reader,
       start = result?.open ?: session.book,
@@ -287,6 +290,7 @@ private fun ResultsPager(
       onNextResult = { scope.launch { pager.animateScrollToPage(page + 1) } },
       page = page,
       onLoaded = onLoaded,
+      modifier = Modifier.graphicsLayer { translationX = if (resting) slide() else 0f },
     )
   }
 }
@@ -326,6 +330,7 @@ private fun ResultPage(
   onNextResult: () -> Unit,
   page: Int,
   onLoaded: () -> Unit,
+  modifier: Modifier,
   books: BooksRepository = koinInject(),
 ) {
   var book by remember(start.id) { mutableStateOf(start) }
@@ -357,6 +362,7 @@ private fun ResultPage(
       BookReaderScreen(
         book,
         onClose = onClose,
+        modifier = modifier,
         onPlace = { reader.report(book.id, it) },
         active = current,
         series = sheetSeries,

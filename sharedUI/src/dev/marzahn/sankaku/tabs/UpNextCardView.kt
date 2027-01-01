@@ -71,7 +71,7 @@ fun UpNextCardView(
   leftovers: EndLeftoverSources? = endLeftoverSourcesOrNull(),
   hasSortDeck: Boolean = true,
 ) {
-  val card = state.card ?: return
+  val card = state.endCard ?: return
   BoxWithConstraints(
     modifier
       .fillMaxSize()
@@ -93,7 +93,7 @@ fun UpNextCardView(
 
 private class CardText(val label: String, val title: String, val detail: String, val spoken: String)
 
-private fun cardText(card: UpNextCard, kept: KeptEndCounts?, endDetail: String): CardText = when (card) {
+private fun cardText(card: UpNextCard.AtEnd, kept: KeptEndCounts?, endDetail: String): CardText = when (card) {
   UpNextCard.End -> CardText(END_PANE, END_TITLE, endDetail, "$END_PANE. $END_TITLE. $endDetail".trim())
   UpNextCard.KeptEnd -> {
     val label = (kept?.kind ?: KeptRunKind.Kept).endPane
@@ -134,7 +134,12 @@ internal fun keptEndDetail(later: Int): String = when {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CardContent(card: UpNextCard, state: UpNextState, sources: EndLeftoverSources?, hasSortDeck: Boolean) {
+private fun CardContent(
+  card: UpNextCard.AtEnd,
+  state: UpNextState,
+  sources: EndLeftoverSources?,
+  hasSortDeck: Boolean,
+) {
   val focus = remember { FocusRequester() }
   LaunchedEffect(card) { focus.requestFocus() }
   val colors = MaterialTheme.colorScheme
@@ -330,7 +335,7 @@ private fun rememberLiked(dropped: List<String?>, posts: TabPosts = koinInject()
 internal fun goThroughLaterLabel(count: Int) = "Go through later · ${grouped(count)}"
 
 private fun cardActions(
-  card: UpNextCard,
+  card: UpNextCard.AtEnd,
   state: UpNextState,
   kept: KeptEndActions,
 ): List<CustomAccessibilityAction> = when (card) {

@@ -10,15 +10,19 @@ import dev.marzahn.sankaku.ui.Tips
 import kotlinx.coroutines.flow.StateFlow
 
 sealed interface UpNextCard {
-  val search: Route.Grid?
+  sealed interface AtEnd : UpNextCard
 
-  data object End : UpNextCard {
-    override val search: Route.Grid? = null
-  }
+  data object End : AtEnd
 
-  data object KeptEnd : UpNextCard {
-    override val search: Route.Grid? = null
-  }
+  data object KeptEnd : AtEnd
+
+  data class Found(val offer: BlockFinds.Offer) : UpNextCard
+}
+
+data class Behind(val item: TabState, private val isCovered: Boolean) {
+  val action: String get() = if (isCovered) backToLabel(item.title) else PREVIOUS_ITEM
+
+  val label: String get() = if (isCovered) action else "$action: ${item.title}"
 }
 
 sealed interface Ahead {
@@ -30,9 +34,15 @@ sealed interface Ahead {
     is Item, Ahead.Nothing -> null
   }
 
-  data class Item(val next: TabState) : Ahead {
-    override val title: String get() = next.title
+  sealed interface Item : Ahead {
+    val item: TabState
+
+    override val title: String get() = item.title
   }
+
+  data class Next(override val item: TabState) : Item
+
+  data class Covered(override val item: TabState) : Item
 
   sealed interface Pane : Ahead {
     override val title: String
@@ -72,43 +82,64 @@ class UpNextState(
   private val privacy: PrivacySettings,
   private val deck: SortDeck,
   private val tips: Tips,
+  internal val finds: BlockFinds,
 ) {
   private var shown: Shown? by mutableStateOf(null)
 
-  val card: UpNextCard? get() = shown?.card
+  val endCard: UpNextCard.AtEnd? get() = shown?.card
+
+  val card: UpNextCard? get() = endCard ?: finds.offer?.let(UpNextCard::Found)
 
   val gOnly: StateFlow<Boolean> get() = privacy.gOnly
 
   val sortGoneInto: TabId? get() = deck.goneIn
 
-  fun ahead(): Ahead {
-    if (card != null) return Ahead.Nothing
+  fun ahead(): Ahead = when (card) {
+    is UpNextCard.AtEnd -> Ahead.Nothing
+    is UpNextCard.Found -> Ahead.Covered(tabs.activeTab)
+    null -> aheadOfItem()
+  }
+
+  private fun aheadOfItem(): Ahead {
     val next = tabs.neighbour(forward = true)
     return when {
       deck.isNext() -> Ahead.Sort
-      next != null -> Ahead.Item(next)
+      next != null -> Ahead.Next(next)
       else -> Ahead.End(endName())
     }
   }
 
-  fun showsLaterHint(onKeptPost: Boolean): Boolean =
-    onKeptPost && tips.pending(Tip.LaterHint) && ahead() != Ahead.Nothing
+  fun behind(): Behind? = if (endCard != null) {
+    Behind(tabs.activeTab, isCovered = true)
+  } else {
+    tabs.neighbour(forward = false)?.let { Behind(it, isCovered = false) }
+  }
+
+  fun showsLaterHint(onKeptPost: Boolean): Boolean = onKeptPost && tips.pending(Tip.LaterHint) && card == null
 
   fun forward(): Boolean {
-    val ahead = ahead()
-    if (ahead != Ahead.Nothing && tabs.activeTab.kind.isKept && tips.pending(Tip.LaterHint)) tips.used(Tip.LaterHint)
-    return moveOn(ahead)
+    if (showsLaterHint(onKeptPost = tabs.activeTab.kind.isKept)) tips.used(Tip.LaterHint)
+    return moveOn()
+  }
+
+  fun back(): Boolean {
+    if (endCard != null) {
+      dismiss()
+      return false
+    }
+    finds.notNow()
+    return tabs.previous()
   }
 
   fun cycle(forward: Boolean) {
     when {
-      card == null && forward -> moveOn(ahead())
-      card == null -> tabs.previousOrWrapToLast()
-      forward -> {
+      forward && endCard != null -> {
         dismiss()
         tabs.wrapToFirst()
       }
-      else -> dismiss()
+      forward -> moveOn()
+      card == null -> tabs.previousOrWrapToLast()
+      else -> back()
     }
   }
 
@@ -124,10 +155,14 @@ class UpNextState(
     if (card != null) dismiss() else tabs.close(tabs.active.value)
   }
 
-  private fun moveOn(ahead: Ahead): Boolean = when (ahead) {
-    is Ahead.Item -> {
+  private fun moveOn(): Boolean = when (ahead()) {
+    is Ahead.Next -> {
       dismiss()
       tabs.next()
+    }
+    is Ahead.Covered -> {
+      dismiss()
+      false
     }
     Ahead.Sort -> {
       dismiss()
@@ -193,7 +228,8 @@ class UpNextState(
   }
 
   fun endAtStart() {
-    dismiss()
+    leaveEnd()
+    finds.notNow()
   }
 
   fun sort() {
@@ -210,15 +246,23 @@ class UpNextState(
   }
 
   fun itemShown(id: TabId, top: Route?) {
-    if (shown?.landedOn(id, top) != true) dismiss()
+    if (shown?.landedOn(id, top) != true) leaveEnd()
+    finds.itemShown(id)
   }
 
   fun dismiss() {
+    if (endCard == null) finds.notNow()
+    leaveEnd()
+  }
+
+  private fun leaveEnd() {
     shown = null
     if (tabs.keptRunOver()) tabs.endKeptRun()
   }
 
   fun endName(): String = keptTally()?.kind?.endPane ?: END_PANE
+
+  internal val endTitle: String get() = if (sortGoneInto != null) SORT else endName()
 
   fun keptTally(): KeptTally? = tabs.keptTally()
 
@@ -236,14 +280,14 @@ class UpNextState(
 
   private fun showEnd() = show(if (keptTally() != null) UpNextCard.KeptEnd else UpNextCard.End)
 
-  private fun show(card: UpNextCard) {
+  private fun show(card: UpNextCard.AtEnd) {
     shown = tabs.activeTab.let { Shown(card, it.id, it.top) }
   }
 
-  private class Shown(val card: UpNextCard, val id: TabId, val top: Route?) {
+  private class Shown(val card: UpNextCard.AtEnd, val id: TabId, val top: Route?) {
     fun landedOn(id: TabId, top: Route?): Boolean = this.id == id && this.top == top
   }
 }
 
-internal fun shownSearch(card: UpNextCard?, top: Route?): Route? =
-  if (card == null) top else card.search ?: Route.Grid(emptyList())
+internal fun shownSearch(endCard: UpNextCard.AtEnd?, top: Route?): Route? =
+  if (endCard == null) top else Route.Grid(emptyList())
