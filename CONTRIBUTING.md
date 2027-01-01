@@ -397,9 +397,11 @@ the file is missing or the system can't read it. Don't catch a decoding error yo
 ## Versions
 
 Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins
-in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins and all shared workflow references in
+in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins, the pins
+[for the Kotlin Toolchain](#versions-for-the-kotlin-toolchain) and all shared workflow references in
 `.github/workflows/` on the same release. The Renovate preset in
-`renovate.json` groups those updates and the Gradle wrapper bump in one PR.
+`renovate.json` groups those updates and the Gradle wrapper bump in one PR. Add
+[the versions to change by hand](#versions-to-change-by-hand) to that PR.
 
 The [drift check](https://github.com/dev-marzahn/conventions/blob/main/docs/keeping-up.md#the-drift-check) runs every
 night in its own workflow, `drift.yml`, not on PRs. To start it by hand, run `gh workflow run drift.yml`. It fails
@@ -428,6 +430,39 @@ The version of `org.jetbrains.compose.material3:material3` comes from the conven
 `gradle/libs.versions.toml`, so `versionCatalogUpdate` never offers it. Run `./gradlew dependencyUpdates` to check it.
 In the conventions catalog, use its newest version, pre-release or not, that matches Compose Multiplatform's major
 and minor version. Tessera gets the change when you pin the conventions release that contains it.
+
+### Versions for the Kotlin Toolchain
+
+For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in two files: the catalog in
+[`project.yaml`](project.yaml) and the test library in
+[`common.module-template.yaml`](common.module-template.yaml).
+
+Write no version of any other library in a module file or the template. Use the first of these that has the library:
+
+| Reference | Where its version comes from |
+| --- | --- |
+| `$conventions.<alias>` | The conventions catalog |
+| `$compose.<name>`, `$ktor.<name>` | The fork's own lists for Compose and Ktor. `common.module-template.yaml` gives them the conventions' versions. |
+| `$libs.<alias>` | `gradle/libs.versions.toml` |
+
+`./kotlin` checks the signature of every file it downloads from the conventions against
+`trusted-keys/com.github.dev-marzahn.conventions.asc`, which holds the same release key as Gradle's keyring. If a file
+was changed, the build stops with `was changed after it was signed`. Changing the pinned release needs no edit to the
+key. [When a build refuses a file](https://github.com/dev-marzahn/conventions/blob/main/docs/catalog.md#when-a-build-refuses-a-file)
+says what to do.
+
+### Versions to change by hand
+
+The fork can't take these versions in `gradle/libs.versions.toml` from the conventions catalog. Renovate and
+`versionCatalogUpdate` leave them alone, and Gradle doesn't build with them. When you change the pinned conventions
+release, set them to the versions in
+[its catalog](https://github.com/dev-marzahn/conventions/blob/main/catalog/conventions.versions.toml), at the tag you
+pin:
+
+| Version | Set it to |
+| --- | --- |
+| `coil`, `koin-plugin` and `kotlinx-coroutines` | The version with the same name in the catalog |
+| `junit-platform` | The JUnit Platform version that belongs to the catalog's `junit`, such as `1.14.5` for `5.14.5` |
 
 ## Checks
 

@@ -8,8 +8,8 @@ apply:
 dependencies:
   - //sharedUI
   - $libs.androidx.navigation3.runtime
-  - io.coil-kt.coil3:coil-compose
-  - io.ktor:ktor-client-mock
+  - $conventions.coil.compose
+  - $ktor.client.mock
   - $libs.okio
 
 dependencies@android:
@@ -17,10 +17,11 @@ dependencies@android:
 
 test-dependencies@jvm:
   - $libs.androidx.paging.testing
-  - com.github.javakeyring:java-keyring:1.0.4
-  - org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0
+  - $conventions.java.keyring
+  - $conventions.jetbrains.lifecycle.viewmodel.compose
 
 settings:
+  ktor: enabled
   android:
     namespace: dev.marzahn.sankaku.demo
   jvm:

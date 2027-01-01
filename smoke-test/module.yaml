@@ -5,9 +5,9 @@ apply:
   - //common.module-template.yaml
 
 dependencies:
-  - androidx.test:runner:1.7.0
-  - androidx.test.ext:junit:1.3.0
-  - androidx.test.uiautomator:uiautomator:2.4.1
+  - $conventions.androidx.test.runner
+  - $conventions.androidx.test.ext.junit
+  - $conventions.androidx.test.uiautomator
 
 settings:
   android:

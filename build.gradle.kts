@@ -47,12 +47,22 @@ private fun skipsUpdate(candidate: ModuleComponentIdentifier, currentVersion: St
   }
 }
 
+private val modulesAtConventionsVersions =
+  listOf(libs.coil.gif, libs.coil.network.ktor3, libs.koin.compiler.plugin, libs.kotlinx.coroutines.android)
+    .map { it.get().module }
+    .toSet()
+
+private fun movesAwayFromConventions(candidate: ModuleComponentIdentifier, currentVersion: String) =
+  candidate.moduleIdentifier in modulesAtConventionsVersions && candidate.version != currentVersion
+
 versionCatalogUpdate {
   sortByKey = false
+  keep { keepUnusedVersions = true }
   versionSelector(
     object : nl.littlerobots.vcu.plugin.resolver.ModuleVersionSelector {
       override fun select(candidate: nl.littlerobots.vcu.plugin.resolver.ModuleVersionCandidate) =
-        !skipsUpdate(candidate.candidate, candidate.currentVersion)
+        !skipsUpdate(candidate.candidate, candidate.currentVersion) &&
+          !movesAwayFromConventions(candidate.candidate, candidate.currentVersion)
     },
   )
 }

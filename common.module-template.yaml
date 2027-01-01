@@ -1,31 +1,27 @@
 repositories:
   - https://dev-marzahn.github.io/conventions/maven
 
-dependencies:
-  - bom: io.coil-kt.coil3:coil-bom:3.7.0
-  - bom: io.insert-koin:koin-bom:4.2.2
-  - bom: io.ktor:ktor-bom:3.6.3
-  - bom: org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.11.0
-
 test-dependencies:
-  - bom: org.junit:junit-bom:5.14.5
+  - bom: $conventions.junit.bom
   - com.github.dev-marzahn.conventions:testing:109.1.0
-  - org.jetbrains.kotlinx:kotlinx-coroutines-test
+  - $conventions.kotlinx.coroutines.test
 
 settings:
   kotlin:
-    version: 2.5.0
+    version: $conventions.versions.kotlin
     allWarningsAsErrors: true
     serialization:
-      version: 1.13.0
+      version: $conventions.versions.kotlinx.serialization
   compose:
-    version: 1.13.0
+    version: $conventions.versions.compose.multiplatform
+  ktor:
+    version: $conventions.versions.ktor
   jvm:
     jdk:
       version: 25
     release: 17
     test:
-      junitPlatformVersion: 1.14.5
+      junitPlatformVersion: $libs.versions.junit.platform
       freeJvmArgs: [ -Xmx768m ]
       systemProperties:
         junit.jupiter.execution.timeout.default: 120 s

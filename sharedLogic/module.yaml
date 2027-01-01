@@ -7,26 +7,26 @@ apply:
 
 dependencies:
   - //sharedLogic/appVersion: exported
-  - io.ktor:ktor-client-core: exported
-  - io.ktor:ktor-client-auth: exported
-  - io.ktor:ktor-client-content-negotiation
-  - io.ktor:ktor-serialization-kotlinx-json
-  - $kotlin.serialization.json: exported
-  - org.jetbrains.kotlinx:kotlinx-coroutines-core: exported
+  - $conventions.ktor.client.core: exported
+  - $ktor.client.auth: exported
+  - $conventions.ktor.client.content.negotiation
+  - $conventions.ktor.serialization.kotlinx.json
+  - $conventions.kotlinx.serialization.json: exported
+  - $conventions.kotlinx.coroutines.core: exported
   - $libs.kotlinx.datetime
   - $libs.androidx.paging.common: exported
 
 dependencies@jvm:
-  - io.ktor:ktor-client-okhttp
-  - com.github.javakeyring:java-keyring:1.0.4
+  - $conventions.ktor.client.okhttp
+  - $conventions.java.keyring
 
 dependencies@android:
-  - io.ktor:ktor-client-okhttp
+  - $conventions.ktor.client.okhttp
   - $libs.androidx.datastore.preferences
-  - com.google.crypto.tink:tink-android:1.24.0
+  - $conventions.tink.android
 
 test-dependencies:
-  - io.ktor:ktor-client-mock
+  - $ktor.client.mock
   - $libs.turbine
   - $libs.androidx.paging.testing
   - $libs.kotest.property
@@ -34,5 +34,6 @@ test-dependencies:
 settings:
   kotlin:
     serialization: enabled
+  ktor: enabled
   android:
     namespace: dev.marzahn.sankaku.logic
