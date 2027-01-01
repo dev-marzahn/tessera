@@ -191,11 +191,11 @@ class QueueWallTest {
     tabs.activate(tabs.tabs.value.first().id)
 
     onPhone {
-      divider("Artist x").assertExists()
+      divider("Artist X").assertExists()
       onNodeWithTag(QUEUE_WALL_TAG).performScrollToIndex(40)
       waitForIdle()
       divider("Following").assertExists()
-      divider("Artist y").assertExists()
+      divider("Artist Y").assertExists()
       assertEquals(0, requests.get())
     }
   }
@@ -209,8 +209,8 @@ class QueueWallTest {
       onNodeWithContentDescription("artist_x-1", substring = true).performClick()
       assertEquals(tab("artist_x-1").id, tabs.active.value)
 
-      divider("Artist x").performClick()
-      assertEquals(tab("Artist x").id, tabs.active.value)
+      divider("Artist X").performClick()
+      assertEquals(tab("Artist X").id, tabs.active.value)
       assertEquals(2, dismissals.get())
     }
   }
@@ -274,16 +274,16 @@ class QueueWallTest {
       val wall = onNodeWithTag(QUEUE_WALL_TAG)
       wall.performScrollToIndex(40)
       waitForIdle()
-      assertEquals(wall.getBoundsInRoot().top, divider("Artist x").getBoundsInRoot().top)
+      assertEquals(wall.getBoundsInRoot().top, divider("Artist X").getBoundsInRoot().top)
     }
   }
 
   @Test
   fun aClosedSourcesDividerCannotBeTapped() {
     sourceWithPosts("artist_x", posts = 2)
-    tabs.close(tab("Artist x").id)
+    tabs.close(tab("Artist X").id)
 
-    onPhone { divider("Artist x (closed)").assertHasNoClickAction() }
+    onPhone { divider("Artist X (closed)").assertHasNoClickAction() }
   }
 
   @Test
@@ -309,11 +309,11 @@ class QueueWallTest {
     val before = titles()
 
     onPhone {
-      divider("Artist x").performTouchInput { swipeLeft() }
+      divider("Artist X").performTouchInput { swipeLeft() }
       waitForIdle()
 
-      assertEquals(before - "Artist x", titles())
-      onNodeWithContentDescription("Closed “Artist x” · 2 kept stay. Undo available").assertExists()
+      assertEquals(before - "Artist X", titles())
+      onNodeWithContentDescription("Closed “Artist X” · 2 kept stay. Undo available").assertExists()
       onNodeWithText("Undo").assertIsFocused()
 
       onNodeWithText("Undo").performClick()
@@ -321,7 +321,7 @@ class QueueWallTest {
 
       assertEquals(before, titles())
       onNodeWithText("Undo").assertDoesNotExist()
-      divider("Artist x").assertIsDisplayed()
+      divider("Artist X").assertIsDisplayed()
     }
   }
 
@@ -385,13 +385,13 @@ class QueueWallTest {
       onNodeWithContentDescription("artist_x-0", substring = true).performTouchInput { longClick() }
       waitForIdle()
       onNodeWithText("artist_x-0").assertIsDisplayed()
-      onNodeWithText("from Artist x").assertIsDisplayed()
+      onNodeWithText("from Artist X").assertIsDisplayed()
       onNodeWithText("Mark unseen").assertDoesNotExist()
 
       onNodeWithText("Close").performClick()
       waitForIdle()
 
-      assertEquals(listOf("Browse", "Artist x", "artist_x-1"), titles())
+      assertEquals(listOf("Browse", "Artist X", "artist_x-1"), titles())
       onNodeWithText("Closed “artist_x-0”").assertIsDisplayed()
     }
   }
