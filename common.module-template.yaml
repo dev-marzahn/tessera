@@ -3,7 +3,8 @@ repositories:
 
 test-dependencies:
   - bom: $conventions.junit.bom
-  - com.github.dev-marzahn.conventions:testing:109.1.0
+  - com.github.dev-marzahn.conventions:testing:111.0.0
+  - //fastTestTimeout
   - $conventions.kotlinx.coroutines.test
 
 plugins:
@@ -26,12 +27,6 @@ settings:
     test:
       junitPlatformVersion: $libs.versions.junit.platform
       freeJvmArgs: [ -Xmx768m ]
-      systemProperties:
-        junit.jupiter.execution.timeout.default: 120 s
-        junit.jupiter.execution.timeout.mode: disabled_on_debug
-        junit.jupiter.execution.timeout.thread.mode.default: SEPARATE_THREAD
-        junit.jupiter.execution.timeout.threaddump.enabled: true
-        kotlinx.coroutines.test.default_timeout: 3m
   android:
     minSdk: $libs.versions.android.minSdk
     targetSdk: 37

@@ -218,21 +218,32 @@ of the build tools:
   build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk
 ```
 
-**Test:** this runs the fast tests, Android host tests included:
+**Check a change:** run these two commands in place of [`./gradlew affectedCheck`](#checks):
 
 ```sh
-./kotlin test --exclude-tag=heavy -m sharedLogic -m sharedUI -m demo -m desktopApp -m androidApp -m licenceList
+./kotlin do affected-check
+./kotlin check detekt
 ```
 
-To run one class, give its full name, its module and a platform its folder is for (`jvm` or `android`). The run fails if
-it includes a module or platform without that class:
+- `affected-check` compiles every module except the Android app's release and smoke variants, and runs the fast tests your
+  change can reach, Android host tests included. The conventions'
+  [Test tiers on the Kotlin Toolchain fork](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/test-tiers.md)
+  explains how it picks them.
+- `check detekt` reports the findings in whole modules, not only in the files you changed. It skips a module that hasn't
+  changed since it last passed.
+
+`./kotlin do fast-check` runs every fast test and every check listed under **Checks** below, except `lint`.
+
+**Test:** this runs one fast test class. Name its module and a platform its folder is for (`jvm` or `android`). The run
+fails if it includes a module or platform without that class:
 
 ```sh
-./kotlin test --exclude-tag=heavy -m sharedUI -p jvm --include-classes dev.marzahn.sankaku.features.settings.AboutTest
+./kotlin test -m sharedUI --platform jvm --include-classes '*QueueRowsTest'
 ```
 
-Keep `--exclude-tag=heavy` on every local run, also for one class: [heavy tests](#checks) run only in the nightly. The
-[2-minute limit](#time-limits-on-fast-tests) applies to every test here, and the 10-second limit to none.
+Every command here leaves out [heavy tests](#checks) except `./kotlin do heavy-tests`, which runs only those. Don't run it
+locally. Both [time limits](#time-limits-on-fast-tests) apply to fast tests, also in `./kotlin test`. The module
+`fastTestTimeout` sets the 2-minute limit.
 
 **Demo mode:** this starts the desktop app in [demo mode](#demo-mode), with the heap limit of the installed app. Add
 `-Dsankaku.debug.` flags inside the quotes:

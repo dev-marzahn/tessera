@@ -1,0 +1,19 @@
+product: jvm/lib
+
+description: Fails a fast test that hangs for 2 minutes, with a dump of all threads. Heavy tests get no such limit.
+
+dependencies:
+  - bom: $conventions.junit.bom
+  - $conventions.junit.platform.launcher: compile-only
+
+plugins:
+  detekt: enabled
+
+settings:
+  kotlin:
+    version: $conventions.versions.kotlin
+    allWarningsAsErrors: true
+  jvm:
+    jdk:
+      version: 25
+    release: 17

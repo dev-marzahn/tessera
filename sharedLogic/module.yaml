@@ -33,6 +33,7 @@ test-dependencies:
 plugins:
   app-version: enabled
   copy-paste: enabled
+  test-tiers: enabled
 
 settings:
   kotlin:
