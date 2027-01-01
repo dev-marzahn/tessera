@@ -34,14 +34,16 @@ internal sealed interface QueueRow {
 
   class ClosedBlock(
     val head: TabId,
-    val title: String,
+    val source: String,
     val count: Int,
     val fold: Fold? = null,
     val lastKept: Instant? = null,
     val number: Int? = null,
   ) : QueueRow {
+    val title: String get() = "from $source"
+
     fun copy(fold: Fold? = this.fold, lastKept: Instant? = this.lastKept) =
-      ClosedBlock(head, title, count, fold, lastKept, number)
+      ClosedBlock(head, source, count, fold, lastKept, number)
   }
 
   class Inline(val closed: ClosedTab) : QueueRow
@@ -288,7 +290,7 @@ private class BlockStepper {
     prevHead = currentHead
 
     val knownPost = postLookup(tab, top)
-    val adult = isAdult(top) { knownPost }
+    val adult = isAdult(top) { knownPost?.rating }
     val hiddenByGOnly = gOnly && adult
     val isLater = kind.isKept && tab.isLaterFor(top)
     val isSeen = kind.isKept && !isLater && seenCheck?.invoke(tab, top) == true
@@ -351,7 +353,7 @@ private class RowBuilder(
     val adult = facts.adult
     if (facts.startsClosedBlock && closedSource != null) {
       val count = closedBlockSize(tabs, facts.index, tabBlock)
-      closedRow = QueueRow.ClosedBlock(facts.head, closedBlockTitle(closedSource, tab.tagNames), count, number = number)
+      closedRow = QueueRow.ClosedBlock(facts.head, closedSourceName(closedSource, tab.tagNames), count, number = number)
       closedRowListed = false
     } else if (!member) {
       headListed = false
@@ -717,7 +719,7 @@ internal data class ClosedRows(val rows: List<ClosedRow>, val hidden: Int)
 internal fun closedRows(closed: List<ClosedTab>, gOnly: Boolean, post: (Route.Post) -> TabPost?): ClosedRows {
   var hidden = 0
   val rows = closed.asReversed().mapNotNull { entry ->
-    val adult = { member: ClosedTab.Member -> isAdult(member.top, post) }
+    val adult = { member: ClosedTab.Member -> isAdult(member.top) { post(it)?.rating } }
     val shown = if (gOnly) entry.members.firstOrNull { !adult(it) } else entry.members.first()
     if (shown == null) {
       hidden++
@@ -729,10 +731,10 @@ internal fun closedRows(closed: List<ClosedTab>, gOnly: Boolean, post: (Route.Po
   return ClosedRows(rows, hidden)
 }
 
-internal fun isAdult(tab: TabState, post: TabPost?): Boolean = isAdult(tab.top) { post }
+internal fun isAdult(tab: TabState, post: TabPost?): Boolean = isAdult(tab.top) { post?.rating }
 
-internal fun isAdult(top: Route?, post: (Route.Post) -> TabPost?): Boolean = when (top) {
-  is Route.Post -> postRating(top, post(top)) != Rating.G
+internal fun isAdult(top: Route?, knownRating: (Route.Post) -> String?): Boolean = when (top) {
+  is Route.Post -> postRating(top, knownRating(top)) != Rating.G
   is Route.Grid -> Rating.G !in searchRatings(top.tags)
   is Route.Books -> Rating.G !in searchRatings(top.tags)
   is Route.BookSeries -> Rating.G !in searchRatings(top.tags)
@@ -740,9 +742,10 @@ internal fun isAdult(top: Route?, post: (Route.Post) -> TabPost?): Boolean = whe
   null -> false
 }
 
-internal fun postRating(tab: TabState, post: TabPost?): Rating? = (tab.top as? Route.Post)?.let { postRating(it, post) }
+internal fun postRating(tab: TabState, post: TabPost?): Rating? =
+  (tab.top as? Route.Post)?.let { postRating(it, post?.rating) }
 
-private fun postRating(top: Route.Post, post: TabPost?): Rating? = Rating.ofCode(top.rating ?: post?.rating)
+private fun postRating(top: Route.Post, knownRating: String?): Rating? = Rating.ofCode(top.rating ?: knownRating)
 
 internal fun searchRatings(tags: List<String>): Set<Rating> =
   tags.fold(Rating.entries.toSet()) { ratings, tag -> Rating.of(tag)?.let(ratings::intersect) ?: ratings }
@@ -752,11 +755,11 @@ internal fun sourceLine(tab: TabState, progress: SourceProgress?, current: Boole
   val tags = (tab.top as? Route.Grid)?.tags.orEmpty()
   parts += orderLead(tags)
   parts += notesButOrder(tags)
-  val position = progress?.position
   val size = progress?.size
+  val positionInSize = progress?.positionInSize()
   when {
-    position != null && size != null -> parts += "${grouped(position)} of ${sizeWords(size, alone = false)}"
-    position != null || tab.place != null -> {
+    positionInSize != null -> parts += positionInSize
+    progress?.position != null || tab.place != null -> {
       size?.let { parts += sizeWords(it, alone = true) }
       parts += "place kept"
     }
@@ -767,6 +770,11 @@ internal fun sourceLine(tab: TabState, progress: SourceProgress?, current: Boole
   if (rating != null && rating != Rating.G) parts += rating.badge
   if (current) parts += "current"
   return parts.joinToString(" · ")
+}
+
+internal fun SourceProgress.positionInSize(): String? {
+  if (position == null || size == null) return null
+  return "${grouped(position)} of ${sizeWords(size, alone = false)}"
 }
 
 internal fun originText(tab: TabState): String? =

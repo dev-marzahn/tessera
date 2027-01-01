@@ -24,6 +24,7 @@ data class SavedTabs(
   val returns: Map<String, String> = emptyMap(),
   val jumps: List<SavedJump> = emptyList(),
   val closed: List<SavedClosed> = emptyList(),
+  val path: SavedPath? = null,
 ) {
   companion object {
     const val VERSION = 2

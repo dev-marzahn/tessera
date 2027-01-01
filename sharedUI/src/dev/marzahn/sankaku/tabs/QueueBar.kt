@@ -220,7 +220,7 @@ internal fun queueBarPillText(
   findsText: CountPillText? = null,
 ): CountPillText {
   if (findsText != null) return findsText
-  val runKind = controller.keptRunKind()
+  val runKind = if (card == UpNextCard.KeptEnd) controller.keptTally()?.kind else controller.keptRunKind()
   if (card == null && runKind != null) {
     controller.runProgress()?.let { return runPillText(runKind, it, tapHint) }
   }

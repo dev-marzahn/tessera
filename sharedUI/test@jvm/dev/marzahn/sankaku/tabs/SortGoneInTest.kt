@@ -47,7 +47,7 @@ class SortGoneInTest {
 
   private fun goTo(title: String) {
     tabs.activate(tabs.tabs.value.single { it.title == title }.id)
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
   }
 
   private fun goneIntoTheFirstOf(vararg tags: String) {

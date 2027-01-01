@@ -3,44 +3,30 @@ package dev.marzahn.sankaku.tabs
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.ui.layout.ContentScale
-import coil3.SingletonImageLoader
-import coil3.compose.LocalPlatformContext
-import coil3.compose.asPainter
-import coil3.memory.MemoryCache
-import dev.marzahn.sankaku.data.Variant
 import dev.marzahn.sankaku.images.PostImage
 import dev.marzahn.sankaku.shell.LocalQueuePageVisibility
 import dev.marzahn.sankaku.shell.MenuBadge
-import dev.marzahn.sankaku.shell.MenuButton
 import dev.marzahn.sankaku.shell.sharedPicture
 import dev.marzahn.sankaku.shell.sharedMosaicThumb
 import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -80,11 +66,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -96,8 +78,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -142,7 +122,6 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZoneContext
 import kotlin.time.Clock
 import kotlin.time.Instant
-import kotlinx.coroutines.flow.first
 import org.koin.compose.koinInject
 
 @Composable
@@ -179,10 +158,7 @@ fun QueuePage(
   val liveClosed by controller.closed.collectAsStateWithLifecycle()
   val livePending by undo.pending.collectAsStateWithLifecycle()
   val gOnly by privacy.gOnly.collectAsStateWithLifecycle()
-  val live = ShownQueue(liveTabs, liveClosed, livePending, blurAdult = gOnly || !interacted())
-  val lastShown = remember { arrayOfNulls<ShownQueue>(1) }
-  val shown = lastShown[0]?.takeIf { leaving } ?: live
-  SideEffect { if (!leaving) lastShown[0] = live }
+  val shown = heldWhile(leaving, ShownQueue(liveTabs, liveClosed, livePending, blurAdult = gOnly || !interacted()))
   val (tabs, closed, _, blurAdult) = shown
   var reopened by remember { mutableStateOf<Long?>(null) }
   if (!leaving && reopened != null) SideEffect { reopened = null }
@@ -192,7 +168,7 @@ fun QueuePage(
   val knownSeen = onceKnown(seen)
   val seenSince = rememberSeenSinceKept(seen)
   var known by remember { mutableStateOf<Map<String, TabPost>>(emptyMap()) }
-  val post: (TabState) -> TabPost? = remember(known) { { tab -> (tab.top as? Route.Post)?.let { known[it.id] } } }
+  val post: (TabState) -> TabPost? = remember(known) { known::postOf }
   val closedListed = remember(closed, gOnly, known) { closedRows(closed, gOnly) { known[it.id] } }
   val focused = remember { mutableSetOf<Long>() }
   val inline = shown.undoOf(Closing.OnQueuePage)
@@ -289,10 +265,7 @@ fun QueuePage(
     snapshotFlow { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }
       .collect { top -> if (top) cueAbove = false }
   }
-  LaunchedEffect(list) {
-    snapshotFlow { list.isScrollInProgress }.first { it }
-    interact()
-  }
+  OnFirstScroll(list, interact)
   LaunchedEffect(query) {
     if (!query.isNullOrBlank()) list.scrollToItem(0)
   }
@@ -345,19 +318,7 @@ fun QueuePage(
     }
   }
 
-  BoxWithConstraints(
-    Modifier
-      .fillMaxSize()
-      .background(MaterialTheme.colorScheme.surfaceContainerLow)
-      .pointerInput(Unit) {
-        awaitEachGesture {
-          awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-          interact()
-        }
-      }
-      .pointerInput(Unit) { detectTapGestures {} }
-      .windowInsetsPadding(WindowInsets.safeDrawing),
-  ) {
+  QueuePageFrame(leaving, interact) {
     val sideColumn = query == null && maxHeight < SIDE_COLUMN_MAX_HEIGHT && maxWidth >= SIDE_COLUMN_MIN_WIDTH
     val sideScroll = rememberScrollState()
     val listBottom = if (sideColumn) 0.dp else bottomRoom
@@ -388,7 +349,7 @@ fun QueuePage(
           kept = followingKept,
           onCatchUp = {
             controller.endKeptRun()
-            controller.jumpTo(feedTab.id)
+            controller.choosePlace(feedTab)
             followingNews.catchUpAt?.let { catchUp?.ask(feedTab.id, it) }
             dismiss()
           },
@@ -416,11 +377,7 @@ fun QueuePage(
       )
     }
     val listPane: @Composable (Modifier) -> Unit = { modifier ->
-      Box(
-        modifier
-          .testTag(QUEUE_PAGE_LIST_TAG)
-          .onPlaced { onListTop(with(density) { it.positionInRoot().y.toDp() }) },
-      ) {
+      Box(modifier.testTag(QUEUE_PAGE_LIST_TAG).reportTop(onListTop)) {
         QueueItems(
           onOpenKept = when {
             filter == QueueFilter.Kept && keptPosts.isNotEmpty() -> ({ goThroughKept(it) })
@@ -536,15 +493,6 @@ fun QueuePage(
         actions()
       }
     }
-    if (leaving) {
-      Box(
-        Modifier.matchParentSize().pointerInput(Unit) {
-          awaitPointerEventScope {
-            while (true) awaitPointerEvent().changes.forEach { it.consume() }
-          }
-        },
-      )
-    }
   }
   if (clearingEverything) ClearEverythingConfirm(scope = scope, onDismiss = { clearingEverything = false })
 }
@@ -598,32 +546,7 @@ private fun Header(
   onRecentlyClosed: () -> Unit,
 ) {
   var menu by remember { mutableStateOf(false) }
-  HeaderLayout(
-    modifier = Modifier
-      .fillMaxWidth()
-      .padding(start = if (onMenu != null) 8.dp else 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-    titleIndent = if (onMenu != null) 8.dp else 0.dp,
-    lead = {
-      if (onMenu != null) {
-        Row {
-          MenuButton(open = false, badge = menuBadge, onClick = onMenu)
-          Spacer(Modifier.width(4.dp))
-        }
-      }
-    },
-    title = {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Queue", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.width(8.dp))
-        Text(
-          "$count",
-          style = MaterialTheme.typography.titleMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.semantics { contentDescription = if (count == 1) "1 item" else "$count items" },
-        )
-      }
-    },
-  ) {
+  QueueHeader(onMenu, menuBadge, count) {
     IconButton(onClick = onFind) { Icon(search, contentDescription = "Find in queue") }
     TonalToggleIconButton(checked = gOnly, onCheckedChange = onGOnly, enabled = gOnlyEnabled) {
       Icon(shield, contentDescription = "G only")
@@ -663,48 +586,6 @@ private fun Header(
             },
           )
         }
-      }
-    }
-  }
-}
-
-@Composable
-private fun HeaderLayout(
-  modifier: Modifier,
-  titleIndent: Dp,
-  lead: @Composable () -> Unit,
-  title: @Composable () -> Unit,
-  actions: @Composable () -> Unit,
-) {
-  Layout(listOf(lead, title, { Row(verticalAlignment = Alignment.CenterVertically) { actions() } }), modifier) {
-      (leads, titles, actionRows), constraints ->
-    val loose = constraints.copy(minWidth = 0, minHeight = 0)
-    val leadPlaced = leads.map { it.measure(loose) }
-    val actionsPlaced = actionRows.single().measure(loose)
-    val leadWidth = leadPlaced.sumOf { it.width }
-    val beside = constraints.maxWidth - leadWidth - actionsPlaced.width
-    val titleMeasurable = titles.single()
-    val oneLine = titleMeasurable.maxIntrinsicWidth(constraints.maxHeight) <= beside
-    val titlePlaced = titleMeasurable.measure(
-      loose.copy(maxWidth = if (oneLine) beside.coerceAtLeast(0) else constraints.maxWidth),
-    )
-    val firstLine = maxOf(
-      leadPlaced.maxOfOrNull { it.height } ?: 0,
-      actionsPlaced.height,
-      if (oneLine) titlePlaced.height else 0,
-    )
-    val height = if (oneLine) firstLine else firstLine + titlePlaced.height
-    layout(constraints.maxWidth, constraints.constrainHeight(height)) {
-      var x = 0
-      leadPlaced.forEach {
-        it.placeRelative(x, (firstLine - it.height) / 2)
-        x += it.width
-      }
-      actionsPlaced.placeRelative(constraints.maxWidth - actionsPlaced.width, (firstLine - actionsPlaced.height) / 2)
-      if (oneLine) {
-        titlePlaced.placeRelative(x, (firstLine - titlePlaced.height) / 2)
-      } else {
-        titlePlaced.placeRelative(titleIndent.roundToPx(), firstLine)
       }
     }
   }
@@ -915,7 +796,7 @@ private fun QueueItems(
               SourceRow(
                 preview = if (previews != null) previews.shown(tab, gOnly).takeIf { loads >= 0 } else tab.preview,
                 picture = { previews?.picture(it) ?: it.image },
-                dot = (tab.top as? Route.Grid)?.let { oneTag(it.tags) }?.let { tagType(it.lowercase()) }?.color,
+                dot = tab.oneTagKey()?.let(tagType)?.color,
               )
             } else {
               null
@@ -1189,7 +1070,7 @@ private fun SourceRowContent(
   kept: String? = null,
 ) {
   val new = isNewSource(tab)
-  val progress = SourceProgress(position = tab.place?.index?.plus(1), size = source.preview?.size)
+  val progress = tab.progressIn(source.preview?.size)
   Column(modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       if (new && !selected) NewLabel()
@@ -1291,18 +1172,9 @@ private fun QueueThumbnail(
 
 @Composable
 private fun KeptPicture(post: Route.Post, size: Dp) {
-  val context = LocalPlatformContext.current
-  val md5 = post.md5
-  val preview = remember(md5) {
-    md5?.let {
-      SingletonImageLoader.get(context).memoryCache
-        ?.get(MemoryCache.Key(PostImage.cacheKey(it, Variant.Preview)))
-        ?.image
-    }
-  }
-  if (preview == null) return TabIcon(post, size = size, decorative = true)
+  val preview = post.md5?.let { rememberMemoryPicture(it) } ?: return TabIcon(post, size = size, decorative = true)
   Image(
-    preview.asPainter(context),
+    preview,
     contentDescription = null,
     contentScale = ContentScale.Crop,
     modifier = Modifier.size(size).clip(RoundedCornerShape(4.dp)),
@@ -1398,13 +1270,7 @@ private fun DrawScope.blockLine(line: BlockLine?, color: Color, headBottom: Floa
   drawRect(color, topLeft = Offset(x, top), size = Size(width, bottom - top))
 }
 
-internal const val SEEN_ALPHA = 0.6f
-
 private const val MARK_UNSEEN = "Mark unseen"
-
-private val BLUR = 10.dp
-
-internal const val BLURRED_TAG = "blurred"
 
 internal fun mosaicThumbTag(index: Int) = "mosaic thumb $index"
 
@@ -1425,8 +1291,6 @@ internal const val MORE_ABOVE_TAG = "more above"
 internal const val QUEUE_ACTIONS_TAG = "queue actions"
 
 private val POSITION_WIDTH = 28.dp
-
-private const val ROWS_ABOVE_CURRENT = 2
 
 private const val ANNOUNCEMENT_MILLIS = 3_000L
 private const val CLOSED_HEADER = "closed-header"

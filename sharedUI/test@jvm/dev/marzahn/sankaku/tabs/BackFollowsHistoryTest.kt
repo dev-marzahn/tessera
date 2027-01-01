@@ -6,7 +6,6 @@ import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -210,28 +209,5 @@ class BackFollowsHistoryTest {
     val saved = FileTabStateStore(file).load()?.jumps.orEmpty()
     assertEquals(listOf(true, false), saved.map { it.moved })
     assertEquals(1, Regex("\"moved\"").findAll(file.read().orEmpty()).count())
-  }
-
-  @Test
-  fun whileTheDeckWaitsBackOnAnItemWanderedOnToStillReturnsToTheDeck() {
-    fourGrids()
-    tabs.activate(tabOf(artist).id)
-    assertTrue(tabs.next())
-    val wandered = tabs.activeTab
-
-    assertNull(tabs.backReturnOf(wandered, moves = false))
-    assertFalse(tabs.backReturn(wandered.id, moves = false))
-    assertEquals(
-      QueueBack.Deck,
-      queueBack(
-        cardUp = false,
-        lonePost = false,
-        previous = true,
-        deckWaiting = true,
-        jumped = tabs.backReturnOf(wandered, moves = false) != null,
-      ),
-    )
-    tabs.jumpTo(tabOf(sky).id)
-    assertSame(wandered, tabs.backReturnOf(tabs.activeTab, moves = false))
   }
 }

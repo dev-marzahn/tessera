@@ -303,8 +303,6 @@ class QueueSaveTest {
     checkSaved("backToPrevious") { queue.backToPrevious() }
     checkSaved("wrapToFirst") { queue.wrapToFirst() }
     checkSaved("jumpTo") { queue.jumpTo(queue.tabs.value.last().id) }
-    checkSaved("backFromJump") { queue.backFromJump(queue.active.value) }
-    checkSaved("jumpTo") { queue.jumpTo(queue.tabs.value.last().id) }
     checkSaved("backReturn") { queue.backReturn(queue.active.value) }
     checkSaved("showAtStart") { queue.showAtStart(queue.tabs.value.last().id) }
     checkSaved("move") { queue.move(0, 1) }
@@ -346,7 +344,6 @@ class QueueSaveTest {
       "indexOfLone",
       "indexOfPost",
       "isFeedItem",
-      "jumpedFrom",
       "keptBookSeen",
       "keptBooks",
       "keptFrom",

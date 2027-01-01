@@ -556,13 +556,7 @@ internal fun answerText(answer: SortDeck.Answer): String = when (answer.kind) {
 }
 
 internal fun wentInText(went: SortDeck.WentIn): String {
-  val position = went.progress?.position
-  val size = went.progress?.size
-  val place = when {
-    position != null && size != null -> "${grouped(position)} of ${sizeWords(size, alone = false)}"
-    position != null -> "at post ${grouped(position)}"
-    else -> null
-  }
+  val place = went.progress?.positionInSize() ?: went.progress?.position?.let { "at post ${grouped(it)}" }
   val kept = went.kept.takeIf { it > 0 }?.let { "$it kept" }
   val liked = went.liked.takeIf { it > 0 }?.let { "$it liked" }
   return listOfNotNull("You went in", place, kept, liked).joinToString(" · ")

@@ -54,6 +54,10 @@ internal data class Visit(
   val addedByClose: Boolean = false,
 ) {
   val id: TabId get() = spot.id
+
+  val isPlace: Boolean get() = placeChosenAt != null
+
+  val isOnBase: Boolean get() = spot.find == null && id == baseItem
 }
 
 @Serializable

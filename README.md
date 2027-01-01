@@ -95,7 +95,7 @@ Tessera stores this data on your device:
 | What | macOS | Android |
 | --- | --- | --- |
 | Sign-in tokens, with your account's id, name and avatar address | The login keychain, as `dev.marzahn.tessera`. If Tessera can't open the keychain, it keeps tokens in memory until you quit. | App storage (`files/datastore/tokens.preferences_pb`), encrypted with AES-256-GCM; that key (`shared_prefs/tessera_token_keyset.xml`) is itself encrypted with a key in the Android Keystore |
-| Queue and recently closed tabs, including searches, places, kept items, preview MD5s and ratings (`tabs.json`, backup `tabs.v1.bak` and unreadable data in `tabs.json.broken`) | App data | App storage |
+| Queue and recently closed tabs, including searches, places, kept items, preview MD5s and ratings (`tabs.json`, backup `tabs.v1.bak` and unreadable data in `tabs.json.broken`). On Android also your way through the queue: the items you went through, what you opened or kept from each, and the kept posts you are going through, with the IDs of those you dropped. | App data | App storage |
 | Tags, rating and type (video, GIF, picture or Flash) of each post in your queue that has loaded, with its ID (`kept-posts.json`). An entry is deleted when its post leaves the queue. | App data | App storage |
 | Tags learnt from Sankaku, for search chips and autocomplete (`tags.json`) | App data | App storage |
 | Seen history (`seen.json`): up to 50,000 post and book IDs combined, with timestamps and available post MD5s. Cleanup removes entries older than 90 days. The file also holds up to 5,000 preview hashes with post IDs and available parent IDs and upload times. | App data | App storage |

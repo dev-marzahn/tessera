@@ -502,66 +502,74 @@ class QueuePathTest {
     user.keeps("r1", "r2")
     user.opensForLater("C")
     val before = user.path
-    user.relaunchesWithout()
+    user.relaunches()
     assertEquals(before, user.path)
-    user.relaunchesWithout("r1", "a2", "U5")
+    user.loses("r1", "a2", "U5")
+    user.relaunches()
     user.swipesOnThrough("r2", "U4", "C", "U6")
     user.swipesBackThrough("C", "U4", "r2", "U4", "U3", "b1")
   }
 
   @Test
-  fun aSavedPathWhoseItemIsGoneGoesOnFromItsPlace() {
-    val source = PathWalker(WorkedExample.items, PathBase.Source(TabId("T")), "U30")
-    for (user in listOf(WorkedExample.run(at = "U30"), WorkedExample.queue(at = "U30"), source)) {
-      user.relaunchesWithout("U30")
-      val restored = user.path
-      user.swipesOnThrough("U31", "U32")
-      user.path = restored
-      user.swipesBackThrough("U29", "U28")
-      user.swipesOnThrough("U29", "U31")
-    }
-
-    val chosenLater = WorkedExample.queue()
-    chosenLater.swipesOnThrough("U4")
-    chosenLater.chooses("U30")
-    chosenLater.relaunchesWithout("U29", "U30")
-    chosenLater.swipesOnThrough("U31")
-  }
-
-  @Test
-  fun aSavedPathFindsItsPlaceWhenTheItemsAroundItAreGoneToo() {
-    fun posts(range: IntRange) = range.map { "p$it" }.toTypedArray()
-    val items = block("S", *posts(0..399))
-    for ((gone, next) in listOf(100..200 to "p201", 200..300 to "p301", 100..300 to "p351")) {
-      val user = PathWalker(items, PathBase.Queue, "p200")
-      user.relaunchesWithout(*posts(gone))
-      user.swipesOnThrough(next)
-    }
-  }
-
-  @Test
-  fun aSavedPathKeepsOnlyWhatLiesAroundEachPlaceInUse() {
-    val posts = List(5_000) { "p$it" }
-    val items = block("S", *posts.toTypedArray()) + block("R", "r1", "r2")
-    val user = PathWalker(items, PathBase.Source(TabId("S")), "p1000")
-    user.keeps("r1")
-    user.chooses("p2000")
-    user.keeps("r2")
-    user.chooses("p4997")
-    assertTrue(user.path.saved(user.queue).nearby.sumOf { it.items.size } < 400)
-
-    user.relaunchesWithout(*posts.take(1_500).toTypedArray(), "p2000", "p4997")
-    assertEquals(listOf("p4998", "p4999", "r1", "r2"), user.swipesOnToTheEnd())
-  }
-
-  @Test
-  fun aFindKeepsThePlaceOfItsItemWhenThatIsGoneAfterARelaunch() {
+  fun aFindKeepsThePlaceOfItsClosedItemAfterARelaunch() {
     val user = WorkedExample.queue(at = "U10")
     user.keeps("r1")
     user.chooses("U3")
     user.chooses("U8")
-    user.relaunchesWithout("U10")
+    user.loses("U10")
+    user.relaunches()
     user.swipesOnThrough("U9", "r1", "U11")
+  }
+
+  @Test
+  fun aPlaceWhoseItemsAroundItAreClosedIsFoundAgainAfterARelaunch() {
+    fun posts(range: IntRange) = range.map { "p$it" }.toTypedArray()
+    val items = block("S", *posts(0..399)) + block("R", "r1")
+    for (gone in listOf(100..200, 200..300, 100..300)) {
+      val user = PathWalker(items, PathBase.Queue, "p200")
+      user.keeps("r1")
+      user.chooses("p50")
+      user.loses(*posts(gone))
+      user.relaunches()
+      user.chooses("p${gone.first - 1}")
+      user.swipesOnThrough("r1", "p${gone.last + 1}")
+    }
+  }
+
+  @Test
+  fun aSavedPathHoldsOnlyWhatIsNeededToGoOnAndASwipeBackShowsTheSameItems() {
+    val posts = List(5_000) { "p$it" }
+    val items = block("S", *posts.toTypedArray()) + block("R", "r1", "r2")
+    for (base in listOf(PathBase.Queue, PathBase.Run(posts.map(::TabId)))) {
+      val user = PathWalker(items, base, "p0")
+      repeat(2_000) { user.swipesOn() }
+      user.keeps("r1", "r2")
+      repeat(3_001) { user.swipesOn() }
+      val shown = user.shown
+      val reached = user.path
+      val back = generateSequence { user.swipesBack() }.toList()
+      user.path = reached
+
+      val saved = user.path.saved(user.queue, reopenable = emptySet(), later = user.path.swipedPast)
+      assertTrue(saved.path.trail.size < 100, "${saved.path.trail.size} items saved")
+      user.relaunches()
+      assertEquals(shown, user.shown)
+      assertEquals(back, generateSequence { user.swipesBack() }.toList())
+    }
+  }
+
+  @Test
+  fun anItemPassedOverWhileHiddenStaysPassedOverAfterARelaunch() {
+    val posts = List(200) { "p$it" }
+    for (base in listOf(PathBase.Queue, PathBase.Run(posts.map(::TabId)))) {
+      val user = PathWalker(block("S", *posts.toTypedArray()), base, "p0")
+      user.hides("p50", "p51", "p90")
+      repeat(190) { user.swipesOn() }
+      user.relaunches()
+      user.hides()
+      val back = generateSequence { user.swipesBack() }.takeWhile { it != "p0" }.toList()
+      assertEquals((posts.subList(1, 193) - setOf("p50", "p51", "p90")).asReversed(), back)
+    }
   }
 
   @Test
@@ -608,7 +616,10 @@ class QueuePathTest {
       moving("choosing a place") { path.placeChosen(TabId("p1000")) }
       reading("listing the finds") { path.toCome(queue) }
       moving("swiping back") { path.swipeBack(queue) }
-      moving("restoring") { reading("saving") { path.saved(queue) }.restored(queue) }
+      moving("restoring") {
+        reading("saving") { path.saved(queue, reopenable = emptySet(), later = path.swipedPast) }
+          .restored(queue, later = path.swipedPast)
+      }
     }
   }
 

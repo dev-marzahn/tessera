@@ -70,12 +70,12 @@ class QueueStart(
     deck.endAtStart()
     finds.endAtStart()
     chip = QueueFilter.All
-    tabs.endKeptRun()
     tabs.reachedAgain()
     when (privacy.startOn.value) {
       StartOn.Queue -> pageOpen = QueuePageAtStart.opens(tabs.tabs.value.map { it.kind })
       StartOn.Browse -> {
         pageOpen = false
+        tabs.endKeptRun()
         tabs.showBrowse()
       }
     }

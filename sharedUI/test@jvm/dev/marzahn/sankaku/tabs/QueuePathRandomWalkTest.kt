@@ -50,7 +50,7 @@ private class RandomWalk(private val random: Random) {
     { decidesNothing { present(posts)?.let { user.keeps(it) } } },
     { decidesNothing { present(searches)?.let(user::opensForLater) } },
     { decidesNothing { user.swipesBack() } },
-    { decidesNothing { user.relaunchesWithout() } },
+    { decidesNothing { user.relaunches() } },
     { user.goesBack()?.let { assertTrue(it !in user.decided()) } },
     { user.swipesOn() },
     { user.hides(posts.random(random), searches.random(random)) },

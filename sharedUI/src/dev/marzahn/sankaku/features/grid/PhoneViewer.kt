@@ -300,6 +300,7 @@ internal fun SharedTransitionScope.PhoneViewer(
   onUnkeep: (PostDto) -> Unit = {},
   onDrop: (() -> Unit)? = null,
   laterHint: Boolean = false,
+  isDecided: () -> Boolean = { true },
   actions: PostActions = koinInject(),
   playerPreferences: PlayerPreferences = koinInject(),
   tips: Tips = koinInject(),
@@ -413,7 +414,7 @@ internal fun SharedTransitionScope.PhoneViewer(
     )
   }
   val post = sameWhileEqual(postAt(shownAt))
-  val viewing = rememberViewing(post)
+  val viewing = rememberViewing(post, isDecided)
   val keep = onKeep?.let(viewing::keepingFrom)
 
   val close: () -> Unit = {

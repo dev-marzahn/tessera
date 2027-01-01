@@ -67,8 +67,26 @@ _Avoid_: Post page
 
 **Seen**:
 A post counts as seen when you act on it or move on after viewing it. Scrolling past its preview doesn't count.
+On a phone, leaving a kept post for something you find on it, with Back or with a swipe back doesn't count as moving
+on.
 A book counts as seen when you leave it after it opens in the reader.
 _Avoid_: Viewed (except in “Clear viewed”)
+
+**Run**:
+One pass through the kept posts you start with “Go through kept”, “Go through unseen” or “Go through later”.
+_Avoid_: Session
+
+**Base**:
+The order your swipes follow on a phone when there are no finds to show: the queue, a run or one source.
+
+**Find**:
+A search, post or book you open or keep from another item on a phone. Your next swipes show what you keep before the
+base goes on. A search you open for later comes up after the remaining items of the source you opened it in.
+_Avoid_: Detour
+
+**Path**:
+The items you've gone through on a phone and the finds still to come. A swipe back follows it in reverse.
+_Avoid_: History
 
 **Queue page**:
 The full-screen list of blocks. With “Start on” set to the queue, you see it at a start if you have a kept item
