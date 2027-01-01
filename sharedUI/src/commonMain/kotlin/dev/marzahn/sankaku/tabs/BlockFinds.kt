@@ -52,12 +52,12 @@ class BlockFinds(
   fun newFinds(search: List<String>): List<TabState> =
     tabs.findsOf(search).filter { isNewSource(it) && !it.topMovedThrough && !(gOnly() && isAdult(it.top) { null }) }
 
-  val finds: List<TabState>
-    get() {
-      val shown = offer ?: return emptyList()
-      val all = tabs.tabs.value
-      return shown.finds.mapNotNull { id -> all.firstOrNull { it.id == id } }
-    }
+  val finds: List<TabState> get() = offer?.let(::findsIn).orEmpty()
+
+  private fun findsIn(offer: Offer): List<TabState> {
+    val all = tabs.tabs.value
+    return offer.finds.mapNotNull { id -> all.firstOrNull { it.id == id } }
+  }
 
   val next: TabState? get() = offer?.next?.let { id -> tabs.tabs.value.firstOrNull { it.id == id } }
 
@@ -72,18 +72,13 @@ class BlockFinds(
     offer = null
   }
 
-  fun endAtStart() {
-    offer = null
-  }
-
   fun itemShown(id: TabId) {
     if (offer?.let { it.next != id } == true) offer = null
   }
 
-  fun pillText(): CountPillText? {
-    val shown = offer ?: return null
-    val count = finds.size
-    return CountPillText("$FOUND_ON ${shown.name}", "$count", "$count found on ${shown.name}", short = shown.short)
+  fun pillText(offer: Offer): CountPillText {
+    val count = findsIn(offer).size
+    return CountPillText("$FOUND_ON ${offer.name}", "$count", "$count found on ${offer.name}", short = offer.short)
   }
 }
 

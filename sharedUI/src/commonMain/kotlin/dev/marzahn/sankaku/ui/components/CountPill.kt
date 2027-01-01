@@ -14,15 +14,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -56,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.fonts.icons.chevron_left
 import com.google.fonts.icons.chevron_right
+import com.google.fonts.icons.subdirectory_arrow_right
 import com.google.fonts.icons.undo
 import com.google.fonts.icons.view_agenda
 
@@ -85,6 +90,13 @@ fun CountPill(
   val description = text.spoken + if (canReopen) ", closed items to reopen" else ""
   val allActions = actions + listOfNotNull(CustomAccessibilityAction(REOPEN_LABEL) { onReopen() }.takeIf { canReopen })
   val colors = MaterialTheme.colorScheme
+  val icon = when {
+    hold.showsReopen -> undo
+    text.find != null -> subdirectory_arrow_right
+    arrows -> null
+    else -> view_agenda
+  }
+  val badge = text.find?.depth?.takeIf { it > 1 && !hold.showsReopen }
   BadgedBox(badge = { if (canReopen) ReopenBadge() }, modifier = modifier) {
     Box(Modifier.height(BottomRowLayout.PieceTarget), contentAlignment = Alignment.Center) {
       Surface(
@@ -130,26 +142,22 @@ fun CountPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            if (!arrows || hold.showsReopen) {
-              Icon(
-                if (hold.showsReopen) undo else view_agenda,
-                contentDescription = null,
-                tint = colors.onPrimaryContainer,
-                modifier = Modifier.size(18.dp),
-              )
+            if (icon != null) {
+              Box(Modifier.padding(end = if (badge != null) 4.dp else 0.dp)) {
+                Icon(
+                  icon,
+                  contentDescription = null,
+                  tint = colors.onPrimaryContainer,
+                  modifier = Modifier.size(18.dp),
+                )
+                if (badge != null) DepthBadge(badge, Modifier.offset(x = 9.5.dp, y = (-5.5).dp))
+              }
             }
-            if (text.source != null) {
-              PillSource(text.source, text.short, Modifier.weight(1f, fill = false))
-              Text("·", style = PillSourceStyle, color = colors.onPrimaryContainer.copy(alpha = 0.6f), maxLines = 1)
+            if (text.find?.place != null) {
+              FindPlaceWhereItFits(text.find.place, Modifier.weight(1f, fill = false)) { PillPlace(text) }
+            } else {
+              PillPlace(text)
             }
-            Text(
-              text.figures,
-              style = PillCountStyle,
-              color = colors.onPrimaryContainer,
-              maxLines = 1,
-              softWrap = false,
-              overflow = TextOverflow.Ellipsis,
-            )
           }
           text.progress?.let { progress ->
             val track = colors.primary.copy(alpha = 0.2f)
@@ -175,26 +183,22 @@ fun CountPill(
 }
 
 @Composable
+private fun RowScope.PillPlace(text: CountPillText) {
+  val color = MaterialTheme.colorScheme.onPrimaryContainer
+  if (text.source != null) {
+    PillSource(text.source, text.short, Modifier.weight(1f, fill = false))
+    Text("·", style = PillSourceStyle, color = color.copy(alpha = 0.6f), maxLines = 1)
+  }
+  PillFigures(text.figures)
+}
+
+@Composable
 private fun PillSource(name: String, short: ShortSource?, modifier: Modifier = Modifier) {
   val color = MaterialTheme.colorScheme.onPrimaryContainer
   Layout(
     contents = listOf(
       { Text(name, style = PillSourceStyle, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-      {
-        if (short != null) {
-          Row {
-            Text(
-              short.lead,
-              style = PillSourceStyle,
-              color = color,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.weight(1f, fill = false),
-            )
-            Text(" +${short.more}", style = PillSourceStyle, color = color, maxLines = 1, softWrap = false)
-          }
-        }
-      },
+      { if (short != null) NameWithTail(short.lead, " +${short.more}", PillSourceStyle, color = color) },
     ),
     modifier = modifier,
   ) { (wholes, shorts), constraints ->
@@ -204,6 +208,27 @@ private fun PillSource(name: String, short: ShortSource?, modifier: Modifier = M
     }
     val placed = (shortened ?: whole).measure(constraints)
     layout(placed.width, placed.height) { placed.placeRelative(0, 0) }
+  }
+}
+
+@Composable
+internal fun NameWithTail(
+  name: String,
+  tail: String,
+  style: TextStyle,
+  modifier: Modifier = Modifier,
+  color: Color = LocalContentColor.current,
+) {
+  Row(modifier) {
+    Text(
+      name,
+      style = style,
+      color = color,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.weight(1f, fill = false),
+    )
+    if (tail.isNotEmpty()) Text(tail, style = style, color = color, maxLines = 1, softWrap = false)
   }
 }
 
@@ -227,7 +252,7 @@ private fun PillArrow(icon: ImageVector, label: String, enabled: Boolean, onClic
   }
 }
 
-private val PillCountStyle: TextStyle
+internal val PillCountStyle: TextStyle
   @Composable get() = TextStyle(
     fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
     fontSize = 15.sp,
@@ -252,6 +277,7 @@ data class CountPillText(
   val spoken: String,
   val progress: Float? = null,
   val short: ShortSource? = null,
+  val find: PillFind? = null,
 )
 
 data class ShortSource(val lead: String, val more: Int) {
@@ -328,7 +354,7 @@ const val DONE_WITH_CLOSE = "Close"
 fun doneWithLabel(title: String): String = "$DONE_WITH_CLOSE $title"
 
 @Composable
-fun BlockEndLine(text: String, modifier: Modifier = Modifier) {
+fun BlockEndLine(text: PlaceText, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   Surface(
     shape = CircleShape,
@@ -337,13 +363,7 @@ fun BlockEndLine(text: String, modifier: Modifier = Modifier) {
     shadowElevation = FabElevation,
     modifier = modifier.clearAndSetSemantics {},
   ) {
-    Text(
-      text,
-      style = MaterialTheme.typography.labelMedium,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-      modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-    )
+    PlaceLine(text, MaterialTheme.typography.labelMedium, Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
   }
 }
 

@@ -77,8 +77,12 @@ internal sealed interface QueueChange {
   data class WayBackForgotten(val search: TabId) : OfWayBack
 }
 
+internal class PathNow(val path: QueuePath, val queue: PathQueue)
+
 internal interface QueueMoves {
   val path: QueuePath?
+
+  val pathNow: PathNow? get() = null
 
   fun step(forward: Boolean): Step?
 

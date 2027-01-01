@@ -31,6 +31,8 @@ internal class PathQueueMoves(
   private val fromShown: QueuePath
     get() = if (path.standsOnTheRunsClosedLastPost(queue)) path.placeChosen(open.shown, PathBase.Queue) else path
 
+  override val pathNow: PathNow get() = PathNow(fromShown, queue)
+
   private val steppedBack: QueuePath? get() = (fromShown.back(queue) as? PathBack.GoesTo)?.path
 
   override fun step(forward: Boolean): Step? {

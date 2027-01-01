@@ -14,7 +14,11 @@ data class KeptProgress(val decided: Int, val total: Int) {
   val fraction: Float get() = if (total <= 0) 0f else (decided.toFloat() / total).coerceIn(0f, 1f)
 }
 
-data class RunProgress(val place: Int, val decisions: KeptProgress)
+data class RunProgress(val place: Int, val decisions: KeptProgress) {
+  val figures: String get() = placeFigures(place, decisions.total)
+}
+
+internal fun placeFigures(place: Int, count: Int): String = "$place of $count"
 
 data class KeptTally(val kind: KeptRunKind, val goneThrough: Int, val dropped: List<String?>, val later: Int)
 
@@ -34,13 +38,11 @@ internal class BlockPillDetails(
 
 internal fun keptPillText(
   source: String,
-  place: Int,
-  total: Int,
+  figures: String,
   decisions: KeptProgress,
   tapHint: String = OPEN_QUEUE,
   block: BlockPillDetails? = null,
 ): CountPillText {
-  val figures = "$place of $total"
   val sourceSuffix = block?.sourceSuffix.orEmpty()
   val figuresSuffix = block?.figuresSuffix.orEmpty()
   return CountPillText(
@@ -52,6 +54,16 @@ internal fun keptPillText(
   )
 }
 
-internal fun runPillText(kind: KeptRunKind, progress: RunProgress, tapHint: String = OPEN_QUEUE): CountPillText =
-  keptPillText(kind.pill, progress.place, progress.decisions.total, progress.decisions, tapHint)
+internal fun runPillText(
+  kind: KeptRunKind,
+  progress: RunProgress,
+  tapHint: String = OPEN_QUEUE,
+  nextSpoken: String = "",
+): CountPillText = keptPillText(
+  kind.pill,
+  progress.figures,
+  progress.decisions,
+  tapHint,
+  BlockPillDetails(sourceSuffix = "", figuresSuffix = nextSpoken, short = null),
+)
 

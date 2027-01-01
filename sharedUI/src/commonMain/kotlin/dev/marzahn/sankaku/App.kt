@@ -136,7 +136,6 @@ import dev.marzahn.sankaku.shell.rememberSessionExpiry
 import dev.marzahn.sankaku.tabs.LocalTabEntry
 import dev.marzahn.sankaku.tabs.TabStates
 import dev.marzahn.sankaku.tabs.rememberTabStates
-import dev.marzahn.sankaku.tabs.ShellBarSwipe
 import dev.marzahn.sankaku.tabs.QueueBar
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
 import dev.marzahn.sankaku.ui.Tip
@@ -144,8 +143,6 @@ import dev.marzahn.sankaku.ui.Tips
 import dev.marzahn.sankaku.ui.wayBackText
 import dev.marzahn.sankaku.tabs.QueuePage
 import dev.marzahn.sankaku.tabs.SortDeck
-import dev.marzahn.sankaku.tabs.BlockFinds
-import dev.marzahn.sankaku.tabs.BlockFindsCard
 import dev.marzahn.sankaku.tabs.SortDeckPage
 import dev.marzahn.sankaku.tabs.QueueFeeds
 import dev.marzahn.sankaku.tabs.QueueStart
@@ -275,10 +272,8 @@ private fun Shell(
   queueSettings: QueueSettings = koinInject(),
   newTab: NewTab = koinInject(),
   sortDeck: SortDeck = koinInject(),
-  blockFinds: BlockFinds = koinInject(),
 ) {
   val sortShown = platformIsTouch && sortDeck.running && sortDeck.shown
-  val findsShown = platformIsTouch && blockFinds.offer != null
   if (platformIsTouch) remember(start) { start.launched() }
   QueueFeeds(tabs)
   val tabList by tabs.tabs.collectAsStateWithLifecycle()
@@ -336,7 +331,7 @@ private fun Shell(
   }
   val upNextCard = upNext.card
   LaunchedEffect(active.id, active.top) { upNext.itemShown(active.id, active.top) }
-  val shownRoute = if (platformIsTouch) shownSearch(upNextCard, active.top) else active.top
+  val shownRoute = if (platformIsTouch) shownSearch(upNext.endCard, active.top) else active.top
   val rootFocus = remember { FocusRequester() }
   val keyFocus = remember { KeyFocus() }
   val signIn = koinInject<SignInController>()
@@ -406,7 +401,6 @@ private fun Shell(
     LifecycleEventEffect(Lifecycle.Event.ON_START) { start.returned() }
     LaunchedEffect(activeId) { start.shown(activeId) }
     LaunchedEffect(activeId, tabList, tabs.keptRunKind()) { sortDeck.itemShown() }
-    LaunchedEffect(activeId) { blockFinds.itemShown(activeId) }
     LaunchedEffect(upNextCard != null) { if (upNextCard != null) start.interact() }
   }
   val tips = koinInject<Tips>()
@@ -457,6 +451,15 @@ private fun Shell(
       .underTagPage(tagPageShown, tagPages)
       .observeGestures(gestures),
   ) { padding ->
+    val searchOverlay = @Composable {
+      SearchOverlay(
+        searchOpen,
+        shownRoute,
+        searchBounds,
+        fullScreen = fullScreenSearch,
+        onClose = { searchOpen = false },
+      )
+    }
     val content = @Composable { chromePadding: PaddingValues, tabStates: TabStates ->
       CompositionLocalProvider(
         LocalKeyFocus provides keyFocus,
@@ -566,13 +569,7 @@ private fun Shell(
             if (!platformIsTouch) TabContent(shown = true, tabList, tabs.evicted) { content(PaddingValues(), it) }
           }
           if (!platformIsTouch) {
-            SearchOverlay(
-              searchOpen,
-              active.top,
-              searchBounds,
-              fullScreen = fullScreenSearch,
-              onClose = { searchOpen = false },
-            )
+            searchOverlay()
           }
         }
       }
@@ -582,7 +579,7 @@ private fun Shell(
             Box(
               Modifier
                 .fillMaxSize()
-                .then(if (sortShown || findsShown) Modifier.clearAndSetSemantics {} else Modifier),
+                .then(if (sortShown) Modifier.clearAndSetSemantics {} else Modifier),
             ) {
               content(
                 PaddingValues(
@@ -594,30 +591,14 @@ private fun Shell(
             }
           }
         }
-        SearchOverlay(
-          searchOpen,
-          shownRoute,
-          searchBounds,
-          fullScreen = fullScreenSearch,
-          onClose = { searchOpen = false },
-        )
-        if (findsShown && !queuePageOpen) {
-          BlockFindsCard(
-            blockFinds,
-            contentPadding = PaddingValues(
-              top = padding.calculateTopPadding() + chromeHeight,
-              bottom = padding.calculateBottomPadding(),
-            ),
-          )
-        }
+        searchOverlay()
       }
       if (tabBarShown && !queuePageOpen && !sortShown) {
-        ShellBarSwipe(queueSwipe, findsShown) { swipe ->
+        CompositionLocalProvider(LocalQueueSwipe provides queueSwipe) {
           QueueBar(
             hideOnScroll = hideTabBar.takeIf { onGrid },
             onOpenQueue = openQueuePage,
             bottom = BottomRowLayout.WindowRoom,
-            swipe = swipe,
             modifier = Modifier.align(Alignment.BottomCenter).aboveSharedTransitions(),
           )
         }

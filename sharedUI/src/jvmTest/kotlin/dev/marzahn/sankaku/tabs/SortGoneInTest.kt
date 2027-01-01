@@ -274,7 +274,7 @@ class SortGoneInTest {
     tabs.keep("k1")
     showBar()
 
-    assertEquals(Ahead.Item(tabs.tabs.value.single { it.title == "k1" }), upNext.ahead())
+    assertEquals(Ahead.Next(tabs.tabs.value.single { it.title == "k1" }), upNext.ahead())
     onNodeWithText("1 kept").assertExists()
     pill().tapsSay(BACK_TO_SORT).performClick()
     runOnIdle {

@@ -30,8 +30,7 @@ import androidx.compose.runtime.remember
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.SortDeck
 import dev.marzahn.sankaku.tabs.TabsController
-import dev.marzahn.sankaku.tabs.UpNextState
-import dev.marzahn.sankaku.tabs.noTips
+import dev.marzahn.sankaku.tabs.noUpNext
 import dev.marzahn.sankaku.api.dto.BookDto
 import dev.marzahn.sankaku.data.BookPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
@@ -191,7 +190,7 @@ class ReadingProgressReaderTest {
             Route.Book(BookReaderTest.BOOK, "Fixture"),
             tabs = tabs,
             undo = undo,
-            upNext = remember { UpNextState(tabs, KoinPlatform.getKoin().get(), SortDeck(tabs, undo), noTips()) },
+            upNext = remember { noUpNext(tabs, KoinPlatform.getKoin().get(), SortDeck(tabs, undo)) },
           )
         }
       }

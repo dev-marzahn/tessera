@@ -90,7 +90,6 @@ class LeavingBlockOffersTest {
             settings = AccessibilitySettings(InMemoryTextFile()),
             tips = Tips(InMemoryTextFile(), touch = false),
             upNext = noUpNext(tabs),
-            blockFinds = null,
             blockOffer = offer,
             modifier = Modifier.align(Alignment.BottomCenter),
           )

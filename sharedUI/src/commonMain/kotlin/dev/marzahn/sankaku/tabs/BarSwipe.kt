@@ -1,7 +1,5 @@
 package dev.marzahn.sankaku.tabs
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 
 enum class BarSwipe {
@@ -10,13 +8,6 @@ enum class BarSwipe {
   Held,
 
   LeftToThePage,
-}
-
-@Composable
-internal fun ShellBarSwipe(state: QueueSwipeState?, findsShown: Boolean, bar: @Composable (BarSwipe) -> Unit) {
-  CompositionLocalProvider(LocalQueueSwipe provides state) {
-    bar(if (findsShown) BarSwipe.Held else BarSwipe.MovesQueue)
-  }
 }
 
 internal fun Modifier.barSwipe(swipe: BarSwipe, from: TabId): Modifier = when (swipe) {
