@@ -10,7 +10,7 @@ internal sealed interface PathBack {
 
 internal fun QueuePath.back(queue: PathQueue): PathBack {
   if (base is PathBase.Run && here.spot.find == null) return PathBack.EndsRun
-  val path = steppedBack(queue)?.let { it.copy(swipedPast = swipedPast - it.shown) }
+  val path = steppedBack(queue)?.let { it.undecided(it.shown) }
   return if (path == null) PathBack.HasNowhereToGo else PathBack.GoesTo(path)
 }
 

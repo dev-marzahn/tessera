@@ -85,7 +85,7 @@ class UpNextState(
     if (card != null) return Ahead.Nothing
     val next = tabs.neighbour(forward = true)
     return when {
-      deck.goneInEndsAt(next?.id) -> Ahead.Sort
+      deck.isNext() -> Ahead.Sort
       next != null -> Ahead.Item(next)
       else -> Ahead.End(endName())
     }
@@ -218,7 +218,7 @@ class UpNextState(
     if (tabs.keptRunOver()) tabs.endKeptRun()
   }
 
-  fun endName(): String = tabs.keptPlace()?.let { tabs.keptRunKind() }?.endPane ?: END_PANE
+  fun endName(): String = keptTally()?.kind?.endPane ?: END_PANE
 
   fun keptTally(): KeptTally? = tabs.keptTally()
 
@@ -234,7 +234,7 @@ class UpNextState(
 
   fun showKeptEnd() = show(UpNextCard.KeptEnd)
 
-  private fun showEnd() = show(if (tabs.keptPlace() != null) UpNextCard.KeptEnd else UpNextCard.End)
+  private fun showEnd() = show(if (keptTally() != null) UpNextCard.KeptEnd else UpNextCard.End)
 
   private fun show(card: UpNextCard) {
     shown = tabs.activeTab.let { Shown(card, it.id, it.top) }

@@ -203,7 +203,7 @@ class RunDetourTest {
     deck.goIn()
     assertEquals(source.id, deck.goneIn)
     tabs.startKeptRun(ids, ids.last())
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
     upNext.forward()
     assertEquals(UpNextCard.KeptEnd, upNext.card)
     assertSame(posts.last(), tabs.activeTab)

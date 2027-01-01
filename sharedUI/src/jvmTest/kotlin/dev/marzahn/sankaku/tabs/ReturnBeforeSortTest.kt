@@ -19,7 +19,7 @@ class ReturnBeforeSortTest {
 
   private fun moveOn() {
     upNext.forward()
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
   }
 
   private fun goneIntoSortFromASourceWithSearchesForLater(): TabState {
@@ -33,7 +33,7 @@ class ReturnBeforeSortTest {
 
   private fun openNow(tag: String): TabState {
     tabs.search(Route.Grid(listOf(tag)))
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
     return tabs.activeTab
   }
 
@@ -50,10 +50,10 @@ class ReturnBeforeSortTest {
     assertEquals(goneInto.id, deck.goneIn)
   }
 
-  private fun tagTappedOn(post: TabState): TabState {
-    deck.itemShown(post.id)
+  private fun tagTappedOnTheShownPost(): TabState {
+    deck.itemShown()
     TabsNavigator(tabs).goTo(Route.Grid(listOf("artist_n")))
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
     return tabs.activeTab.also { it.scrolled() }
   }
 
@@ -63,7 +63,7 @@ class ReturnBeforeSortTest {
     tabs.openLone(Route.Post("p1", "m1", listOf("artist_l1"), label = "p1"))
     val post = tabs.activeTab
 
-    tagTappedOn(post)
+    tagTappedOnTheShownPost()
     moveOn()
 
     assertEquals(post.id, tabs.active.value)
@@ -78,9 +78,9 @@ class ReturnBeforeSortTest {
     val kept = tabs.tabs.value.single { it.title == "k1" }
     tabs.activate(kept.id)
 
-    val opened = tagTappedOn(kept)
+    val opened = tagTappedOnTheShownPost()
     undo.dragClose(opened.id, upNext)
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
 
     assertEquals(kept.id, tabs.active.value)
     assertFalse(deck.shown)
@@ -93,7 +93,7 @@ class ReturnBeforeSortTest {
     openNow("artist_n").scrolled()
     tabs.keep("k1", "k2")
     tabs.activate(tabs.tabs.value.single { it.title == "k2" }.id)
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
 
     moveOn()
 
@@ -108,7 +108,7 @@ class ReturnBeforeSortTest {
     opened.scrolled()
 
     undo.dragClose(opened.id, upNext)
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
 
     assertEquals("Artist L1", shown())
     assertFalse(deck.shown)
@@ -121,7 +121,7 @@ class ReturnBeforeSortTest {
     moveOn()
     tabs.keep("k1")
     tabs.activate(tabs.tabs.value.single { it.title == "k1" }.id)
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
     assertFalse(deck.shown)
 
     assertEquals(Ahead.Sort, upNext.ahead())

@@ -345,18 +345,16 @@ internal fun rememberQueueSwipeState(
           upNext.dismiss()
           false
         } else {
-          tabs.backToPrevious(moves = !upNext.deckWaitsBehind(tabs.activeTab))
+          tabs.backToPrevious()
         }
         QueueMove.Next -> upNext.forward()
         QueueMove.Stay -> false
         QueueMove.Close -> closeUndo.closeBack(tabs.activeTab.id)
-        QueueMove.Return -> tabs.backReturn(tabs.activeTab.id, moves = !upNext.deckWaitsBehind(tabs.activeTab))
+        QueueMove.Return -> tabs.backReturn(tabs.activeTab.id)
       }.also { moved(move) }
     }
   }
 }
-
-private fun UpNextState.deckWaitsBehind(tab: TabState): Boolean = sortGoneInto != null && tab.backStackSize == 1
 
 private const val BACK_SHARE = 0.25f
 
@@ -581,13 +579,12 @@ fun QueueSwipeHost(
 ) {
   DisposableEffect(state) { onDispose { state.abandon() } }
   val goneInto = upNext.sortGoneInto
-  val deckWaiting = upNext.deckWaitsBehind(active)
   val gOnly by upNext.gOnly.collectAsStateWithLifecycle()
   val queueIndex = tabs.queueIndex()
   val index = queueIndex.indexOf(active.id)
   val previous = tabs.neighbour(forward = false)
   val opener = tabs.openerOf(active)
-  val returnTo = tabs.backReturnOf(active, moves = !deckWaiting)
+  val returnTo = tabs.backReturnOf(active)
   val card = upNext.card
   val ahead = upNext.ahead()
   val next = (ahead as? Ahead.Item)?.next
@@ -611,7 +608,7 @@ fun QueueSwipeHost(
     previous = previous != null,
     opened = opener != null,
     sorting = goneInto == active.id && active.backStackSize == 1,
-    deckWaiting = deckWaiting,
+    deckWaiting = goneInto != null && active.backStackSize == 1,
     jumped = returnTo != null,
     keptRun = tabs.backLeavesTheRun(active.id),
   )

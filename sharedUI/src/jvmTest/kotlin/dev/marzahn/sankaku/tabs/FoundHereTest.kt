@@ -261,7 +261,7 @@ class FoundHereTest {
     assertEquals(listOf("Artist X", "Scenery", "Landscape"), tabs.tabs.value.map { it.title }.take(3))
     assertEquals(tab(scenery), tabs.activeTab)
     tabs.next()
-    deck.itemShown(tabs.activeTab.id)
+    deck.itemShown()
     assertEquals(tab(landscape), tabs.activeTab)
     assertTrue(deck.shown)
     assertEquals(tab(scenery), deck.card)

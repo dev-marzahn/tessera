@@ -388,7 +388,7 @@ fun QueuePage(
           kept = followingKept,
           onCatchUp = {
             controller.endKeptRun()
-            controller.jumpTo(feedTab.id)
+            controller.choosePlace(feedTab)
             followingNews.catchUpAt?.let { catchUp?.ask(feedTab.id, it) }
             dismiss()
           },

@@ -168,12 +168,12 @@ fun PostDetails(
   val openedLater = remember(post.id) { mutableStateSetOf<String>() }
   val tagActions = TagActions(
     search = searchTags,
-    onOpen = { actions.actedOn(post); open(it) },
-    onOpenInNewTab = { actions.actedOn(post); navigator.openInNewTab(it) },
+    onOpen = { actions.openedFrom(post); open(it) },
+    onOpenInNewTab = { actions.openedFrom(post); navigator.openInNewTab(it) },
     isFollowing = { actions.follows.isFollowing(it, followOverrides) },
     onToggleFollow = if (signedIn) { tag -> actions.actedOn(post); actions.toggleFollow(tag) } else null,
     onKeySearch = {
-      actions.actedOn(post)
+      actions.openedFrom(post)
       if (origin?.opens(it) == true) {
         origin.open()
       } else {
@@ -190,7 +190,7 @@ fun PostDetails(
     touch = touch,
     onOpenLater = if (touch) {
       { tag, route ->
-        actions.actedOn(post)
+        actions.openedFrom(post)
         openedLater += tag.searchName
         openTagForLater(tag, route, navigator, tabs, messages)
       }
@@ -244,7 +244,7 @@ fun PostDetails(
       post,
       section(1),
       onScreen = { factsOnScreen },
-      onOpen = { actions.actedOn(post) },
+      onOpen = { actions.openedFrom(post) },
       navigator = navigator,
     )
 

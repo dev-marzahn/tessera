@@ -193,6 +193,7 @@ fun PostScreen(
               queueFrom = tab?.id,
               onDrop = keptHere?.let { { undo.dragClose(it.id, upNext) } },
               laterHint = upNext.showsLaterHint(onKeptPost = keptHere != null),
+              isDecided = { tab == null || tabs.isDecided(tab) },
             )
           }
           if (underPage != null) {

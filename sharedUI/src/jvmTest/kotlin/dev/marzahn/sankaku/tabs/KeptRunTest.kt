@@ -112,7 +112,7 @@ class KeptRunTest {
 
     assertSame(p3, tabs.activeTab)
     assertEquals(1 to 3, tabs.keptPlace())
-    assertNull(tabs.jumpedFrom(p3))
+    assertNull(tabs.backReturnOf(p3))
   }
 
   @Test
@@ -125,7 +125,7 @@ class KeptRunTest {
 
     assertSame(p3, tabs.activeTab)
     assertEquals(1 to 3, tabs.keptPlace())
-    assertNull(tabs.jumpedFrom(p3))
+    assertNull(tabs.backReturnOf(p3))
   }
 
   @Test
