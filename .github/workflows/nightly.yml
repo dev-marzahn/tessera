@@ -16,6 +16,7 @@ jobs:
     uses: dev-marzahn/conventions/.github/workflows/nightly.yml@109.1.0
     with:
       device-test-task: connectedAndroidDeviceTest
+      fast-check-task: nightlyFastCheck
       device-api-levels: '[31, "37.0"]'
   version:
     needs: tests

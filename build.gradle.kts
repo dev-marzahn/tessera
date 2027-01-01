@@ -140,6 +140,10 @@ fun Test.failHangingTests() {
   testLogging { events.add(TestLogEvent.STANDARD_OUT) }
 }
 
+val changedFilesDetekt = "detektChanged"
+val nightlyFastCheck = "nightlyFastCheck"
+val modulesWithOnlyNonDebugDetekt = setOf(projects.smokeTest.path)
+
 val kotlinAnalysisApiIsThreadSafe = false
 
 fun Project.detektBaseline(analysis: String): RegularFile =
@@ -195,6 +199,33 @@ subprojects {
   tasks.named { it == "fastCheck" }.configureEach {
     dependsOn(tasks.withType<Test>().named { it == "testAndroidHostTest" })
   }
+
+  pluginManager.withPlugin("conventions.detekt") {
+    tasks.named { it == "fastCheck" }.configureEach {
+      setDependsOn(dependsOn - wholeModuleDetekt())
+      dependsOn(changedFilesDetekt)
+    }
+    val detektWholeModule = tasks.register("detektWholeModule") {
+      group = "verification"
+      description = "Runs the typed detekt of check on the whole module."
+      dependsOn(provider { tasks.getByName("check").wholeModuleDetekt() })
+    }
+    tasks.register(nightlyFastCheck) {
+      group = "verification"
+      description = "Runs the checks of fastCheck, with typed detekt on the whole module instead of the changed files."
+      dependsOn(provider { tasks.getByName("fastCheck").dependsOn - changedFilesDetekt })
+      dependsOn(detektWholeModule)
+    }
+  }
+}
+
+fun Task.wholeModuleDetekt(): Set<Any> {
+  val wholeModule = dependsOn.filter { it is TaskCollection<*> && it.any { task -> task is Detekt } }.toSet()
+  check(wholeModule.isNotEmpty() || project.path in modulesWithOnlyNonDebugDetekt) {
+    "$path has no typed detekt among its direct dependencies. If the conventions now add it in another way, " +
+      "adapt wholeModuleDetekt() in the root build.gradle.kts."
+  }
+  return wholeModule
 }
 
 val testCrashReportReader = tasks.register<Exec>("testCrashReportReader") {
@@ -203,8 +234,14 @@ val testCrashReportReader = tasks.register<Exec>("testCrashReportReader") {
   commandLine("bash", ".github/test-read-crash-report.sh")
 }
 
-tasks.register("fastCheck") {
+val fastCheckOfNoModule = tasks.register("fastCheck") {
   group = "verification"
   description = "Runs the fast checks that belong to no module: the crash report script's tests."
   dependsOn(testCrashReportReader)
+}
+
+tasks.register(nightlyFastCheck) {
+  group = "verification"
+  description = "Runs the root project's fastCheck, which has no detekt to widen."
+  dependsOn(fastCheckOfNoModule)
 }
