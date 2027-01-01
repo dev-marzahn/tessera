@@ -30,17 +30,14 @@ internal class FindWords(
   private val staysInTheBase: Boolean = here.isOnBase && (next == null || next.landing == Landing.InTheBase)
 
   private val comesNext: PlaceText? by lazy {
-    when {
-      !passesFinds -> null
-      staysInTheBase -> ahead.title?.takeIf { leavesTheBlock() }?.let { PlaceText(it) }
-      else -> next?.line
-    }
+    if (staysInTheBase) ahead.title?.takeIf { leavesTheBlock() }?.let { PlaceText(it) } else next?.line
   }
 
   val line: PlaceText? get() = comesNext?.comingNext()
 
   val nextSpoken: String
     get() {
+      if (!passesFinds) return ""
       val coming = comesNext?.takeUnless { next?.landing == Landing.BackToAFind } ?: return ""
       val asLastInItsBlock = if (staysInTheBase) blockEndSpoken(names.inItsBlock(here.id), coming.name) else ""
       return asLastInItsBlock.ifEmpty { ", next ${coming.spoken}" }
@@ -74,10 +71,11 @@ internal class FindWords(
   }
 
   fun said(seen: BarSeen): SaidByBar {
-    if (seen == BarSeen.Nothing) return SaidByBar()
+    if (seen == BarSeen.Nothing) return SaidByBar(tabs)
     val onTheLine = nameOnTheLine(seen)
     val inThePill = if (here.find == null) names.inBase(here.id) else base
     return SaidByBar(
+      tabs,
       names = setOfNotNull(inThePill.text.name, onTheLine),
       isNextNamed = isBaseNext || onTheLine != null && next?.isCounted != true,
       itemInPill = if (here.find == null) null else wayOut.base,
@@ -86,17 +84,16 @@ internal class FindWords(
 
   fun saysTheClose(seen: BarSeen): Boolean = passesFinds || nameOnTheLine(seen) != null
 
-  private fun nameOnTheLine(seen: BarSeen): String? = when {
-    seen != BarSeen.PillAndLine -> null
-    passesFinds -> comesNext?.name
-    else -> ahead.title.takeIf { isLastInItsBlock() }
-  }
-
-  private fun isLastInItsBlock(): Boolean = (names.inItsBlock(here.id) as? BlockPlace.Kept)?.last == true
+  private fun nameOnTheLine(seen: BarSeen): String? = if (seen == BarSeen.PillAndLine) comesNext?.name else null
 
   private fun leavesTheBlock(): Boolean {
+    val isLastInItsBlock = (names.inItsBlock(here.id) as? BlockPlace.Kept)?.last == true
+    return isLastInItsBlock || passesFinds && isNextInAnotherBlock()
+  }
+
+  private fun isNextInAnotherBlock(): Boolean {
     val index = tabs.queueIndex()
-    return isLastInItsBlock() || next == null || index.tabOf(next.id)?.head != index.tabOf(here.id)?.head
+    return next == null || index.tabOf(next.id)?.head != index.tabOf(here.id)?.head
   }
 
   private fun then(): String {

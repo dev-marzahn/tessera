@@ -414,8 +414,10 @@ internal fun isSwiped(swipe: QueueSwipeState?, from: TabId?): Boolean {
 }
 
 @Composable
-internal fun PillHiddenWhile(isHidden: Boolean, swipe: QueueSwipeState?, on: TabId?) {
-  if (!isHidden || swipe == null || on == null) return
+internal fun PillHiddenWhile(isHidden: () -> Boolean, swipe: QueueSwipeState?, on: TabId?) {
+  val currentIsHidden by rememberUpdatedState(isHidden)
+  val isPillHidden by remember { derivedStateOf { currentIsHidden() } }
+  if (!isPillHidden || swipe == null || on == null) return
   DisposableEffect(swipe, on) {
     swipe.itemsWithHiddenPill += on
     onDispose { swipe.itemsWithHiddenPill -= on }
@@ -683,15 +685,9 @@ fun QueueSwipeHost(
   }
   val place = tabs.blockPlace(index)
   val findWords = if (card == null) tabs.findWords(upNext, ahead) else null
-  val barAtRest =
-    if (upNext.isTipOverPill || blockOffer?.titleOverPill(upNext) != null) BarSeen.OnlyPill else BarSeen.PillAndLine
-  val barSeen = state.barSeenFrom(active.id, barAtRest)
-  val said = when (card) {
-    is UpNextCard.Found -> SaidByBar(names = setOf(card.offer.name), isNextNamed = true)
-    else -> findWords?.said(barSeen) ?: SaidByBar()
-  }
-  fun peekWords(tab: TabState, forward: Boolean): PeekWords =
-    if (forward) said.peekOn(tab, tabs.sourceOf(tab)) else said.peekBack(tab, tabs.sourceOf(tab))
+  val barSeen = state.barSeenFrom(active.id, upNext.barAtRest(blockOffer))
+  val said = upNext.saidByBar(barSeen, findWords)
+  fun peekWords(tab: TabState, forward: Boolean): PeekWords = if (forward) said.peekOn(ahead) else said.peekBack(tab)
   fun picturePeek(tab: TabState?, forward: Boolean): PicturePeek? {
     val route = tab?.top as? Route.Post ?: return null
     val picture = loaded[route.id]?.takeIf { !(gOnly && Rating.ofCode(it.post.rating) != Rating.G) }
@@ -711,12 +707,12 @@ fun QueueSwipeHost(
         origin = null,
         gOnly = gOnly,
         barInsets = barInsets,
-        words = if (barSaysTheClose) peekWords(next, forward = true) else PeekWords.onlyKind(next),
+        words = if (barSaysTheClose) said.peekOn(ahead) else PeekWords.onlyKind(next),
         modifier = Modifier,
       )
     }
     else -> ahead.closePane(previous != null)?.let { closing ->
-      ClosePeek(closing.title, isSaidByThePill = barSaysTheClose) { TextPeek(isPost = false, PeekWords.EmptyCard) }
+      ClosePeek(closing.title, isSaidByThePill = barSaysTheClose) { TextPeek(isPost = false, PeekWords.None) }
     }
   }
   val drawnBy = remember(state, active.id) { mutableStateOf(0) }
@@ -775,7 +771,7 @@ fun QueueSwipeHost(
         modifier = peekLayer,
       )
     } else if (!pictureSide && showing < 0f && pane != null) {
-      Box(peekLayer) { TextPeek(isPost = false, said.cardPeek(pane.title)) }
+      Box(peekLayer) { TextPeek(isPost = false, said.peekOn(pane)) }
     }
     val description = findWords?.paneTitle(active) ?: queueItemDescription(
       queueIndex.countedPosition(index),

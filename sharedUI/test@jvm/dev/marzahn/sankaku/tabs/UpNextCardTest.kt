@@ -59,7 +59,7 @@ class UpNextCardTest {
   private val clock = object : Clock {
     override fun now() = now
   }
-  private val tabs = TabsController(clock = clock)
+  private val tabs = TabsController(clock = clock, moveRules = MoveRules.Path)
   private val undo = ClosedTabUndo(tabs)
   private val finds = BlockFinds(tabs, SortDeck(tabs, undo))
   private val upNext = noUpNext(tabs, finds = finds)
@@ -67,12 +67,17 @@ class UpNextCardTest {
   private fun grid(vararg tags: String) = Route.Grid(tags.toList())
 
   private fun untouchedForWeeks() {
-    tabs.open(grid("oldest"), background = true)
-    tabs.open(grid("middle"), background = true)
-    tabs.open(grid("last"), background = false)
+    walkTo("Last")
     now = start + 40.days
     assertEquals(listOf("Browse", "Oldest", "Middle", "Last"), tabs.tabs.value.map { it.title })
   }
+
+  private fun walkTo(title: String) {
+    listOf("oldest", "middle", "last").forEach { tabs.openSource(it) }
+    while (tabs.activeTab.title != title) assertTrue(tabs.next())
+  }
+
+  private fun standOnASource() = tabs.activate(tabs.openSource("a").id)
 
   private fun ComposeUiTest.shell(bar: @Composable () -> Unit = {}) {
     setContent {
@@ -151,7 +156,7 @@ class UpNextCardTest {
 
   @Test
   fun theSearchLineShowsNoSearchOnTheCardNeverTheGridsBehind() {
-    tabs.open(grid("a"), background = false)
+    standOnASource()
     val top = tabs.activeTab.top
     assertEquals(top, shownSearch(null, top))
 
@@ -163,7 +168,7 @@ class UpNextCardTest {
   @Test
   @Tag("heavy")
   fun backToTheStartGoesToItemOne() = runComposeUiTest {
-    tabs.open(grid("a"), background = false)
+    standOnASource()
     shell()
     swipeTowardsTheEnd()
 
@@ -178,7 +183,7 @@ class UpNextCardTest {
   @Test
   @Tag("heavy")
   fun theEndOfTheQueueTitleIsAHeadingTheFocusMovesToAndTheActionsAreButtonsAndCustomActions() = runComposeUiTest {
-    tabs.open(grid("a"), background = false)
+    standOnASource()
     shell()
     swipeTowardsTheEnd()
 
@@ -198,7 +203,7 @@ class UpNextCardTest {
   @Test
   @Tag("heavy")
   fun aSwipeBackOnTheEndOfTheQueueShowsTheLastItem() = runComposeUiTest {
-    tabs.open(grid("a"), background = false)
+    standOnASource()
     shell()
     swipeTowardsTheEnd()
     assertEquals(UpNextCard.End, upNext.card)
@@ -227,7 +232,7 @@ class UpNextCardTest {
   @Test
   @Tag("heavy")
   fun theSwipeBackIsACustomActionOnTheCardsTitle() = runComposeUiTest {
-    tabs.open(grid("a"), background = false)
+    standOnASource()
     shell()
     swipeTowardsTheEnd()
 
@@ -299,7 +304,7 @@ class UpNextCardTest {
 
     onNodeWithTag(BLOCK_FINDS_CARD).assertDoesNotExist()
     onNodeWithTag("grid").assertExists()
-    assertEquals("Last", tabs.activeTab.title)
+    assertEquals("Scenery", tabs.activeTab.title)
   }
 
   @Test
@@ -311,7 +316,7 @@ class UpNextCardTest {
     swipeOnShown(back = true)
 
     onNodeWithTag(BLOCK_FINDS_CARD).assertDoesNotExist()
-    assertEquals("Middle", tabs.activeTab.title)
+    assertEquals("kept", tabs.activeTab.title)
   }
 
   @Test
@@ -323,15 +328,15 @@ class UpNextCardTest {
     onNodeWithTag(COUNT_PILL).swipeSideways(by = 180f)
 
     onNodeWithTag(BLOCK_FINDS_CARD).assertDoesNotExist()
-    runOnIdle { assertEquals("Middle", tabs.activeTab.title) }
+    runOnIdle { assertEquals("kept", tabs.activeTab.title) }
   }
 
   private fun leavingMiddleWithAFind() {
-    untouchedForWeeks()
-    tabs.activate(tabs.tabs.value.first { it.title == "Middle" }.id)
+    walkTo("Middle")
+    tabs.keep("kept")
     TabsNavigator(tabs).openInNewTab(grid("scenery"))
-    assertTrue(tabs.next())
-    assertEquals(listOf("Last", "Middle"), listOf(finds.next?.title, finds.offer?.name))
+    repeat(2) { assertTrue(tabs.next()) }
+    assertEquals(listOf("Scenery", "Middle"), listOf(finds.next?.title, finds.offer?.name))
   }
 
   @Test

@@ -236,8 +236,9 @@ internal fun TabsController.barWords(
     is UpNextCard.AtEnd -> itemText(card)
     null -> finds?.pill(tapHint) ?: itemText(endCard = null)
   }
-  if (finds?.passesFinds == true) return BarWords(pill, finds.line, isLineForAFind = finds.line != null)
-  return BarWords(pill, blockEndLine(place, afterTheBlock)?.let(::PlaceText), isLineForAFind = false)
+  val passesFinds = finds?.passesFinds == true
+  val line = finds?.line?.takeIf { passesFinds || !openOnly }
+  return BarWords(pill, line, isLineForAFind = passesFinds && line != null)
 }
 
 internal fun queueBarPillText(

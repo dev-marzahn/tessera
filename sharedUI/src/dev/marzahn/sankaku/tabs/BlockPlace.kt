@@ -71,11 +71,6 @@ internal fun keptBlockPlace(
   }
 }
 
-internal fun blockEndLine(place: BlockPlace?, next: String?): String? {
-  if (place !is BlockPlace.Kept || !place.last || next == null) return null
-  return nextLine(next)
-}
-
 internal fun nextLine(next: String): String = NEXT + next
 
 internal fun blockEndSpoken(place: BlockPlace?, next: String?): String =

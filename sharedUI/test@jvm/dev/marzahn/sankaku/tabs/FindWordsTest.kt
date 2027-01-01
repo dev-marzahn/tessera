@@ -2,7 +2,10 @@ package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.TabsNavigator
+import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.testing.TestClock
+import dev.marzahn.sankaku.ui.Tip
+import dev.marzahn.sankaku.ui.Tips
 import dev.marzahn.sankaku.ui.components.PlaceText
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +23,9 @@ private class Walker(at: String, vararg blocks: Pair<String, List<String>>, rule
   private val undo = ClosedTabUndo(tabs)
   val deck = SortDeck(tabs, undo)
   val finds = BlockFinds(tabs, deck)
-  val upNext = noUpNext(tabs, deck = deck, finds = finds)
+  private val tips = Tips(InMemoryTextFile(), touch = true)
+  private val blockOffer = BlockOffer()
+  val upNext = noUpNext(tabs, deck = deck, tips = tips, finds = finds)
 
   private fun queueOf(blocks: List<Pair<String, List<String>>>, at: String): SavedTabs {
     val items = blocks.flatMap { (source, posts) ->
@@ -98,18 +103,17 @@ private class Walker(at: String, vararg blocks: Pair<String, List<String>>, rule
 
   val paneTitle: String? get() = words().paneTitle(tabs.activeTab)
 
-  val peekOn: String? get() = peekOn(BarSeen.PillAndLine)
+  val peekOn: String get() = said(upNext.barAtRest(blockOffer)).peekOn(upNext.ahead()).shown()
 
-  val peekBack: String? get() = peekBack(BarSeen.PillAndLine)
+  val peekBack: String? get() = peekBack(upNext.barAtRest(blockOffer))
 
-  fun peekOn(seen: BarSeen): String? = when (val ahead = upNext.ahead()) {
-    is Ahead.Item -> words().said(seen).peekOn(ahead.item, tabs.sourceOf(ahead.item)).shown()
-    is Ahead.Pane -> words().said(seen).cardPeek(ahead.title).shown()
-    Ahead.Nothing -> null
-  }
+  fun peekBack(seen: BarSeen): String? = upNext.behind()?.let { said(seen).peekBack(it.item).shown() }
 
-  fun peekBack(seen: BarSeen): String? =
-    tabs.neighbour(forward = false)?.let { words().said(seen).peekBack(it, tabs.sourceOf(it)).shown() }
+  private fun said(seen: BarSeen): SaidByBar = upNext.saidByBar(seen, tabs.findWords(upNext))
+
+  fun hasATipOverThePill() = assertTrue(tips.offer(Tip.TabList))
+
+  fun isOfferedToCloseASource() = blockOffer.show(LeavingBlock.Done(TabId("left"), "Left", seen = 0))
 
   fun saysTheClose(seen: BarSeen = BarSeen.PillAndLine): Boolean = words().saysTheClose(seen)
 
@@ -290,13 +294,23 @@ class FindWordsTest {
   }
 
   @Test
-  fun theSortPageTheLineNamesComesInEmpty() {
+  fun aWalkToTheSortPageNamesItOnceOnTheLineOrOnThePage() {
     val user = Walker("landscape", "landscape" to posts.take(2), "next" to emptyList())
     user.deck.start()
     user.deck.goIn()
-    user.chooses("u2")
-    assertEquals("Next: Sort", user.stop.line)
-    assertEquals("", user.peekOn)
+    val stops = mutableListOf(user.stop)
+    for (post in listOf("u1", "u2")) {
+      user.swipesOnTo(post)
+      stops += user.stop
+    }
+    stops.forEach(Stop::assertSaysEachPlaceOnce)
+    assertEquals(
+      Stop("Landscape · 2 of 2", line = "Next: Sort", peekBack = "Kept post · u1", peekOn = ""),
+      stops.last(),
+    )
+
+    user.hasATipOverThePill()
+    assertEquals("Sort", user.peekOn)
   }
 
   @Test
@@ -307,11 +321,18 @@ class FindWordsTest {
   }
 
   @Test
-  fun withATipInTheLinesPlaceAPeekNamesWhatComes() {
-    val user = Walker("u1", "landscape" to listOf("u1"), "cat" to emptyList())
-    assertEquals("Source · Cat", user.peekOn(BarSeen.OnlyPill))
-    user.chooses("cat")
-    assertEquals("End of the queue", user.peekOn(BarSeen.OnlyPill))
+  fun withATipOrDoneWithInTheLinesPlaceAPeekNamesWhatComes() {
+    for (takesTheLinesPlace in listOf(Walker::hasATipOverThePill, Walker::isOfferedToCloseASource)) {
+      val beforeASource = Walker("u1", "landscape" to listOf("u1"), "cat" to emptyList())
+      assertEquals("Source", beforeASource.peekOn)
+      takesTheLinesPlace(beforeASource)
+      assertEquals("Source · Cat", beforeASource.peekOn)
+
+      val beforeTheEnd = plain(at = "u8")
+      assertEquals("", beforeTheEnd.peekOn)
+      takesTheLinesPlace(beforeTheEnd)
+      assertEquals("End of the queue", beforeTheEnd.peekOn)
+    }
   }
 
   @Test

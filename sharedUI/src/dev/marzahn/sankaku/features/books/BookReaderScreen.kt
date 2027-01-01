@@ -352,7 +352,7 @@ internal fun BookReaderScreen(
       val openQueuePage = LocalOpenTabList.current
       val swipe = LocalQueueSwipe.current
       val pillShown = touch && (chromeShown || isSwiped(swipe, queueExit?.from))
-      PillHiddenWhile(!chromeShown, swipe, on = queueExit?.from)
+      PillHiddenWhile({ !chromeShown }, swipe, on = queueExit?.from)
       val navBottom = rememberInsetsWithBars(chromeShown).navBottom
       Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
         AnimatedVisibility(savedIndex > 0 && !moved, enter = fadeIn(), exit = fadeOut()) {

@@ -1,6 +1,7 @@
 package dev.marzahn.sankaku.tabs
 
 import androidx.compose.animation.core.snap
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,7 +43,7 @@ class PillInSwipesTest {
     var isHidden by mutableStateOf(true)
     lateinit var seen: BarSeen
     setContent {
-      PillHiddenWhile(isHidden, swipe, on = here)
+      PillHiddenWhile({ isHidden }, swipe, on = here)
       seen = swipe.barSeenFrom(here, atRest = BarSeen.PillAndLine)
     }
 
@@ -61,6 +62,24 @@ class PillInSwipesTest {
     }
     change { swipe.pullBack(progress = 0.5f) }
     assertEquals(BarSeen.PillAndLine, seen)
+  }
+
+  @Test
+  fun aPillThatHidesAndComesBackRecomposesNothingAroundIt() = runCompositionWithoutUi {
+    var hiddenBy by mutableStateOf(0f)
+    var compositions = 0
+    setContent {
+      SideEffect { compositions++ }
+      PillHiddenWhile({ hiddenBy > 0f }, swipe, on = here)
+    }
+    val atRest = compositions
+
+    change { hiddenBy = 40f }
+    assertTrue(here in swipe.itemsWithHiddenPill)
+    change { hiddenBy = 0f }
+    assertFalse(here in swipe.itemsWithHiddenPill)
+
+    assertEquals(atRest, compositions)
   }
 
   @Test

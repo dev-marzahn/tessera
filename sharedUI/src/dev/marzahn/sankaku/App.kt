@@ -176,7 +176,6 @@ import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.UserGestures
 import dev.marzahn.sankaku.ui.observeGestures
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -442,8 +441,7 @@ private fun Shell(
   LaunchedEffect(queueSwipe) {
     snapshotFlow { queueSwipe?.isSwipedFrom(tabs.active.value) == true }.filter { it }.collect { hideTabBar.show() }
   }
-  val isTabBarHidden by remember(tabBarSlide) { derivedStateOf { tabBarSlide() > 0f } }
-  PillHiddenWhile(isTabBarHidden, queueSwipe, on = active.id)
+  PillHiddenWhile({ tabBarSlide() > 0f }, queueSwipe, on = active.id)
 
   if (platformIsTouch) {
     EndUndoAtNextAction()

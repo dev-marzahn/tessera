@@ -7,7 +7,6 @@ import dev.marzahn.sankaku.ui.components.CountPillText
 import dev.marzahn.sankaku.ui.components.ShortSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class BlockPlaceTest {
   private val tabs = TabsController()
@@ -101,17 +100,10 @@ class BlockPlaceTest {
 
   @Test
   fun onABlocksLastItemThePillSaysWhereMovingOnGoes() {
-    val last = place("p3")
-
-    assertEquals("Next: Cat", blockEndLine(last, "Cat"))
     assertEquals(
       "Landscape, 3 of 3, last, next Cat. Open the queue",
-      pillText(last, 5, 6, feed = null, card = null, next = "Cat").spoken,
+      pillText(place("p3"), 5, 6, feed = null, card = null, next = "Cat").spoken,
     )
-    assertEquals("Next: End of the queue", blockEndLine(last, END_PANE))
-    assertNull(blockEndLine(place("p2"), "p3"))
-    assertNull(blockEndLine(place("Landscape"), "p1"))
-    assertNull(blockEndLine(last, null))
   }
 
   @Test

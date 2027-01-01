@@ -1054,7 +1054,7 @@ internal fun SharedTransitionScope.PhoneViewer(
     }
     val pillAway by remember(pillRoom) { derivedStateOf { pillRoom() < 0.05f } }
     UndoHiddenWhile(!chromeShown || pillAway)
-    PillHiddenWhile(!chromeShown || pillAway, queueSwipe, on = queueFrom)
+    PillHiddenWhile({ !chromeShown || pillAway }, queueSwipe, on = queueFrom)
     if (!replaced) QueueBar(
       onOpenQueue = LocalOpenTabList.current,
       swipe = when {

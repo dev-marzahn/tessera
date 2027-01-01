@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Tag
 @OptIn(ExperimentalTestApi::class)
 @Tag("queue")
 class SortGoneInTest {
-  private val tabs = TabsController()
+  private val tabs = TabsController(moveRules = MoveRules.Path)
   private val undo = ClosedTabUndo(tabs)
   private val deck = SortDeck(tabs, undo)
   private val upNext = noUpNext(tabs, deck = deck)
@@ -51,6 +51,8 @@ class SortGoneInTest {
   private fun place(): BlockPlace? =
     blockPlace(tabs.tabs.value, tabs.tabs.value.indexOfFirst { it.id == tabs.active.value })
 
+  private fun lineOverThePill(): String? = tabs.findWords(upNext)?.line?.name
+
   @Test
   fun aSourceWithNothingKeptSaysNextSortAndMovingOnReturnsToTheSortPage() {
     goneIntoTheFirstOf("artist_a", "artist_b")
@@ -70,7 +72,7 @@ class SortGoneInTest {
     goTo("k1")
 
     assertEquals(Ahead.Sort, upNext.ahead())
-    assertEquals("Next: Sort", blockEndLine(place(), upNext.ahead().title))
+    assertEquals("Next: Sort", lineOverThePill())
 
     upNext.forward()
 
@@ -89,7 +91,7 @@ class SortGoneInTest {
 
     assertFalse(deck.shown)
     assertEquals(Ahead.Sort, upNext.ahead())
-    assertEquals("Next: Sort", blockEndLine(place(), upNext.ahead().title))
+    assertEquals("Next: Sort", lineOverThePill())
     val pill = pillText(place(), 3, 4, null, null, upNext.ahead().title, tapHint = BACK_TO_SORT)
     assertTrue(pill.spoken.contains(", last, next Sort"), pill.spoken)
     assertFalse(pill.spoken.contains(OPEN_QUEUE), pill.spoken)
@@ -110,7 +112,7 @@ class SortGoneInTest {
     goTo("k2")
 
     assertEquals(Ahead.Sort, upNext.ahead())
-    assertEquals("Next: Sort", blockEndLine(place(), upNext.ahead().title))
+    assertEquals("Next: Sort", lineOverThePill())
 
     upNext.forward()
 
@@ -155,6 +157,7 @@ class SortGoneInTest {
   fun dragClosingTheLastKeptPostReturnsToTheSortPageWithTheCardUnanswered() {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")
+    goTo("k1")
     goTo("k2")
 
     undo.dragClose(tabs.active.value, upNext)
@@ -234,6 +237,7 @@ class SortGoneInTest {
   fun onTheLastKeptPostTheLineTheNextArrowAndTalkBackSayNextSort() = runComposeUiTest {
     goneIntoTheFirstOf("artist_a", "artist_b")
     tabs.keep("k1", "k2")
+    goTo("k1")
     goTo("k2")
     settings.setShowQueueButtons(true)
     showBar()
