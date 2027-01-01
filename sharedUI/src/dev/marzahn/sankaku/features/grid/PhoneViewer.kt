@@ -386,19 +386,24 @@ internal fun SharedTransitionScope.PhoneViewer(
   CoverChrome(enabled = !handBack)
 
   val minFling = with(density) { MIN_FLING.toPx() }
-  val zoom = remember { PostZoom() }
+  val zoom = remember(opening) { PostZoom() }
   var tapHidden by remember(opening) { mutableStateOf(false) }
   var onEndPage by remember { mutableStateOf(false) }
   val chromeShown = !tapHidden && !zoom.zoomed && !onEndPage
-  val chromeLayout by animateFloatAsState(if (chromeShown && !handoffLeaving) 1f else 0f, spatialSpec())
-  var zoomRoom by remember { mutableStateOf(false) }
-  LaunchedEffect(zoom.zoomed, zoom.settled) { zoomRoom = zoom.zoomed && (zoomRoom || zoom.settled) }
-  val imageSpring = animateFloatAsState(
+  val chromeLayout by animateUnlessLandingRaised(
+    sheet,
+    if (chromeShown && !handoffLeaving) 1f else 0f,
+    spatialSpec(),
+  )
+  var zoomRoom by remember(zoom) { mutableStateOf(false) }
+  LaunchedEffect(zoom, zoom.zoomed, zoom.settled) { zoomRoom = zoom.zoomed && (zoomRoom || zoom.settled) }
+  val imageSpring = animateUnlessLandingRaised(
+    sheet,
     if (tapHidden || zoomRoom) 0f else 1f,
     if (zoom.zoomed) snap() else spatialSpec(),
   )
-  val imageLayout by remember { derivedStateOf { imageSpring.value.coerceIn(0f, 1f) } }
-  val chromeAlpha by animateFloatAsState(if (chromeShown && controlsShown) 1f else 0f, fadeSpec)
+  val imageLayout by remember(imageSpring) { derivedStateOf { imageSpring.value.coerceIn(0f, 1f) } }
+  val chromeAlpha by animateUnlessLandingRaised(sheet, if (chromeShown && controlsShown) 1f else 0f, fadeSpec)
 
   val pager = rememberPagerState(initialPage = shownAt) { if (mode.steps) loadedCount + 1 else 1 }
   val swipeFling = rememberSwipeFling(pager)
@@ -460,7 +465,7 @@ internal fun SharedTransitionScope.PhoneViewer(
   }
 
   val darkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-  val (halfFraction, fullFraction) = sheetFractions(sheet.lift, sheet.stops)
+  val (halfFraction, fullFraction) = sheet.fractions
   val windowCompact = with(density) { isCompactHeight(LocalWindowInfo.current.containerSize.height.toDp()) }
   val videoFullScreen = windowCompact && post?.let(::isVideo) == true && sheet.atPeek
   PlatformSystemBars(
@@ -538,13 +543,14 @@ internal fun SharedTransitionScope.PhoneViewer(
     val statusTop = insetsWithBars.statusTop
     val navBottom = insetsWithBars.navBottom
     val compactHeight = isCompactHeight(maxHeight)
-    val videoLandscape by animateFloatAsState(
+    val videoLandscape by animateUnlessLandingRaised(
+      sheet,
       if (compactHeight && post?.let(::isVideo) == true) 1f else 0f,
       spatialSpec(),
     )
     val peekTop = height - (with(density) { PEEK_HEADER.toPx() } + navBottom) * (1f - videoLandscape)
     val gridLine = height - navBottom - with(density) { BottomRowLayout.CentreLine.toPx() }
-    LaunchedEffect(sheet, peekTop, height) { sheet.update(sheetStops(peekTop, height)) }
+    SideEffect { sheet.update(sheetStops(peekTop, height)) }
     val topRow = statusTop + with(density) { TOP_ROW.toPx() }
     val pictureTop = density.pictureTop(statusTop, compactHeight) * (1f - videoLandscape)
     fun sheetTop(shown: Float = chromeLayout) = peekTop - sheet.lift + (1f - shown) * (height - peekTop + sheet.lift)
@@ -924,7 +930,7 @@ internal fun SharedTransitionScope.PhoneViewer(
       rememberSaveable(saver = ScrollState.Saver, key = viewerDetailsKey(post.id)) { ScrollState(0) }
     }
     var detailsReady by remember(post.id) { mutableStateOf(false) }
-    val sheetLifted by remember(sheet) { derivedStateOf { sheet.lift > 0f } }
+    val sheetLifted by remember(sheet) { derivedStateOf { !sheet.atPeek } }
     LaunchedEffect(post.id, settled, sheetLifted) {
       if (sheetLifted) {
         detailsReady = true
