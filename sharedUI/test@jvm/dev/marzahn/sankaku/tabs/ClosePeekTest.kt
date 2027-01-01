@@ -19,7 +19,8 @@ import org.junit.jupiter.api.Tag
 @Tag("heavy")
 @Tag("queue")
 class ClosePeekTest {
-  private val tabs = TabsController()
+  private val tabs = TabsController(moveRules = MoveRules.Path)
+  private val blockOffer = BlockOffer()
 
   private fun post(id: String) = Route.Post(id, "m$id", listOf("artist_x"), label = "Post $id", rating = "s")
 
@@ -49,51 +50,56 @@ class ClosePeekTest {
               peek.Line()
             }
           },
+          blockOffer = blockOffer,
         )
       }
     }
     assertions()
   }
 
+  private fun ComposeUiTest.assertShown(vararg texts: String) =
+    texts.forEach { onNodeWithText(it, useUnmergedTree = true).assertExists() }
+
+  private fun ComposeUiTest.assertNowhere(vararg texts: String) =
+    texts.forEach { onNodeWithText(it, substring = true, useUnmergedTree = true).assertDoesNotExist() }
+
   @Test
-  fun onABlocksLastPostThePeekLeavesItForTheNextSource() {
+  fun onABlocksLastPostTheLineOverThePillSaysTheClose() {
     keptAB()
     show("Post B")
     peekOver {
-      onNodeWithText("Next: Cat", useUnmergedTree = true).assertExists()
-      onNodeWithText("Leaving Artist X", useUnmergedTree = true).assertExists()
-      onNodeWithText("Cat", useUnmergedTree = true).assertExists()
+      assertShown("Source")
+      assertNowhere("Next: ", "Cat")
     }
   }
 
   @Test
-  fun withinTheBlockThePeekIsTheNextKeptPostWithoutLeaving() {
+  fun withinTheBlockTheLineOverTheCardSaysTheClose() {
     keptAB()
     show("Post A")
-    peekOver {
-      onNodeWithText("Next: Post B", useUnmergedTree = true).assertExists()
-      onNodeWithText("Leaving", substring = true, useUnmergedTree = true).assertDoesNotExist()
-    }
+    peekOver { assertShown("Next: Post B", "Kept post") }
   }
 
   @Test
-  fun withAFindNextThePillSaysTheCloseAndThePeekHasNoEdge() {
+  fun withDoneWithInTheLinesPlaceTheLineOverTheCardSaysTheClose() {
+    keptAB()
+    show("Post B")
+    blockOffer.show(LeavingBlock.Done(TabId("left"), "Landscape", seen = 0))
+    peekOver { assertShown("Next: Cat", "Source") }
+  }
+
+  @Test
+  fun withAFindNextThePillSaysTheClose() {
     keptAB()
     show("Post B")
     TabsNavigator(tabs).openInNewTab(post("found"))
-    peekOver {
-      onNodeWithText("Next: ", substring = true, useUnmergedTree = true).assertDoesNotExist()
-      onNodeWithText("Leaving", substring = true, useUnmergedTree = true).assertDoesNotExist()
-    }
+    peekOver { assertNowhere("Next: ") }
   }
 
   @Test
-  fun onTheLastItemThePeekIsEndOfTheQueue() {
+  fun onTheLastItemTheLineOverThePillSaysTheEnd() {
     keptAB(cat = false)
     show("Post B")
-    peekOver {
-      onNodeWithText("Next: $END_PANE", useUnmergedTree = true).assertExists()
-      onNodeWithText("Leaving Artist X", useUnmergedTree = true).assertExists()
-    }
+    peekOver { assertNowhere(END_PANE) }
   }
 }

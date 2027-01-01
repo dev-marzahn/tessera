@@ -11,7 +11,7 @@ import dev.marzahn.sankaku.tabs.QueueExit
 import dev.marzahn.sankaku.tabs.QueueSwipeState
 import dev.marzahn.sankaku.tabs.SwipeWays
 import dev.marzahn.sankaku.tabs.TabId
-import dev.marzahn.sankaku.tabs.goesThroughFinds
+import dev.marzahn.sankaku.tabs.isSwipedFrom
 import dev.marzahn.sankaku.ui.components.spatialSpec
 
 @Stable
@@ -20,7 +20,7 @@ internal class SwipeOff(val state: QueueSwipeState, private val item: TabId) {
 
   val translation: Float get() = state.offsetFor(item) * state.direction
 
-  val keepsThePill: Boolean get() = state.goesThroughFinds(item)
+  val keepsThePill: Boolean get() = state.isSwipedFrom(item)
 
   fun exit(waysPastTheBook: SwipeWays) = QueueExit(item, waysPastTheBook and state.ways)
 }
@@ -43,7 +43,6 @@ private fun rememberSwipeBackToThePost(queue: QueueSwipeState, reader: BookReade
   val scope = rememberCoroutineScope()
   val spec = spatialSpec<Float>()
   val width = queue.width
-  val waysThroughFinds = waysThroughFindsBackToThePost(queue)
   val swipe = remember(reader) {
     QueueSwipeState(scope, spec) {
       reader.close()
@@ -53,10 +52,6 @@ private fun rememberSwipeBackToThePost(queue: QueueSwipeState, reader: BookReade
   SideEffect {
     swipe.width = width
     swipe.direction = queue.direction
-    swipe.waysThroughFinds = waysThroughFinds
   }
   return swipe
 }
-
-internal fun waysThroughFindsBackToThePost(queue: QueueSwipeState): SwipeWays =
-  if (queue.waysThroughFinds.forward) SwipeWays.Both else SwipeWays.None

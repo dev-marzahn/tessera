@@ -49,6 +49,7 @@ import dev.marzahn.sankaku.features.post.PostPicture
 import dev.marzahn.sankaku.shell.PostHandoff
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.FileTabStateStore
+import dev.marzahn.sankaku.tabs.MoveRules
 import dev.marzahn.sankaku.tabs.QueueSwipeHost
 import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.noUpNext
@@ -386,7 +387,7 @@ class SharedKeptPostViewerTest {
     width = 412,
     height = 915,
   ) {
-    val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
+    val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)), moveRules = MoveRules.Path)
     val posts = listOf(
       keptImage("kept-1", "alpha_tag", "alpha_detail"),
       keptImage("kept-2", "beta_tag", "beta_detail"),

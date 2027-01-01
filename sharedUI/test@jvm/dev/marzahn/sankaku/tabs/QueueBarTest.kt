@@ -548,7 +548,7 @@ class QueueBarTest {
     onNodeWithText(keptWaitsText("Landscape")).assertDoesNotExist()
   }
 
-  private fun blocks() = TabsController().apply {
+  private fun blocks(moveRules: MoveRules = MoveRules.ofThisPlatform) = TabsController(moveRules = moveRules).apply {
     open(Route.Grid(listOf("landscape")), background = false)
     openInBlock(listOf(Route.Post("p1", md5 = null, originTags = emptyList(), label = "p1", rating = "s")))
     openInBlock(listOf(Route.Post("p2", md5 = null, originTags = emptyList(), label = "p2", rating = "s")))
@@ -575,7 +575,7 @@ class QueueBarTest {
 
   @Test
   fun onABlocksLastItemALineOverThePillSaysTheNextSwipeLeavesIt() = runComposeUiTest {
-    val queue = blocks()
+    val queue = blocks(MoveRules.Path)
     queue.show("p2")
     showBar(controller = queue, closedUndo = ClosedTabUndo(queue), endsAtNextAction = false)
 
