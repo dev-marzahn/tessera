@@ -1,0 +1,81 @@
+product:
+  type: kmp/lib
+  platforms: [ jvm, android ]
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //sharedLogic: exported
+  - $conventions.compose.runtime
+  - $conventions.compose.foundation
+  - $conventions.compose.ui
+  - $conventions.compose.components.resources
+  - $compose.preview
+  - $conventions.compose.material3
+  - $libs.jetbrains.material3.adaptiveNavigation3
+  - $libs.androidx.navigation3.runtime
+  - $conventions.jetbrains.navigation3.ui
+  - $conventions.jetbrains.lifecycle.viewmodel.compose
+  - $conventions.jetbrains.lifecycle.runtime.compose
+  - $conventions.jetbrains.lifecycle.viewmodel.navigation3
+  - $conventions.koin.core: exported
+  - $conventions.koin.compose
+  - $conventions.koin.compose.viewmodel
+  - $conventions.koin.compose.navigation3
+  - $libs.androidx.paging.compose
+  - $conventions.coil.compose
+  - $conventions.coil.network.ktor3
+  - $libs.material.kolor
+  - $libs.zoomimage.compose.coil3
+  - $libs.kotlinx.datetime
+
+dependencies@jvm:
+  - $compose.desktop.currentOs
+  - $libs.composemediaplayer
+  - $conventions.kotlinx.coroutines.swing
+  - $conventions.java.keyring
+  - $conventions.jna
+  - $libs.jetbrains.navigationevent.compose
+  - $libs.slf4j.nop: runtime-only
+
+dependencies@android:
+  - $conventions.kotlinx.coroutines.android
+  - $conventions.koin.android: exported
+  - $conventions.androidx.activity.compose
+  - $conventions.coil.gif
+  - $libs.androidx.media3.exoplayer
+
+test-dependencies:
+  - $libs.turbine
+  - $ktor.client.mock
+  - $libs.kotest.property
+
+test-dependencies@jvm:
+  - $conventions.compose.ui.test
+
+plugins:
+  copy-paste: enabled
+  licenceList: enabled
+
+settings:
+  kotlin:
+    serialization: enabled
+    compilerPlugins:
+      - id: io.insert-koin.compiler.plugin
+        dependency: $conventions.koin.compiler.plugin
+        options:
+          moduleId: ":sharedUI"
+  compose:
+    enabled: true
+    resources:
+      packageName: dev.marzahn.sankaku.resources
+  ktor: enabled
+  android:
+    namespace: dev.marzahn.sankaku.ui
+    lint:
+      baseline: lint-baseline.xml
+  jvm:
+    test:
+      systemProperties:
+        apple.awt.UIElement: true

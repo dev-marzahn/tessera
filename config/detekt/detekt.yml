@@ -19,6 +19,7 @@ performance:
     excludes: *hostTests
 
 potential-bugs:
+  excludes: &vendoredIcons ['**/com/google/fonts/**']
   UnsafeCallOnNullableType:
     excludes: *hostTests
 
@@ -27,6 +28,7 @@ standard-library:
     excludes: *hostTests
 
 style:
+  excludes: *vendoredIcons
   ForbiddenMethodCall:
     excludes: ['**/test/**', '**/test@*/**', '**/deviceTest/**']
   MagicNumber:

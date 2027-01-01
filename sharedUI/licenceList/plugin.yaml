@@ -1,0 +1,19 @@
+tasks:
+  list:
+    action: !dev.marzahn.sankaku.toolchain.listLicences
+      moduleName: ${module.name}
+      dependencyFiles:
+        - ${project.rootDir}/kotlin
+        - ${project.rootDir}/project.yaml
+        - ${project.rootDir}/base.module-template.yaml
+        - ${project.rootDir}/common.module-template.yaml
+        - ${project.rootDir}/gradle/libs.versions.toml
+        - ${project.rootDir}/sharedLogic/module.yaml
+        - ${module.rootDir}/module.yaml
+      licences: ${module.rootDir}/licences
+      resourcesPackage: ${module.settings.compose.resources.packageName}
+      resources: ${taskOutputDir}
+
+generated:
+  resources:
+    - directory: ${tasks.list.action.resources}

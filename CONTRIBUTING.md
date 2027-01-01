@@ -74,6 +74,9 @@ delete its flag and the code it replaces.
 - **`QUEUE_WALL`**, the wall: on a phone, the queue page shows the kept posts as pictures under their sources. Without
   it, the page lists them in rows. It lists no channel yet, so only debug APKs have it.
 
+With Gradle, a build gets its features as follows. [`./kotlin`](#building-with-the-kotlin-toolchain) takes the channel
+from a variable instead, for debug APKs too.
+
 | Build | Channel | Features it has |
 | --- | --- | --- |
 | A debug APK, also in [demo mode](#demo-mode) | None needed | All |
@@ -173,6 +176,118 @@ If you install the smoke build by hand, it differs from a debug APK in demo mode
 adb install -r androidApp/build/outputs/apk/smoke/androidApp-smoke.apk
 adb shell am start -S -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity --ei seedQueue 40
 ```
+
+## Building with the Kotlin Toolchain
+
+`./kotlin` builds both apps without Gradle, with [a fork of the Kotlin Toolchain](https://github.com/dev-marzahn/kotlin-toolchain).
+[Releases](#releases), canaries and nightlies use Gradle. The modules are listed in `project.yaml`. Each has a
+`module.yaml`. `base.module-template.yaml` holds the settings that all modules share. `common.module-template.yaml` adds
+those that all modules except `fastTestTimeout` and this repo's own build plugins share. The script downloads the
+toolchain and JDK 25, which compiles the code and runs the tests and the desktop app. Gradle uses JDK 27 instead.
+
+**Build:** `./kotlin build` builds every module, with Android's debug variant. `-v` chooses the variants:
+
+```sh
+./kotlin build -v debug -v release -v smoke
+```
+
+The APKs are `build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk` and the same for `Release` and `Smoke`.
+
+**Version:** name it in `CONVENTIONS_VERSION`, which takes the same values as
+[`conventionsVersion`](#the-version-of-a-local-build) and has the same effect on the app and the APK:
+
+```sh
+CONVENTIONS_VERSION=100.4.1 ./kotlin build -m androidApp
+```
+
+**Features:** name the [channel](#features-by-channel) in `CONVENTIONS_CHANNEL`. Without it, every build gets the
+features of `release`, debug APKs too. For a debug APK with all features, run:
+
+```sh
+CONVENTIONS_CHANNEL=debug ./kotlin build -m androidApp
+```
+
+**Signing:** the release APK is signed from [the same four variables](#signing) as with Gradle, and is unsigned if none
+is set. If only some are set, its build fails and names the missing ones. To install a debug APK
+[over a release or prerelease build](#running), build it with the installed build's version, then replace the debug key's
+signature with the release key's. `ANDROID_HOME` has to hold your SDK's path, and `37.0.0` stands for an installed version
+of the build tools:
+
+```sh
+"$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$ANDROID_KEYSTORE_FILE" \
+  --ks-pass env:ANDROID_KEYSTORE_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" --key-pass env:ANDROID_KEY_PASSWORD \
+  build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk
+```
+
+**Check a change:** run these two commands in place of [`./gradlew affectedCheck`](#checks):
+
+```sh
+./kotlin do affected-check
+./kotlin check detekt
+```
+
+- `affected-check` compiles every module except the Android app's release and smoke variants, and runs the fast tests your
+  change can reach, Android host tests included. The conventions'
+  [Test tiers on the Kotlin Toolchain fork](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/test-tiers.md)
+  explains how it picks them.
+- `check detekt` reports the findings in whole modules, not only in the files you changed. It skips a module that hasn't
+  changed since it last passed.
+
+`./kotlin do fast-check` runs every fast test and every check listed under **Checks** below, except `lint`.
+
+**Test:** this runs one fast test class. Name its module and a platform its folder is for (`jvm` or `android`). The run
+fails if it includes a module or platform without that class:
+
+```sh
+./kotlin test -m sharedUI --platform jvm --include-classes '*QueueRowsTest'
+```
+
+Every command here leaves out [heavy tests](#checks) except `./kotlin do heavy-tests`, which runs only the tests tagged
+`heavy`, and no device test. Don't run it locally. Both [time limits](#time-limits-on-fast-tests) apply to fast tests,
+also in `./kotlin test`. The module `fastTestTimeout` sets the 2-minute limit. After a change to its code, run
+`./kotlin do fast-check`: `affected-check` picks no test for it.
+
+**Demo mode:** this starts the desktop app in [demo mode](#demo-mode), with the heap limit of the installed app. Add
+`-Dsankaku.debug.` flags inside the quotes:
+
+```sh
+./kotlin run -m demoLauncher --jvm-args="-Xmx512m -Dsankaku.debug.safeOnly=true"
+```
+
+**Checks:** this runs every check except the tests:
+
+```sh
+./kotlin check --skip tests
+```
+
+- `detekt` and `copyPaste` are the conventions'
+  [detekt](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/detekt.md) and
+  [copy-paste check](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/copy-paste.md), with the config
+  and the baselines that Gradle uses. `detekt` covers all variants of the Android app.
+- `lint` is [Android Lint](#android-lint) on the app's debug variant and the shared modules, with the baselines that
+  Gradle uses. Check the other variants one at a time, with `./kotlin check lint -v release` and
+  `./kotlin check lint -v smoke`. If you repeat `-v`, only the last variant of the app is checked.
+- `crashReportScript` tests [the crash report script](#reading-a-crash-report), with the plugin in
+  `androidApp/crashReportScript`. It needs `jq` and the SDK package `cmdline-tools;latest`, with the SDK path in
+  `ANDROID_HOME` or `local.properties`.
+- `noDemo` is explained below.
+
+**Koin:** `compileIncrementally: false` in both apps and `demoLauncher` stands in for Gradle's `strictSafety`: after a
+change in one of them or a module it uses, the Koin compiler sees every file of that module again. It reports `KOIN-W003`
+for `startKoin`, because it can't follow the computed list of `appModules`, so it doesn't check the whole app's graph.
+
+**No demo in a shipped app:** the build of the Android release variant fails if it contains `:demo`, also through
+another module. For the desktop app, `./kotlin check noDemo` fails, with the plugin in `desktopApp/noDemo`.
+
+**The open-source licences:** the plugin in `sharedUI/licenceList` makes the list that Settings → About shows, from the
+output of `./kotlin show dependencies`. The build fails if that output has a line the plugin can't read. The plugin makes
+the list again when a file in `sharedUI/licences/` or one of the `dependencyFiles` in its `plugin.yaml` changes. If
+`:sharedUI` starts to use another module of this project, add that module's `module.yaml` to `dependencyFiles`, or the
+build fails. If `:sharedUI` or a module it uses applies another template, add the template there too. The build doesn't
+fail without it, but a change in the template then doesn't update the list.
+
+`AboutTest` fails when a library has no licence text. Add the text to `sharedUI/licences/licenses/`, or, if the list has
+no licence for the library, name it in `sharedUI/licences/libraries/`, as in `guava.json`. Gradle reads both folders too.
 
 ## Baseline profile
 
@@ -369,7 +484,8 @@ the file is missing or the system can't read it. Don't catch a decoding error yo
 ## Versions
 
 Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins
-in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins and all shared workflow references in
+in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins, the pins
+[for the Kotlin Toolchain](#versions-for-the-kotlin-toolchain) and all shared workflow references in
 `.github/workflows/` on the same release. The Renovate preset in
 `renovate.json` groups those updates and the Gradle wrapper bump in one PR.
 
@@ -400,6 +516,27 @@ The version of `org.jetbrains.compose.material3:material3` comes from the conven
 `gradle/libs.versions.toml`, so `versionCatalogUpdate` never offers it. Run `./gradlew dependencyUpdates` to check it.
 In the conventions catalog, use its newest version, pre-release or not, that matches Compose Multiplatform's major
 and minor version. Tessera gets the change when you pin the conventions release that contains it.
+
+### Versions for the Kotlin Toolchain
+
+For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in two files: the catalog and the
+plugins in [`project.yaml`](project.yaml), and the test library in
+[`fastTestTimeout/module.yaml`](fastTestTimeout/module.yaml), which exports it to every module that has `fastTestTimeout`
+in its `test-dependencies`. A plugin works only with the version of the fork that it was built with.
+
+Write no version of any other library in a module file or a template. Use the first of these that has the library:
+
+| Reference | Where its version comes from |
+| --- | --- |
+| `$conventions.<alias>` | The conventions catalog |
+| `$compose.<name>`, `$ktor.<name>` | The fork's own lists for Compose and Ktor. `common.module-template.yaml` gives them the conventions' versions. |
+| `$libs.<alias>` | `gradle/libs.versions.toml` |
+
+`./kotlin` checks the signature of every file it downloads from the conventions against
+`trusted-keys/com.github.dev-marzahn.conventions.asc`, which holds the same release key as Gradle's keyring. If a file
+was changed, the build stops with `was changed after it was signed`. Changing the pinned release needs no edit to the
+key. [When a build refuses a file](https://github.com/dev-marzahn/conventions/blob/main/docs/catalog.md#when-a-build-refuses-a-file)
+says what to do.
 
 ## Checks
 
@@ -456,6 +593,9 @@ run it. `affectedCheck` and `fastCheck` don't, so code that passes there can sti
 resolve.
 [The rule's documentation](https://github.com/dev-marzahn/conventions/blob/main/docs/rules.md#conventions--unresolvedcode)
 covers other causes.
+
+**Adding an icon:** `config/detekt/detekt.yml` leaves the icons in `sharedUI/src/com/google/fonts` out of the rule sets
+`style` and `potential-bugs` only. If an icon fails a rule of another set, give that set the same `excludes` there.
 
 The fast tier excludes heavy tests: tests tagged `heavy`, and Android device tests. Don't run the heavy tier locally,
 not even one class: the nightly runs `heavyTest` and `connectedAndroidDeviceTest`, and a heavy test you write or change
@@ -548,7 +688,9 @@ or a device test, run it before you push:
 ./gradlew detektNonDebug
 ```
 
-Look for existing detekt findings in per-task files such as `sharedLogic/detekt-baseline-mainAndroid.xml`.
+Look for existing detekt findings in per-task files such as `sharedLogic/detekt-baseline-mainAndroid.xml`. Those of the
+device tests and the demo launcher are in `detekt-baseline-main.xml` in `sharedLogic/deviceTest` and
+`desktopApp/demoLauncher`.
 
 ### Time limits on fast tests
 

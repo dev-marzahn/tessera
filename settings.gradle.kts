@@ -29,7 +29,7 @@ pluginManagement {
   resolutionStrategy {
     eachPlugin {
       if (requested.id.namespace == "conventions") {
-        useModule("com.github.dev-marzahn.conventions:plugins:110.0.0")
+        useModule("com.github.dev-marzahn.conventions:plugins:111.0.0")
       }
     }
   }
@@ -64,17 +64,13 @@ dependencyResolutionManagement {
   }
   versionCatalogs {
     create("conventions") {
-      from("com.github.dev-marzahn.conventions:catalog:110.0.0")
+      from("com.github.dev-marzahn.conventions:catalog:111.0.0")
       library("kotlin-test-junit5", "org.jetbrains.kotlin", "kotlin-test-junit5").versionRef("kotlin")
-      library("kotlinx-coroutines-android", "org.jetbrains.kotlinx", "kotlinx-coroutines-android")
-        .versionRef("kotlinx-coroutines")
       library("ktor-client-auth", "io.ktor", "ktor-client-auth").versionRef("ktor")
       library("ktor-client-mock", "io.ktor", "ktor-client-mock").versionRef("ktor")
       library("compose-ui-tooling", "org.jetbrains.compose.ui", "ui-tooling").versionRef("compose-multiplatform")
       library("compose-ui-tooling-preview", "org.jetbrains.compose.ui", "ui-tooling-preview")
         .versionRef("compose-multiplatform")
-      library("coil-gif", "io.coil-kt.coil3", "coil-gif").versionRef("coil")
-      library("coil-network-ktor3", "io.coil-kt.coil3", "coil-network-ktor3").versionRef("coil")
     }
   }
 }

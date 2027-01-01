@@ -1,0 +1,50 @@
+product: android/app
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //sharedUI
+  - $conventions.androidx.activity.compose
+  - $conventions.koin.android
+  - $compose.preview
+
+variants:
+  debug:
+    dependencies:
+      - //demo
+      - $compose.uiTooling
+  release:
+    forbiddenDependencies:
+      - //demo
+  smoke:
+    basedOn: release
+    signing: debug
+    dependencies:
+      - //demo
+
+plugins:
+  app-version:
+    enabled: true
+    generateCode: false
+  copy-paste: enabled
+  crashReportScript: enabled
+  feature-flags: enabled
+
+settings:
+  kotlin:
+    compileIncrementally: false
+    compilerPlugins:
+      - id: io.insert-koin.compiler.plugin
+        dependency: $conventions.koin.compiler.plugin
+        options:
+          moduleId: ":androidApp"
+  compose: enabled
+  android:
+    applicationId: dev.marzahn.tessera
+    namespace: dev.marzahn.sankaku
+    lint:
+      baseline: lint-baseline.xml
+    resourcePackaging:
+      excludes:
+        - "/META-INF/{AL2.0,LGPL2.1}"
