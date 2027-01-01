@@ -7,7 +7,7 @@ tasks:
         - ${project.rootDir}/project.yaml
         - ${project.rootDir}/base.module-template.yaml
         - ${project.rootDir}/common.module-template.yaml
-        - ${project.rootDir}/gradle/libs.versions.toml
+        - ${project.rootDir}/libs.versions.toml
         - ${project.rootDir}/sharedLogic/module.yaml
         - ${module.rootDir}/module.yaml
       licences: ${module.rootDir}/licences

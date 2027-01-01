@@ -4,9 +4,7 @@ android-minSdk = "31"
 androidx-datastore = "1.3.0"
 androidx-nav3 = "1.2.2"
 androidx-paging = "3.5.3"
-ben-manes-versions = "0.67.0"
 composeMediaPlayer = "0.11.4"
-foojay-resolver = "1.0.0"
 kotest = "6.3.0"
 kotlinx-datetime = "0.9.0"
 maven = "3.10.3"
@@ -18,7 +16,6 @@ okio = "3.18.2"
 slf4j = "2.0.20"
 zoomimage = "1.7.0"
 turbine = "1.2.1"
-version-catalog-update = "1.1.3"
 
 [libraries]
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
@@ -39,9 +36,3 @@ turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 aboutlibraries-plugin = { module = "com.mikepenz.aboutlibraries.plugin:aboutlibraries-plugin", version.ref = "aboutlibraries" }
 maven-model = { module = "org.apache.maven:maven-model", version.ref = "maven" }
-
-[plugins]
-aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutlibraries" }
-ben-manes-versions = { id = "io.github.ben-manes.versions", version.ref = "ben-manes-versions" }
-version-catalog-update = { id = "nl.littlerobots.version-catalog-update", version.ref = "version-catalog-update" }
-foojay-resolver = { id = "org.gradle.toolchains.foojay-resolver-convention", version.ref = "foojay-resolver" }

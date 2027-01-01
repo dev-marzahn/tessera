@@ -1,3 +1,9 @@
 {
-  "extends": ["github>dev-marzahn/conventions"]
+  "extends": ["github>dev-marzahn/conventions"],
+  "packageRules": [
+    {
+      "matchPackageNames": ["com.mikepenz.aboutlibraries.plugin:**"],
+      "registryUrls": ["https://plugins.gradle.org/m2/"]
+    }
+  ]
 }
