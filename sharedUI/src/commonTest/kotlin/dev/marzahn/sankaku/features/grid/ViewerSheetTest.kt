@@ -39,6 +39,11 @@ class ViewerSheetTest {
   }
 
   @Test
+  fun aSheetRestingAtAStopHasTheFractionsOfOneDraggedThere() {
+    for (stop in SheetStop.entries) assertEquals(sheetFractions(stops.at(stop), stops), stop.fractions, stop.name)
+  }
+
+  @Test
   fun positionReadsLikeDesktopAndSaysOrMoreAloud() {
     assertEquals("12 of 48+", positionLabel(11, 48, hasMore = true))
     assertEquals("Post 12 of 48 or more", positionDescription(11, 48, hasMore = true))
