@@ -32,12 +32,13 @@ import dev.marzahn.sankaku.ui.components.focusOnFirstShow
 @Composable
 internal fun UndoRow(
   closedTab: ClosedTab,
+  closing: Closing,
   firstShow: (Long) -> Boolean,
   onUndo: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
-  val words = Closing.OnQueuePage.words(closedTab)
+  val words = closing.words(closedTab)
   Row(
     modifier
       .fillMaxWidth()

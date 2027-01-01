@@ -54,11 +54,16 @@ internal fun foundDay(at: Instant, now: Instant, zone: TimeZone): String {
   }
 }
 
-internal fun keptWords(at: Instant, now: Instant, zone: TimeZone, hours24: Boolean = true): String? {
-  if (at.epochSeconds == 0L) return null
+internal fun keptWords(at: Instant, now: Instant, zone: TimeZone, hours24: Boolean = true): String? =
+  keptTime(at, now, zone, hours24)?.let { "kept $it" }
+
+internal fun keptTime(at: Instant, now: Instant, zone: TimeZone, hours24: Boolean): String? {
   val time = at.toLocalDateTime(zone)
-  if (time.date == now.toLocalDateTime(zone).date) return "kept ${clockTime(time.hour, time.minute, hours24)}"
-  return "kept ${foundDay(at, now, zone)}"
+  return when {
+    at.epochSeconds == 0L -> null
+    time.date == now.toLocalDateTime(zone).date -> clockTime(time.hour, time.minute, hours24)
+    else -> foundDay(at, now, zone)
+  }
 }
 
 internal fun clockTime(hour: Int, minute: Int, hours24: Boolean): String {

@@ -91,6 +91,8 @@ class ClosedTabUndo(
     _pending.value = Pending(closed, ++serial, closing, alsoUndo)
   }
 
+  fun closeAll(ids: List<TabId>, closing: Closing): ClosedTab? = controller.closeAll(ids)?.also { opened(it, closing) }
+
   fun undo() {
     val pending = _pending.value ?: return
     undo(pending.closed, pending.closing)

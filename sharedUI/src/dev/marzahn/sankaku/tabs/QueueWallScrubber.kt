@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun WallScrubber(
   grid: LazyGridState,
-  wall: List<WallBlock>,
+  rows: List<WallRow>,
   columns: WallColumns,
   width: Dp,
   count: Int,
@@ -32,14 +32,14 @@ internal fun WallScrubber(
   modifier: Modifier = Modifier,
 ) {
   val density = LocalDensity.current
-  val scrubbed = remember(grid, wall, columns, width, density) {
+  val scrubbed = remember(grid, rows, columns, width, density) {
     val track = with(density) {
       val tile = (width - WALL_START - WALL_END - WALL_GAP * (columns.count - 1)) / columns.count
-      WallTrack(wallRows(wall, columns), (WALL_LINE_HEIGHT + WALL_GAP).toPx(), (tile + WALL_GAP).toPx())
+      WallTrack(rows, (WALL_LINE_HEIGHT + WALL_GAP).toPx(), (tile + WALL_GAP).toPx())
     }
     ScrubbedWall(grid, track)
   }
-  Scrubber(scrubbed, modifier, onDragStart) { BlockBubble(scrubbed.topBlock, count, blurAdult) }
+  Scrubber(scrubbed, modifier, onDragStart) { PartBubble(scrubbed.topPart, count, blurAdult) }
 }
 
 internal class WallTrack(private val rows: List<WallRow>, leastLineHeight: Float, tileHeight: Float) {
@@ -55,7 +55,7 @@ internal class WallTrack(private val rows: List<WallRow>, leastLineHeight: Float
 
   fun topOf(item: Int): Float = tops[rowOf(item)]
 
-  fun blockOf(item: Int): WallBlock = rows[rowOf(item)].block
+  fun partOf(item: Int): WallPart = rows[rowOf(item)].part
 
   fun placeAt(fraction: Float, viewport: Int): Place {
     if (fraction >= 1f) return Place(rows.last().firstItem, offset = 0f)
@@ -88,7 +88,7 @@ private class ScrubbedWall(private val grid: LazyGridState, private val track: W
   override val mark: Float?
     get() = track.currentCentre?.let { ((it - viewport / 2f) / range).coerceIn(0f, 1f) }
 
-  val topBlock: WallBlock by derivedStateOf { track.blockOf(grid.firstVisibleItemIndex) }
+  val topPart: WallPart by derivedStateOf { track.partOf(grid.firstVisibleItemIndex) }
 
   override fun scrollTo(fraction: Float) {
     val place = track.placeAt(fraction, viewport)
@@ -97,10 +97,10 @@ private class ScrubbedWall(private val grid: LazyGridState, private val track: W
 }
 
 @Composable
-private fun BlockBubble(block: WallBlock, count: Int, blurAdult: Boolean) {
+private fun PartBubble(part: WallPart, count: Int, blurAdult: Boolean) {
   val colors = MaterialTheme.colorScheme
-  val divider = block.divider
-  val place = divider.number?.let { "${grouped(it)} of ${grouped(count)}" }
+  val place = part.divider?.number?.let { "${grouped(it)} of ${grouped(count)}" }
+  val figures = listOfNotNull(place, part.divider?.listed)
   PictureAndWords(
     Modifier
       .shadow(6.dp, BUBBLE_SHAPE)
@@ -108,28 +108,30 @@ private fun BlockBubble(block: WallBlock, count: Int, blurAdult: Boolean) {
       .widthIn(max = 260.dp)
       .padding(8.dp)
       .padding(end = 8.dp),
-    picture = { BlockPicture(block, blurAdult) },
+    picture = { PartPicture(part, blurAdult) },
   ) {
     Text(
-      divider.title,
+      part.name,
       color = colors.inverseOnSurface,
       overflow = TextOverflow.Ellipsis,
       maxLines = 1,
       style = MaterialTheme.typography.titleMedium,
     )
-    Text(
-      listOfNotNull(place, divider.listed).joinToString(" · "),
-      color = colors.inverseOnSurface,
-      style = MaterialTheme.typography.bodySmall,
-    )
+    if (figures.isNotEmpty()) {
+      Text(
+        figures.joinToString(" · "),
+        color = colors.inverseOnSurface,
+        style = MaterialTheme.typography.bodySmall,
+      )
+    }
   }
 }
 
 @Composable
-private fun BlockPicture(block: WallBlock, blurAdult: Boolean) {
-  val tile = block.tiles.firstNotNullOfOrNull(WallItem::post)
+private fun PartPicture(part: WallPart, blurAdult: Boolean) {
+  val tile = part.tiles.firstNotNullOfOrNull(WallItem::post)
   if (tile != null) return WallTileThumb(tile, blurAdult, BUBBLE_PICTURE)
-  val tab = block.divider.source?.tab ?: return
+  val tab = part.divider?.source?.tab ?: return
   val preview = tab.preview?.thumbs?.firstOrNull()
   WallThumb(tab, preview?.image, blurred = blurAdult && preview?.isAdult == true, Modifier.size(BUBBLE_PICTURE))
 }

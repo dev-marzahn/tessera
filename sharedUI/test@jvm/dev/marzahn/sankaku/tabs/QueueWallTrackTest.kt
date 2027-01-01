@@ -25,9 +25,9 @@ class QueueWallTrackTest {
     val listing = queueListing(
       user.tabs.tabs.value, emptyList(), inline = null, query = null, gOnly = false, seen = null, known = emptyMap(),
     )
-    val facts = WallFacts(user.tabs.active.value, emptyMap(), null, { null }, user.tabs.tagType)
+    val facts = WallFacts(user.tabs.active.value, emptyMap(), null, { null }, user.tabs.tagType, keptTime = { null })
     val finds = WallFinds(checkNotNull(user.tabs.moves.pathNow), user.tabs.queueIndex())
-    val wall = queueWall(listing, QueueFilter.All, facts, finds)
+    val wall = queueWall(WallPosts(listing, QueueFilter.All, query = null, facts), facts, finds)
     return WallTrack(wallRows(wall, columns), leastLineHeight = 50f, tileHeight = 100f)
   }
 
@@ -52,8 +52,8 @@ class QueueWallTrackTest {
     val listing = queueListing(
       tabs.tabs.value, emptyList(), inline = null, query = null, gOnly = false, seen = null, known = emptyMap(),
     )
-    val facts = WallFacts(tabs.active.value, emptyMap(), null, { null }, tabs.tagType)
-    val wall = queueWall(listing, QueueFilter.All, facts)
+    val facts = WallFacts(tabs.active.value, emptyMap(), null, { null }, tabs.tagType, keptTime = { null })
+    val wall = queueWall(WallPosts(listing, QueueFilter.All, query = null, facts), facts)
     return WallTrack(wallRows(wall, WallColumns(4, largeFont = false)), leastLineHeight = 50f, tileHeight = 100f)
   }
 
@@ -66,7 +66,7 @@ class QueueWallTrackTest {
     val track = track(current = "a4")
 
     assertEquals(50f + 250f + 50f + 150f, track.height)
-    val named = listOf(0, 1, 5, 6, 7, 8, 12).map { track.blockOf(it).divider.title }
+    val named = listOf(0, 1, 5, 6, 7, 8, 12).map { track.partOf(it).name }
     assertEquals(listOf("Browse", "A", "A", "A", "B", "C", "C"), named)
   }
 

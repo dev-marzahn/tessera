@@ -623,6 +623,9 @@ private fun Shell(
               onListTop = onListTop,
               onMenu = toggleSidebar,
               menuBadge = menuBadge,
+              filter = start.chip,
+              onFilter = { start.chip = it },
+              onSort = { sortDeck.start() },
             )
           } else {
             QueuePage(

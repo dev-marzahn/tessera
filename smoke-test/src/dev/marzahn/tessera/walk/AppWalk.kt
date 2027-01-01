@@ -41,11 +41,11 @@ class AppWalk {
 
   private fun startWithAFilledQueue() = step("Start with a filled queue") {
     coldStart(KEPT_POSTS)
-    waitFor(By.text("Kept · $KEPT_POSTS"))
+    waitFor(By.text("$KEPT_POSTS kept"))
   }
 
   private fun openAKeptPost() = step("Open a kept post") {
-    waitFor(By.text("landscape image")).click()
+    waitFor(By.desc("landscape image, kept from Browse")).click()
     waitFor(By.desc("landscape image, image"))
     waitFor(keptPlace(position = 2, count = KEPT_POSTS))
   }
@@ -77,7 +77,7 @@ class AppWalk {
 
   private fun goBackToTheQueuePage() = step("Go back to the queue page") {
     waitFor(keptPlace(position = 3, count = KEPT_POSTS - 1)).click()
-    waitFor(By.text("Kept · ${KEPT_POSTS - 1}"))
+    waitFor(By.text("${KEPT_POSTS - 1} kept"))
   }
 
   private fun openBrowse() = step("Open Browse's grid") {

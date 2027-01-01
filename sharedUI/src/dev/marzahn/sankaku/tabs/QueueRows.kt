@@ -97,24 +97,7 @@ internal class QueueListing(
   val clearStatus: ClearViewedStatus?,
   val keptSeenToday: Int,
   val postIds: Set<String>,
-) {
-  fun postsOf(filter: QueueFilter): List<TabState>? = when (filter) {
-    QueueFilter.All -> null
-    QueueFilter.Kept -> keptPosts
-    QueueFilter.Unseen -> unseenKept
-    QueueFilter.Later -> later
-  }
-
-  fun runOf(filter: QueueFilter): ListedRun? {
-    val kind = when (filter) {
-      QueueFilter.All -> return null
-      QueueFilter.Kept -> KeptRunKind.Kept
-      QueueFilter.Unseen -> KeptRunKind.Unseen
-      QueueFilter.Later -> KeptRunKind.Later
-    }
-    return postsOf(filter)?.takeUnless { it.isEmpty() }?.let { posts -> ListedRun(kind, posts.map { it.id }) }
-  }
-}
+)
 
 private class TabFacts(
   val index: Int,
@@ -642,13 +625,7 @@ private fun buildQueueListing(
     open = open,
     marksKnown = marksKnown,
   )
-  if (closed.isNotEmpty()) {
-    for (entry in closed) {
-      for (member in entry.members) {
-        (member.top as? Route.Post)?.let { postIds += it.id }
-      }
-    }
-  }
+  postIds += closed.postIds()
   return QueueListing(
     rows = rows,
     keptPosts = kept.posts(),
@@ -755,6 +732,9 @@ internal fun closedRows(closed: List<ClosedTab>, gOnly: Boolean, post: (Route.Po
   }
   return ClosedRows(rows, hidden)
 }
+
+internal fun List<ClosedTab>.postIds(): List<String> =
+  flatMap { it.members }.mapNotNull { (it.top as? Route.Post)?.id }
 
 internal fun isAdult(tab: TabState, post: TabPost?): Boolean = isAdult(tab.top) { post?.rating }
 
