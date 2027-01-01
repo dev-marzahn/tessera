@@ -45,6 +45,7 @@ import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.features.post.FakeVideoPlayers
 import dev.marzahn.sankaku.features.post.LocalVideoPlayback
+import dev.marzahn.sankaku.features.post.PostPicture
 import dev.marzahn.sankaku.shell.PostHandoff
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.FileTabStateStore
@@ -458,7 +459,7 @@ class SharedKeptPostViewerTest {
                   AnimatedVisibility(true, enter = EnterTransition.None, exit = ExitTransition.None) {
                     PhoneViewer(
                       index = 0,
-                      postAt = { post },
+                      pictureAt = { PostPicture.Loaded(post) },
                       loadedCount = 1,
                       hasMore = false,
                       sharedId = null,

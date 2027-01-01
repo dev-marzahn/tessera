@@ -112,7 +112,9 @@ enum class Closing(internal val reopensInPlace: Boolean) {
   Cleared(reopensInPlace = true),
   ;
 
-  internal class Words(val shown: String, val spoken: String, val undo: String)
+  internal class Words(val shown: String, val spoken: String, val undo: String) {
+    val spokenWithUndo: String get() = "$spoken. Undo available"
+  }
 
   internal fun words(closed: ClosedTab): Words = when (this) {
     Closed, OnQueuePage -> Words(

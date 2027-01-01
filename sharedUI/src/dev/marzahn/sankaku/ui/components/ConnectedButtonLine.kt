@@ -32,7 +32,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -165,7 +164,7 @@ private fun LineButtons(buttons: List<LineButton>, layout: LineLayout) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StyledButton(button: LineButton, spec: ButtonSpec, shapes: ButtonShapes, modifier: Modifier) {
-  val focus = button.focusOnFirstShow?.let { rememberFocusOnFirstShow(it) }
+  val focusOnShow = button.focusOnFirstShow?.let { Modifier.focusOnFirstShow(it) } ?: Modifier
   Button(
     onClick = button.onClick,
     enabled = button.enabled,
@@ -174,7 +173,7 @@ private fun StyledButton(button: LineButton, spec: ButtonSpec, shapes: ButtonSha
     contentPadding = spec.padding,
     modifier = modifier
       .heightIn(min = spec.minHeight)
-      .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
+      .then(focusOnShow)
       .semantics {
         contentDescription = button.name
         button.announcedState?.let {

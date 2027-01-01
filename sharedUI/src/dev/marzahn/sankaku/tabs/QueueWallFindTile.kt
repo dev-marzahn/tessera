@@ -33,23 +33,28 @@ import androidx.compose.ui.unit.dp
 import com.google.fonts.icons.subdirectory_arrow_right
 
 @Composable
-internal fun QueueWallFoundPost(find: WallFoundPost, blurAdult: Boolean, onShow: () -> Unit) {
-  Box(Modifier.dashedFrame(MaterialTheme.colorScheme.primary)) {
-    QueueWallTile(find.tile, blurAdult) { onShow() }
-    Box(Modifier.padding(6.dp).clearAndSetSemantics {}) { FindNumber(find.place) }
+internal fun QueueWallFindFrame(place: FindPlace, modifier: Modifier, tile: @Composable () -> Unit) {
+  Box(modifier.dashedFrame(MaterialTheme.colorScheme.primary)) {
+    tile()
+    Box(Modifier.padding(6.dp).clearAndSetSemantics {}) { FindNumber(place) }
   }
 }
 
 @Composable
-internal fun QueueWallSearchToCome(find: WallSearchToCome, wholeLine: Boolean, onShow: () -> Unit) {
-  val tile = Modifier
+internal fun QueueWallSearchToCome(
+  find: WallSearchToCome,
+  wholeLine: Boolean,
+  modifier: Modifier,
+  onShow: () -> Unit,
+) {
+  val tile = modifier
     .dashedFrame(MaterialTheme.colorScheme.primary)
     .clip(WALL_PICTURE_SHAPE)
     .clickable(onClickLabel = "Show", onClick = onShow)
     .clearAndSetSemantics { contentDescription = find.spoken }
   if (wholeLine) {
     Row(
-      tile.fillMaxWidth().heightIn(min = 48.dp).padding(8.dp),
+      tile.fillMaxWidth().heightIn(min = WALL_LINE_HEIGHT).padding(8.dp),
       Arrangement.spacedBy(8.dp),
       Alignment.CenterVertically,
     ) {

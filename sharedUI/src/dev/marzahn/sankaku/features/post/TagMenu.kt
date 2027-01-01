@@ -11,14 +11,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +50,7 @@ import dev.marzahn.sankaku.features.post.TagMenuEntry.SearchKind
 import dev.marzahn.sankaku.plainTextClip
 import dev.marzahn.sankaku.ui.components.GroupedMenu
 import dev.marzahn.sankaku.ui.components.LaterButton
+import dev.marzahn.sankaku.ui.components.LeavingSheet
 import dev.marzahn.sankaku.ui.components.MenuAction
 import dev.marzahn.sankaku.ui.components.MenuGroup
 import dev.marzahn.sankaku.ui.theme.color
@@ -230,7 +227,6 @@ private fun OpenMenuItem(label: String, onOpen: () -> Unit, onOpenInNewTab: () -
 
 internal fun forLaterLabel(label: String): String = "$label for later"
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TagSheet(
   tag: TagDto,
@@ -240,18 +236,9 @@ private fun TagSheet(
   onDismiss: () -> Unit,
   onChoose: (TagMenuEntry, newTab: Boolean) -> Unit,
 ) {
-  val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
-  val scope = rememberCoroutineScope()
   val haptics = LocalHapticFeedback.current
-  var chosen by remember { mutableStateOf(false) }
-  fun choose(entry: TagMenuEntry, newTab: Boolean) {
-    if (chosen) return
-    chosen = true
-    onChoose(entry, newTab)
-    scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
-  }
   val colors = MaterialTheme.colorScheme
-  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = colors.surfaceContainerLow) {
+  LeavingSheet(onDismiss) {
     Row(
       Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -285,12 +272,12 @@ private fun TagSheet(
             onLongClick = if (search) {
               {
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                choose(entry, newTab = true)
+                leaveAfter { onChoose(entry, true) }
               }
             } else {
               null
             },
-            onClick = { choose(entry, newTab = false) },
+            onClick = { leaveAfter { onChoose(entry, false) } },
           )
           .padding(start = 24.dp, end = if (search) 12.dp else 24.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -298,7 +285,7 @@ private fun TagSheet(
       ) {
         Icon(entry.icon, contentDescription = null, tint = colors.onSurfaceVariant)
         Text(entry.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        if (search) LaterButton(onClick = { choose(entry, newTab = true) }, description = forLaterLabel(entry.label))
+        if (search) LaterButton({ leaveAfter { onChoose(entry, true) } }, description = forLaterLabel(entry.label))
       }
     }
   }

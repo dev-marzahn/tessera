@@ -10,22 +10,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -42,10 +32,10 @@ import dev.marzahn.sankaku.api.dto.SeriesDto
 import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.data.BookFavourite
 import dev.marzahn.sankaku.ui.components.HeartToggle
+import dev.marzahn.sankaku.ui.components.LeavingSheet
 import dev.marzahn.sankaku.ui.components.TagChip
 import dev.marzahn.sankaku.ui.components.TagChipState
 import dev.marzahn.sankaku.ui.openOnClick
-import kotlinx.coroutines.launch
 
 internal fun booksSearchFor(tag: TagDto): Route.Books = Route.Books(listOf(tag.searchName))
 
@@ -71,7 +61,6 @@ internal fun inSeries(series: SeriesDto, bookId: String): InSeries = InSeries(
 internal fun seriesPlace(series: InSeries): String =
   series.position?.let { "Book $it of ${series.count}" } ?: booksLabel(series.count)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BookSheet(
   book: BookDto,
@@ -85,29 +74,9 @@ internal fun BookSheet(
   onOpenTag: (TagDto) -> Unit,
   onDismiss: () -> Unit,
 ) {
-  val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
-  val scope = rememberCoroutineScope()
-  var chosen by remember { mutableStateOf(false) }
-  fun choose(action: () -> Unit) {
-    if (chosen) return
-    chosen = true
-    action()
-    scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
-  }
   val colors = MaterialTheme.colorScheme
-  ModalBottomSheet(
-    onDismissRequest = onDismiss,
-    sheetState = sheet,
-    containerColor = colors.surfaceContainerLow,
-    modifier = Modifier.semantics { paneTitle = BOOK_SHEET },
-  ) {
-    Column(
-      Modifier
-        .fillMaxWidth()
-        .verticalScroll(rememberScrollState())
-        .padding(start = 24.dp, end = 12.dp, bottom = 24.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+  LeavingSheet(onDismiss, Modifier.semantics { paneTitle = BOOK_SHEET }) {
+    Column(Modifier.padding(start = 24.dp, end = 12.dp, bottom = 24.dp), Arrangement.spacedBy(12.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
           Text(
@@ -124,23 +93,19 @@ internal fun BookSheet(
       book.shownDescription?.let { description ->
         Text(plainDescription(description), Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
       }
-      TagGroup(
-        ARTISTS,
-        book.artistTags,
-        onOpen = { choose { onOpenTag(it) } },
-        onOpenInNewTab = { onOpenInNewTab(booksSearchFor(it)) },
-      )
-      TagGroup(
-        GENRES,
-        book.genreTags,
-        onOpen = { choose { onOpenTag(it) } },
-        onOpenInNewTab = { onOpenInNewTab(booksSearchFor(it)) },
-      )
+      for ((label, tags) in listOf(ARTISTS to book.artistTags, GENRES to book.genreTags)) {
+        TagGroup(
+          label,
+          tags,
+          onOpen = { leaveAfter { onOpenTag(it) } },
+          onOpenInNewTab = { onOpenInNewTab(booksSearchFor(it)) },
+        )
+      }
       if (series != null) {
         HorizontalDivider(color = colors.outlineVariant)
         SeriesRow(
           series,
-          onOpen = { choose { onOpen(series.route) } },
+          onOpen = { leaveAfter { onOpen(series.route) } },
           onOpenInNewTab = { onOpenInNewTab(series.route) },
         )
       }

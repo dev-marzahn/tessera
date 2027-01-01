@@ -10,6 +10,7 @@ import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.Rem
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.scaleToBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
@@ -53,6 +54,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -174,6 +176,8 @@ import dev.marzahn.sankaku.features.post.PlayerPreferences
 import dev.marzahn.sankaku.features.post.PostActions
 import dev.marzahn.sankaku.features.post.PostDetails
 import dev.marzahn.sankaku.features.post.PostImageView
+import dev.marzahn.sankaku.features.post.PostPicture
+import dev.marzahn.sankaku.features.post.loadedPost
 import dev.marzahn.sankaku.features.post.PostSaver
 import dev.marzahn.sankaku.features.post.PostStats
 import dev.marzahn.sankaku.features.post.PostZoom
@@ -281,7 +285,7 @@ sealed interface ViewerOpening {
 @Composable
 internal fun SharedTransitionScope.PhoneViewer(
   index: Int,
-  postAt: (Int) -> PostDto?,
+  pictureAt: (Int) -> PostPicture?,
   pageKey: ((Int) -> Any)? = null,
   loadedCount: Int,
   hasMore: Boolean,
@@ -320,7 +324,7 @@ internal fun SharedTransitionScope.PhoneViewer(
   val leaving = card.leaving
   val closeSpec = spatialSpec<Float>()
   val shownAt = if (mode.steps) index else 0
-  val shownId = sharedId ?: postAt(shownAt)?.id
+  val shownId = sharedId ?: pictureAt(shownAt)?.post?.id
   val movement = rememberViewerMovement(card, opening, shownId, closeSpec) { transition.isGoing }
   val dismiss = movement.dismiss
   val sheet = movement.sheet
@@ -421,7 +425,7 @@ internal fun SharedTransitionScope.PhoneViewer(
       },
     )
   }
-  val post = sameWhileEqual(postAt(shownAt))
+  val post = sameWhileEqual(pictureAt(shownAt)?.loadedPost)
   val viewing = rememberViewing(post, isDecided)
   val keep = onKeep?.let(viewing::keepingFrom)
 
@@ -705,8 +709,13 @@ internal fun SharedTransitionScope.PhoneViewer(
             }
             return@HorizontalPager
           }
-          val shown = sameWhileEqual(postAt(if (mode.steps) page else 0)) ?: return@HorizontalPager
-          val inset = fittedPictureInset(seekRoom = if (isVideo(shown)) SEEK_ROOM else 0.dp, compactHeight)
+          val picture = sameWhileEqual(pictureAt(if (mode.steps) page else 0)) ?: return@HorizontalPager
+          val shown = picture.post
+          val postLoaded = picture is PostPicture.Loaded
+          val seekRoom by key(shown.id) {
+            animateDpAsState(if (isVideo(shown)) SEEK_ROOM else 0.dp, spatialSpec())
+          }
+          val inset = fittedPictureInset(seekRoom, compactHeight)
           val fullInsetPx = with(density) { inset.toPx() }
           val insetPx = { fullInsetPx * imageLayout * cardShare[0] }
           Box(Modifier.fillMaxSize()) {
@@ -769,8 +778,9 @@ internal fun SharedTransitionScope.PhoneViewer(
                 } else {
                   Modifier
                 },
-                showSample = settled || sampleKept,
+                showSample = (settled || sampleKept) && postLoaded,
                 playing = settled,
+                loadingPost = settled && !postLoaded,
                 onTap = toggleChrome,
                 onLongPress = {
                   tips.used(Tip.LongPressFavourite)
@@ -796,7 +806,6 @@ internal fun SharedTransitionScope.PhoneViewer(
       }
     }
 
-    if (post == null) return@BoxWithConstraints
     val chromeFade = { chromeAlpha * dragFade(dismissFraction()) }
     val chromeHidden = if (chromeShown && !closing && dismiss.atRest) {
       Modifier
@@ -808,6 +817,24 @@ internal fun SharedTransitionScope.PhoneViewer(
       .then(aboveImage)
       .graphicsLayer { alpha = chromeFade() }
       .then(chromeHidden)
+    val sheetGround = Modifier
+      .offset { IntOffset(0, sheetTop().roundToInt()) }
+      .onGloballyPositioned { coords.sheet = it }
+      .then(chrome)
+      .fillMaxWidth()
+      .height(with(density) { height.toDp() })
+      .clip(
+        RoundedCornerShape(
+          topStart = lerp(SHEET_CORNER, 0.dp, fullFraction),
+          topEnd = lerp(SHEET_CORNER, 0.dp, fullFraction),
+        ),
+      )
+      .background(MaterialTheme.colorScheme.surfaceContainerLow)
+
+    if (post == null) {
+      if (!sheet.atPeek) Box(sheetGround.testTag(DETAILS_TO_COME))
+      return@BoxWithConstraints
+    }
 
     val landscapeScrubFade by animateFloatAsState(if (compactHeight && video.draggedTo != null) 0f else 1f, fadeSpec)
 
@@ -940,20 +967,8 @@ internal fun SharedTransitionScope.PhoneViewer(
     }
     val composeDetails = detailsReady || sheetLifted
     Column(
-      Modifier
-        .offset { IntOffset(0, sheetTop().roundToInt()) }
-        .onGloballyPositioned { coords.sheet = it }
-        .then(chrome)
+      sheetGround
         .then(if (videoLandscape == 1f && sheet.atPeek) Modifier.semantics { hideFromAccessibility() } else Modifier)
-        .fillMaxWidth()
-        .height(with(density) { height.toDp() })
-        .clip(
-          RoundedCornerShape(
-            topStart = lerp(SHEET_CORNER, 0.dp, fullFraction),
-            topEnd = lerp(SHEET_CORNER, 0.dp, fullFraction),
-          ),
-        )
-        .background(MaterialTheme.colorScheme.surfaceContainerLow)
         .viewerSheet(sheet),
     ) {
       SheetHeader(
@@ -1065,7 +1080,7 @@ internal fun SharedTransitionScope.PhoneViewer(
         }
         .onGloballyPositioned { coords.bar = it }
         .then(if (barSpot == BarSpotTaker.Bar) Modifier.holdsTouches() else Modifier)
-        .staysPutInSwipes(queueSwipe, queueFrom, LocalQueuePictureSwipe.current),
+        .staysPutInSwipes(queueFrom),
       besidePill = Modifier.graphicsLayer {
         val shown = pillFade()
         alpha = if (shown > 0f) besidePillAlpha() / shown else 0f
@@ -1108,6 +1123,8 @@ internal fun pictureFavouriteAction(post: PostDto, favourite: () -> Unit): List<
   if (post.isFavorited) emptyList() else listOf(CustomAccessibilityAction(FAVOURITE_ACTION) { favourite(); true })
 
 internal const val FAVOURITE_ACTION = "Favourite"
+
+internal const val DETAILS_TO_COME = "Details to come"
 
 internal fun favouriteWithHaptic(haptics: HapticFeedback, favourite: () -> Unit) {
   haptics.performHapticFeedback(HapticFeedbackType.Confirm)

@@ -431,14 +431,12 @@ internal fun QueueSwipeState.barSeenFrom(item: TabId, atRest: BarSeen): BarSeen 
   return if (isMoving) asTheMoveStarted else atRest
 }
 
-internal fun Modifier.staysPutInSwipes(
-  swipe: QueueSwipeState?,
-  from: TabId?,
-  pictureSwipe: QueuePictureSwipe? = null,
-): Modifier = if (swipe == null || from == null) {
-  this
-} else {
-  graphicsLayer {
+@Composable
+internal fun Modifier.staysPutInSwipes(from: TabId?): Modifier {
+  val swipe = LocalQueueSwipe.current
+  val pictureSwipe = LocalQueuePictureSwipe.current
+  if (swipe == null || from == null) return this
+  return graphicsLayer {
     val screenOffset = swipe.offsetFor(from) - (pictureSwipe?.offset() ?: 0f)
     translationX = if (swipe.isSwipedFrom(from)) -screenOffset * swipe.direction else 0f
   }

@@ -17,6 +17,7 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.features.post.FakeVideoPlayers
 import dev.marzahn.sankaku.features.post.LocalVideoPlayback
+import dev.marzahn.sankaku.features.post.PostPicture
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -104,7 +105,7 @@ class VideoPlayerReleaseTest {
             AnimatedVisibility(shown) {
               PhoneViewer(
                 index = 0,
-                postAt = { videos.getOrNull(it) },
+                pictureAt = { videos.getOrNull(it)?.let(PostPicture::Loaded) },
                 loadedCount = videos.size,
                 hasMore = false,
                 sharedId = null,
