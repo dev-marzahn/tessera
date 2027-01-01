@@ -152,7 +152,32 @@ fun Lint.recordedIn(module: Project) {
   disable += versionChecksLeftToRenovate
 }
 
+class SourceSetFolders(val kotlin: String, val resources: String)
+
+fun mainFolders(platform: String = "") = SourceSetFolders("src$platform", "resources$platform")
+
+fun testFolders(platform: String = "") = SourceSetFolders("test$platform", "testResources$platform")
+
+val multiplatformFolders = mapOf(
+  "commonMain" to mainFolders(),
+  "jvmMain" to mainFolders("@jvm"),
+  "androidMain" to mainFolders("@android"),
+  "commonTest" to testFolders(),
+  "jvmTest" to testFolders("@jvm"),
+  "androidHostTest" to testFolders("@android"),
+  "androidDeviceTest" to SourceSetFolders("deviceTest/src", "deviceTest/resources"),
+)
+
 subprojects {
+  pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+    extensions.configure<KotlinMultiplatformExtension> {
+      sourceSets.named { it in multiplatformFolders }.configureEach {
+        val folders = multiplatformFolders.getValue(name)
+        kotlin.setSrcDirs(listOf(folders.kotlin))
+        resources.setSrcDirs(listOf(folders.resources))
+      }
+    }
+  }
   pluginManager.withPlugin("com.android.application") {
     extensions.configure<ApplicationExtension> { lint { recordedIn(this@subprojects) } }
   }

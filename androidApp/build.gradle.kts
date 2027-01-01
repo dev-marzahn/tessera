@@ -39,6 +39,23 @@ android {
     applicationId = "dev.marzahn.tessera"
     minSdk = libs.versions.android.minSdk.get().toInt()
   }
+  sourceSets {
+    named("main") {
+      manifest.srcFile("src/AndroidManifest.xml")
+      kotlin.setSrcDirs(listOf("src"))
+      res.setSrcDirs(listOf("res"))
+    }
+    named("debug") { kotlin.setSrcDirs(listOf("src@debug")) }
+    named("release") {
+      kotlin.setSrcDirs(listOf("src@release"))
+      baselineProfiles.setSrcDirs(listOf("baselineProfiles"))
+    }
+    named("smoke") {
+      manifest.srcFile("src@smoke/AndroidManifest.xml")
+      kotlin.setSrcDirs(listOf("src@smoke"))
+    }
+    named("test") { kotlin.setSrcDirs(listOf("test")) }
+  }
   packaging {
     resources {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -89,7 +106,7 @@ abstract class CheckApkProfile : DefaultTask() {
 
     val appClassWithKeptName = "L${appPackage.get().replace('.', '/')}/"
     check(shipped.useLines { rules -> rules.any { it.startsWith(appClassWithKeptName) } }) {
-      "The baseline profile in ${apk.name} has none of the app's own classes: check src/release/baselineProfiles"
+      "The baseline profile in ${apk.name} has none of the app's own classes: check baselineProfiles"
     }
   }
 }
