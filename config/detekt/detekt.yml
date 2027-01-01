@@ -28,12 +28,6 @@ standard-library:
 
 style:
   ForbiddenMethodCall:
-    excludes: &allTests ['**/test/**', '**/test@*/**', '**/deviceTest/**']
+    excludes: ['**/test/**', '**/test@*/**', '**/deviceTest/**']
   MagicNumber:
     excludes: ['**/test/**', '**/test@*/**', '**/*.kts']
-
-conventions:
-  MigrationCallsLiveCode:
-    excludes: *allTests
-  RunBlockingOutsideMain:
-    excludes: *allTests
