@@ -26,7 +26,6 @@ import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.features.auth.SignInController
 import dev.marzahn.sankaku.shell.rememberSessionExpiry
 import dev.marzahn.sankaku.ui.Messages
-import dev.marzahn.sankaku.ui.Tips
 import dev.marzahn.sankaku.ui.UserGestures
 import dev.marzahn.sankaku.ui.wayBackText
 import dev.marzahn.sankaku.ui.components.AppSnackbarHost
@@ -82,7 +81,6 @@ class LeavingBlockOffersTest {
             controller = tabs,
             undo = undo,
             settings = AccessibilitySettings(InMemoryTextFile()),
-            tips = Tips(InMemoryTextFile(), touch = false),
             upNext = noUpNext(tabs),
             blockOffer = offer,
             modifier = Modifier.align(Alignment.BottomCenter),

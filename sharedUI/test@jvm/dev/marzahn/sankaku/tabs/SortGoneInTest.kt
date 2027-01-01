@@ -186,7 +186,6 @@ class SortGoneInTest {
             controller = tabs,
             undo = undo,
             settings = settings,
-            tips = noTips(),
             upNext = upNext,
             blockOffer = blockOffer,
             modifier = Modifier.align(Alignment.BottomCenter),

@@ -81,7 +81,7 @@ class UpNextState(
   internal val tabs: TabsController,
   private val privacy: PrivacySettings,
   private val deck: SortDeck,
-  private val tips: Tips,
+  internal val tips: Tips,
   internal val finds: BlockFinds,
 ) {
   private var shown: Shown? by mutableStateOf(null)
@@ -93,8 +93,6 @@ class UpNextState(
   val gOnly: StateFlow<Boolean> get() = privacy.gOnly
 
   val sortGoneInto: TabId? get() = deck.goneIn
-
-  internal val isTipOverPill: Boolean get() = tips.current?.isOverPill == true
 
   fun ahead(): Ahead = when (card) {
     is UpNextCard.AtEnd -> Ahead.Nothing

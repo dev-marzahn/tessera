@@ -202,6 +202,8 @@ import dev.marzahn.sankaku.openUrl
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.platformShareText
 import dev.marzahn.sankaku.shell.CoverChrome
+import dev.marzahn.sankaku.tabs.BarBackdrop
+import dev.marzahn.sankaku.tabs.BarStandsOver
 import dev.marzahn.sankaku.tabs.BarSwipe
 import dev.marzahn.sankaku.tabs.QueueBar
 import dev.marzahn.sankaku.tabs.UndoHiddenWhile
@@ -1055,6 +1057,7 @@ internal fun SharedTransitionScope.PhoneViewer(
     val pillAway by remember(pillRoom) { derivedStateOf { pillRoom() < 0.05f } }
     UndoHiddenWhile(!chromeShown || pillAway)
     PillHiddenWhile({ !chromeShown || pillAway }, queueSwipe, on = queueFrom)
+    BarStandsOver(BarBackdrop.Picture, queueSwipe, on = queueFrom)
     if (!replaced) QueueBar(
       onOpenQueue = LocalOpenTabList.current,
       swipe = when {
@@ -1062,7 +1065,7 @@ internal fun SharedTransitionScope.PhoneViewer(
         queueSwipeHeld -> BarSwipe.Held
         else -> BarSwipe.MovesQueue
       },
-      overPicture = true,
+      backdrop = BarBackdrop.Picture,
       modifier = Modifier
         .passTouchesThrough(touchesPass || pillAway)
         .then(aboveImage)

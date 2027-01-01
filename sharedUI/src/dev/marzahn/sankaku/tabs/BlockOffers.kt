@@ -109,8 +109,8 @@ internal fun BlockOffer.waitUnder(card: UpNextCard?, isFindLineDue: Boolean?, sh
   holdBack(givesWay ?: (pending == null), shownBlock)
 }
 
-internal fun BlockOffer.titleOverPill(upNext: UpNextState): String? =
-  title?.takeIf { upNext.card == null && upNext.sortGoneInto == null }
+internal fun BlockOffer.sourceToOffer(upNext: UpNextState): LeavingBlock.Done? =
+  shown?.takeIf { upNext.card == null && upNext.sortGoneInto == null }
 
 @Composable
 internal fun blockOfferOrNull(): BlockOffer? = remember { KoinPlatform.getKoinOrNull()?.getOrNull<BlockOffer>() }

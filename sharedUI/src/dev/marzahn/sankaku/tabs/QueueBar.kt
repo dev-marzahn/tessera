@@ -10,7 +10,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -57,14 +56,14 @@ fun QueueBar(
   controller: TabsController = koinInject(),
   undo: ClosedTabUndo = koinInject(),
   settings: AccessibilitySettings = koinInject(),
-  tips: Tips = koinInject(),
   upNext: UpNextState = koinInject(),
   blockOffer: BlockOffer? = blockOfferOrNull(),
-  openOnly: Boolean = false,
   swipe: BarSwipe = BarSwipe.MovesQueue,
-  overPicture: Boolean = false,
+  backdrop: BarBackdrop = BarBackdrop.Page,
   besidePill: Modifier = Modifier,
 ) {
+  val openOnly = backdrop == BarBackdrop.ListedBook
+  val tips = upNext.tips
   val queueIndex = controller.queueIndex()
   val tabs = queueIndex.tabs
   val active by controller.active.collectAsStateWithLifecycle()
@@ -88,14 +87,11 @@ fun QueueBar(
   val current = tabs.getOrNull(index)
   val closable = current == null || controller.canClose(current)
   val closeName = current?.let { queueCloseLabel(it, controller.keptPostsOf(it)) } ?: CLOSE_LABEL
-  val doneWith = blockOffer?.titleOverPill(upNext)?.takeUnless { openOnly }
-  val doneWithName = doneWith?.let { title ->
-    val keptStay = blockOffer.pending?.let(controller::keptPostsOf) ?: 0
-    "${doneWithLabel(title)}${keptStaySuffix(keptStay)}"
-  }
+  val overPill = upNext.overPill(blockOffer, backdrop)
+  val doneWith = (overPill as? OverPill.DoneWith)?.source
   fun takeDoneWith() = blockOffer?.take(undo) == true
   val actions = if (openOnly) emptyList() else listOfNotNull(
-    doneWithName?.let { CustomAccessibilityAction(it) { takeDoneWith() } },
+    doneWith?.let { CustomAccessibilityAction(controller.closeLabelOf(it)) { takeDoneWith() } },
     CustomAccessibilityAction(PREVIOUS_ITEM) { upNext.back(); true }.takeIf { behind != null },
     aheadAction(ahead) { upNext.forward() },
     CustomAccessibilityAction(closeName) { close(); true }.takeIf { closable },
@@ -124,18 +120,16 @@ fun QueueBar(
   }
   val swipesQueue = swipe != BarSwipe.LeftToThePage
   val keptAfter = (place as? BlockPlace.Head)?.source?.takeIf { fullPill && swipesQueue }
-  val pillTip = if (overPicture) null else rememberPillTip(
-    tips,
-    swipeDue = ahead is Ahead.Item && fullPill && swipesQueue,
-    twoTabs = tabs.size >= 2,
-    reopenable = closed.isNotEmpty() && pending == null && !openOnly,
-    barOut = { (hideOnScroll?.hiddenBy ?: 0f) == 0f },
+  val tipsDue = PillTipsDue(
     openedInFront = current?.takeIf { fullPill && it.top?.isLone != true && controller.openerOf(it) != null }?.title,
     keptAfter = keptAfter,
     keptBooks = keptAfter != null && current != null &&
       queueIndex.firstKeptInBlock(current.id)?.kind == QueueKind.KeptBook,
-    onOpenQueue = onOpenQueue,
+    swipe = ahead is Ahead.Item && fullPill && swipesQueue,
+    twoTabs = tabs.size >= 2,
+    reopenable = closed.isNotEmpty() && pending == null && !openOnly,
   )
+  if (backdrop == BarBackdrop.Page) OfferPillTips(tips, tipsDue)
   val undoPresses = remember { MutableInteractionSource() }
   PillRow(
     modifier
@@ -164,20 +158,23 @@ fun QueueBar(
         modifier = slide.barSwipe(swipe, from = active),
       )
       LiveAnnouncement(undoWords?.spokenWithUndo.orEmpty())
-      LiveAnnouncement(doneWith?.let { "Done with $it? Close available" }.orEmpty())
+      LiveAnnouncement(doneWith?.let { "Done with ${it.title}? Close available" }.orEmpty())
     },
     pill = {
-      val line: (@Composable () -> Unit)? = when {
-        pillTip != null -> null
-        doneWith != null -> {
-          { DoneWithChip(doneWith, onClose = { takeDoneWith() }, label = doneWithName ?: doneWithLabel(doneWith)) }
+      val line: (@Composable () -> Unit)? = when (overPill) {
+        is OverPill.OfATip -> null
+        is OverPill.DoneWith -> {
+          {
+            val source = overPill.source
+            DoneWithChip(source.title, onClose = { takeDoneWith() }, label = controller.closeLabelOf(source))
+          }
         }
-        else -> (words.line ?: baseComingNext)?.let { { BlockEndLine(it) } }
+        OverPill.Line -> (words.line ?: baseComingNext)?.let { { BlockEndLine(it) } }
       }
       PillWithLine(
         line = line,
         modifier = Modifier.hidesOnScroll(hideOnScroll),
-        isLineInThePillWhereItFits = baseComingNext != null && doneWith == null,
+        isLineInThePillWhereItFits = baseComingNext != null && overPill == OverPill.Line,
       ) {
         CountPill(
           text = words.pill,
@@ -195,8 +192,16 @@ fun QueueBar(
           modifier = Modifier.testTag(COUNT_PILL).barSwipe(swipe, from = active),
           laidOut = pillAsLaidOut,
           tip = {
-            pillTip?.let {
-              TipAnchor(it.tip, tips, it.shown, Modifier.matchParentSize(), text = it.text, action = it.action)
+            val tip = (overPill as? OverPill.OfATip)?.tip
+            if (tip != null && tipsDue.has(tip)) {
+              TipAnchor(
+                tip,
+                tips,
+                visible = rememberIsOut(hideOnScroll),
+                modifier = Modifier.matchParentSize(),
+                text = tipsDue.textOf(tip),
+                action = TipAction(SHOW_QUEUE, onOpenQueue).takeIf { tip == Tip.OpenedInFront },
+              )
             }
           },
         )
@@ -204,6 +209,9 @@ fun QueueBar(
     },
   )
 }
+
+private fun TabsController.closeLabelOf(source: LeavingBlock.Done): String =
+  doneWithLabel(source.title) + keptStaySuffix(keptPostsOf(source.head))
 
 internal class BarWords(val pill: CountPillText, val line: PlaceText?, val isLineForAFind: Boolean)
 
@@ -283,59 +291,55 @@ internal fun aheadLabel(ahead: Ahead): String = when (ahead) {
   Ahead.Nothing -> NEXT_ITEM
 }
 
-private class PillTip(val tip: Tip, val shown: Boolean, val text: String = tip.text, val action: TipAction? = null)
+private data class PillTipsDue(
+  val openedInFront: String?,
+  val keptAfter: String?,
+  val keptBooks: Boolean,
+  val swipe: Boolean,
+  val twoTabs: Boolean,
+  val reopenable: Boolean,
+) {
+  fun has(tip: Tip): Boolean = when (tip) {
+    Tip.OpenedInFront -> openedInFront != null
+    Tip.KeptWaits -> keptAfter != null
+    Tip.QueueSwipe -> swipe
+    Tip.TabList -> twoTabs
+    Tip.ReopenHold -> reopenable
+    Tip.GridGestures, Tip.KeepLoop, Tip.LongPressFavourite, Tip.WayBack, Tip.LaterHint -> false
+  }
+
+  fun textOf(tip: Tip): String = when {
+    tip == Tip.OpenedInFront && openedInFront != null -> openedInFrontText(openedInFront)
+    tip == Tip.KeptWaits && keptAfter != null -> keptWaitsText(keptAfter, keptBooks)
+    else -> tip.text
+  }
+}
+
+private val pillTipsInOrder = listOf(Tip.OpenedInFront, Tip.KeptWaits, Tip.QueueSwipe, Tip.TabList, Tip.ReopenHold)
 
 @Composable
-private fun rememberPillTip(
-  tips: Tips,
-  swipeDue: Boolean,
-  twoTabs: Boolean,
-  reopenable: Boolean,
-  barOut: () -> Boolean,
-  openedInFront: String? = null,
-  keptAfter: String? = null,
-  keptBooks: Boolean = false,
-  onOpenQueue: () -> Unit = {},
-): PillTip? {
+private fun OfferPillTips(tips: Tips, due: PillTipsDue) {
   val currentTip = tips.current
-  val listDue = twoTabs && tips.secondTabAppeared
-  val openedDue = openedInFront != null
-  val keptDue = keptAfter != null
   LaunchedEffect(
-    openedDue,
-    keptDue,
-    swipeDue,
-    listDue,
-    twoTabs,
-    reopenable,
+    due,
+    tips.secondTabAppeared,
     currentTip,
     tips.resting,
     tips.visitSpent,
     tips.hasLineOverPill,
   ) {
-    if (currentTip == Tip.OpenedInFront && !openedDue) tips.dismissed(Tip.OpenedInFront)
-    if (currentTip == Tip.KeptWaits && !keptDue) tips.dismissed(Tip.KeptWaits)
-    if (currentTip == Tip.QueueSwipe && !swipeDue) tips.dismissed(Tip.QueueSwipe)
-    if (currentTip == Tip.TabList && !twoTabs) tips.dismissed(Tip.TabList)
-    if (currentTip == Tip.ReopenHold && !reopenable) tips.dismissed(Tip.ReopenHold)
+    if (currentTip?.isOverPill == true && !due.has(currentTip)) tips.dismissed(currentTip)
     if (currentTip != null || tips.resting) return@LaunchedEffect
-    if (openedDue && tips.offer(Tip.OpenedInFront)) return@LaunchedEffect
-    if (keptDue && tips.offer(Tip.KeptWaits)) return@LaunchedEffect
-    if (swipeDue && tips.offer(Tip.QueueSwipe)) return@LaunchedEffect
-    if (listDue && tips.offer(Tip.TabList)) return@LaunchedEffect
-    if (reopenable) tips.offer(Tip.ReopenHold)
+    val _ = pillTipsInOrder
+      .filter { due.has(it) && (it != Tip.TabList || tips.secondTabAppeared) }
+      .any(tips::offer)
   }
-  val currentBarOut by rememberUpdatedState(barOut)
-  val out by remember { derivedStateOf { currentBarOut() } }
-  return when {
-    currentTip == Tip.OpenedInFront && openedInFront != null ->
-      PillTip(Tip.OpenedInFront, out, openedInFrontText(openedInFront), TipAction(SHOW_QUEUE, onOpenQueue))
-    currentTip == Tip.KeptWaits && keptAfter != null -> PillTip(Tip.KeptWaits, out, keptWaitsText(keptAfter, keptBooks))
-    currentTip == Tip.QueueSwipe && swipeDue -> PillTip(Tip.QueueSwipe, out)
-    currentTip == Tip.TabList && twoTabs -> PillTip(Tip.TabList, out)
-    currentTip == Tip.ReopenHold && reopenable -> PillTip(Tip.ReopenHold, out)
-    else -> null
-  }
+}
+
+@Composable
+private fun rememberIsOut(hideOnScroll: HideOnScroll?): Boolean {
+  val isOut by remember(hideOnScroll) { derivedStateOf { (hideOnScroll?.hiddenBy ?: 0f) == 0f } }
+  return isOut
 }
 
 val LocalOpenTabList = staticCompositionLocalOf<() -> Unit> { {} }

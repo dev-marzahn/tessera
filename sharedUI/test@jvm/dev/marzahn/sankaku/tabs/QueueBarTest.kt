@@ -96,7 +96,7 @@ class QueueBarTest {
     width: Dp = 412.dp,
     endsAtNextAction: Boolean = true,
     fontScale: Float = 1f,
-    openOnly: Boolean = false,
+    backdrop: BarBackdrop = BarBackdrop.Page,
   ) {
     setContent {
       SankakuTheme {
@@ -109,9 +109,8 @@ class QueueBarTest {
               controller = controller,
               undo = closedUndo,
               settings = settings,
-              tips = noTips(),
               upNext = noUpNext(controller),
-              openOnly = openOnly,
+              backdrop = backdrop,
               modifier = Modifier.align(Alignment.BottomCenter),
             )
           }
@@ -290,7 +289,7 @@ class QueueBarTest {
           val bar = @Composable {
             QueueBar(
               onOpenQueue = {}, controller = tabs, undo = undo,
-              settings = settings, tips = noTips(), upNext = noUpNext(tabs),
+              settings = settings, upNext = noUpNext(tabs),
             )
           }
           bar()
@@ -406,7 +405,7 @@ class QueueBarTest {
         EndUndoAtNextAction(tipped, tabs)
         QueueBar(
           onOpenQueue = {}, controller = tabs, undo = tipped,
-          settings = settings, tips = tips, upNext = noUpNext(tabs),
+          settings = settings, upNext = noUpNext(tabs, tips = tips),
         )
         TipLayer(tips)
       }
@@ -446,7 +445,7 @@ class QueueBarTest {
       SankakuTheme {
         QueueBar(
           onOpenQueue = {}, controller = tabs, undo = tipped,
-          settings = settings, tips = tips, upNext = noUpNext(tabs),
+          settings = settings, upNext = noUpNext(tabs, tips = tips),
         )
       }
     }
@@ -464,7 +463,7 @@ class QueueBarTest {
       SankakuTheme {
         QueueBar(
           onOpenQueue = {}, controller = tabs, undo = tipped, settings = settings,
-          tips = tips, upNext = noUpNext(tabs), openOnly = true,
+          upNext = noUpNext(tabs, tips = tips), backdrop = BarBackdrop.ListedBook,
         )
       }
     }
@@ -485,7 +484,7 @@ class QueueBarTest {
       SankakuTheme {
         QueueBar(
           onOpenQueue = {}, controller = tabs, undo = undo,
-          settings = settings, tips = tips, upNext = noUpNext(tabs),
+          settings = settings, upNext = noUpNext(tabs, tips = tips),
         )
       }
     }
@@ -509,7 +508,7 @@ class QueueBarTest {
       SankakuTheme {
         QueueBar(
           onOpenQueue = { queuePage = true }, controller = queue, undo = ClosedTabUndo(queue),
-          settings = settings, tips = tips, upNext = noUpNext(queue),
+          settings = settings, upNext = noUpNext(queue, tips = tips),
         )
         TipLayer(tips)
       }
@@ -535,7 +534,7 @@ class QueueBarTest {
       SankakuTheme {
         QueueBar(
           onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue),
-          settings = settings, tips = tips, upNext = noUpNext(queue),
+          settings = settings, upNext = noUpNext(queue, tips = tips),
         )
         TipLayer(tips)
       }
@@ -548,11 +547,15 @@ class QueueBarTest {
     onNodeWithText(keptWaitsText("Landscape")).assertDoesNotExist()
   }
 
-  private fun blocks(moveRules: MoveRules = MoveRules.ofThisPlatform) = TabsController(moveRules = moveRules).apply {
-    open(Route.Grid(listOf("landscape")), background = false)
-    openInBlock(listOf(Route.Post("p1", md5 = null, originTags = emptyList(), label = "p1", rating = "s")))
-    openInBlock(listOf(Route.Post("p2", md5 = null, originTags = emptyList(), label = "p2", rating = "s")))
-    open(Route.Grid(listOf("cat")), background = true)
+  private fun blocks(): TabsController {
+    val restored = listOf(
+      SavedTab("browse", listOf(Route.Grid(emptyList()))),
+      SavedTab("landscape", listOf(Route.Grid(listOf("landscape")))),
+      SavedTab("p1", listOf(keptPost("p1")), block = "landscape"),
+      SavedTab("p2", listOf(keptPost("p2")), block = "landscape"),
+      SavedTab("cat", listOf(Route.Grid(listOf("cat")))),
+    )
+    return TabsController(RecordingTabStateStore(SavedTabs(activeIndex = 0, restored)), moveRules = MoveRules.Path)
   }
 
   private fun TabsController.show(title: String) = activate(tabs.value.single { it.title == title }.id)
@@ -575,7 +578,7 @@ class QueueBarTest {
 
   @Test
   fun onABlocksLastItemALineOverThePillSaysTheNextSwipeLeavesIt() = runComposeUiTest {
-    val queue = blocks(MoveRules.Path)
+    val queue = blocks()
     queue.show("p2")
     showBar(controller = queue, closedUndo = ClosedTabUndo(queue), endsAtNextAction = false)
 
@@ -603,7 +606,7 @@ class QueueBarTest {
       SankakuTheme {
         QueueBar(
           onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue),
-          settings = settings, tips = noTips(), upNext = upNext,
+          settings = settings, upNext = upNext,
         )
       }
     }
@@ -625,7 +628,7 @@ class QueueBarTest {
       SankakuTheme {
         QueueBar(
           onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue),
-          settings = settings, tips = tips, upNext = noUpNext(queue),
+          settings = settings, upNext = noUpNext(queue, tips = tips),
         )
         TipLayer(tips)
       }
@@ -656,8 +659,7 @@ class QueueBarTest {
           controller = queue,
           undo = ClosedTabUndo(queue),
           settings = settings,
-          tips = tips,
-          upNext = noUpNext(queue),
+          upNext = noUpNext(queue, tips = tips),
           swipe = swipe,
         )
         TipLayer(tips)
@@ -684,7 +686,7 @@ class QueueBarTest {
       SankakuTheme {
         QueueBar(
           onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue),
-          settings = settings, tips = tips, upNext = noUpNext(queue),
+          settings = settings, upNext = noUpNext(queue, tips = tips),
         )
         TipLayer(tips)
       }
@@ -721,7 +723,7 @@ class QueueBarTest {
       SankakuTheme {
         QueueBar(
           onOpenQueue = {}, controller = queue, undo = ClosedTabUndo(queue), settings = settings,
-          tips = tips, upNext = noUpNext(queue), overPicture = true,
+          upNext = noUpNext(queue, tips = tips), backdrop = BarBackdrop.Picture,
         )
         TipLayer(tips)
       }
@@ -878,7 +880,7 @@ class QueueBarTest {
       SankakuTheme {
         QueueBar(
           onOpenQueue = {}, controller = tabs, undo = ClosedTabUndo(tabs),
-          settings = settings, tips = tips, upNext = noUpNext(tabs),
+          settings = settings, upNext = noUpNext(tabs, tips = tips),
         )
         TipLayer(tips)
       }
@@ -909,7 +911,7 @@ class QueueBarTest {
       SankakuTheme {
         QueueBar(
           onOpenQueue = {}, controller = tabs, undo = ClosedTabUndo(tabs),
-          settings = settings, tips = tips, upNext = noUpNext(tabs),
+          settings = settings, upNext = noUpNext(tabs, tips = tips),
         )
       }
     }
@@ -947,7 +949,7 @@ class QueueBarTest {
     val queue = TabsController()
     val source = queue.openSource("landscape")
     val kept = (1..3).map { queue.keepInto(source, "p$it").id }
-    showBar(controller = queue, closedUndo = ClosedTabUndo(queue), openOnly = true)
+    showBar(controller = queue, closedUndo = ClosedTabUndo(queue), backdrop = BarBackdrop.ListedBook)
     val runs = mapOf(
       "Unseen" to { queue.startUnseenRun(kept) },
       "Kept" to { queue.startKeptRun(kept, kept.first()) },
