@@ -7,7 +7,6 @@ apply:
 
 repositories:
   - https://plugins.gradle.org/m2/
-  - https://dev-marzahn.github.io/conventions/maven
 
 dependencies:
   - $libs.aboutlibraries.plugin
@@ -16,7 +15,6 @@ dependencies:
 
 test-dependencies:
   - bom: $conventions.junit.bom
-  - com.github.dev-marzahn.conventions:testing:111.0.0
   - //fastTestTimeout
 
 settings:

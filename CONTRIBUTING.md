@@ -487,8 +487,7 @@ Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) ca
 in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins, the pins
 [for the Kotlin Toolchain](#versions-for-the-kotlin-toolchain) and all shared workflow references in
 `.github/workflows/` on the same release. The Renovate preset in
-`renovate.json` groups those updates and the Gradle wrapper bump in one PR. Add
-[the versions to change by hand](#versions-to-change-by-hand) to that PR.
+`renovate.json` groups those updates and the Gradle wrapper bump in one PR.
 
 The [drift check](https://github.com/dev-marzahn/conventions/blob/main/docs/keeping-up.md#the-drift-check) runs every
 night in its own workflow, `drift.yml`, not on PRs. To start it by hand, run `gh workflow run drift.yml`. It fails
@@ -520,14 +519,12 @@ and minor version. Tessera gets the change when you pin the conventions release 
 
 ### Versions for the Kotlin Toolchain
 
-For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in four files: the catalog and the
+For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in two files: the catalog and the
 plugins in [`project.yaml`](project.yaml), and the test library in
-[`common.module-template.yaml`](common.module-template.yaml) and in
-[`fastTestTimeout/module.yaml`](fastTestTimeout/module.yaml) and
-[`sharedUI/licenceList/module.yaml`](sharedUI/licenceList/module.yaml), which don't apply that template. A plugin works
-only with the version of the fork that it was built with.
+[`fastTestTimeout/module.yaml`](fastTestTimeout/module.yaml), which exports it to every module that has `fastTestTimeout`
+in its `test-dependencies`. A plugin works only with the version of the fork that it was built with.
 
-Write no version of any other library in a module file or the template. Use the first of these that has the library:
+Write no version of any other library in a module file or a template. Use the first of these that has the library:
 
 | Reference | Where its version comes from |
 | --- | --- |
@@ -540,19 +537,6 @@ Write no version of any other library in a module file or the template. Use the 
 was changed, the build stops with `was changed after it was signed`. Changing the pinned release needs no edit to the
 key. [When a build refuses a file](https://github.com/dev-marzahn/conventions/blob/main/docs/catalog.md#when-a-build-refuses-a-file)
 says what to do.
-
-### Versions to change by hand
-
-The fork can't take these versions in `gradle/libs.versions.toml` from the conventions catalog. Renovate and
-`versionCatalogUpdate` leave them alone, and Gradle doesn't build with them. When you change the pinned conventions
-release, set them to the versions in
-[its catalog](https://github.com/dev-marzahn/conventions/blob/main/catalog/conventions.versions.toml), at the tag you
-pin:
-
-| Version | Set it to |
-| --- | --- |
-| `coil`, `koin-plugin` and `kotlinx-coroutines` | The version with the same name in the catalog |
-| `junit-platform` | The JUnit Platform version that belongs to the catalog's `junit`, such as `1.14.5` for `5.14.5` |
 
 ## Checks
 

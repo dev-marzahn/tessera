@@ -25,7 +25,7 @@ dependencies:
   - $conventions.koin.compose.navigation3
   - $libs.androidx.paging.compose
   - $conventions.coil.compose
-  - $libs.coil.network.ktor3
+  - $conventions.coil.network.ktor3
   - $libs.material.kolor
   - $libs.zoomimage.compose.coil3
   - $libs.kotlinx.datetime
@@ -40,10 +40,10 @@ dependencies@jvm:
   - $libs.slf4j.nop: runtime-only
 
 dependencies@android:
-  - $libs.kotlinx.coroutines.android
+  - $conventions.kotlinx.coroutines.android
   - $conventions.koin.android: exported
   - $conventions.androidx.activity.compose
-  - $libs.coil.gif
+  - $conventions.coil.gif
   - $libs.androidx.media3.exoplayer
 
 test-dependencies:
@@ -63,7 +63,7 @@ settings:
     serialization: enabled
     compilerPlugins:
       - id: io.insert-koin.compiler.plugin
-        dependency: $libs.koin.compiler.plugin
+        dependency: $conventions.koin.compiler.plugin
         options:
           moduleId: ":sharedUI"
   compose:

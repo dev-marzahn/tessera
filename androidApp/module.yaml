@@ -36,19 +36,13 @@ settings:
     compileIncrementally: false
     compilerPlugins:
       - id: io.insert-koin.compiler.plugin
-        dependency: $libs.koin.compiler.plugin
+        dependency: $conventions.koin.compiler.plugin
         options:
           moduleId: ":androidApp"
   compose: enabled
   android:
     applicationId: dev.marzahn.tessera
     namespace: dev.marzahn.sankaku
-    signing:
-      environment:
-        storeFile: ANDROID_KEYSTORE_FILE
-        storePassword: ANDROID_KEYSTORE_PASSWORD
-        keyAlias: ANDROID_KEY_ALIAS
-        keyPassword: ANDROID_KEY_PASSWORD
     lint:
       baseline: lint-baseline.xml
     resourcePackaging:

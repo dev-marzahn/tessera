@@ -1,12 +1,8 @@
 apply:
   - //base.module-template.yaml
 
-repositories:
-  - https://dev-marzahn.github.io/conventions/maven
-
 test-dependencies:
   - bom: $conventions.junit.bom
-  - com.github.dev-marzahn.conventions:testing:111.0.0
   - //fastTestTimeout
   - $conventions.kotlinx.coroutines.test
 
@@ -20,7 +16,7 @@ settings:
     version: $conventions.versions.ktor
   jvm:
     test:
-      junitPlatformVersion: $libs.versions.junit.platform
+      junitPlatformVersion: $conventions.versions.junit.platform
       freeJvmArgs: [ -Xmx768m ]
   android:
     minSdk: $libs.versions.android.minSdk

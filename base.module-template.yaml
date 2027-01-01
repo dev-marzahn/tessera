@@ -1,3 +1,6 @@
+repositories:
+  - https://dev-marzahn.github.io/conventions/maven
+
 plugins:
   detekt: enabled
 
