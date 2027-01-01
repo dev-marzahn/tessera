@@ -2,6 +2,7 @@ package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.ui.components.CountPillText
+import dev.marzahn.sankaku.ui.components.NEXT
 import dev.marzahn.sankaku.ui.components.PlaceText
 import dev.marzahn.sankaku.ui.components.ShortSource
 
@@ -75,7 +76,7 @@ internal fun blockEndLine(place: BlockPlace?, next: String?): String? {
   return nextLine(next)
 }
 
-internal fun nextLine(next: String): String = "Next: $next"
+internal fun nextLine(next: String): String = NEXT + next
 
 internal fun blockEndSpoken(place: BlockPlace?, next: String?): String =
   if (place is BlockPlace.Kept && place.last && next != null) ", last, next $next" else ""

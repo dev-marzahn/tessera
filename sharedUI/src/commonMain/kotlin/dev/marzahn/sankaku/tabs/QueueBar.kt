@@ -34,6 +34,7 @@ import dev.marzahn.sankaku.ui.components.CountPill
 import dev.marzahn.sankaku.ui.components.CountPillText
 import dev.marzahn.sankaku.ui.components.HideOnScroll
 import dev.marzahn.sankaku.ui.components.LiveAnnouncement
+import dev.marzahn.sankaku.ui.components.PillAsLaidOut
 import dev.marzahn.sankaku.ui.components.PillRow
 import dev.marzahn.sankaku.ui.components.PillTap
 import dev.marzahn.sankaku.ui.components.PillWithLine
@@ -62,6 +63,7 @@ fun QueueBar(
   openOnly: Boolean = false,
   swipe: BarSwipe = BarSwipe.MovesQueue,
   overPicture: Boolean = false,
+  besidePill: Modifier = Modifier,
 ) {
   val queueIndex = controller.queueIndex()
   val tabs = queueIndex.tabs
@@ -101,36 +103,29 @@ fun QueueBar(
     CustomAccessibilityAction(closeName) { close(); true }.takeIf { closable },
     undoWords?.let { CustomAccessibilityAction(it.undo) { undo.undo(); true } },
   )
-  val slide = Modifier.offset { IntOffset(0, hideOnScroll?.hiddenBy?.roundToInt() ?: 0) }
+  val slide = besidePill.offset { IntOffset(0, hideOnScroll?.hiddenBy?.roundToInt() ?: 0) }
   val place = controller.blockPlace(index)
   val fullPill = card == null && !openOnly
-  val comesNext = if (fullPill) ahead else Ahead.Nothing
-  val findWords = if (card == null) controller.findWords(upNext, comesNext) else null
   val tapBacksToSort = upNext.sortGoneInto != null && !openOnly
   val pillTap = remember(tapBacksToSort, upNext, onOpenQueue) {
     if (tapBacksToSort) PillTap(BACK_TO_SORT, BACK_TO_SORT, upNext::backToSort)
     else PillTap(SHOW_QUEUE, OPEN_QUEUE, onOpenQueue)
   }
-  fun itemText(endCard: UpNextCard.AtEnd?) = queueBarPillText(
-    controller = controller,
-    tabs = tabs,
-    index = index,
-    place = place,
-    card = endCard,
-    aheadName = comesNext.title,
-    tapHint = pillTap.hint,
-    nextFind = findWords?.nextSpoken.orEmpty(),
-    queueIndex = queueIndex,
-  )
-  val text = when (card) {
-    is UpNextCard.Found -> upNext.finds.pillText(card.offer)
-    is UpNextCard.AtEnd -> itemText(card)
-    null -> findWords?.pill(pillTap.hint) ?: itemText(endCard = null)
+  val words = controller.barWords(upNext, index, openOnly, pillTap.hint)
+  val baseComingNext = words.pill.baseComingNext
+  val pillAsLaidOut = remember(baseComingNext != null) { PillAsLaidOut() }
+  val isFindLineDue = when {
+    words.isLineForAFind -> true
+    baseComingNext != null -> pillAsLaidOut.holdsNext?.not()
+    else -> false
   }
-  val endLine = if (findWords == null || findWords.isOutsideFinds) {
-    blockEndLine(place, comesNext.title)?.let(::PlaceText)
-  } else {
-    findWords.line
+  SideEffect {
+    if (openOnly) return@SideEffect
+    tips.lineOverPill(isFindLineDue ?: (tips.current == null))
+    blockOffer?.holdBack(
+      card is UpNextCard.Found || isFindLineDue ?: (blockOffer.pending == null),
+      shownBlock = queueIndex.contiguousBlockOf(active)?.head,
+    )
   }
   val swipesQueue = swipe != BarSwipe.LeftToThePage
   val keptAfter = (place as? BlockPlace.Head)?.source?.takeIf { fullPill && swipesQueue }
@@ -148,7 +143,10 @@ fun QueueBar(
   )
   val undoPresses = remember { MutableInteractionSource() }
   PillRow(
-    modifier.fillMaxWidth().height(BottomRowLayout.Height + bottom),
+    modifier
+      .then(if (openOnly) Modifier else Modifier.hiddenUnderAPillThatStays(LocalQueueSwipe.current))
+      .fillMaxWidth()
+      .height(BottomRowLayout.Height + bottom),
     bottom = bottom,
     start = {
       if (buttons && closable) {
@@ -179,12 +177,15 @@ fun QueueBar(
         doneWith != null -> {
           { DoneWithChip(doneWith, onClose = { takeDoneWith() }, label = doneWithName ?: doneWithLabel(doneWith)) }
         }
-        endLine != null -> { { BlockEndLine(endLine) } }
-        else -> null
+        else -> (words.line ?: baseComingNext)?.let { { BlockEndLine(it) } }
       }
-      PillWithLine(line = line, modifier = Modifier.hidesOnScroll(hideOnScroll)) {
+      PillWithLine(
+        line = line,
+        modifier = Modifier.hidesOnScroll(hideOnScroll),
+        isLineInThePillWhereItFits = baseComingNext != null && doneWith == null,
+      ) {
         CountPill(
-          text = text,
+          text = words.pill,
           tap = pillTap,
           canReopen = closed.isNotEmpty() && !openOnly,
           onReopen = undo::reopenLatest,
@@ -197,6 +198,7 @@ fun QueueBar(
           previousEnabled = behind != null,
           nextEnabled = ahead != Ahead.Nothing,
           modifier = Modifier.testTag(COUNT_PILL).barSwipe(swipe, from = active),
+          laidOut = pillAsLaidOut,
           tip = {
             pillTip?.let {
               TipAnchor(it.tip, tips, it.shown, Modifier.matchParentSize(), text = it.text, action = it.action)
@@ -206,6 +208,41 @@ fun QueueBar(
       }
     },
   )
+}
+
+internal class BarWords(val pill: CountPillText, val line: PlaceText?, val isLineForAFind: Boolean)
+
+internal fun TabsController.barWords(
+  upNext: UpNextState,
+  index: Int,
+  openOnly: Boolean,
+  tapHint: String = OPEN_QUEUE,
+): BarWords {
+  val card = upNext.card
+  val place = blockPlace(index)
+  val finds = if (card == null) findWords(upNext) else null
+  val afterTheBlock = if (card == null && !openOnly) upNext.ahead().title else null
+  fun itemText(endCard: UpNextCard.AtEnd?): CountPillText {
+    val queueIndex = queueIndex()
+    return queueBarPillText(
+      controller = this,
+      tabs = queueIndex.tabs,
+      index = index,
+      place = place,
+      card = endCard,
+      aheadName = afterTheBlock,
+      tapHint = tapHint,
+      nextFind = finds?.nextSpoken.orEmpty(),
+      queueIndex = queueIndex,
+    )
+  }
+  val pill = when (card) {
+    is UpNextCard.Found -> upNext.finds.pillText(card.offer)
+    is UpNextCard.AtEnd -> itemText(card)
+    null -> finds?.pill(tapHint) ?: itemText(endCard = null)
+  }
+  if (finds?.passesFinds(forward = true) == true) return BarWords(pill, finds.line, isLineForAFind = finds.line != null)
+  return BarWords(pill, blockEndLine(place, afterTheBlock)?.let(::PlaceText), isLineForAFind = false)
 }
 
 internal fun queueBarPillText(
@@ -278,6 +315,7 @@ private fun rememberPillTip(
     currentTip,
     tips.resting,
     tips.visitSpent,
+    tips.hasLineOverPill,
   ) {
     if (currentTip == Tip.OpenedInFront && !openedDue) tips.dismissed(Tip.OpenedInFront)
     if (currentTip == Tip.KeptWaits && !keptDue) tips.dismissed(Tip.KeptWaits)

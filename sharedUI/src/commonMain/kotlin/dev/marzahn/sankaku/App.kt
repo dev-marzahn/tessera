@@ -152,6 +152,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.marzahn.sankaku.tabs.LocalQueueSwipe
 import dev.marzahn.sankaku.tabs.QueueMove
 import dev.marzahn.sankaku.tabs.QueueSwipeHost
+import dev.marzahn.sankaku.tabs.goesThroughFinds
 import dev.marzahn.sankaku.tabs.rememberQueueSwipeState
 import dev.marzahn.sankaku.tabs.UpNextCardView
 import dev.marzahn.sankaku.tabs.EndLeftoverSources
@@ -177,6 +178,7 @@ import dev.marzahn.sankaku.ui.observeGestures
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flow
@@ -434,6 +436,9 @@ private fun Shell(
     }
   } else {
     null
+  }
+  LaunchedEffect(queueSwipe) {
+    snapshotFlow { queueSwipe?.goesThroughFinds(tabs.active.value) == true }.filter { it }.collect { hideTabBar.show() }
   }
 
   if (platformIsTouch) {

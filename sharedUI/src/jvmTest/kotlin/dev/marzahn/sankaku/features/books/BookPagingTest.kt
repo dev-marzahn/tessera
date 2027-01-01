@@ -1,5 +1,6 @@
 package dev.marzahn.sankaku.features.books
 
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +31,8 @@ import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.LocalQueueSwipe
 import dev.marzahn.sankaku.tabs.QueueSwipeHost
+import dev.marzahn.sankaku.tabs.QueueSwipeState
+import dev.marzahn.sankaku.tabs.SwipeWays
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.TabsController
 import dev.marzahn.sankaku.tabs.UpNextCard
@@ -76,6 +79,7 @@ import dev.marzahn.sankaku.testing.mockEngine
 import dev.marzahn.sankaku.testing.play
 import dev.marzahn.sankaku.testing.unconfinedAppScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.TestScope
 import java.util.Collections
 
 @OptIn(ExperimentalTestApi::class)
@@ -152,10 +156,13 @@ class BookPagingTest {
     results: BookResults,
     index: Int = 0,
     layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+    queueSwipe: QueueSwipeState? = null,
   ) {
     startFixtureKoin()
     setContent {
-      CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) { BookReaderPage(reader) }
+      CompositionLocalProvider(LocalLayoutDirection provides layoutDirection, LocalQueueSwipe provides queueSwipe) {
+        BookReaderPage(reader, over = TabId("books"))
+      }
     }
     reader.open(results, index)
     waitForPages(results.peek(index)!!.book.id)
@@ -345,6 +352,34 @@ class BookPagingTest {
         coordinates.localToRoot(Offset(size.width.toFloat(), size.height.toFloat())),
       )
     }.minBy { abs(it.center.x - WIDTH / 2f) }
+
+  private fun ComposeUiTest.firstPagesFromLeftToRight(): List<Float> =
+    onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes()
+      .map { it.layoutInfo.coordinates.localToRoot(Offset.Zero).x }
+      .sorted()
+
+  @Test
+  fun aQueueSwipeMovesTheOpenBookAndLeavesItsNeighboursOutOfTheWindow() = runDesktopComposeUiTest(
+    width = WIDTH,
+    height = HEIGHT,
+  ) {
+    val swipe = QueueSwipeState(TestScope(), snap()) { true }.apply {
+      ways = SwipeWays.Both
+      this.width = WIDTH
+    }
+    open(FixtureResults(THREE.map { ResultBook(it) }), index = 1, queueSwipe = swipe)
+    awaitUntil(OFF_THREAD_WAIT_TIMEOUT_MS) { firstPagesFromLeftToRight().size == THREE.size }
+    val (previous, open, next) = firstPagesFromLeftToRight()
+
+    for (offset in listOf(-WIDTH / 2f, WIDTH / 2f)) {
+      runOnIdle {
+        swipe.start()
+        swipe.dragBy(offset - swipe.offset)
+      }
+      waitForIdle()
+      assertEquals(listOf(previous, open + offset, next), firstPagesFromLeftToRight())
+    }
+  }
 
   @Test
   fun aDragDownTheStripScrollsItAndStaysOnTheBook() = runDesktopComposeUiTest(width = WIDTH, height = HEIGHT) {

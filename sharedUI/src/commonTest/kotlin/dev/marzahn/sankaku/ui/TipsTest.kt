@@ -81,6 +81,39 @@ class TipsTest {
   }
 
   @Test
+  fun aTipOverThePillWaitsForTheLineThereToGo() {
+    val tips = Tips(InMemoryTextFile(), touch = true)
+    tips.lineOverPill(isDue = true)
+    assertFalse(tips.offer(Tip.QueueSwipe))
+    assertTrue(tips.pending(Tip.QueueSwipe))
+
+    tips.lineOverPill(isDue = false)
+    assertTrue(tips.offer(Tip.QueueSwipe))
+  }
+
+  @Test
+  fun aTipOverThePillGoesWhenALineComesAndStaysAway() {
+    val tips = Tips(InMemoryTextFile(), touch = true)
+    tips.offer(Tip.QueueSwipe)
+    tips.appeared(Tip.QueueSwipe)
+    tips.lineOverPill(isDue = true)
+    assertNull(tips.current)
+    assertNull(tips.bubble)
+
+    tips.lineOverPill(isDue = false)
+    tips.visiting("next")
+    assertFalse(tips.offer(Tip.QueueSwipe))
+  }
+
+  @Test
+  fun aTipElsewhereShowsBesideTheLineOverThePill() {
+    val tips = Tips(InMemoryTextFile(), touch = true)
+    tips.offer(Tip.GridGestures)
+    tips.lineOverPill(isDue = true)
+    assertEquals(Tip.GridGestures, tips.current)
+  }
+
+  @Test
   fun aTipOfferedOnAnActionDoesntWaitForTheRest() {
     val tips = Tips(InMemoryTextFile(), touch = true)
     tips.offer(Tip.TabList)

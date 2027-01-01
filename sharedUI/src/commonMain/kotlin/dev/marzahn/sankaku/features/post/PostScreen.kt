@@ -41,6 +41,8 @@ import dev.marzahn.sankaku.features.grid.PhoneViewer
 import dev.marzahn.sankaku.platformIsTouch
 import dev.marzahn.sankaku.tabs.QueueBar
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
+import dev.marzahn.sankaku.tabs.LocalQueueSwipe
+import dev.marzahn.sankaku.tabs.staysPutThroughFinds
 import dev.marzahn.sankaku.features.grid.PostOrigin
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.LocalTabEntry
@@ -240,7 +242,9 @@ fun PostScreen(
           QueueBar(
             onOpenQueue = LocalOpenTabList.current,
             bottom = BottomRowLayout.WindowRoom,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier
+              .align(Alignment.BottomCenter)
+              .staysPutThroughFinds(LocalQueueSwipe.current, from = tab?.id),
           )
         }
       }

@@ -102,7 +102,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -148,7 +147,11 @@ import dev.marzahn.sankaku.tabs.LeavingEdge
 import dev.marzahn.sankaku.tabs.LocalQueueClosePeek
 import dev.marzahn.sankaku.tabs.LocalQueueActions
 import dev.marzahn.sankaku.tabs.LocalQueuePictureSwipe
+import dev.marzahn.sankaku.tabs.LocalQueueSwipe
+import dev.marzahn.sankaku.tabs.PeekText
 import dev.marzahn.sankaku.tabs.PicturePeek
+import dev.marzahn.sankaku.tabs.isSwipedThroughFinds
+import dev.marzahn.sankaku.tabs.staysPutThroughFinds
 import dev.marzahn.sankaku.tabs.SwipeWays
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.queueSwipe
@@ -530,26 +533,10 @@ internal fun SharedTransitionScope.PhoneViewer(
       ),
   ) {
     val height = constraints.maxHeight.toFloat()
-    val seenBars = LocalBarInsets.current
-    var maxStatusTop by remember { mutableIntStateOf(seenBars?.statusTop ?: 0) }
-    var maxNavBottom by remember { mutableIntStateOf(seenBars?.navBottom ?: 0) }
-    val currentStatusTop = WindowInsets.statusBars.getTop(density)
-    val currentNavBottom = WindowInsets.navigationBars.getBottom(density)
-    val statusTop = max(maxStatusTop, currentStatusTop)
-    val navBottom = max(maxNavBottom, currentNavBottom)
-    SideEffect {
-      windowHeight = height
-      maxStatusTop = statusTop
-      maxNavBottom = navBottom
-      if (seenBars != null && chromeShown) {
-        if (currentStatusTop > 0) seenBars.statusTop = currentStatusTop
-        if (currentNavBottom > 0) seenBars.navBottom = currentNavBottom
-      }
-      if (seenBars != null && seenBars.statusTop == 0 && seenBars.navBottom == 0) {
-        seenBars.statusTop = statusTop
-        seenBars.navBottom = navBottom
-      }
-    }
+    SideEffect { windowHeight = height }
+    val insetsWithBars = rememberInsetsWithBars(barsShown = chromeShown)
+    val statusTop = insetsWithBars.statusTop
+    val navBottom = insetsWithBars.navBottom
     val compactHeight = isCompactHeight(maxHeight)
     val videoLandscape by animateFloatAsState(
       if (compactHeight && post?.let(::isVideo) == true) 1f else 0f,
@@ -561,7 +548,6 @@ internal fun SharedTransitionScope.PhoneViewer(
     val topRow = statusTop + with(density) { TOP_ROW.toPx() }
     val pictureTop = density.pictureTop(statusTop, compactHeight) * (1f - videoLandscape)
     fun sheetTop(shown: Float = chromeLayout) = peekTop - sheet.lift + (1f - shown) * (height - peekTop + sheet.lift)
-    fun barBase() = sheetTop()
     val dismissRange = height / 2f
     fun dismissFraction() = dismiss.fraction(dismissRange)
 
@@ -886,7 +872,7 @@ internal fun SharedTransitionScope.PhoneViewer(
         modifier = Modifier
           .offset {
             val room = VIDEO_SEEK_ROW_HEIGHT.toPx() + SEEK_ROW_GAP.toPx() * (1f - videoLandscape)
-            IntOffset(0, (barBase() - room * chromeLayout).roundToInt())
+            IntOffset(0, (sheetTop() - room * chromeLayout).roundToInt())
           }
           .then(chrome)
           .graphicsLayer {
@@ -1021,7 +1007,24 @@ internal fun SharedTransitionScope.PhoneViewer(
     val pillAlpha by animateFloatAsState(if (scrubbing) 0f else 1f, fadeSpec)
     val rowHalf = with(density) { (BottomRowLayout.Height / 2).toPx() }
     val pillAbove = { with(density) { PILL_LINE.toPx() } + seekRoom }
-    val pillLine = { barBase() - pillAbove() * chromeLayout + rowHalf * (1f - chromeLayout) }
+    val queueSwipe = LocalQueueSwipe.current
+    val pillSaysTheClose = closePeek?.isSaidByThePill == true
+    val pillBroughtIn by animateFloatAsState(
+      if (!chromeShown && (isSwipedThroughFinds(queueSwipe, queueFrom) || pillSaysTheClose)) 1f else 0f,
+      fadeSpec,
+    )
+    val besidePillAlpha = {
+      when {
+        !floatingBar -> chromeFade()
+        pillBroughtIn > 0f -> chromeAlpha
+        else -> 1f
+      }
+    }
+    val pillFade = { max(if (pillSaysTheClose) chromeAlpha else besidePillAlpha(), pillBroughtIn) }
+    val pillLine = {
+      val layout = if (pillBroughtIn > 0f) 1f else chromeLayout
+      sheetTop(layout) - pillAbove() * layout + rowHalf * (1f - layout)
+    }
     val pillRoom = {
       pillShown(
         room = pillLine() - rowHalf - topRow,
@@ -1045,17 +1048,22 @@ internal fun SharedTransitionScope.PhoneViewer(
         .then(if (scrubbing || pillAway) Modifier.semantics { hideFromAccessibility() } else chromeHidden)
         .graphicsLayer {
           val line = if (floatingBar) {
-            alpha = (if (handedBack) 0f else 1f) * pillAlpha * (if (closing) 1f else pillRoom())
+            alpha = (if (handedBack) 0f else pillFade()) * pillAlpha * (if (closing) 1f else pillRoom())
             val from = gridLine + if (closing) 0f else slideFrom
             from + (pillLine() - from) * docked()
           } else {
-            alpha = chromeFade() * pillAlpha * pillRoom()
+            alpha = pillFade() * pillAlpha * pillRoom()
             pillLine()
           }
           translationY = line - rowHalf
         }
         .onGloballyPositioned { coords.bar = it }
-        .then(if (barSpot == BarSpotTaker.Bar) Modifier.holdsTouches() else Modifier),
+        .then(if (barSpot == BarSpotTaker.Bar) Modifier.holdsTouches() else Modifier)
+        .staysPutThroughFinds(queueSwipe, queueFrom, LocalQueuePictureSwipe.current),
+      besidePill = Modifier.graphicsLayer {
+        val shown = pillFade()
+        alpha = if (shown > 0f) besidePillAlpha() / shown else 0f
+      },
     )
 
     val currentId by rememberUpdatedState(post.id)
@@ -1610,24 +1618,10 @@ private fun NeighbourPicture(peek: PicturePeek, forward: Boolean, insetPx: () ->
           )
         }
       } else {
-        Column(
-          Modifier.padding(horizontal = 32.dp),
-          verticalArrangement = Arrangement.spacedBy(4.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-          Text(peek.kind, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.7f))
-          Text(
-            peek.title,
-            style = MaterialTheme.typography.titleLarge,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
+        PeekText(peek.words, Color.White)
       }
     }
-    peek.leaving?.let { LeavingEdge(it, forward) }
+    peek.words.leaving?.let { LeavingEdge(it, forward) }
   }
 }
 
@@ -1645,6 +1639,31 @@ val LocalBarInsets = staticCompositionLocalOf<BarInsets?> { null }
 fun rememberBarInsets(): BarInsets {
   val size = LocalWindowInfo.current.containerSize
   return remember(size) { BarInsets() }
+}
+
+@Composable
+internal fun rememberInsetsWithBars(barsShown: Boolean): BarInsets {
+  val density = LocalDensity.current
+  val seenBars = LocalBarInsets.current
+  val windowSize = LocalWindowInfo.current.containerSize
+  val before = remember(windowSize) { BarInsets(seenBars?.statusTop ?: 0, seenBars?.navBottom ?: 0) }
+  val currentStatusTop = WindowInsets.statusBars.getTop(density)
+  val currentNavBottom = WindowInsets.navigationBars.getBottom(density)
+  val most = BarInsets(max(before.statusTop, currentStatusTop), max(before.navBottom, currentNavBottom))
+  SideEffect {
+    before.statusTop = most.statusTop
+    before.navBottom = most.navBottom
+    if (seenBars == null) return@SideEffect
+    if (barsShown) {
+      if (currentStatusTop > 0) seenBars.statusTop = currentStatusTop
+      if (currentNavBottom > 0) seenBars.navBottom = currentNavBottom
+    }
+    if (seenBars.statusTop == 0 && seenBars.navBottom == 0) {
+      seenBars.statusTop = most.statusTop
+      seenBars.navBottom = most.navBottom
+    }
+  }
+  return most
 }
 
 @Composable

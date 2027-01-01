@@ -79,6 +79,7 @@ fun CountPill(
   nextLabel: String = "",
   previousEnabled: Boolean = false,
   nextEnabled: Boolean = false,
+  laidOut: PillAsLaidOut = remember(text.find?.isBaseNext) { PillAsLaidOut() },
   tip: @Composable BoxScope.() -> Unit = {},
 ) {
   val haptics = LocalHapticFeedback.current
@@ -153,8 +154,8 @@ fun CountPill(
                 if (badge != null) DepthBadge(badge, Modifier.offset(x = 9.5.dp, y = (-5.5).dp))
               }
             }
-            if (text.find?.place != null) {
-              FindPlaceWhereItFits(text.find.place, Modifier.weight(1f, fill = false)) { PillPlace(text) }
+            if (text.find != null) {
+              FindAndBaseWhereTheyFit(text.find, laidOut, Modifier.weight(1f, fill = false)) { PillPlace(text) }
             } else {
               PillPlace(text)
             }
@@ -167,6 +168,7 @@ fun CountPill(
                 .matchParentSize()
                 .padding(start = 14.dp, end = 14.dp, bottom = 9.dp)
                 .drawBehind {
+                  if (laidOut.holdsNext == false) return@drawBehind
                   val height = PillBarHeight.toPx()
                   val top = size.height - height
                   drawRect(track, topLeft = Offset(0f, top), size = Size(size.width, height))
@@ -185,11 +187,14 @@ fun CountPill(
 @Composable
 private fun RowScope.PillPlace(text: CountPillText) {
   val color = MaterialTheme.colorScheme.onPrimaryContainer
+  val lead = if (text.find?.isBaseNext == true) NEXT else ""
   if (text.source != null) {
-    PillSource(text.source, text.short, Modifier.weight(1f, fill = false))
+    PillSource(lead + text.source, text.short, Modifier.weight(1f, fill = false))
     Text("·", style = PillSourceStyle, color = color.copy(alpha = 0.6f), maxLines = 1)
+    PillFigures(text.figures)
+  } else {
+    PillFigures(text.figures, lead)
   }
-  PillFigures(text.figures)
 }
 
 @Composable
@@ -264,8 +269,10 @@ private val PillSourceStyle: TextStyle
   @Composable get() = TextStyle(
     fontFamily = MaterialTheme.typography.labelLarge.fontFamily,
     fontSize = 15.sp,
-    fontWeight = FontWeight.Medium,
+    fontWeight = PillSourceWeight,
   )
+
+internal val PillSourceWeight = FontWeight.Medium
 
 private val PillBarHeight = 3.dp
 
@@ -278,7 +285,12 @@ data class CountPillText(
   val progress: Float? = null,
   val short: ShortSource? = null,
   val find: PillFind? = null,
-)
+) {
+  val baseComingNext: PlaceText?
+    get() = (if (source != null) PlaceText(source, figures) else PlaceText(figures))
+      .takeIf { find?.isBaseNext == true }
+      ?.comingNext()
+}
 
 data class ShortSource(val lead: String, val more: Int) {
   companion object {
@@ -288,7 +300,12 @@ data class ShortSource(val lead: String, val more: Int) {
 }
 
 @Composable
-fun PillWithLine(line: (@Composable () -> Unit)?, modifier: Modifier = Modifier, pill: @Composable () -> Unit) {
+fun PillWithLine(
+  line: (@Composable () -> Unit)?,
+  modifier: Modifier = Modifier,
+  isLineInThePillWhereItFits: Boolean = false,
+  pill: @Composable () -> Unit,
+) {
   Layout(
     contents = listOf(pill, { if (line != null) line() }),
     modifier = modifier,
@@ -296,7 +313,8 @@ fun PillWithLine(line: (@Composable () -> Unit)?, modifier: Modifier = Modifier,
     val placedPill = pills.single().measure(constraints)
     val gap = 4.dp.roundToPx()
     val room = (constraints.maxWidth - 2 * BlockEndLineMargin.roundToPx()).coerceAtLeast(0)
-    val placedLine = lines.firstOrNull()?.measure(Constraints(maxWidth = room))
+    val isInThePill = isLineInThePillWhereItFits && placedPill.holdsNext
+    val placedLine = lines.firstOrNull()?.takeUnless { isInThePill }?.measure(Constraints(maxWidth = room))
     layout(placedPill.width, placedPill.height) {
       placedPill.placeRelative(0, 0)
       placedLine?.placeRelative((placedPill.width - placedLine.width) / 2, -placedLine.height - gap)

@@ -32,6 +32,13 @@ enum class Tip(val text: String, val touch: Boolean = true) {
   WayBack("Back where you opened that search. It stays in your queue."),
 
   LaterHint("Later"),
+  ;
+
+  val isOverPill: Boolean
+    get() = when (this) {
+      QueueSwipe, TabList, ReopenHold, OpenedInFront, KeptWaits -> true
+      GridGestures, KeepLoop, LongPressFavourite, WayBack, LaterHint -> false
+    }
 }
 
 fun openedInFrontText(title: String): String =
@@ -77,6 +84,9 @@ class Tips(private val file: TextFile, private val touch: Boolean) {
   var visitSpent by mutableStateOf(false)
     private set
 
+  var hasLineOverPill by mutableStateOf(false)
+    private set
+
   private var tipUnderGesture: Tip? = null
 
   fun visiting(key: Any?) {
@@ -100,8 +110,14 @@ class Tips(private val file: TextFile, private val touch: Boolean) {
 
   fun pending(tip: Tip): Boolean = tip.touch == touch && tip.name !in done
 
+  fun lineOverPill(isDue: Boolean) {
+    hasLineOverPill = isDue
+    current?.takeIf { isDue && it.isOverPill }?.let(::dismissed)
+  }
+
   fun offer(tip: Tip): Boolean {
-    if (!pending(tip) || current != null || visitSpent) return false
+    val isPlaceTaken = current != null || hasLineOverPill && tip.isOverPill
+    if (isPlaceTaken || visitSpent || !pending(tip)) return false
     current = tip
     return true
   }

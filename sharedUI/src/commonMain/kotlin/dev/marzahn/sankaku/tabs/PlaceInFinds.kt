@@ -1,6 +1,6 @@
 package dev.marzahn.sankaku.tabs
 
-internal enum class Landing { InTheBase, InTheSearch, Back, On, OpenedForLater, FoundHere, FoundEarlier, NextFind }
+internal enum class Landing { InTheBase, ToTheBase, InTheSearch, BackToAFind, FoundHere, AnotherFind }
 
 internal class PlaceInFinds(
   val id: TabId,
@@ -10,6 +10,8 @@ internal class PlaceInFinds(
   val isLeftBehind: Boolean,
 ) {
   val find: Find? get() = finds.firstOrNull()
+
+  val isFind: Boolean get() = chain.isNotEmpty()
 
   val isOnBase: Boolean get() = finds.isEmpty()
 
@@ -21,30 +23,18 @@ internal class PlaceInFinds(
 
   fun isFoundOn(item: TabId): Boolean = chain.any { it.on.id == item }
 
-  private fun isFoundBeside(other: PlaceInFinds): Boolean = chain.any { other.isFoundOn(it.on.id) }
-
   fun isCountedWith(others: Landing): Boolean {
     val find = chain.firstOrNull() ?: return false
     val stillWaits = find.kind == FindKind.ForLater && (others == Landing.FoundHere || find.on.find != null)
     return !stillWaits && chain.drop(1).none { it.isToCome }
   }
 
-  fun landingOn(other: PlaceInFinds, forward: Boolean): Landing = when {
-    isOnBase && other.isOnBase -> Landing.InTheBase
-    find != null && find?.search == other.find?.search -> Landing.InTheSearch
-    waitsOn(other) -> Landing.Back
-    other.isForLater -> Landing.OpenedForLater
-    other.isOnBase -> if (forward) Landing.On else Landing.Back
-    else -> landingOnFind(other, forward)
-  }
-
-  private fun waitsOn(other: PlaceInFinds): Boolean =
-    other.id == baseItem && other.isOnBase || returnsTo.any { it.id == other.id }
-
-  private fun landingOnFind(other: PlaceInFinds, forward: Boolean): Landing = when {
-    other.isFoundOn(id) -> Landing.FoundHere
-    other.isLeftBehind || !forward && !other.isFoundBeside(this) -> Landing.FoundEarlier
-    else -> Landing.NextFind
+  fun landingOn(other: PlaceInFinds): Landing = when {
+    other.isOnBase -> if (isOnBase) Landing.InTheBase else Landing.ToTheBase
+    find?.search == other.find?.search -> Landing.InTheSearch
+    returnsTo.any { it.id == other.id } -> Landing.BackToAFind
+    other.isFoundOn(id) && !other.isForLater -> Landing.FoundHere
+    else -> Landing.AnotherFind
   }
 }
 
@@ -75,14 +65,6 @@ private fun QueuePath.chainFrom(find: Find): List<Find> =
 
 private fun PathBase.bringsUpAsItsOwn(find: Find) =
   find.kind == FindKind.KeptInSource || (this == PathBase.Queue && find.kind == FindKind.ForLater)
-
-internal fun QueuePath.baseItemBeside(item: TabId, queue: PathQueue): TabId? {
-  val order = baseOrder(queue)
-  return (order.before(item) + order.after(item)).firstOrNull { queue.shows(it.id) && !isInFinds(it.id) }?.id
-}
-
-private fun QueuePath.isInFinds(item: TabId): Boolean =
-  finds.all.any { find -> find.id == item && !chainFrom(find).all { base.bringsUpAsItsOwn(it) } }
 
 internal class WayOut(val levels: Set<Find>, val base: TabId?)
 

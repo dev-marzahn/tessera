@@ -1,14 +1,11 @@
 package dev.marzahn.sankaku.tabs
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.marzahn.sankaku.queue.SourceKey
 import dev.marzahn.sankaku.ui.components.CountPillText
 import dev.marzahn.sankaku.ui.components.ShortSource
-import org.koin.mp.KoinPlatform
 
 class BlockFinds(
   private val tabs: TabsController,
@@ -81,8 +78,5 @@ class BlockFinds(
     return CountPillText("$FOUND_ON ${offer.name}", "$count", "$count found on ${offer.name}", short = offer.short)
   }
 }
-
-@Composable
-internal fun blockFindsOrNull(): BlockFinds? = remember { KoinPlatform.getKoinOrNull()?.getOrNull<BlockFinds>() }
 
 internal const val FOUND_ON = "Found on"
