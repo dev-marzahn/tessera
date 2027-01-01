@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,7 +21,7 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun WallScrubber(
-  grid: LazyGridState,
+  scroll: WallScroll,
   rows: List<WallRow>,
   columns: WallColumns,
   width: Dp,
@@ -32,12 +31,12 @@ internal fun WallScrubber(
   modifier: Modifier = Modifier,
 ) {
   val density = LocalDensity.current
-  val scrubbed = remember(grid, rows, columns, width, density) {
+  val scrubbed = remember(scroll, rows, columns, width, density) {
     val track = with(density) {
       val tile = (width - WALL_START - WALL_END - WALL_GAP * (columns.count - 1)) / columns.count
       WallTrack(rows, (WALL_LINE_HEIGHT + WALL_GAP).toPx(), (tile + WALL_GAP).toPx())
     }
-    ScrubbedWall(grid, track)
+    ScrubbedWall(scroll, track)
   }
   Scrubber(scrubbed, modifier, onDragStart) { PartBubble(scrubbed.topPart, count, blurAdult) }
 }
@@ -74,25 +73,26 @@ internal class WallTrack(private val rows: List<WallRow>, leastLineHeight: Float
   }
 }
 
-private class ScrubbedWall(private val grid: LazyGridState, private val track: WallTrack) : Scrubbed {
-  private val viewport by derivedStateOf { grid.layoutInfo.viewportSize.height }
-  private val range: Float get() = track.range(viewport)
+private class ScrubbedWall(private val scroll: WallScroll, private val track: WallTrack) : Scrubbed {
+  private val range: Float get() = track.range(scroll.viewport)
 
-  override val isLong: Boolean get() = track.height > viewport * SCREENS
+  override val isLong: Boolean get() = track.height > scroll.viewport * SCREENS
 
   override val fraction by derivedStateOf {
-    if (!grid.canScrollForward) return@derivedStateOf 1f
+    val grid = scroll.grid
+    val isAtEnd = grid.layoutInfo.visibleItemsInfo.isNotEmpty() && !grid.canScrollForward
+    if (isAtEnd) return@derivedStateOf 1f
     ((track.topOf(grid.firstVisibleItemIndex) + grid.firstVisibleItemScrollOffset) / range).coerceIn(0f, 1f)
   }
 
   override val mark: Float?
-    get() = track.currentCentre?.let { ((it - viewport / 2f) / range).coerceIn(0f, 1f) }
+    get() = track.currentCentre?.let { ((it - scroll.viewport / 2f) / range).coerceIn(0f, 1f) }
 
-  val topPart: WallPart by derivedStateOf { track.partOf(grid.firstVisibleItemIndex) }
+  val topPart: WallPart by derivedStateOf { track.partOf(scroll.grid.firstVisibleItemIndex) }
 
   override fun scrollTo(fraction: Float) {
-    val place = track.placeAt(fraction, viewport)
-    grid.requestScrollToItem(place.item, place.offset.roundToInt())
+    val place = track.placeAt(fraction, scroll.viewport)
+    scroll.jumpTo(place.item, place.offset.roundToInt())
   }
 }
 

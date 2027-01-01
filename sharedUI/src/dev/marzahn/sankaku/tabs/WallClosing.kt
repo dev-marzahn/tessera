@@ -1,7 +1,6 @@
 package dev.marzahn.sankaku.tabs
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -24,7 +23,7 @@ import kotlinx.coroutines.flow.merge
 @Stable
 internal class WallClosing(
   private val undo: ClosedTabUndo,
-  private val grid: LazyGridState,
+  private val scroll: WallScroll,
   private val onInteract: () -> Unit,
 ) {
   private class ClosedFrom(val pending: ClosedTabUndo.Pending, val firstItem: Int, val offset: Int)
@@ -40,8 +39,8 @@ internal class WallClosing(
 
   private fun fromHere(close: () -> Unit) {
     onInteract()
-    val firstItem = grid.firstVisibleItemIndex
-    val offset = grid.firstVisibleItemScrollOffset
+    val firstItem = scroll.grid.firstVisibleItemIndex
+    val offset = scroll.grid.firstVisibleItemScrollOffset
     val before = undo.pending.value
     close()
     closedFrom = undo.pending.value?.takeIf { it != before }?.let { ClosedFrom(it, firstItem, offset) }
@@ -49,7 +48,7 @@ internal class WallClosing(
 
   fun undo(pending: ClosedTabUndo.Pending) {
     undo.undo(pending.closed, pending.closing)
-    closedFrom?.takeIf { it.pending == pending }?.let { grid.requestScrollToItem(it.firstItem, it.offset) }
+    closedFrom?.takeIf { it.pending == pending }?.let { scroll.grid.requestScrollToItem(it.firstItem, it.offset) }
   }
 
   fun endLine() {
@@ -65,19 +64,19 @@ internal class WallClosing(
 }
 
 @Composable
-internal fun rememberWallClosing(undo: ClosedTabUndo, grid: LazyGridState, onInteract: () -> Unit): WallClosing {
+internal fun rememberWallClosing(undo: ClosedTabUndo, scroll: WallScroll, onInteract: () -> Unit): WallClosing {
   val interact by rememberUpdatedState(onInteract)
-  return remember(undo, grid) { WallClosing(undo, grid) { interact() } }
+  return remember(undo, scroll) { WallClosing(undo, scroll) { interact() } }
 }
 
 @Composable
-internal fun WallUndoLine(undo: ClosedTabUndo, closing: WallClosing, grid: LazyGridState, gestures: UserGestures) {
+internal fun WallUndoLine(undo: ClosedTabUndo, closing: WallClosing, scroll: WallScroll, gestures: UserGestures) {
   val latest by undo.pending.collectAsStateWithLifecycle()
   val pending = closing.onLine(latest) ?: return
   LaunchedEffect(pending) {
     merge(
       flow { emit(gestures.awaitNext()) },
-      snapshotFlow { grid.isScrollInProgress }.filter { it }.map { },
+      snapshotFlow { scroll.grid.isScrollInProgress }.filter { it }.map { },
     ).first()
     closing.endLine()
   }

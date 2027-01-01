@@ -377,7 +377,6 @@ class QueueWallTest {
     onPhone {
       closeByItsAction("artist_x-0")
       runOnIdle { tabs.open(Route.Grid(listOf("artist_y")), background = true) }
-      waitForIdle()
 
       onNodeWithText("Closed “artist_x-0”").assertDoesNotExist()
     }
@@ -424,7 +423,7 @@ class QueueWallTest {
   }
 
   @Test
-  fun draggingTheScrollbarToItsEndNamesTheLastSourceAndShowsIt() {
+  fun draggingTheScrollbarToItsEndNamesAndShowsTheLastSourceAndBackUpShowsTheFirst() {
     repeat(12) { sourceWithPosts("artist_$it", posts = 6) }
     tabs.activate(tabs.tabs.value.first().id)
 
@@ -434,9 +433,13 @@ class QueueWallTest {
 
       onNodeWithText("of 13 · 6 kept", substring = true).assertIsDisplayed()
       onNodeWithContentDescription("artist_11-5", substring = true).assertIsDisplayed()
+
+      onNodeWithTag(SCRUBBER_TAG).performTouchInput { moveBy(Offset(0f, -2000f)) }
+      onNodeWithContentDescription("artist_0-5", substring = true).assertIsDisplayed()
+      onNodeWithContentDescription("artist_11-5", substring = true).assertDoesNotExist()
+
       onNodeWithTag(SCRUBBER_TAG).performTouchInput { up() }
-      waitForIdle()
-      onNodeWithText("of 13 · 6 kept", substring = true).assertDoesNotExist()
+      onNodeWithText("of 13", substring = true).assertDoesNotExist()
     }
   }
 
@@ -464,7 +467,6 @@ class QueueWallTest {
     onPhone(Phone(fontScale = 2f)) {
       dragTheScrollbarToItsEnd()
       onNodeWithTag(SCRUBBER_TAG).performTouchInput { up() }
-      waitForIdle()
 
       divider("Artist 59").assertIsDisplayed()
     }

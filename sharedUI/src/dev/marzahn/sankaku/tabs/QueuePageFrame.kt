@@ -93,10 +93,15 @@ internal fun rememberPassingAnnouncement(): MutableState<String> {
 }
 
 @Composable
-internal fun <T> heldWhile(holding: Boolean, live: T): T {
-  val held = remember { arrayListOf(live) }
-  SideEffect { if (!holding) held[0] = live }
-  return if (holding) held[0] else live
+internal fun <T> heldWhile(holding: Boolean, live: @Composable () -> T): T {
+  val held = remember { mutableListOf<T>() }
+  if (holding && held.isNotEmpty()) return held.single()
+  val now = live()
+  SideEffect {
+    held.clear()
+    held += now
+  }
+  return now
 }
 
 @Composable

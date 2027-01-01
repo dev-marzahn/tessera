@@ -17,10 +17,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -31,10 +29,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -81,12 +81,12 @@ internal fun QueueWall(
   PlatformBackHandler(!leaving, dismiss)
   val gOnly by privacy.gOnly.collectAsStateWithLifecycle()
   val page = remember { WallPage() }
-  val wall = heldWhile(leaving, rememberWall(controller, posts, seen, previews, gOnly, filter, page.query))
+  val wall = heldWhile(leaving) { rememberWall(controller, posts, seen, previews, gOnly, filter, page.query) }
   val choose = { choice: QueueFilter ->
     onFilter(choice)
     page.showListed()
   }
-  val blurAdult = heldWhile(leaving, gOnly || !interacted)
+  val blurAdult = heldWhile(leaving) { gOnly || !interacted }
   val active by controller.active.collectAsStateWithLifecycle()
   val largeFont = LocalDensity.current.fontScale > LARGE_FONT_SCALE
   var announcement by rememberPassingAnnouncement()
@@ -95,11 +95,11 @@ internal fun QueueWall(
     val wallWidth = if (onItsSide) maxWidth - SIDE_COLUMN_WIDTH else maxWidth
     val columns = wallColumns(wallWidth, largeFont)
     val rows = remember(wall, columns) { wallRows(wall.parts, columns) }
-    val grid = rememberLazyGridState(remember { openingItem(rows) })
-    OnFirstScroll(grid, onInteract)
-    PicturesBackInMemory(grid, wall.blocks)
-    LaunchedEffect(page.jump) { page.jump?.let { grid.show(it.to, rows) } }
-    val closing = rememberWallClosing(undo, grid, onInteract)
+    val scroll = rememberSaveable(saver = WallScroll.Saver) { WallScroll(openingItem(rows)) }
+    OnFirstScroll(scroll.grid, onInteract)
+    PicturesBackInMemory(scroll.grid, wall.blocks)
+    LaunchedEffect(page.jump) { page.jump?.let { scroll.show(it.to, rows) } }
+    val closing = rememberWallClosing(undo, scroll, onInteract)
     val actions = rememberWallActions(controller, undo, closing, wall, { announcement = it }, onLeave = dismiss)
     val menu = {
       actions.menu(
@@ -124,9 +124,9 @@ internal fun QueueWall(
         QueueWallBar(wall.posts, largeFont, page::openSearch.takeIf { page.query == null }, choose, actions::goThrough)
       },
     ) {
-      WallGrid(grid, columns, onListTop) { wallItems(wall.parts, columns, active, blurAdult, actions) }
-      WallScrubber(grid, rows, columns, wallWidth, count, blurAdult, closing::endLine, Modifier.matchParentSize())
-      WallUndoLine(undo, closing, grid, gestures)
+      WallGrid(scroll, columns, onListTop) { wallItems(wall.parts, columns, active, blurAdult, actions) }
+      WallScrubber(scroll, rows, columns, wallWidth, count, blurAdult, closing::endLine, Modifier.matchParentSize())
+      WallUndoLine(undo, closing, scroll, gestures)
     }
     LiveAnnouncement(announcement)
     WallHoldSheet(actions)
@@ -278,14 +278,14 @@ private fun rememberWall(
 
 @Composable
 private fun WallGrid(
-  grid: LazyGridState,
+  scroll: WallScroll,
   columns: WallColumns,
   onListTop: (Dp) -> Unit,
   items: LazyGridScope.() -> Unit,
 ) = LazyVerticalGrid(
   GridCells.Fixed(columns.count),
-  Modifier.fillMaxSize().testTag(QUEUE_WALL_TAG).reportTop(onListTop),
-  grid,
+  Modifier.fillMaxSize().testTag(QUEUE_WALL_TAG).reportTop(onListTop).onSizeChanged { scroll.viewport = it.height },
+  scroll.grid,
   PaddingValues(start = WALL_START, end = WALL_END, bottom = WALL_END),
   verticalArrangement = Arrangement.spacedBy(WALL_GAP),
   horizontalArrangement = Arrangement.spacedBy(WALL_GAP),
@@ -352,11 +352,11 @@ private class WallPage {
   }
 }
 
-private suspend fun LazyGridState.show(place: WallPlace, rows: List<WallRow>) {
+private suspend fun WallScroll.show(place: WallPlace, rows: List<WallRow>) {
   when (place) {
-    WallPlace.Top -> requestScrollToItem(0)
-    WallPlace.Current -> requestScrollToItem(openingItem(rows))
-    WallPlace.RecentlyClosed -> recentlyClosedItem(rows)?.let { animateScrollToItem(it) }
+    WallPlace.Top -> jumpTo(0)
+    WallPlace.Current -> jumpTo(openingItem(rows))
+    WallPlace.RecentlyClosed -> recentlyClosedItem(rows)?.let { grid.animateScrollToItem(it) }
   }
 }
 
