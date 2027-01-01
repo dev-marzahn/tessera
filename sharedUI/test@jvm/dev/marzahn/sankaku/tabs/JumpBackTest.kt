@@ -45,12 +45,12 @@ class JumpBackTest {
     tabs.jumpTo(x.id)
     tabs.close(x.id)
     assertSame(y, tabs.activeTab)
-    assertSame(a, tabs.jumpedFrom(y))
+    assertSame(a, tabs.backReturnOf(y))
 
     tabs.reopenClosed()
 
     assertEquals(Route.Grid(listOf("artist_x")), tabs.activeTab.top)
-    assertNull(tabs.jumpedFrom(y))
+    assertNull(tabs.backReturnOf(y))
     navigator.goBack()
     assertSame(a, tabs.activeTab)
     assertNull(tabs.backStep())
@@ -71,7 +71,7 @@ class JumpBackTest {
 
     tabs.reopenClosed()
 
-    assertSame(a, tabs.jumpedFrom(y))
+    assertSame(a, tabs.backReturnOf(y))
   }
 
   @Test
@@ -87,7 +87,7 @@ class JumpBackTest {
     relaunched.reopenClosed()
 
     assertEquals(Route.Grid(listOf("artist_x")), relaunched.activeTab.top)
-    assertTrue(relaunched.backFromJump(relaunched.activeTab.id))
+    assertTrue(relaunched.backReturn(relaunched.activeTab.id))
     assertEquals(a.top, relaunched.activeTab.top)
   }
 
@@ -103,10 +103,10 @@ class JumpBackTest {
 
     val relaunched = TabsController(FileTabStateStore(file))
     val landing = relaunched.tabs.value.first { it.id == y.id }
-    assertEquals(a.top, relaunched.jumpedFrom(landing)?.top)
+    assertEquals(a.top, relaunched.backReturnOf(landing)?.top)
     relaunched.reopenClosed()
 
-    assertNull(relaunched.jumpedFrom(landing))
+    assertNull(relaunched.backReturnOf(landing))
   }
 
   @Test
@@ -117,7 +117,7 @@ class JumpBackTest {
     navigator.goTo(cloud)
     val source = tabs.activeTab
     assertSame(tabOf(cloud), source)
-    assertSame(p, tabs.jumpedFrom(source))
+    assertSame(p, tabs.backReturnOf(source))
     assertNull(tabs.openerOf(source))
 
     navigator.goBack()
@@ -138,7 +138,7 @@ class JumpBackTest {
     assertSame(tabOf(cloud), tabs.activeTab)
     navigator.goBack()
     assertSame(p, tabs.activeTab)
-    assertNull(tabs.jumpedFrom(p))
+    assertNull(tabs.backReturnOf(p))
   }
 
   @Test
@@ -165,7 +165,7 @@ class JumpBackTest {
     assertTrue(tabs.next())
     navigator.goBack()
     assertSame(source, tabs.activeTab)
-    assertSame(p, tabs.jumpedFrom(source))
+    assertSame(p, tabs.backReturnOf(source))
   }
 
   @Test
@@ -177,7 +177,7 @@ class JumpBackTest {
     assertTrue(tabs.next())
     tabs.activate(source.id)
 
-    assertNull(tabs.jumpedFrom(source))
+    assertNull(tabs.backReturnOf(source))
   }
 
   @Test
@@ -188,7 +188,7 @@ class JumpBackTest {
     navigator.goTo(sky)
     assertTrue(tabs.previous())
     assertSame(source, tabs.activeTab)
-    assertSame(tabOf(sky), tabs.jumpedFrom(source))
+    assertSame(tabOf(sky), tabs.backReturnOf(source))
 
     navigator.goBack()
     assertSame(tabOf(sky), tabs.activeTab)
@@ -206,9 +206,9 @@ class JumpBackTest {
     tabs.jumpTo(source.id)
 
     assertSame(source, tabs.activeTab)
-    assertTrue(tabs.backFromJump(source.id))
+    assertTrue(tabs.backReturn(source.id))
     assertSame(p, tabs.activeTab)
-    assertFalse(tabs.backFromJump(p.id))
+    assertFalse(tabs.backReturn(p.id))
   }
 
   @Test
@@ -231,7 +231,7 @@ class JumpBackTest {
     val source = tabs.activeTab
     navigator.goToTyped(Route.Grid(listOf("cloud", "sky")))
     assertEquals(2, source.backStack.size)
-    assertNull(tabs.jumpedFrom(source))
+    assertNull(tabs.backReturnOf(source))
 
     navigator.goBack()
     assertSame(source, tabs.activeTab)
@@ -264,8 +264,8 @@ class JumpBackTest {
     val relaunched = TabsController(FileTabStateStore(file))
     val source = relaunched.activeTab
     assertEquals(cloud, source.top)
-    assertEquals(post("p"), relaunched.jumpedFrom(source)?.top)
-    assertTrue(relaunched.backFromJump(source.id))
+    assertEquals(post("p"), relaunched.backReturnOf(source)?.top)
+    assertTrue(relaunched.backReturn(source.id))
     assertEquals(post("p"), relaunched.activeTab.top)
   }
 

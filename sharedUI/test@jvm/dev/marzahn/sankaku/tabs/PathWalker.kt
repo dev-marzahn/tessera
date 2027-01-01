@@ -8,18 +8,25 @@ internal fun block(source: String, vararg kept: String): List<PathItem> =
 
 internal class PathWalker(items: List<PathItem>, base: PathBase, at: String) {
   private var items = items
+    set(value) {
+      field = value
+      queue = PathQueue(value)
+    }
   private var itemsWithClosed = items
+  private val later = mutableSetOf<TabId>()
 
   var path = QueuePath(base, TabId(at))
 
-  val queue: PathQueue get() = PathQueue(items)
+  var queue = PathQueue(items)
+    private set
 
   val shown: String get() = path.shown.value
 
   fun toCome(): List<String> = path.toCome(queue).map { it.id.value }
 
   fun toComeFrom(): List<String> = path.toCome(queue).map { find ->
-    find.waitsFor?.let { "${find.id.value} after ${it.value}" } ?: "${find.id.value} on ${find.from.value}"
+    val from = find.foundOn.first()
+    "${find.id.value} ${if (from == find.afterPostsOf) "after" else "on"} ${from.value}"
   }
 
   fun opens(id: String) = moves { it.opened(TabId(id), queue) }
@@ -29,6 +36,11 @@ internal class PathWalker(items: List<PathItem>, base: PathBase, at: String) {
   fun opensForLater(id: String) = moves { it.openedForLater(TabId(id), queue) }
 
   fun chooses(id: String, base: PathBase = path.base) = moves { it.placeChosen(TabId(id), base) }
+
+  fun choosesFind(id: String) = moves { path ->
+    val listed = path.toCome(queue).map { it.id }
+    path.findChosen(QueueChange.FindChosen(TabId(id), listed, AfterFind.BaseGoesOn()), queue)
+  }
 
   fun swipesOn(): String? = path.forward(queue)?.let {
     path = it
@@ -78,10 +90,11 @@ internal class PathWalker(items: List<PathItem>, base: PathBase, at: String) {
     items = items.map { it.copy(hidden = it.id.value in ids) }
   }
 
-  fun relaunchesWithout(vararg ids: String) {
-    val saved = SavedJson.encodeToString(path.saved(queue))
-    items = items.filter { it.id.value !in ids }
-    path = SavedJson.decodeFromString<SavedPath>(saved).restored(queue)
+  fun relaunches() {
+    later += path.swipedPast
+    val reopenable = itemsWithClosed.map { it.id }.filterNotTo(HashSet()) { it in queue }
+    val saved = SavedJson.encodeToString(path.saved(queue, reopenable, later))
+    path = SavedJson.decodeFromString<SavedPath>(saved).restored(queue, later)
   }
 
   private fun moves(move: (QueuePath) -> QueuePath) {

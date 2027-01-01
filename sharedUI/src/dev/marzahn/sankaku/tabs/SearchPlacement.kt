@@ -19,7 +19,21 @@ sealed interface SearchPlacement {
   data object InTab : SearchPlacement
 }
 
-internal enum class Arrival { Opened, Back, GoTo }
+internal enum class Arrival {
+  Opened,
+  Jumped,
+  ChosenRow,
+  Back,
+  Returned,
+  Reopened,
+  Activated,
+  GoTo,
+  ;
+
+  val isJustOpened: Boolean get() = this == Opened || this == Reopened
+
+  val forgetsTheOpener: Boolean get() = !isJustOpened && this != Back && this != Returned
+}
 
 internal data class FrontPlacement(
   val route: Route,

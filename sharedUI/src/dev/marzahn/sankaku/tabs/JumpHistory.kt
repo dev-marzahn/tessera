@@ -25,9 +25,9 @@ internal class JumpHistory {
     if (steps.size > MAX) steps.removeRange(0, steps.size - MAX)
   }
 
-  fun <T : Any> newestInto(to: TabId, moves: Boolean, from: (TabId) -> T?): Pair<Jump, T>? =
+  fun <T : Any> newestInto(to: TabId, from: (TabId) -> T?): Pair<Jump, T>? =
     steps.asReversed().firstNotNullOfOrNull { jump ->
-      if (jump.to != to || (jump.moved && !moves)) null else from(jump.from)?.let { jump to it }
+      if (jump.to != to) null else from(jump.from)?.let { jump to it }
     }
 
   fun withdraw(step: Jump) {

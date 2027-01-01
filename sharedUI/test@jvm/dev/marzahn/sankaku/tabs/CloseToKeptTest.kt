@@ -42,17 +42,17 @@ class CloseToKeptTest {
     assertFalse(deck.shown)
     assertTrue(deck.inKept)
     assertEquals(SortDeck.Tally(done = 1, doneWentIn = 1), deck.tally)
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
     assertFalse(deck.shown)
 
     tabs.next()
     tabs.next()
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
     assertEquals("k3", shown())
     assertFalse(deck.shown)
 
     tabs.next()
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
     assertTrue(deck.shown)
     assertFalse(deck.inKept)
     assertNull(deck.goneIn)
@@ -66,7 +66,7 @@ class CloseToKeptTest {
     deck.closeAndNext()
 
     tabs.previous()
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
 
     assertFalse(deck.shown)
     assertTrue(deck.inKept)
@@ -92,7 +92,7 @@ class CloseToKeptTest {
     deck.closeAndNext()
 
     listOf("k1", "k2", "k3").forEach { tabs.close(id(it)) }
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
 
     assertTrue(deck.shown)
     assertEquals(b, deck.card)
@@ -104,7 +104,7 @@ class CloseToKeptTest {
     deck.closeAndNext()
 
     undo.undo()
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
 
     val reopened = tabs.tabs.value.single { it.top == Route.Grid(listOf("artist_a")) }
     assertEquals(reopened.id, tabs.active.value)
@@ -128,7 +128,7 @@ class CloseToKeptTest {
     assertTrue(deck.inKept)
     assertEquals(SortDeck.Tally(followed = 1, followedWentIn = 1), deck.tally)
     repeat(3) { tabs.next() }
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
     assertEquals(b, deck.card)
     assertEquals(0, unfollowed)
   }

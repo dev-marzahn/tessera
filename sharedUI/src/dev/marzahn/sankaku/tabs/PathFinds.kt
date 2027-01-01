@@ -54,6 +54,10 @@ internal data class Visit(
   val addedByClose: Boolean = false,
 ) {
   val id: TabId get() = spot.id
+
+  val isPlace: Boolean get() = placeChosenAt != null
+
+  val isOnBase: Boolean get() = spot.find == null && id == baseItem
 }
 
 @Serializable
@@ -90,6 +94,8 @@ internal data class Find(
   val isOpened: Boolean get() = kind == FindKind.OpenedSearch || kind == FindKind.OpenedAlone
 
   val isSearch: Boolean get() = kind == FindKind.OpenedSearch || kind == FindKind.ForLater
+
+  val sourceWaitedFor: TabId? get() = on.id.takeIf { kind == FindKind.ForLater }
 
   val returnsToItsItem: Boolean get() = isOpened || kind == FindKind.KeptOnPost
 
@@ -130,4 +136,9 @@ internal data class Finds(val all: List<Find> = emptyList()) : FindIndex {
   }
 }
 
-internal data class FindToCome(val id: TabId, val from: TabId, val waitsFor: TabId? = null)
+internal data class FindToCome(
+  val id: TabId,
+  val foundOn: List<TabId>,
+  val waitsFor: TabId?,
+  val afterPostsOf: TabId?,
+)

@@ -19,23 +19,23 @@ class ReturnPathTest {
 
   private fun moveOn() {
     upNext.forward()
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
   }
 
   private fun closeActive() {
     undo.dragClose(tabs.active.value, upNext)
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
   }
 
   private fun openTag(tag: String): TabState {
     navigator.goTo(Route.Grid(listOf(tag)))
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
     return tabs.activeTab
   }
 
   private fun openPost(id: String, fromTag: String): TabState {
     tabs.openLone(Route.Post(id, "m$id", listOf(fromTag), label = id))
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
     return tabs.activeTab
   }
 
@@ -58,7 +58,7 @@ class ReturnPathTest {
     tabs.keep("k")
     val k = tabs.tabs.value.single { it.title == "k" }
     tabs.activate(k.id)
-    deck.itemShown(k.id)
+    deck.itemShown()
 
     val a = openTag("tag_a").also { it.scrolled() }
     val a1 = openPost("a1", "tag_a")
@@ -248,7 +248,7 @@ class ReturnPathTest {
     tabs.keep("k")
     val k = tabs.tabs.value.single { it.title == "k" }
     tabs.activate(k.id)
-    deck.itemShown(k.id)
+    deck.itemShown()
 
     val after = openTag("tag_after")
     assertEquals(after.id, tabs.active.value)
