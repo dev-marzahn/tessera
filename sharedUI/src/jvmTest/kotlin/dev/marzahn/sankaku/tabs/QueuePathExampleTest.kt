@@ -65,7 +65,7 @@ class QueuePathExampleTest {
     user.keeps("a1", "a2")
     user.swipesOnThrough("a1")
     user.opensForLater("C")
-    assertEquals(listOf("a2 on A", "C after A"), user.toComeFrom())
+    assertEquals(listOf("a2 on U3", "C on U3"), user.toComeFrom())
     user.swipesOnThrough("a2")
     user.opens("B")
     user.keeps("b1")

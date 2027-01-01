@@ -30,7 +30,7 @@ internal class WallFinds(private val now: PathNow, private val index: QueueIndex
     val runPosts = run?.let { RunPosts(it, page.flatten(), placed, listed) }
     val finds = placed.inSwipeOrder.withIndex().associate { (at, find) ->
       val place = FindPlace(at + 1, onAFind = find.anchor in placed, runStart = runPosts?.startFor(find))
-      val next = listOfNotNull("next", "${place.number} of ${placed.inSwipeOrder.size}", foundWords(find.find))
+      val next = listOfNotNull("next", "${place.number} of ${placed.inSwipeOrder.size}", foundWords(find))
       find.id to facts.found(checkNotNull(index.tabOf(find.id)), place, next.joinToString(", "))
     }
     val staysListed = now.staysListed()
@@ -43,9 +43,13 @@ internal class WallFinds(private val now: PathNow, private val index: QueueIndex
     }
   }
 
-  private fun foundWords(find: FindToCome): String? {
-    val from = find.from.takeIf(now.queue::shows)?.let(index::tabOf) ?: return null
-    return if (find.waitsFor == null) "found on ${from.title}" else "after the posts of ${from.title}"
+  private fun foundWords(placed: PlacedFind): String? {
+    val title = index.tabOf(placed.anchor)?.title ?: return null
+    return when (placed.anchor) {
+      placed.find.afterPostsOf, placed.find.waitsFor -> "after the posts of $title"
+      in placed.find.foundOn -> "found on $title"
+      else -> null
+    }
   }
 
   private fun WallFacts.found(tab: TabState, place: FindPlace, next: String): WallFind {
@@ -84,7 +88,7 @@ private class FindAnchors(
   private val resolving = HashSet<TabId>()
 
   fun placed(): List<PlacedFind> = toCome.mapNotNull { find ->
-    anchorOf(find)?.let { PlacedFind(find, it, atTheEnd = it == find.waitsFor || isABlockOnly(it)) }
+    anchorOf(find)?.let { PlacedFind(find, it, atTheEnd = it == find.afterPostsOf || isABlockOnly(it)) }
   }
 
   private fun isABlockOnly(id: TabId): Boolean = id !in listed && listed.hasBlockOf(id)
@@ -93,8 +97,9 @@ private class FindAnchors(
     if (find.id !in anchors) {
       resolving += find.id
       anchors[find.id] = find.foundOn.firstOrNull(::holdsFinds)
-        ?: find.waitsFor?.takeIf(listed::hasBlockOf)
+        ?: find.afterPostsOf?.takeIf(listed::hasBlockOf)
         ?: find.foundOn.last().takeUnless(now.queue::shows)?.let(::standInFor)
+        ?: find.waitsFor?.takeIf(listed::hasBlockOf)
       resolving -= find.id
     }
     return anchors[find.id]

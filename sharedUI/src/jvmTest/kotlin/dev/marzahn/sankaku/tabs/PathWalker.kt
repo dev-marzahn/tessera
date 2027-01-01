@@ -25,7 +25,8 @@ internal class PathWalker(items: List<PathItem>, base: PathBase, at: String) {
   fun toCome(): List<String> = path.toCome(queue).map { it.id.value }
 
   fun toComeFrom(): List<String> = path.toCome(queue).map { find ->
-    find.waitsFor?.let { "${find.id.value} after ${it.value}" } ?: "${find.id.value} on ${find.from.value}"
+    val from = find.foundOn.first()
+    "${find.id.value} ${if (from == find.afterPostsOf) "after" else "on"} ${from.value}"
   }
 
   fun opens(id: String) = moves { it.opened(TabId(id), queue) }

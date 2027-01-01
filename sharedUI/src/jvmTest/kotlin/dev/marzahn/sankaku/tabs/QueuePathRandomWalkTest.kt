@@ -45,6 +45,15 @@ class QueuePathRandomWalkTest {
     assertEquals(listed, on.filter { it in listed }.distinct(), "seed $seed")
     user.path = start
     val shown = listOf(user.shown) + on
+    val sourcesOfTheBase = start.finds.all.map { it.on }.filter { it.find == null }.map { it.id }
+    val searches = start.toCome(user.queue).map { it.foundOn.first() }.filter(user.queue::isSource) - sourcesOfTheBase
+    val done = searches.map { it.value } - shown
+    assertEquals(emptyList(), done, "seed $seed lists finds under searches that no swipe shows")
+    val keptInWhatIsShown = start.finds.all
+      .filter { it.isToCome && it.kind == FindKind.KeptInSource && it.on.id == start.shown }
+      .map { it.id }
+    val elsewhere = start.toCome(user.queue).filter { it.id in keptInWhatIsShown && it.foundOn.first() != start.shown }
+    assertEquals(emptyList(), elsewhere, "seed $seed lists finds of the search shown under another item")
     assertTrue(shown.zipWithNext().none { (item, next) -> item == next }, "seed $seed shows an item twice in a row")
     if (start.base == PathBase.Queue) {
       val toCome = start.finds.all.filter { it.isToCome && user.queue.shows(it.id) }.map { it.id.value }

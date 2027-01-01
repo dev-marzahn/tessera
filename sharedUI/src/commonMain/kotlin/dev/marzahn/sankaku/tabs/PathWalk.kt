@@ -27,12 +27,25 @@ internal class PathWalk(private val path: QueuePath, private val queue: PathQueu
     }
   }
 
-  fun toCome(find: Find): FindToCome {
+  fun toCome(): List<FindToCome> {
+    val landings = landings().toList()
+    val findsShownFromHere = landings.map { it.visit.spot }.filter { it.find != null }
+    val shownFromHere = findsShownFromHere.mapTo(hashSetOf(path.shown)) { it.id }
+    return landings.mapNotNull { it.find }.map { toCome(it, shownFromHere) }
+  }
+
+  private fun toCome(find: Find, shownFromHere: Set<TabId>): FindToCome {
     val asFound = path.finds.byKey.getValue(find.key).on
     val foundOn = (finds.outward(find.on) + path.finds.outward(asFound))
-      .filter { finds[it] == null || canShowAgain(it) }
+      .filter { finds[it] == null || it.id in shownFromHere }
       .map { it.id }
-    return FindToCome(find.id, foundOn.distinct().toList(), find.on.id.takeIf { find.kind == FindKind.ForLater })
+    val outermostLeft = generateSequence(find) { inner -> finds[inner.on]?.takeIf { it.id !in shownFromHere } }.last()
+    return FindToCome(
+      find.id,
+      foundOn.distinct().toList(),
+      waitsFor = find.sourceWaitedFor,
+      afterPostsOf = outermostLeft.sourceWaitedFor,
+    )
   }
 
   private fun landOn(visit: Visit): Landing {

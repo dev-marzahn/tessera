@@ -70,6 +70,98 @@ class QueueWallFindsTest {
     assertTrue(user.lists().any { it.startsWith("A a1 a2") }, "done, they stand in their own block again")
   }
 
+  private fun PhoneUser.spoken(name: String): String =
+    finds(QueueFilter.All).single { nameOf(it.tab) == name }.spoken
+
+  @Test
+  fun afterASwipeOnOutOfASearchItsFindsStandAfterTheItemItWasOpenedFrom() {
+    val user = user()
+    user.opens("A")
+    user.keeps("a1", "a2")
+    user.opensForLater("D")
+    assertTrue("A >1:a1 >2:a2 >3:D" in user.lists(), user.lists().toString())
+    user.swipesOnThrough("a1")
+
+    val lists = user.lists()
+    assertTrue("S U1 U2 U3 >1:a2 >2:D U4" in lists && "A a1" in lists, lists.toString())
+    assertEquals("a2, kept from A, next, 1 of 2, found on U3", user.spoken("a2"))
+    assertEquals("D, search, next, 2 of 2, found on U3", user.spoken("D"))
+    user.swipesOnThrough("a2", "D", "U3", "U4")
+  }
+
+  @Test
+  fun afterAnotherPlaceIsChosenInsideASearchItsFindsStandAfterTheItemItWasOpenedFrom() {
+    for (onAFind in listOf(false, true)) {
+      val user = user()
+      user.opens("A")
+      user.keeps("a1", "a2")
+      user.swipesOnThrough("a1")
+      user.opens("B")
+      if (onAFind) user.keeps("b0")
+      user.keeps("b1")
+      if (onAFind) user.swipesOnThrough("b0")
+      user.chooses("U3")
+
+      val lists = user.lists()
+      assertTrue("S U1 U2 U3 >2:a2 U4" in lists && "A a1 >1:b1" in lists, lists.toString())
+      assertEquals("b1, kept from B, next, 1 of 2, found on a1", user.spoken("b1"))
+      user.swipesOnThrough("b1", "a1", "a2", "U3", "U4")
+    }
+  }
+
+  @Test
+  fun aSearchForLaterStaysWithTheFindsOfTheSearchLeftWhenTheItemThatOneWasOpenedFromIsNotListed() {
+    val user = PhoneUser("x1", "S" to listOf("U1", "x1", "U2"))
+    user.opens("A")
+    user.keeps("a1", "a2")
+    user.opensForLater("D")
+    user.swipesOnThrough("a1")
+    user.gOnly.value = true
+
+    val lists = user.lists()
+    assertTrue("S U1 >1:a2 >2:D U2" in lists && "A a1" in lists, lists.toString())
+    assertEquals("D, search, next, 2 of 2", user.spoken("D"))
+  }
+
+  @Test
+  fun underAFilterASearchForLaterFollowsTheListedPostsOfTheSearchLeft() {
+    val user = user()
+    user.opens("A")
+    user.keeps("a1", "a2")
+    user.opensForLater("D")
+    user.swipesOnThrough("a1")
+    user.likes("U3")
+    assertTrue("A a1 a2 >1:D" in user.lists(QueueFilter.Unseen), user.lists(QueueFilter.Unseen).toString())
+    assertEquals("D, search, next, 2 of 2, found on U3", user.spoken("D"))
+  }
+
+  @Test
+  fun aSearchThatComesUpAgainKeepsItsFindsUnderItsDivider() {
+    val user = user()
+    user.opens("A")
+    user.keeps("a1")
+    user.swipesOnThrough("a1")
+    user.swipesBackThrough("A")
+    user.opens("B")
+    user.keeps("b1", "b2")
+    user.swipesOnThrough("b1")
+    assertTrue("A >1:b2 a1" in user.lists(), user.lists().toString())
+    user.swipesBackThrough("B", "A")
+    assertTrue("B >1:b2 b1" in user.lists(), user.lists().toString())
+    user.swipesOnThrough("B", "b1", "b2", "A", "a1", "U3")
+  }
+
+  @Test
+  fun afterASwipeOnOutOfASearchForLaterItsFindsStandWhereItStood() {
+    val user = user()
+    user.opensForLater("C")
+    user.swipesOnThrough("U4", "C")
+    user.keeps("c1", "c2")
+    user.swipesOnThrough("c1")
+    assertTrue("S U1 U2 U3 U4 >1:c2" in user.lists(), user.lists().toString())
+    assertEquals("c2, kept from C, next, 1 of 1, after the posts of S", user.spoken("c2"))
+  }
+
   @Test
   fun aSearchForLaterStandsAfterThePostsOfTheSourceItWaitsFor() {
     val user = user()

@@ -110,9 +110,21 @@ class QueuePathTest {
     user.goesBack()
     user.opensForLater("C")
     user.chooses("U47")
-    assertEquals(listOf("b1 on a1", "a2 on A", "C after A", "r2 on U7"), user.toComeFrom())
+    assertEquals(listOf("b1 on a1", "a2 on U3", "C on U3", "r2 on U7"), user.toComeFrom())
     user.swipesOnThrough("U48", "b1", "a1", "a2", "C", "r2")
     assertNull(user.swipesOn())
+  }
+
+  @Test
+  fun aSearchGoneBackIntoHasTheFindsKeptThereBefore() {
+    val user = inA("a1")
+    user.swipesOnThrough("a1")
+    user.swipesBackThrough("A")
+    user.keeps("a2", "a3")
+    user.swipesOnThrough("a2")
+    assertEquals(listOf("a3 on U3"), user.toComeFrom())
+    user.opens("A")
+    assertEquals(listOf("a3 on A"), user.toComeFrom())
   }
 
   @Test
