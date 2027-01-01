@@ -648,4 +648,44 @@ class PhoneQueueTest {
     user.swipesOnThrough("n1", "C")
     assertEquals(listOf<String?>("n1", "New"), List(2) { user.goesBack() })
   }
+
+  @Test
+  fun movingOnFromASourceWithNoKeptPostOffersTheSearchesOpenedForLaterOnIt() {
+    val user = PhoneUser(at = "sky", "sky" to emptyList(), "T" to listOf("U1"))
+    val finds = BlockFinds(user.tabs, user.deck)
+    user.opensForLater("cloud")
+    user.opensForLater("sun")
+
+    user.swipesOnThrough("cloud")
+
+    assertEquals("Sky", finds.offer?.name)
+    assertEquals(listOf("cloud", "sun"), finds.finds.map(user::nameOf))
+    assertEquals(user.item("cloud"), finds.next)
+  }
+
+  @Test
+  fun aSourceTheSwipesReturnToOffersItsFindsOnlyOnceItIsLeftForGood() {
+    val user = PhoneUser(at = "sky", "sky" to emptyList(), "T" to listOf("U1"))
+    val finds = BlockFinds(user.tabs, user.deck)
+    user.item("sky").markTouched(Route.Grid(listOf("sky")))
+    user.opensForLater("cloud")
+    user.opens("A")
+    user.swipesBackThrough("sky")
+
+    user.swipesOnThrough("A", "sky")
+    assertNull(finds.offer)
+
+    user.swipesOnThrough("cloud")
+    assertEquals(listOf("cloud"), finds.finds.map(user::nameOf))
+  }
+
+  @Test
+  fun aKeptPostWithoutASourceStaysUndecidedWhenLeftForASearchOpenedForLaterOnIt() {
+    val user = PhoneUser(SavedTabs(0, listOf(SavedTab("U1", listOf(post("U1"))))))
+    user.opensForLater("cloud")
+
+    user.swipesOnThrough("cloud")
+
+    assertFalse(user.tabs.isDecided(user.item("U1")))
+  }
 }

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.AccessibilitySettings
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.ui.components.doneWithLabel
@@ -47,6 +48,9 @@ class SortGoneInTest {
     deck.start()
     deck.goIn()
   }
+
+  private fun openSeenSource(tag: String): TabState =
+    tabs.openSource(tag, shown = true).also { it.markTouched(Route.Grid(listOf(tag))) }
 
   private fun place(): BlockPlace? =
     blockPlace(tabs.tabs.value, tabs.tabs.value.indexOfFirst { it.id == tabs.active.value })
@@ -186,7 +190,6 @@ class SortGoneInTest {
             controller = tabs,
             undo = undo,
             settings = settings,
-            tips = noTips(),
             upNext = upNext,
             blockOffer = blockOffer,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -250,13 +253,18 @@ class SortGoneInTest {
   @Test
   @Tag("heavy")
   fun goneInDoneWithIsNotOfferedOnTheBar() = runComposeUiTest {
-    goneIntoTheFirstOf("artist_a", "artist_b")
-    blockOffer.show(LeavingBlock.Done(tabs.active.value, "Artist A", seen = 0))
+    val left = openSeenSource("landscape")
+    tabs.openSource("artist_a")
+    openSeenSource("cat")
+    deck.start()
+    deck.goIn()
+    blockOffer.show(LeavingBlock.Done(left.id, "Landscape", seen = 0))
     showBar()
 
-    assertFalse(actions().any { it.startsWith(doneWithLabel("Artist A")) }, "${actions()}")
+    assertEquals("Artist A", tabs.activeTab.title)
+    assertFalse(actions().any { it.startsWith(doneWithLabel("Landscape")) }, "${actions()}")
     runOnIdle { deck.end() }
-    assertTrue(actions().any { it.startsWith(doneWithLabel("Artist A")) }, "${actions()}")
+    assertTrue(actions().any { it.startsWith(doneWithLabel("Landscape")) }, "${actions()}")
   }
 
   @Test

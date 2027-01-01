@@ -2,8 +2,12 @@ package dev.marzahn.sankaku.tabs
 
 internal fun QueuePath.forward(queue: PathQueue): QueuePath? {
   val next = steppedForward(queue) ?: return null
-  val staysOnShown = next.finds.outward(next.here.spot).any { it.id == shown }
-  return if (staysOnShown) next else next.copy(swipedPast = swipedPast + shown)
+  return if (leavesUndecided(next, queue)) next else next.copy(swipedPast = swipedPast + shown)
+}
+
+private fun QueuePath.leavesUndecided(next: QueuePath, queue: PathQueue): Boolean {
+  val foundOnShown = next.finds.outward(next.here.spot).mapNotNull(next.finds::get).filter { it.on.id == shown }
+  return foundOnShown.any { !queue.isSource(shown) || it.returnsToItsItem }
 }
 
 internal fun QueuePath.movedOnToTheEnd(): QueuePath = copy(swipedPast = swipedPast + shown)

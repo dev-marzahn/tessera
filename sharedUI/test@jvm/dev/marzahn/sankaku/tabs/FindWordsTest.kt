@@ -103,9 +103,13 @@ private class Walker(at: String, vararg blocks: Pair<String, List<String>>, rule
 
   val paneTitle: String? get() = words().paneTitle(tabs.activeTab)
 
-  val peekOn: String get() = said(upNext.barAtRest(blockOffer)).peekOn(upNext.ahead()).shown()
+  var backdrop = BarBackdrop.Page
 
-  val peekBack: String? get() = peekBack(upNext.barAtRest(blockOffer))
+  val overPill: OverPill get() = upNext.overPill(blockOffer, backdrop)
+
+  val peekOn: String get() = said(overPill.barAtRest).peekOn(upNext.ahead()).shown()
+
+  val peekBack: String? get() = peekBack(overPill.barAtRest)
 
   fun peekBack(seen: BarSeen): String? = upNext.behind()?.let { said(seen).peekBack(it.item).shown() }
 
@@ -333,6 +337,18 @@ class FindWordsTest {
       takesTheLinesPlace(beforeTheEnd)
       assertEquals("End of the queue", beforeTheEnd.peekOn)
     }
+  }
+
+  @Test
+  fun overAPictureAWaitingTipLeavesTheLineAndAPeekDoesNotRepeatIt() {
+    val user = Walker("u1", "landscape" to listOf("u1"), "cat" to emptyList())
+    user.hasATipOverThePill()
+    assertEquals(OverPill.OfATip(Tip.TabList), user.overPill)
+
+    user.backdrop = BarBackdrop.Picture
+    assertEquals(OverPill.Line, user.overPill)
+    assertEquals("Next: Cat", user.line)
+    assertEquals("Source", user.peekOn)
   }
 
   @Test
@@ -692,6 +708,7 @@ class FindWordsTest {
     assertEquals("Source", user.peekOn)
 
     user.swipesOnTo("stormglass")
+    user.finds.notNow()
     assertNull(user.pill)
     assertEquals("Next: Cat", user.line)
   }

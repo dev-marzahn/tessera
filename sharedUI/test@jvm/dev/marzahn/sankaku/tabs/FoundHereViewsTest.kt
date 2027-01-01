@@ -164,8 +164,10 @@ class FoundHereViewsTest {
     }
   }
 
-  private fun skyWithCloudAndSun(): Pair<TabsController, BlockFinds> {
-    val controller = TabsController()
+  private fun skyWithCloudAndSun(
+    moveRules: MoveRules = MoveRules.ofThisPlatform,
+  ): Pair<TabsController, BlockFinds> {
+    val controller = TabsController(moveRules = moveRules)
     val nav = TabsNavigator(controller)
     val blockFinds = BlockFinds(controller, SortDeck(controller, ClosedTabUndo(controller)))
     val sky = Route.Grid(listOf("sky"))
@@ -233,7 +235,7 @@ class FoundHereViewsTest {
 
   @Test
   fun aFindMovedThroughByTheViewerSteppingPastItsLastPostLeavesTheCardsListAndCount() {
-    val (controller, blockFinds) = skyWithCloudAndSun()
+    val (controller, blockFinds) = skyWithCloudAndSun(MoveRules.Path)
     assertEquals(listOf("Cloud", "Sun"), blockFinds.newFinds(listOf("sky")).map { it.title })
     controller.showAtStart(controller.tabs.value.single { it.title == "Cloud" }.id)
 
