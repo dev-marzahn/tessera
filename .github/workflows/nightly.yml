@@ -28,8 +28,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          repository: dev-marzahn/conventions
+          ref: 111.2.0
+          path: .conventions
+          sparse-checkout: .github/kotlin-setup
           persist-credentials: false
-      - uses: dev-marzahn/conventions/.github/kotlin-setup@111.2.0
+      - name: Move the conventions out of the repo's checkout
+        run: mv .conventions ../.conventions
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./../.conventions/.github/kotlin-setup
       - run: ./kotlin check lint -m androidApp -v release
   version:
     needs: tests
