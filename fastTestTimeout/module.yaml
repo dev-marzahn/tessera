@@ -8,4 +8,4 @@ apply:
 dependencies:
   - bom: $conventions.junit.bom
   - $conventions.junit.platform.launcher: compile-only
-  - com.github.dev-marzahn.conventions:testing:111.0.0: exported
+  - com.github.dev-marzahn.conventions:testing:111.2.0: exported

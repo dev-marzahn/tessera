@@ -29,7 +29,7 @@ pluginManagement {
   resolutionStrategy {
     eachPlugin {
       if (requested.id.namespace == "conventions") {
-        useModule("com.github.dev-marzahn.conventions:plugins:111.0.0")
+        useModule("com.github.dev-marzahn.conventions:plugins:111.2.0")
       }
     }
   }
@@ -64,7 +64,7 @@ dependencyResolutionManagement {
   }
   versionCatalogs {
     create("conventions") {
-      from("com.github.dev-marzahn.conventions:catalog:111.0.0")
+      from("com.github.dev-marzahn.conventions:catalog:111.2.0")
       library("kotlin-test-junit5", "org.jetbrains.kotlin", "kotlin-test-junit5").versionRef("kotlin")
       library("ktor-client-auth", "io.ktor", "ktor-client-auth").versionRef("ktor")
       library("ktor-client-mock", "io.ktor", "ktor-client-mock").versionRef("ktor")
