@@ -18,8 +18,6 @@ internal class FindWords(
   private val names = PlaceNames(tabs, path)
   private val here = path.place(queue)
   private val next = if (ahead is Ahead.Next) path.forward(queue)?.let(::Step) else null
-  private val previous by lazy { path.swipeBack(queue)?.let(::Step) }
-  private val backByHistory by lazy { (path.back(queue) as? PathBack.GoesTo)?.let { Step(it.path) } }
   private val wayOut by lazy { path.wayOut(queue) }
 
   private val base: BasePlace by lazy {
@@ -33,7 +31,7 @@ internal class FindWords(
 
   private val comesNext: PlaceText? by lazy {
     when {
-      !passesFinds(forward = true) -> null
+      !passesFinds -> null
       staysInTheBase -> ahead.title?.takeIf { leavesTheBlock() }?.let { PlaceText(it) }
       else -> next?.line
     }
@@ -48,7 +46,7 @@ internal class FindWords(
       return asLastInItsBlock.ifEmpty { ", next ${coming.spoken}" }
     }
 
-  fun passesFinds(forward: Boolean): Boolean = here.isFind || (if (forward) next else previous)?.isFind == true
+  val passesFinds: Boolean get() = here.isFind || next?.isFind == true
 
   fun pill(tapHint: String): CountPillText? {
     val find = here.find ?: return null
@@ -65,7 +63,7 @@ internal class FindWords(
   }
 
   fun paneTitle(tab: TabState): String? {
-    if (!passesFinds(forward = true)) return null
+    if (!passesFinds) return null
     val index = tabs.queueIndex()
     val at = index.indexOf(tab.id)
     val find = here.find
@@ -75,27 +73,30 @@ internal class FindWords(
     return item + find?.openedForLater.orEmpty() + nextSpoken + if (find == null) "" else ", ${then()}"
   }
 
-  fun peekOn(tab: TabState): PeekWords? = when {
-    !passesFinds(forward = true) -> null
-    isBaseNext || comesNext != null && next?.isCounted != true -> PeekWords.onlyKind(tab)
-    else -> peek(tab)
-  }
-
-  fun peekBack(tab: TabState): PeekWords? {
-    val landsOnAFind = listOfNotNull(previous, backByHistory).any { it.id == tab.id && it.isFind }
-    return if (here.isFind || landsOnAFind) peek(tab) else null
-  }
-
-  private fun peek(tab: TabState): PeekWords {
-    if (here.find != null && tab.id == wayOut.base) return PeekWords.onlyKind(tab)
+  fun said(seen: BarSeen): SaidByBar {
+    if (seen == BarSeen.Nothing) return SaidByBar()
+    val onTheLine = nameOnTheLine(seen)
     val inThePill = if (here.find == null) names.inBase(here.id) else base
-    return PeekWords.of(tab, tabs.sourceOf(tab), said = setOfNotNull(inThePill.text.name, comesNext?.name))
+    return SaidByBar(
+      names = setOfNotNull(inThePill.text.name, onTheLine),
+      isNextNamed = isBaseNext || onTheLine != null && next?.isCounted != true,
+      itemInPill = if (here.find == null) null else wayOut.base,
+    )
   }
+
+  fun saysTheClose(seen: BarSeen): Boolean = passesFinds || nameOnTheLine(seen) != null
+
+  private fun nameOnTheLine(seen: BarSeen): String? = when {
+    seen != BarSeen.PillAndLine -> null
+    passesFinds -> comesNext?.name
+    else -> ahead.title.takeIf { isLastInItsBlock() }
+  }
+
+  private fun isLastInItsBlock(): Boolean = (names.inItsBlock(here.id) as? BlockPlace.Kept)?.last == true
 
   private fun leavesTheBlock(): Boolean {
     val index = tabs.queueIndex()
-    val isLast = (names.inItsBlock(here.id) as? BlockPlace.Kept)?.last == true
-    return isLast || next == null || index.tabOf(next.id)?.head != index.tabOf(here.id)?.head
+    return isLastInItsBlock() || next == null || index.tabOf(next.id)?.head != index.tabOf(here.id)?.head
   }
 
   private fun then(): String {

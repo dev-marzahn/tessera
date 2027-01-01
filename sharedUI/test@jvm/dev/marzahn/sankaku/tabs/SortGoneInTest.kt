@@ -1,15 +1,9 @@
 package dev.marzahn.sankaku.tabs
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
@@ -18,10 +12,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.data.AccessibilitySettings
@@ -286,53 +278,4 @@ class SortGoneInTest {
       assertTrue(deck.shown)
     }
   }
-
-  private fun ComposeUiTest.showHost(content: @Composable (TabState) -> Unit) {
-    setContent {
-      val activeId by tabs.active.collectAsState()
-      val tabList by tabs.tabs.collectAsState()
-      val active = tabList.first { it.id == activeId }
-      Box(Modifier.size(400.dp)) {
-        QueueSwipeHost(active, tabs = tabs, upNext = upNext, undo = undo, preload = { _, _ -> emptyMap() }, content = {
-          content(active)
-        })
-      }
-    }
-  }
-
-  @Test
-  @Tag("heavy")
-  fun onTheLastKeptPostTheClosePeekIsTheSortPage() = runComposeUiTest {
-    goneIntoTheFirstOf("artist_a", "artist_b")
-    tabs.keep("k1", "k2")
-    goTo("k2")
-    showHost {
-      LocalQueueClosePeek.current?.let { peek ->
-        peek.behind()
-        peek.Line()
-      }
-    }
-
-    onNodeWithText("Next: Sort", useUnmergedTree = true).assertExists()
-    onNodeWithText("Leaving Artist A", useUnmergedTree = true).assertExists()
-  }
-
-  @Test
-  @Tag("heavy")
-  fun onTheLastKeptPostTheSwipePeekIsTheSortPage() = runComposeUiTest {
-    goneIntoTheFirstOf("artist_a", "artist_b")
-    tabs.keep("k1", "k2")
-    goTo("k2")
-    showHost { active -> Box(Modifier.fillMaxSize().testTag(SWIPED).queueSwipe(enabled = true, from = active.id)) }
-
-    onNodeWithTag(SWIPED).performTouchInput {
-      down(center)
-      repeat(10) { moveBy(Offset(-15f, 0f)) }
-    }
-
-    onNodeWithText(SORT, useUnmergedTree = true).assertExists()
-    onNodeWithText("Leaving Artist A", useUnmergedTree = true).assertExists()
-  }
 }
-
-private const val SWIPED = "swiped"

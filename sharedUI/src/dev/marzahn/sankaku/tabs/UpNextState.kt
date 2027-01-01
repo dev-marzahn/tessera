@@ -94,6 +94,8 @@ class UpNextState(
 
   val sortGoneInto: TabId? get() = deck.goneIn
 
+  internal val isTipOverPill: Boolean get() = tips.current?.isOverPill == true
+
   fun ahead(): Ahead = when (card) {
     is UpNextCard.AtEnd -> Ahead.Nothing
     is UpNextCard.Found -> Ahead.Covered(tabs.activeTab)

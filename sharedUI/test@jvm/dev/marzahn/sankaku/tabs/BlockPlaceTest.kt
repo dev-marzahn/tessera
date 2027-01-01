@@ -127,12 +127,6 @@ class BlockPlaceTest {
   }
 
   @Test
-  fun aPeekOfAnotherBlockSaysWhichOneIsLeft() {
-    assertEquals("Leaving Landscape", leavingLabel(place("p3")))
-    assertNull(leavingLabel(place("Cat")))
-  }
-
-  @Test
   fun eachItemsPaneSaysItsPlaceInItsBlock() {
     val list = all()
     fun describe(title: String, next: String? = null): String {

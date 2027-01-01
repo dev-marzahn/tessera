@@ -143,15 +143,15 @@ import com.google.fonts.icons.chevron_right
 import com.google.fonts.icons.close
 import androidx.compose.ui.semantics.Role
 import dev.marzahn.sankaku.Route
-import dev.marzahn.sankaku.tabs.LeavingEdge
 import dev.marzahn.sankaku.tabs.LocalQueueClosePeek
 import dev.marzahn.sankaku.tabs.LocalQueueActions
 import dev.marzahn.sankaku.tabs.LocalQueuePictureSwipe
 import dev.marzahn.sankaku.tabs.LocalQueueSwipe
 import dev.marzahn.sankaku.tabs.PeekText
 import dev.marzahn.sankaku.tabs.PicturePeek
-import dev.marzahn.sankaku.tabs.isSwipedThroughFinds
-import dev.marzahn.sankaku.tabs.staysPutThroughFinds
+import dev.marzahn.sankaku.tabs.PillHiddenWhile
+import dev.marzahn.sankaku.tabs.isSwiped
+import dev.marzahn.sankaku.tabs.staysPutInSwipes
 import dev.marzahn.sankaku.tabs.SwipeWays
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.queueSwipe
@@ -655,7 +655,6 @@ internal fun SharedTransitionScope.PhoneViewer(
             }
             NeighbourPicture(
               peek,
-              forward = side > 0f,
               insetPx = { peekInset * imageLayout * cardShare[0] },
               modifier = Modifier.graphicsLayer {
                 translationX = (pictureSwipe.offset() + side * size.width) * pictureSwipe.direction
@@ -1016,7 +1015,7 @@ internal fun SharedTransitionScope.PhoneViewer(
     val queueSwipe = LocalQueueSwipe.current
     val pillSaysTheClose = closePeek?.isSaidByThePill == true
     val pillBroughtIn by animateFloatAsState(
-      if (!chromeShown && (isSwipedThroughFinds(queueSwipe, queueFrom) || pillSaysTheClose)) 1f else 0f,
+      if (!chromeShown && (isSwiped(queueSwipe, queueFrom) || pillSaysTheClose)) 1f else 0f,
       fadeSpec,
     )
     val besidePillAlpha = {
@@ -1040,6 +1039,7 @@ internal fun SharedTransitionScope.PhoneViewer(
     }
     val pillAway by remember(pillRoom) { derivedStateOf { pillRoom() < 0.05f } }
     UndoHiddenWhile(!chromeShown || pillAway)
+    PillHiddenWhile(!chromeShown || pillAway, queueSwipe, on = queueFrom)
     if (!replaced) QueueBar(
       onOpenQueue = LocalOpenTabList.current,
       swipe = when {
@@ -1065,7 +1065,7 @@ internal fun SharedTransitionScope.PhoneViewer(
         }
         .onGloballyPositioned { coords.bar = it }
         .then(if (barSpot == BarSpotTaker.Bar) Modifier.holdsTouches() else Modifier)
-        .staysPutThroughFinds(queueSwipe, queueFrom, LocalQueuePictureSwipe.current),
+        .staysPutInSwipes(queueSwipe, queueFrom, LocalQueuePictureSwipe.current),
       besidePill = Modifier.graphicsLayer {
         val shown = pillFade()
         alpha = if (shown > 0f) besidePillAlpha() / shown else 0f
@@ -1601,7 +1601,7 @@ internal fun viewerDetailsKey(id: String): String = "viewer-details-$id"
 internal fun zoomLevelLabel(level: Float): String = "${(level * 10).roundToInt() / 10.0}×"
 
 @Composable
-private fun NeighbourPicture(peek: PicturePeek, forward: Boolean, insetPx: () -> Float, modifier: Modifier) {
+private fun NeighbourPicture(peek: PicturePeek, insetPx: () -> Float, modifier: Modifier) {
   val context = LocalPlatformContext.current
   Box(modifier.fillMaxSize().semantics { hideFromAccessibility() }) {
     Box(
@@ -1627,7 +1627,6 @@ private fun NeighbourPicture(peek: PicturePeek, forward: Boolean, insetPx: () ->
         PeekText(peek.words, Color.White)
       }
     }
-    peek.words.leaving?.let { LeavingEdge(it, forward) }
   }
 }
 

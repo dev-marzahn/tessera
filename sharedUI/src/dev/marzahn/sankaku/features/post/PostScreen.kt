@@ -12,16 +12,21 @@ import dev.marzahn.sankaku.shell.MarkShown
 import dev.marzahn.sankaku.shell.ScreenShown
 import dev.marzahn.sankaku.shell.SharedTransitions
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -38,11 +43,12 @@ import dev.marzahn.sankaku.data.merge
 import dev.marzahn.sankaku.features.auth.SignInController
 import dev.marzahn.sankaku.features.grid.PostViewer
 import dev.marzahn.sankaku.features.grid.PhoneViewer
+import dev.marzahn.sankaku.features.grid.holdsTouches
 import dev.marzahn.sankaku.platformIsTouch
 import dev.marzahn.sankaku.tabs.QueueBar
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
 import dev.marzahn.sankaku.tabs.LocalQueueSwipe
-import dev.marzahn.sankaku.tabs.staysPutThroughFinds
+import dev.marzahn.sankaku.tabs.staysPutInSwipes
 import dev.marzahn.sankaku.features.grid.PostOrigin
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.LocalTabEntry
@@ -144,6 +150,21 @@ internal fun postDescription(route: Route.Post, state: StateFlow<PostUiState>) =
 internal fun currentPostState(state: StateFlow<PostUiState>): PostUiState =
   key(state) { state.collectAsStateWithLifecycle() }.value
 
+@Composable
+private fun PageLettingThePillOut(content: @Composable () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Box(
+    Modifier
+      .fillMaxSize()
+      .background(colors.surface)
+      .semantics { isTraversalGroup = true }
+      .holdsTouches(),
+    propagateMinConstraints = true,
+  ) {
+    CompositionLocalProvider(LocalContentColor provides colors.onSurface, content = content)
+  }
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun PostScreen(
@@ -171,7 +192,7 @@ fun PostScreen(
   val keptHere = tab?.takeIf { it.kind.isKept && it.backStackSize == 1 }
   val tabList by tabs.tabs.collectAsStateWithLifecycle()
   val origin = remember(tab, tabList, route) { tab?.let { postOrigin(it, route, tabs, navigator) } }
-  Surface(Modifier.fillMaxSize()) {
+  PageLettingThePillOut {
     when (val s = state) {
       is PostUiState.Loaded -> SharedTransitions {
         val underPage = (LocalHandoffEntering.current ?: LocalUnderQueuePage.current)?.takeIf { touch }
@@ -244,7 +265,7 @@ fun PostScreen(
             bottom = BottomRowLayout.WindowRoom,
             modifier = Modifier
               .align(Alignment.BottomCenter)
-              .staysPutThroughFinds(LocalQueueSwipe.current, from = tab?.id),
+              .staysPutInSwipes(LocalQueueSwipe.current, from = tab?.id),
           )
         }
       }

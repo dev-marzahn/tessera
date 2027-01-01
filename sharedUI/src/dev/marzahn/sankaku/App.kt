@@ -152,7 +152,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.marzahn.sankaku.tabs.LocalQueueSwipe
 import dev.marzahn.sankaku.tabs.QueueMove
 import dev.marzahn.sankaku.tabs.QueueSwipeHost
-import dev.marzahn.sankaku.tabs.goesThroughFinds
+import dev.marzahn.sankaku.tabs.PillHiddenWhile
+import dev.marzahn.sankaku.tabs.isSwipedFrom
 import dev.marzahn.sankaku.tabs.rememberQueueSwipeState
 import dev.marzahn.sankaku.tabs.UpNextCardView
 import dev.marzahn.sankaku.tabs.EndLeftoverSources
@@ -175,6 +176,7 @@ import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.UserGestures
 import dev.marzahn.sankaku.ui.observeGestures
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -438,8 +440,10 @@ private fun Shell(
     null
   }
   LaunchedEffect(queueSwipe) {
-    snapshotFlow { queueSwipe?.goesThroughFinds(tabs.active.value) == true }.filter { it }.collect { hideTabBar.show() }
+    snapshotFlow { queueSwipe?.isSwipedFrom(tabs.active.value) == true }.filter { it }.collect { hideTabBar.show() }
   }
+  val isTabBarHidden by remember(tabBarSlide) { derivedStateOf { tabBarSlide() > 0f } }
+  PillHiddenWhile(isTabBarHidden, queueSwipe, on = active.id)
 
   if (platformIsTouch) {
     EndUndoAtNextAction()

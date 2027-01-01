@@ -94,20 +94,26 @@ private class Walker(at: String, vararg blocks: Pair<String, List<String>>, rule
 
   val spokenNext: String get() = words().nextSpoken
 
-  val isOnToFinds: Boolean get() = words().passesFinds(forward = true)
-
-  val isBackToFinds: Boolean get() = words().passesFinds(forward = false)
+  val isOnToFinds: Boolean get() = words().passesFinds
 
   val paneTitle: String? get() = words().paneTitle(tabs.activeTab)
 
-  val peekOn: String? get() = words().peekOn(assertNotNull(tabs.neighbour(forward = true)))?.shown()
+  val peekOn: String? get() = peekOn(BarSeen.PillAndLine)
 
-  val peekBack: String? get() = words().peekBack(assertNotNull(tabs.neighbour(forward = false)))?.shown()
+  val peekBack: String? get() = peekBack(BarSeen.PillAndLine)
 
-  private fun PeekWords.shown(): String {
-    assertNull(leaving, "an edge in a find")
-    return listOfNotNull(kind, title).joinToString(" · ")
+  fun peekOn(seen: BarSeen): String? = when (val ahead = upNext.ahead()) {
+    is Ahead.Item -> words().said(seen).peekOn(ahead.item, tabs.sourceOf(ahead.item)).shown()
+    is Ahead.Pane -> words().said(seen).cardPeek(ahead.title).shown()
+    Ahead.Nothing -> null
   }
+
+  fun peekBack(seen: BarSeen): String? =
+    tabs.neighbour(forward = false)?.let { words().said(seen).peekBack(it, tabs.sourceOf(it)).shown() }
+
+  fun saysTheClose(seen: BarSeen = BarSeen.PillAndLine): Boolean = words().saysTheClose(seen)
+
+  private fun PeekWords.shown(): String = listOfNotNull(kind, title).joinToString(" · ")
 
   fun assertABookOpenedHereReadsAsTheItem() {
     val at = tabs.queueIndex().indexOf(tabs.activeTab.id)
@@ -120,10 +126,10 @@ private class Walker(at: String, vararg blocks: Pair<String, List<String>>, rule
     get() {
       val index = tabs.queueIndex()
       val at = index.indexOf(tabs.activeTab.id)
-      val outside = queueBarPillText(tabs, tabs.tabs.value, at, index)
+      val bar = tabs.barWords(upNext, at, openOnly = false)
       return Stop(
-        pill = pill?.first() ?: listOfNotNull(outside.source, outside.figures).joinToString(" · "),
-        line = line,
+        pill = pill?.first() ?: listOfNotNull(bar.pill.source, bar.pill.figures).joinToString(" · "),
+        line = bar.line?.shown(),
         peekBack = peekBack,
         peekOn = peekOn,
       )
@@ -242,6 +248,97 @@ class FindWordsTest {
     }
     (goingIn + forward + back).forEach(Stop::assertSaysEachPlaceOnce)
     for (way in listOf(goingIn, forward, back)) assertTrue(way.any { it.pill.startsWith("2 | ") }, "$way")
+  }
+
+  @Test
+  fun aWalkThroughTheQueueNamesEachPlaceOnceOnEveryItem() {
+    val user = Walker(
+      "landscape",
+      "landscape" to listOf("bay", "gull"),
+      "cat" to emptyList(),
+      "harbour" to listOf("kite"),
+      "sky" to emptyList(),
+    )
+    val stops = listOf(
+      Stop("Landscape · 2 kept", line = null, peekBack = null, peekOn = "Kept post · bay"),
+      Stop("Landscape · 1 of 2", line = null, peekBack = "Source", peekOn = "Kept post · gull"),
+      Stop("Landscape · 2 of 2", line = "Next: Cat", peekBack = "Kept post · bay", peekOn = "Source"),
+      Stop("4 / 7", line = null, peekBack = "Kept · from Landscape · gull", peekOn = "Source · Harbour"),
+      Stop("Harbour · 1 kept", line = null, peekBack = "Source · Cat", peekOn = "Kept post · kite"),
+      Stop("Harbour · 1 of 1", line = "Next: Sky", peekBack = "Source", peekOn = "Source"),
+      Stop("7 / 7", line = null, peekBack = "Kept · from Harbour · kite", peekOn = "End of the queue"),
+    )
+    stops.forEach(Stop::assertSaysEachPlaceOnce)
+
+    for ((at, stop) in stops.withIndex()) {
+      if (at > 0) user.upNext.forward()
+      assertEquals(stop, user.stop)
+    }
+    user.upNext.forward()
+    assertEquals(UpNextCard.End, user.upNext.card)
+    for (stop in stops.reversed()) {
+      user.upNext.back()
+      assertEquals(stop, user.stop)
+    }
+  }
+
+  @Test
+  fun aCardTheLineNamesComesInEmpty() {
+    val user = plain(at = "u8")
+    assertEquals("Next: End of the queue", user.stop.line)
+    assertEquals("", user.peekOn)
+  }
+
+  @Test
+  fun theSortPageTheLineNamesComesInEmpty() {
+    val user = Walker("landscape", "landscape" to posts.take(2), "next" to emptyList())
+    user.deck.start()
+    user.deck.goIn()
+    user.chooses("u2")
+    assertEquals("Next: Sort", user.stop.line)
+    assertEquals("", user.peekOn)
+  }
+
+  @Test
+  fun backFromASourcesFirstKeptPostOnlyTheKindPeeksIn() {
+    val user = plain(at = "u1")
+    assertEquals("Landscape · 1 of 8", user.stop.pill)
+    assertEquals("Source", user.peekBack)
+  }
+
+  @Test
+  fun withATipInTheLinesPlaceAPeekNamesWhatComes() {
+    val user = Walker("u1", "landscape" to listOf("u1"), "cat" to emptyList())
+    assertEquals("Source · Cat", user.peekOn(BarSeen.OnlyPill))
+    user.chooses("cat")
+    assertEquals("End of the queue", user.peekOn(BarSeen.OnlyPill))
+  }
+
+  @Test
+  fun withThePillHiddenPredictiveBackNamesAllOfWhatPeeksIn() {
+    assertEquals("Source · Landscape", plain(at = "u1").peekBack(BarSeen.Nothing))
+
+    val user = unseen()
+    user.opens("sailboat")
+    assertEquals("Kept · from Landscape · u3", user.peekBack(BarSeen.Nothing))
+    user.keeps("s1")
+    user.swipesOnTo("s1")
+    assertEquals("Source · Sailboat", user.peekBack(BarSeen.Nothing))
+  }
+
+  @Test
+  fun theBarSaysWhereACloseLandsOnABlocksLastItemAndWithFinds() {
+    val user = plain(at = "u7")
+    assertFalse(user.saysTheClose())
+
+    user.chooses("u8")
+    assertTrue(user.saysTheClose())
+    assertFalse(user.saysTheClose(BarSeen.OnlyPill))
+
+    user.keeps("bay")
+    assertTrue(user.saysTheClose())
+    user.swipesOnTo("bay")
+    assertTrue(user.saysTheClose(BarSeen.OnlyPill))
   }
 
   @Test
@@ -548,7 +645,6 @@ class FindWordsTest {
     assertEquals("Next: u1", user.line)
     assertEquals(", last, next u1", user.spokenNext)
     assertTrue(user.isOnToFinds)
-    assertTrue(user.isBackToFinds)
     assertEquals("Kept post", user.peekOn)
     assertEquals("Source", user.peekBack)
   }
@@ -580,15 +676,12 @@ class FindWordsTest {
   }
 
   @Test
-  fun betweenTwoItemsOfTheQueueAllIsAsOutsideAFind() {
+  fun betweenTwoItemsOfTheQueueThereAreNoWordsForFinds() {
     val user = plain(at = "u2")
     assertNull(user.pill)
     assertNull(user.line)
     assertNull(user.paneTitle)
-    assertNull(user.peekOn)
-    assertNull(user.peekBack)
     assertFalse(user.isOnToFinds)
-    assertFalse(user.isBackToFinds)
   }
 
   @Test

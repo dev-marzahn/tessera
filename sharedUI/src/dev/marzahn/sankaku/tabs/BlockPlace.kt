@@ -81,8 +81,6 @@ internal fun nextLine(next: String): String = NEXT + next
 internal fun blockEndSpoken(place: BlockPlace?, next: String?): String =
   if (place is BlockPlace.Kept && place.last && next != null) ", last, next $next" else ""
 
-internal fun leavingLabel(place: BlockPlace?): String? = place?.let { "Leaving ${it.source}" }
-
 internal const val KEPT_PILL = "Kept"
 
 internal fun pillText(
