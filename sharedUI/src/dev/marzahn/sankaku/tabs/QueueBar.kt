@@ -88,9 +88,7 @@ fun QueueBar(
   val current = tabs.getOrNull(index)
   val closable = current == null || controller.canClose(current)
   val closeName = current?.let { queueCloseLabel(it, controller.keptPostsOf(it)) } ?: CLOSE_LABEL
-  val doneWith = blockOffer?.title?.takeIf {
-    blockOffer.pending != null && !openOnly && card == null && upNext.sortGoneInto == null
-  }
+  val doneWith = blockOffer?.titleOverPill(upNext)?.takeUnless { openOnly }
   val doneWithName = doneWith?.let { title ->
     val keptStay = blockOffer.pending?.let(controller::keptPostsOf) ?: 0
     "${doneWithLabel(title)}${keptStaySuffix(keptStay)}"
@@ -238,8 +236,9 @@ internal fun TabsController.barWords(
     is UpNextCard.AtEnd -> itemText(card)
     null -> finds?.pill(tapHint) ?: itemText(endCard = null)
   }
-  if (finds?.passesFinds(forward = true) == true) return BarWords(pill, finds.line, isLineForAFind = finds.line != null)
-  return BarWords(pill, blockEndLine(place, afterTheBlock)?.let(::PlaceText), isLineForAFind = false)
+  val passesFinds = finds?.passesFinds == true
+  val line = finds?.line?.takeIf { passesFinds || !openOnly }
+  return BarWords(pill, line, isLineForAFind = passesFinds && line != null)
 }
 
 internal fun queueBarPillText(

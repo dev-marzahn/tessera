@@ -17,14 +17,13 @@ internal class WallSearchToCome(override val tab: TabState, override val place: 
 internal fun List<WallBlock>.findsInOrder(): List<TabId> =
   flatMap { it.tiles }.filterIsInstance<WallFind>().sortedBy { it.place.number }.map { it.tab.id }
 
-internal fun PathNow.staysListed(): Set<TabId> =
-  if (path.base is PathBase.Run) path.shownOrReturnedTo() else emptySet()
-
 internal class WallFinds(private val now: PathNow, private val index: QueueIndex) {
+  val staysListed: Set<TabId> = if (now.path.base is PathBase.Run) now.path.shownOrReturnedTo() else emptySet()
+  private val toCome = now.path.toComeOnAnyBase(now.queue)
+
   fun putInto(drafts: List<WallDraft>, run: Set<TabId>?, facts: WallFacts): List<WallBlock> {
-    val toCome = now.path.toComeOnAnyBase(now.queue)
-    if (toCome.isEmpty()) return drafts.map { it.finished(it.tiles) }
-    val listed = ListedItems(drafts, withSources = run == null)
+    if (toCome.isEmpty()) return drafts.mapNotNull { it.finished(it.tiles) }
+    val listed = ListedItems(drafts)
     val placed = PlacedFinds(FindAnchors(toCome, listed, now).placed())
     val page = drafts.map(placed::itemsIn)
     val runPosts = run?.let { RunPosts(it, page.flatten(), placed, listed) }
@@ -33,13 +32,9 @@ internal class WallFinds(private val now: PathNow, private val index: QueueIndex
       val next = listOfNotNull("next", "${place.number} of ${placed.inSwipeOrder.size}", foundWords(find))
       find.id to facts.found(checkNotNull(index.tabOf(find.id)), place, next.joinToString(", "))
     }
-    val staysListed = now.staysListed()
     return drafts.zip(page).mapNotNull { (draft, ids) ->
       val tiles = draft.tiles.associateBy { it.tab.id }
-      val isAFind = draft.source in finds
-      val standsAlone = draft.source != null && !isAFind && (run == null || draft.source in staysListed)
-      if (ids.isEmpty() && !standsAlone) return@mapNotNull null
-      draft.finished(ids.map { finds[it] ?: tiles.getValue(it) }, isAFind)
+      draft.finished(ids.map { finds[it] ?: tiles.getValue(it) }, isAFind = draft.source in finds)
     }
   }
 
@@ -60,10 +55,10 @@ internal class WallFinds(private val now: PathNow, private val index: QueueIndex
   }
 }
 
-private class ListedItems(drafts: List<WallDraft>, withSources: Boolean) {
+private class ListedItems(drafts: List<WallDraft>) {
   private val tilesByHead = drafts.flatMap { it.tilesByHead().entries }.associate { it.toPair() }
   private val ids = tilesByHead.values.flatten().toHashSet().apply {
-    if (withSources) drafts.mapNotNullTo(this) { it.source }
+    drafts.filter { it.holdsFinds }.mapNotNullTo(this) { it.source }
   }
 
   operator fun contains(id: TabId): Boolean = id in ids

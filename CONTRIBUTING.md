@@ -72,7 +72,7 @@ them. The build turns each into a constant of the generated `Features`. A releas
 delete its flag and the code it replaces.
 
 - **`QUEUE_WALL`**, the wall: on a phone, the queue page shows the kept posts as pictures under their sources. Without
-  it, the page lists them in rows. It lists no channel yet, so only debug APKs have it.
+  it, the page lists them in rows.
 
 With Gradle, a build gets its features as follows. [`./kotlin`](#building-with-the-kotlin-toolchain) takes the channel
 from a variable instead, for debug APKs too.
@@ -168,7 +168,8 @@ If you install the smoke build by hand, it differs from a debug APK in demo mode
 - Links, “Open in browser” and Share open nothing, and the app has no internet permission.
 - `seedQueue` is the only extra it reads, and only at a cold start. It ignores `seedHeavyUse` and `seedMediaDir`.
 - Each cold start writes the seed again.
-- It doesn't have the wall, which a debug APK has. [Features by channel](#features-by-channel) explains why.
+- It has the [features by channel](#features-by-channel), such as the wall, only when built with
+  `-PconventionsChannel=canary`.
 
 `-S` stops the running app first. Without `seedQueue`, the queue starts empty:
 

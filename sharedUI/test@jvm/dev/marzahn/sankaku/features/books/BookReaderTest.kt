@@ -508,14 +508,13 @@ class BookReaderTest {
   }
 
   @Test
-  fun overAListASwipeThroughFindsBringsTheHiddenPillInWhereItStands() = runDesktopComposeUiTest(
+  fun overAListASwipeBringsTheHiddenPillInWhereItStands() = runDesktopComposeUiTest(
     width = WIDTH,
     height = HEIGHT,
   ) {
     val swipe = QueueSwipeState(TestScope(), snap()) { true }.apply {
       ways = SwipeWays.Both
       this.width = WIDTH
-      waysThroughFinds = SwipeWays.Both
     }
     showBook(touch = true, swipe = swipe, queueExit = QueueExit(TabId("books")))
     val atRest = onNodeWithTag(COUNT_PILL).getBoundsInRoot()

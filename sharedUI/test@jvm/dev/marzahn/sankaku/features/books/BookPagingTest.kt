@@ -30,6 +30,7 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.LocalQueueSwipe
+import dev.marzahn.sankaku.tabs.MoveRules
 import dev.marzahn.sankaku.tabs.QueueSwipeHost
 import dev.marzahn.sankaku.tabs.QueueSwipeState
 import dev.marzahn.sankaku.tabs.SwipeWays
@@ -432,7 +433,7 @@ class BookPagingTest {
     assertEquals(0, onAllNodesWithText("Book two").fetchSemanticsNodes().size)
   }
 
-  private val tabs = TabsController()
+  private val tabs = TabsController(moveRules = MoveRules.Path)
   private val upNext = noUpNext(tabs)
   private var tapsUnderTheReader = 0
 

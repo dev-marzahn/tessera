@@ -92,16 +92,14 @@ internal fun rememberPassingAnnouncement(): MutableState<String> {
   return announcement
 }
 
+private class Held<T>(var value: T)
+
 @Composable
-internal fun <T> heldWhile(holding: Boolean, live: @Composable () -> T): T {
-  val held = remember { mutableListOf<T>() }
-  if (holding && held.isNotEmpty()) return held.single()
-  val now = live()
-  SideEffect {
-    held.clear()
-    held += now
-  }
-  return now
+internal fun <T> heldWhile(holding: Boolean, live: T): T {
+  val held = remember { Held(live) }
+  if (holding) return held.value
+  SideEffect { held.value = live }
+  return live
 }
 
 @Composable
@@ -201,4 +199,21 @@ private fun HeaderLayout(
 
 private const val ANNOUNCEMENT_MILLIS = 3_000L
 
+@Composable
+internal fun SectionHeading(text: String, modifier: Modifier = Modifier, inset: Dp = 16.dp) {
+  Text(
+    text,
+    style = MaterialTheme.typography.titleSmall,
+    modifier = modifier.padding(start = inset, end = inset, top = 16.dp, bottom = 4.dp).semantics { heading() },
+  )
+}
+
 internal const val ROWS_ABOVE_CURRENT = 2
+
+internal val SIDE_COLUMN_MAX_HEIGHT = 480.dp
+
+internal val SIDE_COLUMN_MIN_WIDTH = 600.dp
+
+internal val SIDE_COLUMN_WIDTH = 300.dp
+
+internal const val SIDE_COLUMN_TAG = "queue side column"

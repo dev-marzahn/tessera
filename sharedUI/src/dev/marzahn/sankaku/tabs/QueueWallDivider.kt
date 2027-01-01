@@ -37,8 +37,8 @@ internal fun QueueWallDivider(
   if (source == null) {
     DividerFace(divider, largeFont, ground)
   } else {
-    SwipeToCloseRow(actions.canClose(source), onClose = { actions.onClose(source.tab) }, ground) {
-      val opens = Modifier.wallItem(actions.holdOf(source), actions) { actions.onShow(source.tab) }
+    SwipeToCloseRow(actions.canClose(source), onClose = { actions.close(source.tab) }, ground) {
+      val opens = Modifier.wallItem(actions.holdOf(source), actions) { actions.tap(source.tab) }
       DividerFace(divider, largeFont, opens)
     }
   }
@@ -76,7 +76,7 @@ private fun DividerFace(divider: WallDivider, largeFont: Boolean, modifier: Modi
   }
 }
 
-private fun Modifier.groundToTheEdges(color: Color) = drawBehind {
+internal fun Modifier.groundToTheEdges(color: Color) = drawBehind {
   val start = WALL_START.toPx()
   drawRect(color, Offset(-start, 0f), Size(start + size.width + WALL_END.toPx(), size.height))
 }

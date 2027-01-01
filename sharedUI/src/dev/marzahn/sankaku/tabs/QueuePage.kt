@@ -37,8 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -60,8 +58,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -81,15 +77,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.fonts.icons.arrow_back
 import com.google.fonts.icons.arrow_upward
 import androidx.compose.runtime.derivedStateOf
 import dev.marzahn.sankaku.platformUses24HourClock
 import kotlinx.coroutines.launch
 import com.google.fonts.icons.check
-import com.google.fonts.icons.close
 import com.google.fonts.icons.expand_more
-import com.google.fonts.icons.more_vert
 import com.google.fonts.icons.play_arrow
 import com.google.fonts.icons.replay
 import com.google.fonts.icons.search
@@ -157,7 +150,7 @@ fun QueuePage(
   val liveClosed by controller.closed.collectAsStateWithLifecycle()
   val livePending by undo.pending.collectAsStateWithLifecycle()
   val gOnly by privacy.gOnly.collectAsStateWithLifecycle()
-  val shown = heldWhile(leaving) { ShownQueue(liveTabs, liveClosed, livePending, blurAdult = gOnly || !interacted()) }
+  val shown = heldWhile(leaving, ShownQueue(liveTabs, liveClosed, livePending, blurAdult = gOnly || !interacted()))
   val (tabs, closed, _, blurAdult) = shown
   var reopened by remember { mutableStateOf<Long?>(null) }
   if (!leaving && reopened != null) SideEffect { reopened = null }
@@ -277,14 +270,6 @@ fun QueuePage(
     val key = reveal ?: return@LaunchedEffect
     val at = currentRows.indexOfFirst { it is QueueRow.Inline && it.closed.key == key }
     if (at >= 0) list.scrollToItem((at - 1).coerceAtLeast(0))
-  }
-  val bulk = {
-    listOf(
-      BulkClose("Close everything below", controller.tabsToTheRight()),
-      BulkClose("Close duplicates", controller.duplicateTabs()),
-      BulkClose("Close favourited", controller.favouritedTabs { known[it]?.favourited == true }),
-      BulkClose("Close all but current", controller.otherTabs()),
-    )
   }
   var clearingEverything by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
@@ -435,17 +420,16 @@ fun QueuePage(
           gOnly = gOnly,
           gOnlyEnabled = !privacy.gOnlyForced,
           onGOnly = privacy::setGOnly,
-          bulk = bulk,
           onFind = { query = "" },
-          onBulk = { ids ->
-            controller.closeAll(ids)?.let {
-              undo.opened(it, Closing.OnQueuePage)
-              reveal = it.key
-            }
+          menu = {
+            controller.queueMenu(
+              known,
+              closedCount = closedListed.rows.size,
+              onRecentlyClosed = { showClosed++ },
+              onClose = { ids -> undo.closeAll(ids, Closing.OnQueuePage)?.let { reveal = it.key } },
+              onClearEverything = { clearingEverything = true },
+            )
           },
-          onClearEverything = { clearingEverything = true },
-          closedCount = closedListed.rows.size,
-          onRecentlyClosed = { showClosed++ },
         )
         if (!sideColumn) controls()
       } else {
@@ -487,7 +471,7 @@ fun QueuePage(
       }
     }
   }
-  if (clearingEverything) ClearEverythingConfirm(scope = scope, onDismiss = { clearingEverything = false })
+  if (clearingEverything) ClearEverythingConfirm(onDismiss = { clearingEverything = false })
 }
 
 private val QueueFilterSaver = Saver<QueueFilter, String>(save = { it.name }, restore = { QueueFilter.valueOf(it) })
@@ -499,8 +483,6 @@ private val TabIdSetSaver = Saver<Set<TabId>, ArrayList<String>>(
 
 internal fun QueueRow.isTab(id: TabId) =
   (this is QueueRow.Item && tab.id == id) || (this is QueueRow.ClosedBlock && head == id)
-
-private class BulkClose(val label: String, val ids: List<TabId>)
 
 private data class ShownQueue(
   val tabs: List<TabState>,
@@ -531,56 +513,16 @@ private fun Header(
   gOnly: Boolean,
   gOnlyEnabled: Boolean,
   onGOnly: (Boolean) -> Unit,
-  bulk: () -> List<BulkClose>,
   onFind: () -> Unit,
-  onBulk: (List<TabId>) -> Unit,
-  onClearEverything: () -> Unit,
-  closedCount: Int,
-  onRecentlyClosed: () -> Unit,
+  menu: () -> List<List<QueueMenuEntry>>,
 ) {
-  var menu by remember { mutableStateOf(false) }
   QueueHeader(onMenu, menuBadge, count) {
     IconButton(onClick = onFind) { Icon(search, contentDescription = "Find in queue") }
     TonalToggleIconButton(checked = gOnly, onCheckedChange = onGOnly, enabled = gOnlyEnabled) {
       Icon(shield, contentDescription = "G only")
     }
     IconButton(onClick = onClose) { Icon(expand_more, contentDescription = "Close queue") }
-    Box {
-      IconButton(onClick = { menu = true }) { Icon(more_vert, contentDescription = "More") }
-      GroupedMenu(expanded = menu, onDismissRequest = { menu = false }) {
-        MenuGroup(0, 3) {
-          MenuAction(
-            text = { Text("Recently closed ($closedCount)") },
-            enabled = closedCount > 0,
-            onClick = {
-              menu = false
-              onRecentlyClosed()
-            },
-          )
-        }
-        MenuGroup(1, 3) {
-          bulk().forEach { close ->
-            MenuAction(
-              text = { Text("${close.label} (${close.ids.size})") },
-              enabled = close.ids.isNotEmpty(),
-              onClick = {
-                menu = false
-                onBulk(close.ids)
-              },
-            )
-          }
-        }
-        MenuGroup(2, 3) {
-          MenuAction(
-            text = { Text("Clear everything…") },
-            onClick = {
-              menu = false
-              onClearEverything()
-            },
-          )
-        }
-      }
-    }
+    QueueMenuButton(menu)
   }
 }
 
@@ -684,37 +626,6 @@ private fun GoThroughButton(label: String, count: Int, enabled: Boolean = true, 
 }
 
 @Composable
-private fun FindField(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
-  val focus = remember { FocusRequester() }
-  LaunchedEffect(Unit) { focus.requestFocus() }
-  Row(
-    Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    IconButton(onClick = onClose) { Icon(arrow_back, contentDescription = "Close find") }
-    TextField(
-      value = query,
-      onValueChange = onQuery,
-      singleLine = true,
-      placeholder = { Text("Find by title or tag") },
-      trailingIcon = if (query.isEmpty()) {
-        null
-      } else {
-        { IconButton(onClick = { onQuery("") }) { Icon(close, contentDescription = "Clear") } }
-      },
-      colors = TextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        focusedIndicatorColor = Color.Transparent,
-        unfocusedIndicatorColor = Color.Transparent,
-      ),
-      shape = RoundedCornerShape(28.dp),
-      modifier = Modifier.weight(1f).focusRequester(focus),
-    )
-  }
-}
-
-@Composable
 private fun QueueItems(
   onOpenKept: ((TabState) -> Unit)?,
   rows: List<QueueRow>,
@@ -760,6 +671,7 @@ private fun QueueItems(
       when (row) {
         is QueueRow.Inline -> UndoRow(
           row.closed,
+          Closing.OnQueuePage,
           firstShow = firstShow,
           onUndo = { onUndo(row.closed) },
           modifier = Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp),
@@ -842,15 +754,6 @@ private fun QueueItems(
       }
     }
   }
-}
-
-@Composable
-private fun SectionHeading(text: String, modifier: Modifier) {
-  Text(
-    text,
-    style = MaterialTheme.typography.titleSmall,
-    modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
-  )
 }
 
 @Composable
@@ -1165,12 +1068,13 @@ private fun KeptPicture(post: Route.Post, size: Dp) {
 }
 
 @Composable
-private fun RecentlyClosedRow(
+internal fun RecentlyClosedRow(
   row: ClosedRow,
   blurAdult: Boolean,
   sharing: Boolean,
   onReopen: () -> Unit,
-  modifier: Modifier,
+  modifier: Modifier = Modifier,
+  inset: Dp = 16.dp,
 ) {
   val closedTab = row.closed
   Row(
@@ -1178,7 +1082,7 @@ private fun RecentlyClosedRow(
       .fillMaxWidth()
       .heightIn(min = ROW_HEIGHT)
       .clickable(onClickLabel = "Reopen", onClick = onReopen)
-      .padding(horizontal = 16.dp, vertical = 8.dp),
+      .padding(horizontal = inset, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -1256,14 +1160,6 @@ private fun DrawScope.blockLine(line: BlockLine?, color: Color, headBottom: Floa
 internal fun mosaicThumbTag(index: Int) = "mosaic thumb $index"
 
 private val BOTTOM_LINE_ROOM = 72.dp
-
-internal val SIDE_COLUMN_MAX_HEIGHT = 480.dp
-
-internal val SIDE_COLUMN_MIN_WIDTH = 600.dp
-
-private val SIDE_COLUMN_WIDTH = 300.dp
-
-internal const val SIDE_COLUMN_TAG = "queue side column"
 
 internal const val QUEUE_PAGE_LIST_TAG = "queue page list"
 

@@ -78,7 +78,7 @@ class QueueSwipeTest {
 
   @Test
   fun onACardASwipeGoesBackOnlyAndOnAnItemEitherWayWithSomewhereToGo() {
-    val tabs = TabsController()
+    val tabs = phoneQueue()
     val upNext = noUpNext(tabs)
     val behind = Behind(tabs.activeTab, isCovered = false)
     assertEquals(SwipeWays(back = true, forward = true), swipeWays(behind, Ahead.Next(tabs.activeTab)))
@@ -94,10 +94,12 @@ class QueueSwipeTest {
     assertEquals(QueueMove.Previous, swipeTarget(20f, 1000f, 400f, 400f, card.back, card.forward))
   }
 
+  private fun phoneQueue() = TabsController(moveRules = MoveRules.Path)
+
   @Test
   @Tag("heavy")
   fun startingARunOnTheShownPostChangesThePreviousPeek() = runComposeUiTest {
-    val tabs = TabsController()
+    val tabs = phoneQueue()
     val source = tabs.openSource("artist")
     val first = tabs.keepInto(source, "first")
     val skipped = tabs.keepInto(source, "skipped")
@@ -123,7 +125,7 @@ class QueueSwipeTest {
   }
 
   private fun landsOn(count: Int = 3, gesture: TouchInjectionScope.() -> Unit): Int {
-    val tabs = TabsController()
+    val tabs = phoneQueue()
     repeat(count - 1) { tabs.open(Route.Grid(listOf("t$it")), background = true) }
     if (count > 1) tabs.next()
     return landsOn(tabs, targetTag = "grid", gesture = gesture)
@@ -167,7 +169,7 @@ class QueueSwipeTest {
     waysAt: (page: Int) -> SwipeWays = { page -> SwipeWays(back = page == 0, forward = page == 2) },
     gesture: TouchInjectionScope.() -> Unit,
   ): Pair<Int, Int> {
-    val tabs = TabsController()
+    val tabs = phoneQueue()
     repeat(2) { tabs.open(Route.Grid(listOf("t$it")), background = true) }
     tabs.next()
     lateinit var pager: PagerState
@@ -244,7 +246,7 @@ class QueueSwipeTest {
   @Test
   @Tag("heavy")
   fun fastSwipesReleasedFiftyMillisApartAllLand() {
-    val pair = TabsController()
+    val pair = phoneQueue()
     repeat(12) { pair.open(Route.Grid(listOf("t$it")), background = true) }
     val afterTwo = landsOn(pair) {
       repeat(2) { i ->
@@ -254,7 +256,7 @@ class QueueSwipeTest {
     }
     assertEquals(2, afterTwo)
 
-    val burst = TabsController()
+    val burst = phoneQueue()
     repeat(12) { burst.open(Route.Grid(listOf("t$it")), background = true) }
     val afterTen = landsOn(burst) {
       repeat(10) { i ->
@@ -268,7 +270,7 @@ class QueueSwipeTest {
   @Test
   @Tag("heavy")
   fun fastSwipesStartingOnThePeekDuringASettleAllLand() {
-    val pair = TabsController()
+    val pair = phoneQueue()
     repeat(12) { pair.open(Route.Grid(listOf("t$it")), background = true) }
     val afterTwo = landsOn(pair, targetTag = "host") {
       repeat(2) { i ->
@@ -278,7 +280,7 @@ class QueueSwipeTest {
     }
     assertEquals(2, afterTwo)
 
-    val burst = TabsController()
+    val burst = phoneQueue()
     repeat(12) { burst.open(Route.Grid(listOf("t$it")), background = true) }
     val afterTen = landsOn(burst, targetTag = "host") {
       repeat(10) { i ->
@@ -292,7 +294,7 @@ class QueueSwipeTest {
   @Test
   @Tag("heavy")
   fun aShortFlingRightAfterADragDownCloseMovesToTheNextItem() {
-    val tabs = TabsController()
+    val tabs = phoneQueue()
     tabs.open(Route.Grid(listOf("artist_x")), background = false)
     tabs.openLone(Route.Post("p1", "m1", listOf("artist_x"), "One"))
     val closing = tabs.activeTab
@@ -379,7 +381,7 @@ class QueueSwipeTest {
 
   @Test
   fun eachItemIsAPaneTitledByItsPlaceInTheQueue() {
-    val tabs = TabsController()
+    val tabs = phoneQueue()
     tabs.open(Route.Grid(listOf("artist_x")), background = false)
     val source = tabs.activeTab
     tabs.openLone(Route.Post("p1", "m1", listOf("artist_x"), "Original"))
@@ -393,7 +395,7 @@ class QueueSwipeTest {
 
   @Test
   fun aFeedIsNamedByTheCountedItemsBeforeItWhereverItStands() {
-    val tabs = TabsController()
+    val tabs = phoneQueue()
     tabs.pinFeeds(listOf(Feed.Following))
     tabs.activate(tabs.tabs.value.single { it.feed == Feed.Following }.id)
     tabs.open(Route.Grid(listOf("artist_x")), background = true)

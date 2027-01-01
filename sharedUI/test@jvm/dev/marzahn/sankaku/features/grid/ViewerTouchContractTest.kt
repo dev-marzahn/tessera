@@ -58,6 +58,7 @@ import dev.marzahn.sankaku.features.grid.TapOutcome.ReachesNothing
 import dev.marzahn.sankaku.features.grid.TapOutcome.ReachesVotes
 import dev.marzahn.sankaku.features.grid.TapOutcome.StepsSheet
 import dev.marzahn.sankaku.features.grid.TapOutcome.UndoesTheDrop
+import dev.marzahn.sankaku.tabs.MoveRules
 import dev.marzahn.sankaku.tabs.TabState
 import dev.marzahn.sankaku.tabs.TabsController
 import org.junit.jupiter.api.AfterAll
@@ -144,9 +145,9 @@ class ViewerTouchContractTest {
 }
 
 private fun sourceWithOneAfterIt() =
-  TabsController().apply { open(Route.Grid(listOf("artist_next")), background = true) }
+  TabsController(moveRules = MoveRules.Path).apply { open(Route.Grid(listOf("artist_next")), background = true) }
 
-private fun keptPostBetweenTwoItems() = TabsController().apply {
+private fun keptPostBetweenTwoItems() = TabsController(moveRules = MoveRules.Path).apply {
   val kept = Route.Post("kept", md5 = null, originTags = emptyList())
   open(kept, background = true)
   open(Route.Grid(listOf("artist_next")), background = true)

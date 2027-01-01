@@ -2,7 +2,10 @@ package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.TabsNavigator
+import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.testing.TestClock
+import dev.marzahn.sankaku.ui.Tip
+import dev.marzahn.sankaku.ui.Tips
 import dev.marzahn.sankaku.ui.components.PlaceText
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +23,9 @@ private class Walker(at: String, vararg blocks: Pair<String, List<String>>, rule
   private val undo = ClosedTabUndo(tabs)
   val deck = SortDeck(tabs, undo)
   val finds = BlockFinds(tabs, deck)
-  val upNext = noUpNext(tabs, deck = deck, finds = finds)
+  private val tips = Tips(InMemoryTextFile(), touch = true)
+  private val blockOffer = BlockOffer()
+  val upNext = noUpNext(tabs, deck = deck, tips = tips, finds = finds)
 
   private fun queueOf(blocks: List<Pair<String, List<String>>>, at: String): SavedTabs {
     val items = blocks.flatMap { (source, posts) ->
@@ -94,20 +99,25 @@ private class Walker(at: String, vararg blocks: Pair<String, List<String>>, rule
 
   val spokenNext: String get() = words().nextSpoken
 
-  val isOnToFinds: Boolean get() = words().passesFinds(forward = true)
-
-  val isBackToFinds: Boolean get() = words().passesFinds(forward = false)
+  val isOnToFinds: Boolean get() = words().passesFinds
 
   val paneTitle: String? get() = words().paneTitle(tabs.activeTab)
 
-  val peekOn: String? get() = words().peekOn(assertNotNull(tabs.neighbour(forward = true)))?.shown()
+  val peekOn: String get() = said(upNext.barAtRest(blockOffer)).peekOn(upNext.ahead()).shown()
 
-  val peekBack: String? get() = words().peekBack(assertNotNull(tabs.neighbour(forward = false)))?.shown()
+  val peekBack: String? get() = peekBack(upNext.barAtRest(blockOffer))
 
-  private fun PeekWords.shown(): String {
-    assertNull(leaving, "an edge in a find")
-    return listOfNotNull(kind, title).joinToString(" · ")
-  }
+  fun peekBack(seen: BarSeen): String? = upNext.behind()?.let { said(seen).peekBack(it.item).shown() }
+
+  private fun said(seen: BarSeen): SaidByBar = upNext.saidByBar(seen, tabs.findWords(upNext))
+
+  fun hasATipOverThePill() = assertTrue(tips.offer(Tip.TabList))
+
+  fun isOfferedToCloseASource() = blockOffer.show(LeavingBlock.Done(TabId("left"), "Left", seen = 0))
+
+  fun saysTheClose(seen: BarSeen = BarSeen.PillAndLine): Boolean = words().saysTheClose(seen)
+
+  private fun PeekWords.shown(): String = listOfNotNull(kind, title).joinToString(" · ")
 
   fun assertABookOpenedHereReadsAsTheItem() {
     val at = tabs.queueIndex().indexOf(tabs.activeTab.id)
@@ -120,10 +130,10 @@ private class Walker(at: String, vararg blocks: Pair<String, List<String>>, rule
     get() {
       val index = tabs.queueIndex()
       val at = index.indexOf(tabs.activeTab.id)
-      val outside = queueBarPillText(tabs, tabs.tabs.value, at, index)
+      val bar = tabs.barWords(upNext, at, openOnly = false)
       return Stop(
-        pill = pill?.first() ?: listOfNotNull(outside.source, outside.figures).joinToString(" · "),
-        line = line,
+        pill = pill?.first() ?: listOfNotNull(bar.pill.source, bar.pill.figures).joinToString(" · "),
+        line = bar.line?.shown(),
         peekBack = peekBack,
         peekOn = peekOn,
       )
@@ -242,6 +252,114 @@ class FindWordsTest {
     }
     (goingIn + forward + back).forEach(Stop::assertSaysEachPlaceOnce)
     for (way in listOf(goingIn, forward, back)) assertTrue(way.any { it.pill.startsWith("2 | ") }, "$way")
+  }
+
+  @Test
+  fun aWalkThroughTheQueueNamesEachPlaceOnceOnEveryItem() {
+    val user = Walker(
+      "landscape",
+      "landscape" to listOf("bay", "gull"),
+      "cat" to emptyList(),
+      "harbour" to listOf("kite"),
+      "sky" to emptyList(),
+    )
+    val stops = listOf(
+      Stop("Landscape · 2 kept", line = null, peekBack = null, peekOn = "Kept post · bay"),
+      Stop("Landscape · 1 of 2", line = null, peekBack = "Source", peekOn = "Kept post · gull"),
+      Stop("Landscape · 2 of 2", line = "Next: Cat", peekBack = "Kept post · bay", peekOn = "Source"),
+      Stop("4 / 7", line = null, peekBack = "Kept · from Landscape · gull", peekOn = "Source · Harbour"),
+      Stop("Harbour · 1 kept", line = null, peekBack = "Source · Cat", peekOn = "Kept post · kite"),
+      Stop("Harbour · 1 of 1", line = "Next: Sky", peekBack = "Source", peekOn = "Source"),
+      Stop("7 / 7", line = null, peekBack = "Kept · from Harbour · kite", peekOn = "End of the queue"),
+    )
+    stops.forEach(Stop::assertSaysEachPlaceOnce)
+
+    for ((at, stop) in stops.withIndex()) {
+      if (at > 0) user.upNext.forward()
+      assertEquals(stop, user.stop)
+    }
+    user.upNext.forward()
+    assertEquals(UpNextCard.End, user.upNext.card)
+    for (stop in stops.reversed()) {
+      user.upNext.back()
+      assertEquals(stop, user.stop)
+    }
+  }
+
+  @Test
+  fun aCardTheLineNamesComesInEmpty() {
+    val user = plain(at = "u8")
+    assertEquals("Next: End of the queue", user.stop.line)
+    assertEquals("", user.peekOn)
+  }
+
+  @Test
+  fun aWalkToTheSortPageNamesItOnceOnTheLineOrOnThePage() {
+    val user = Walker("landscape", "landscape" to posts.take(2), "next" to emptyList())
+    user.deck.start()
+    user.deck.goIn()
+    val stops = mutableListOf(user.stop)
+    for (post in listOf("u1", "u2")) {
+      user.swipesOnTo(post)
+      stops += user.stop
+    }
+    stops.forEach(Stop::assertSaysEachPlaceOnce)
+    assertEquals(
+      Stop("Landscape · 2 of 2", line = "Next: Sort", peekBack = "Kept post · u1", peekOn = ""),
+      stops.last(),
+    )
+
+    user.hasATipOverThePill()
+    assertEquals("Sort", user.peekOn)
+  }
+
+  @Test
+  fun backFromASourcesFirstKeptPostOnlyTheKindPeeksIn() {
+    val user = plain(at = "u1")
+    assertEquals("Landscape · 1 of 8", user.stop.pill)
+    assertEquals("Source", user.peekBack)
+  }
+
+  @Test
+  fun withATipOrDoneWithInTheLinesPlaceAPeekNamesWhatComes() {
+    for (takesTheLinesPlace in listOf(Walker::hasATipOverThePill, Walker::isOfferedToCloseASource)) {
+      val beforeASource = Walker("u1", "landscape" to listOf("u1"), "cat" to emptyList())
+      assertEquals("Source", beforeASource.peekOn)
+      takesTheLinesPlace(beforeASource)
+      assertEquals("Source · Cat", beforeASource.peekOn)
+
+      val beforeTheEnd = plain(at = "u8")
+      assertEquals("", beforeTheEnd.peekOn)
+      takesTheLinesPlace(beforeTheEnd)
+      assertEquals("End of the queue", beforeTheEnd.peekOn)
+    }
+  }
+
+  @Test
+  fun withThePillHiddenPredictiveBackNamesAllOfWhatPeeksIn() {
+    assertEquals("Source · Landscape", plain(at = "u1").peekBack(BarSeen.Nothing))
+
+    val user = unseen()
+    user.opens("sailboat")
+    assertEquals("Kept · from Landscape · u3", user.peekBack(BarSeen.Nothing))
+    user.keeps("s1")
+    user.swipesOnTo("s1")
+    assertEquals("Source · Sailboat", user.peekBack(BarSeen.Nothing))
+  }
+
+  @Test
+  fun theBarSaysWhereACloseLandsOnABlocksLastItemAndWithFinds() {
+    val user = plain(at = "u7")
+    assertFalse(user.saysTheClose())
+
+    user.chooses("u8")
+    assertTrue(user.saysTheClose())
+    assertFalse(user.saysTheClose(BarSeen.OnlyPill))
+
+    user.keeps("bay")
+    assertTrue(user.saysTheClose())
+    user.swipesOnTo("bay")
+    assertTrue(user.saysTheClose(BarSeen.OnlyPill))
   }
 
   @Test
@@ -548,7 +666,6 @@ class FindWordsTest {
     assertEquals("Next: u1", user.line)
     assertEquals(", last, next u1", user.spokenNext)
     assertTrue(user.isOnToFinds)
-    assertTrue(user.isBackToFinds)
     assertEquals("Kept post", user.peekOn)
     assertEquals("Source", user.peekBack)
   }
@@ -580,15 +697,12 @@ class FindWordsTest {
   }
 
   @Test
-  fun betweenTwoItemsOfTheQueueAllIsAsOutsideAFind() {
+  fun betweenTwoItemsOfTheQueueThereAreNoWordsForFinds() {
     val user = plain(at = "u2")
     assertNull(user.pill)
     assertNull(user.line)
     assertNull(user.paneTitle)
-    assertNull(user.peekOn)
-    assertNull(user.peekBack)
     assertFalse(user.isOnToFinds)
-    assertFalse(user.isBackToFinds)
   }
 
   @Test

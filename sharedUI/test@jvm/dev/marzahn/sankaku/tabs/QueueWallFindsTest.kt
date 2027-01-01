@@ -12,29 +12,38 @@ import org.junit.jupiter.api.Tag
 class QueueWallFindsTest {
   private fun user(at: String = "U3") = PhoneUser(at, "S" to listOf("U1", "U2", "U3", "U4"), "T" to listOf("U5", "U6"))
 
-  private fun PhoneUser.listing(filter: QueueFilter) = queueListing(
-    tabs.tabs.value,
-    emptyList(),
-    inline = null,
-    query = null,
-    gOnly.value,
-    filter,
-    seen = seen,
-    staysListed = checkNotNull(tabs.moves.pathNow).staysListed(),
-  )
+  private fun PhoneUser.wallFinds() = WallFinds(checkNotNull(tabs.moves.pathNow), tabs.queueIndex())
 
-  private fun PhoneUser.wall(filter: QueueFilter): List<WallBlock> {
-    val facts = WallFacts(tabs.active.value, emptyMap(), seen, { null }, tabs.tagType)
-    return queueWall(listing(filter), filter, facts, WallFinds(checkNotNull(tabs.moves.pathNow), tabs.queueIndex()))
+  private fun PhoneUser.facts() =
+    WallFacts(tabs.active.value, emptyMap(), seen, { null }, tabs.tagType, keptTime = { null })
+
+  private fun PhoneUser.listed(filter: QueueFilter, query: String? = null): WallPosts {
+    val listing = queueListing(
+      tabs.tabs.value,
+      emptyList(),
+      inline = null,
+      query = null,
+      gOnly.value,
+      filter,
+      seen = seen,
+      staysListed = wallFinds().staysListed,
+    )
+    return WallPosts(listing, filter, query, facts())
   }
 
-  private fun PhoneUser.finds(filter: QueueFilter): List<WallFind> =
-    wall(filter).flatMap { it.tiles }.filterIsInstance<WallFind>()
+  private fun PhoneUser.wall(filter: QueueFilter, query: String? = null): List<WallBlock> =
+    queueWall(listed(filter, query), facts(), wallFinds())
 
-  private fun PhoneUser.counts(filter: QueueFilter): List<String> =
-    wall(filter).map { block -> (listOf(block.divider.title) + block.divider.counts).joinToString(" · ") }
+  private fun PhoneUser.finds(filter: QueueFilter, query: String? = null): List<WallFind> =
+    wall(filter, query).flatMap { it.tiles }.filterIsInstance<WallFind>()
 
-  private fun PhoneUser.lists(filter: QueueFilter = QueueFilter.All): List<String> = wall(filter).map { block ->
+  private fun PhoneUser.counts(filter: QueueFilter, query: String? = null): List<String> =
+    wall(filter, query).map { block -> (listOf(block.divider.title) + block.divider.counts).joinToString(" · ") }
+
+  private fun PhoneUser.lists(
+    filter: QueueFilter = QueueFilter.All,
+    query: String? = null,
+  ): List<String> = wall(filter, query).map { block ->
     val name = block.divider.source?.let { nameOf(it.tab) } ?: "(${block.divider.title})"
     (listOf(name) + block.tiles.map { described(it) }).joinToString(" ")
   }
@@ -44,8 +53,10 @@ class QueueWallFindsTest {
     return (if (item.place.onAFind) ">>" else ">") + "${item.place.number}:${nameOf(item.tab)}"
   }
 
-  private fun PhoneUser.taps(name: String, filter: QueueFilter = QueueFilter.All) =
-    tabs.showFind(finds(filter).single { nameOf(it.tab) == name }, wall(filter), listing(filter).runOf(filter))
+  private fun PhoneUser.taps(name: String, filter: QueueFilter = QueueFilter.All, query: String? = null) {
+    val find = finds(filter, query).single { nameOf(it.tab) == name }
+    tabs.showFind(find, wall(filter, query), listed(filter, query).run)
+  }
 
   private fun PhoneUser.findsTwoDeepLeftWithBack() {
     opens("A")
@@ -189,7 +200,7 @@ class QueueWallFindsTest {
 
     assertEquals(listOf("S U2 >1:a1"), user.lists(QueueFilter.Later))
     assertEquals(listOf("S · 1 later"), user.counts(QueueFilter.Later))
-    assertEquals(user.ids(listOf("U2")), user.listing(QueueFilter.Later).runOf(QueueFilter.Later)?.ids)
+    assertEquals(user.ids(listOf("U2")), user.listed(QueueFilter.Later).run?.ids)
     assertTrue("A a1" in user.lists(QueueFilter.Unseen), "its item isn't listed, so it stands in its own block")
     assertTrue("S U1 U2 >1:a1 U3 U4" in user.lists(QueueFilter.Kept))
   }
@@ -208,6 +219,48 @@ class QueueWallFindsTest {
     )
     val source = user.wall(QueueFilter.Unseen).single { it.divider.title == "S" }
     assertEquals("4 unseen", source.divider.counts.first(), "U1, U2, a1 and U4")
+  }
+
+  private fun PhoneUser.tapsListed(name: String, filter: QueueFilter) {
+    val posts = listed(filter)
+    val blocks = wall(filter)
+    val wall = Wall(posts, blocks, WallCounts(0, 0, 0, 0), emptyMap(), wayBack = null, wallFinds().staysListed)
+    val items = blocks.flatMap { block -> listOfNotNull(block.divider.source?.tab) + block.tiles.map { it.tab } }
+    wallActions(tabs, ClosedTabUndo(tabs), wall = { wall }).tap(items.single { nameOf(it) == name })
+  }
+
+  private fun userInARunWhosePostWasSeen() = user().apply {
+    startsRun(KeptRunKind.Unseen, listOf("U1", "U2", "U3", "U4", "U5", "U6"), at = "U3")
+    likes("U3")
+  }
+
+  @Test
+  fun aTapUnderAFilterOnAnItemThatStaysListedForTheRunGoesOnWithIt() {
+    val onItsPost = userInARunWhosePostWasSeen()
+    onItsPost.tapsListed("U3", QueueFilter.Unseen)
+    assertEquals("U3", onItsPost.shown)
+    assertEquals("3 of 6", onItsPost.runFigures)
+    onItsPost.swipesOnThrough("U4", "U5")
+
+    for (item in listOf("U3", "A")) {
+      val onAFind = userInARunWhosePostWasSeen()
+      onAFind.opens("A")
+      onAFind.keeps("a1")
+      onAFind.tapsListed(item, QueueFilter.Unseen)
+      assertEquals(item, onAFind.shown)
+      onAFind.swipesOnThrough("a1", "U3", "U4")
+      assertEquals("4 of 6", onAFind.runFigures)
+    }
+  }
+
+  @Test
+  fun aTapUnderAllOrOnASourceTheRunDoesNotReturnToEndsTheRun() {
+    for ((item, filter) in listOf("U3" to QueueFilter.All, "S" to QueueFilter.Unseen)) {
+      val user = userInARunWhosePostWasSeen()
+      user.tapsListed(item, filter)
+      assertEquals(item, user.shown)
+      assertNull(user.tabs.keptRunKindUnderWay())
+    }
   }
 
   @Test
@@ -241,6 +294,63 @@ class QueueWallFindsTest {
     user.taps("a2", QueueFilter.Unseen)
     assertEquals(KeptRunKind.Unseen, user.tabs.keptRunKindUnderWay())
     user.swipesOnThrough("a1", "U3", "U4")
+  }
+
+  @Test
+  fun aTapUnderAnyFilterShowsTheOtherFindsThenTheRunToItsEnd() {
+    val goesOn = mapOf(
+      QueueFilter.Kept to listOf("a1", "U3", "U4", "U5", "U6", "end"),
+      QueueFilter.Unseen to listOf("a1", "U3", "U4", "U6", "end"),
+      QueueFilter.Later to listOf("a1", "U3", "U5", "end"),
+    )
+    for ((filter, next) in goesOn) {
+      val user = user()
+      user.opens("A")
+      user.keeps("a1", "a2")
+      user.goesBack()
+      user.chooses("U1")
+      if (filter == QueueFilter.Later) user.item("U3").markLater()
+      user.item("U5").markLater()
+      user.taps("a2", filter)
+      assertEquals(next, List(next.size) { user.swipesOn() }, "$filter: ${user.lists(filter)}")
+    }
+  }
+
+  @Test
+  fun inASearchTheFindsStandUnderTheItemsItListsAndOnlyThoseItMatchesAreCounted() {
+    val user = user()
+    user.opens("A")
+    user.keeps("a1", "a3")
+    user.goesBack()
+
+    assertEquals(listOf("S U3 >1:a1 >2:a3"), user.lists(query = "3"))
+    assertEquals(listOf("S · 2 found"), user.counts(QueueFilter.All, query = "3"))
+    for (filter in listOf(QueueFilter.Kept, QueueFilter.Unseen)) {
+      assertEquals(listOf("S U3 >1:a1 >2:a3"), user.lists(filter, query = "3"))
+      assertEquals(user.ids(listOf("U3", "a3")).toSet(), user.listed(filter, query = "3").run?.ids?.toSet())
+    }
+    assertEquals(listOf("A a1"), user.lists(query = "a1"), "its item isn't listed, so it stands in its own block")
+  }
+
+  @Test
+  fun aTapInASearchGoesOnThroughThePostsItFoundToTheEnd() {
+    val user = user()
+    user.opens("A")
+    user.keeps("a1", "a2")
+    user.goesBack()
+    user.chooses("U1")
+    user.taps("a2", QueueFilter.Unseen, query = "U")
+    user.swipesOnThrough("a1", "U3", "U4", "U5", "U6", "end")
+  }
+
+  @Test
+  fun aSearchToComeThatStandsUnderAnItemIsNotAlsoASourceFound() {
+    val user = user()
+    user.opensForLater("C")
+    user.opensForLater("unrelated")
+    val query = "C"
+    val listed = user.itemsListed(QueueFilter.All, query)
+    assertEquals(1, listed.count { it == user.item("C").id }, user.lists(query = query).toString())
   }
 
   @Test
@@ -328,7 +438,7 @@ class QueueWallFindsTest {
     user.goesBack()
     user.item("a2").markLater()
     assertEquals(listOf("S · 5 unseen", "T · 2 unseen"), user.counts(QueueFilter.Unseen))
-    assertEquals(7, user.listing(QueueFilter.Unseen).runOf(QueueFilter.Unseen)?.ids?.size)
+    assertEquals(7, user.listed(QueueFilter.Unseen).run?.ids?.size)
     assertTrue("A" in user.counts(QueueFilter.All), user.counts(QueueFilter.All).toString())
   }
 
@@ -338,13 +448,17 @@ class QueueWallFindsTest {
       val random = Random(seed)
       val user = user(at = "U5")
       repeat(25) { user.takesAStep(random, it) }
-      val tiles = user.wall(QueueFilter.All).flatMap { it.tiles }
-      assertEquals(tiles.size, tiles.distinctBy { it.tab.id }.size, "seed $seed lists an item twice")
+      for (filter in QueueFilter.entries) {
+        for (query in listOf(null, "a", "p", "1", "U", "s")) {
+          val items = user.itemsListed(filter, query)
+          assertEquals(items.distinct(), items, "seed $seed lists an item twice under $filter, searching for $query")
+        }
+      }
       assertEquals(user.everyFindToCome(), user.finds(QueueFilter.All).mapTo(HashSet()) { it.tab.id }, "seed $seed")
 
       for (kind in KeptRunKind.entries) {
         val filter = QueueFilter.valueOf(kind.name)
-        val inTheRun = user.listing(filter).runOf(filter)?.ids.orEmpty().size
+        val inTheRun = user.listed(filter).run?.ids.orEmpty().size
         assertEquals(inTheRun, user.postsCounted(filter), "seed $seed, $filter: ${user.counts(filter)}")
       }
 
@@ -360,6 +474,13 @@ class QueueWallFindsTest {
       val walk = "seed $seed: $tapped under $filter in $listed shows $next"
       assertEquals(others, next.filter { it in others }.distinct(), walk)
     }
+  }
+
+  private fun PhoneUser.itemsListed(filter: QueueFilter, query: String?): List<TabId> {
+    val posts = listed(filter, query)
+    val parts = wallParts(posts, wall(filter, query), facts(), ClosedRows(emptyList(), hidden = 0))
+    val topLines = parts.filterIsInstance<WallFoundSource>().mapNotNull { it.divider.source?.tab?.id }
+    return topLines + parts.filterIsInstance<WallBlock>().flatMap { it.tiles }.map { it.tab.id }
   }
 
   private fun PhoneUser.postsCounted(filter: QueueFilter): Int = wall(filter).sumOf { block ->
@@ -389,7 +510,7 @@ class QueueWallFindsTest {
       9 -> (names() - "Browse" - shown).randomOrNull(random)?.let(::closes)
       10 -> gOnly.value = !shown.startsWith("x") && random.nextBoolean()
       else -> {
-        val posts = listing(QueueFilter.Unseen).unseenKept.map(::nameOf)
+        val posts = listed(QueueFilter.Unseen).toGoThrough(QueueFilter.Unseen).map(::nameOf)
         posts.randomOrNull(random)?.let { startsRun(KeptRunKind.Unseen, posts, at = it) }
       }
     }
@@ -476,10 +597,7 @@ class QueueWallFindsTest {
   }
 
   private fun PhoneUser.holds(find: String, undo: ClosedTabUndo = ClosedTabUndo(tabs)): WallHold {
-    fun close(tab: TabState) {
-      undo.close(tab.id, Closing.OnQueuePage)
-    }
-    val actions = WallActions(tabs, announce = {}, onShow = {}, onShowFind = {}, onClose = ::close)
+    val actions = wallActions(tabs, undo)
     val post = finds(QueueFilter.All).filterIsInstance<WallFoundPost>().single { nameOf(it.tab) == find }
     return actions.holdOf(post.tile, blurAdult = false)
   }

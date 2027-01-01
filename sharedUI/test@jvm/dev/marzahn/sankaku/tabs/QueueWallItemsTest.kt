@@ -5,10 +5,12 @@ import dev.marzahn.sankaku.data.GridPlace
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PostType
 import dev.marzahn.sankaku.queue.SeenStore
+import kotlinx.datetime.TimeZone
 import org.junit.jupiter.api.Tag
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -40,12 +42,38 @@ class QueueWallItemsTest {
 
   private fun tab(title: String) = tabs.tabs.value.single { it.title == title }
 
-  private fun wall(filter: QueueFilter = QueueFilter.All, gOnly: Boolean = false): List<WallBlock> {
-    val listing = queueListing(
-      tabs.tabs.value, emptyList(), inline = null, query = null, gOnly, filter, seen = seen, known = known,
-    )
-    return queueWall(listing,filter, WallFacts(tabs.active.value, known, seen, { sizes[it.id] }, tabs.tagType))
+  private fun listing(filter: QueueFilter, gOnly: Boolean = false) = queueListing(
+    tabs.tabs.value, emptyList(), inline = null, query = null, gOnly, filter, seen = seen, known = known,
+  )
+
+  private fun facts(seen: SeenStore? = this.seen) = WallFacts(
+    tabs.active.value,
+    known,
+    seen,
+    { sizes[it.id] },
+    tabs.tagType,
+    keptTime = { keptTime(it, now, TimeZone.UTC, hours24 = true) },
+  )
+
+  private fun posts(
+    filter: QueueFilter = QueueFilter.All,
+    query: String? = null,
+    gOnly: Boolean = false,
+    seen: SeenStore? = this.seen,
+  ) = WallPosts(listing(filter, gOnly), filter, query, facts(seen))
+
+  private fun wall(
+    filter: QueueFilter = QueueFilter.All,
+    gOnly: Boolean = false,
+    query: String? = null,
+  ): List<WallBlock> = queueWall(posts(filter, query, gOnly), facts())
+
+  private fun parts(filter: QueueFilter = QueueFilter.All, query: String? = null): List<WallPart> {
+    val closed = closedRows(tabs.closed.value, gOnly = false) { null }
+    return wallParts(posts(filter, query), wall(filter, query = query), facts(), closed)
   }
+
+  private fun List<WallBlock>.titles() = flatMap { block -> block.tiles.map { it.tab.title } }
 
   private fun List<WallBlock>.described() = map { block ->
     val divider = block.divider
@@ -126,12 +154,114 @@ class QueueWallItemsTest {
     source("c")
 
     assertEquals(
-      listOf("B · 1 kept" to listOf("p3"), "A · 2 kept" to listOf("p1", "p2")),
+      listOf("B · 1 kept, last 12:02" to listOf("p3"), "A · 2 kept, last 12:01" to listOf("p1", "p2")),
       wall(QueueFilter.Kept).described().map { (divider, tiles) -> divider.replace(" NEW", "") to tiles },
     )
+    now += 24.hours
+    assertEquals(listOf("2 kept, last yesterday"), wall(QueueFilter.Kept).last().divider.counts)
     assertEquals(listOf(listOf("p2")), wall(QueueFilter.Unseen).map { block -> block.tiles.map { it.tab.title } })
     assertEquals(listOf("1 unseen"), wall(QueueFilter.Unseen).single().divider.counts)
     assertEquals(listOf("1 later"), wall(QueueFilter.Later).single().divider.counts)
+  }
+
+  @Test
+  fun aPostsTileStaysEqualUnderAnotherFilterSoThatItIsNotDrawnAgain() {
+    source("a")
+    keep("p1", "a")
+    keep("p2", "a")
+
+    val tiles = QueueFilter.entries.minus(QueueFilter.Later).map { filter -> wall(filter).flatMap { it.tiles } }
+
+    assertEquals(1, tiles.distinct().size)
+    tab("p1").markLater()
+    assertEquals(false, tiles.first() == wall().flatMap { it.tiles })
+  }
+
+  @Test
+  fun theRunTakesExactlyThePostsAFilterLists() {
+    source("a")
+    keep("seen", "a")
+    keep("unseen", "a")
+    keep("later", "a")
+    keep("adult", "a", rating = "e")
+    keep("lone")
+    tabs.activate(tab("lone").id)
+    keep("from lone", "b")
+    now += 1.minutes
+    seen.record("seen", null)
+    tab("later").markLater()
+    tab("from lone").markLater()
+
+    for (gOnly in listOf(false, true)) {
+      for (filter in QueueFilter.entries - QueueFilter.All) {
+        val taken = posts(filter, gOnly = gOnly).toGoThrough(filter).map { it.title }
+        assertEquals(taken, wall(filter, gOnly).titles(), "$filter, G only $gOnly")
+      }
+    }
+    assertEquals(listOf("unseen"), posts(gOnly = true).toGoThrough(QueueFilter.All).map { it.title })
+  }
+
+  @Test
+  fun aSearchListsTheSourcesItFindsAndTheFoundPostsUnderTheirDividers() {
+    source("cat")
+    keep("cat asleep", "cat")
+    keep("dog", "cat")
+    source("sky")
+    keep("cat on a roof", "sky")
+    source("sea")
+    tabs.activate(tabs.tabs.value.first().id)
+
+    assertEquals(
+      listOf("Cat" to listOf("cat asleep"), "Sky" to listOf("cat on a roof")),
+      wall(query = "cat").map { block -> block.divider.title to block.tiles.map { it.tab.title } },
+    )
+    assertEquals(listOf("1 found"), wall(query = "roof").single().divider.counts)
+    assertEquals(listOf("Cat", "Kept posts · 2", "Cat", "Sky"), parts(query = "cat").map { it.name })
+    assertEquals(listOf("cat on a roof"), posts(query = "roof").toGoThrough(QueueFilter.Kept).map { it.title })
+    assertEquals(listOf("Nothing in the queue matches “nowhere”"), parts(query = "nowhere").map { it.name })
+  }
+
+  @Test
+  fun theScrollbarNamesAndReachesEveryPartOfASearchAndOfThePageWithRecentlyClosed() {
+    source("cat")
+    repeat(5) { keep("cat $it", "cat") }
+    source("sky")
+    keep("dog", "sky")
+    tabs.close(tab("dog").id)
+    tabs.activate(tabs.tabs.value.first().id)
+
+    val columns = WallColumns(4, largeFont = false)
+    val search = wallRows(parts(query = "cat"), columns)
+    val inTheSearch = WallTrack(search, leastLineHeight = 50f, tileHeight = 100f)
+    val named = listOf(0, 1, 2, 3, 7).map { inTheSearch.partOf(it).name }
+    assertEquals(listOf("Cat", "Kept posts · 5", "Cat", "Cat", "Cat"), named)
+    assertEquals(listOf(0, 7), listOf(0f, 1f).map { inTheSearch.placeAt(it, viewport = 100).item })
+
+    val page = wallRows(parts(), columns)
+    val onThePage = WallTrack(page, leastLineHeight = 50f, tileHeight = 100f)
+    val closedAt = checkNotNull(recentlyClosedItem(page))
+    val closedNames = listOf(closedAt - 1, closedAt, closedAt + 1).map { onThePage.partOf(it).name }
+    assertEquals(listOf("Sky", "Recently closed", "Recently closed"), closedNames)
+    assertEquals(closedAt + 1, onThePage.placeAt(1f, viewport = 100).item)
+    assertEquals(null, recentlyClosedItem(search))
+  }
+
+  @Test
+  fun goingThroughKeptStartsAtTheFirstPostStillWaiting() {
+    source("a")
+    keep("p1", "a")
+    keep("p2", "a")
+    keep("p3", "a")
+    now += 1.minutes
+    seen.record("p1", null)
+    tab("p2").markLater()
+
+    assertEquals(tab("p3"), posts(QueueFilter.Kept).start())
+    assertEquals(null, posts(QueueFilter.Kept, seen = null).start())
+
+    tabs.goThrough(posts(QueueFilter.Kept), at = tab("p2"))
+    assertEquals(tab("p2").id, tabs.active.value)
+    assertEquals(KeptRunKind.Kept, tabs.keptRunKind())
   }
 
   @Test
@@ -180,7 +310,7 @@ class QueueWallItemsTest {
       tabs.activate(tab(title).id)
       val wall = wall()
       val items = wall.flatMap { block -> listOf(block.divider.title) + block.tiles.map { it.tab.title } }
-      return items[openingItem(wall, WallColumns(columns, largeFont = false))]
+      return items[openingItem(wallRows(wall, WallColumns(columns, largeFont = false)))]
     }
 
     assertEquals("a0", opensAt("a8", columns = 4))
