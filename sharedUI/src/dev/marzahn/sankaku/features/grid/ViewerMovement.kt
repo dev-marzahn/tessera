@@ -1,8 +1,10 @@
 package dev.marzahn.sankaku.features.grid
 
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -34,4 +36,23 @@ internal fun rememberViewerMovement(
     }
   }
   return ViewerMovement(dismiss, sheet, closing)
+}
+
+private class RaisedLandings {
+  private var latest: ViewerSheetState? = null
+
+  fun latestUpTo(sheet: ViewerSheetState): ViewerSheetState? {
+    if (sheet.landedRaised) latest = sheet
+    return latest
+  }
+}
+
+@Composable
+internal fun animateUnlessLandingRaised(
+  sheet: ViewerSheetState,
+  target: Float,
+  spec: AnimationSpec<Float>,
+): State<Float> {
+  val landings = remember { RaisedLandings() }
+  return key(landings.latestUpTo(sheet)) { animateFloatAsState(target, spec) }
 }

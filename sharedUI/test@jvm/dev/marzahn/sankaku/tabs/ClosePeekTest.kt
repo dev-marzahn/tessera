@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.Route
+import dev.marzahn.sankaku.TabsNavigator
 import kotlin.test.Test
 import org.junit.jupiter.api.Tag
 
@@ -71,6 +72,17 @@ class ClosePeekTest {
     show("Post A")
     peekOver {
       onNodeWithText("Next: Post B", useUnmergedTree = true).assertExists()
+      onNodeWithText("Leaving", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+  }
+
+  @Test
+  fun withAFindNextThePillSaysTheCloseAndThePeekHasNoEdge() {
+    keptAB()
+    show("Post B")
+    TabsNavigator(tabs).openInNewTab(post("found"))
+    peekOver {
+      onNodeWithText("Next: ", substring = true, useUnmergedTree = true).assertDoesNotExist()
       onNodeWithText("Leaving", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
   }

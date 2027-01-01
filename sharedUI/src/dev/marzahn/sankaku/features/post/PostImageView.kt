@@ -90,6 +90,7 @@ fun PostImageView(
   zoom: PostZoom? = null,
   playVideo: Boolean = true,
   playing: Boolean = showSample,
+  loadingPost: Boolean = false,
   onShown: () -> Unit = {},
   onMovingPicture: (postId: String, drawn: Boolean) -> Unit = { _, _ -> },
   actions: List<CustomAccessibilityAction> = emptyList(),
@@ -209,7 +210,7 @@ fun PostImageView(
     }
     val sampleLoading = showSample && (zoomable || isAnimated(post)) && !sample.loaded && sample.failure == null
     Box(Modifier.size(width, height)) {
-      LoadBar(sampleLoading, Modifier.align(Alignment.BottomCenter))
+      LoadBar(loadingPost || sampleLoading, Modifier.align(Alignment.BottomCenter))
     }
     LoadBar(sample.fullLoading, Modifier.align(Alignment.BottomCenter))
     val nothingShown = inMemory == null && !preview.shown && !sample.loaded

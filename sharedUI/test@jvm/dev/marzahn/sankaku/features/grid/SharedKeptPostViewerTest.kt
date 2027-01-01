@@ -22,6 +22,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -44,6 +45,7 @@ import dev.marzahn.sankaku.api.dto.TagDto
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.features.post.FakeVideoPlayers
 import dev.marzahn.sankaku.features.post.LocalVideoPlayback
+import dev.marzahn.sankaku.features.post.PostPicture
 import dev.marzahn.sankaku.shell.PostHandoff
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
 import dev.marzahn.sankaku.tabs.FileTabStateStore
@@ -61,6 +63,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Tag
+
+private const val LANDING_FRAMES = 60
 
 @OptIn(ExperimentalTestApi::class)
 @Tag("heavy")
@@ -259,6 +263,67 @@ class SharedKeptPostViewerTest {
   }
 
   @Test
+  fun aPostLeftWithDetailsHalfOpenLandsWithThemHalfOpen() =
+    assertDetailsHoldStillFromLandingOn(stepsUp = 1, leftAt = "Half expanded")
+
+  @Test
+  fun aPostLeftWithDetailsFullyOpenLandsWithThemFullyOpen() =
+    assertDetailsHoldStillFromLandingOn(stepsUp = 2, leftAt = "Expanded")
+
+  @Test
+  fun aPostComeBackToFromOneWithItsControlsHiddenLandsWithDetailsHalfOpen() =
+    assertDetailsHoldStillFromLandingOn(stepsUp = 1, leftAt = "Half expanded") { hideControls() }
+
+  @Test
+  fun aPostComeBackToFromOneWithItsControlsHiddenLandsWithDetailsFullyOpen() =
+    assertDetailsHoldStillFromLandingOn(stepsUp = 2, leftAt = "Expanded") { hideControls() }
+
+  private fun ComposeUiTest.hideControls() {
+    onRoot().performTouchInput { click(center) }
+    waitForIdle()
+    assertTrue(handleTop() >= 900f, "a tap on the picture hides the sheet handle off-screen")
+  }
+
+  private fun assertDetailsHoldStillFromLandingOn(
+    stepsUp: Int,
+    leftAt: String,
+    onTheNextPost: ComposeUiTest.() -> Unit = {},
+  ) = runDesktopComposeUiTest(
+    width = 412,
+    height = 915,
+  ) {
+    val tabs = TabsController(FileTabStateStore(InMemoryTextFile(null)))
+    val posts = listOf(
+      keptImage("kept-1", "alpha_tag", "alpha_detail"),
+      keptImage("kept-2", "beta_tag", "beta_detail").copy(fileType = "image/gif"),
+    )
+    val byId = openKeptTabs(tabs, posts)
+    setContent { SharedKeptPostHost(tabs, TabsNavigator(tabs), byId, PostHandoff(), onMount = {}, onDispose = {}) }
+    repeat(stepsUp) {
+      onNode(handleMatcher).performClick()
+      waitForIdle()
+    }
+    assertEquals(leftAt, sheetState())
+    val topWhenLeft = handleTop()
+    runOnIdle { tabs.next() }
+    waitForIdle()
+    assertCollapsedShowing("beta tag", absent = "alpha tag")
+    onTheNextPost()
+
+    mainClock.autoAdvance = false
+    runOnUiThread { tabs.previous() }
+    val tops = buildList {
+      repeat(LANDING_FRAMES) {
+        mainClock.advanceTimeByFrame()
+        runWithoutImplicitWait { if (hasText("alpha tag")) add(handleTop()) }
+      }
+    }
+
+    assertTrue(tops.isNotEmpty(), "the post never landed")
+    assertEquals(List(tops.size) { topWhenLeft }, tops)
+  }
+
+  @Test
   fun handoffToKeptPostDoesNotRebuildViewerWhenHandoffFinishes() = runDesktopComposeUiTest(
     width = 412,
     height = 915,
@@ -394,7 +459,7 @@ class SharedKeptPostViewerTest {
                   AnimatedVisibility(true, enter = EnterTransition.None, exit = ExitTransition.None) {
                     PhoneViewer(
                       index = 0,
-                      postAt = { post },
+                      pictureAt = { PostPicture.Loaded(post) },
                       loadedCount = 1,
                       hasMore = false,
                       sharedId = null,

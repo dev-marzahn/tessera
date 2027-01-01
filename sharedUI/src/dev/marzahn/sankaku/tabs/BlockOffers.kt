@@ -4,16 +4,15 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.ui.Message
 import dev.marzahn.sankaku.ui.Messages
@@ -29,26 +28,60 @@ import org.koin.compose.koinInject
 import org.koin.mp.KoinPlatform
 
 class BlockOffer {
-  internal var shown: LeavingBlock.Done? by mutableStateOf(null)
-    private set
+  private var latest: LeavingBlock.Done? by mutableStateOf(null)
+
+  private var isHeldBack by mutableStateOf(false)
+
+  internal val shown: LeavingBlock.Done? get() = latest.takeUnless { isHeldBack }
+
+  internal val shownOrWaiting: TabId? get() = latest?.head
 
   val pending: TabId? get() = shown?.head
 
   val title: String? get() = shown?.title
 
-  internal val offered = mutableSetOf<TabId>()
+  private val everShown = mutableSetOf<TabId>()
+
+  internal val offered: Set<TabId> get() = everShown
+
+  internal val sourcesLeft = SourcesLeft()
 
   internal fun show(done: LeavingBlock.Done) {
-    offered += done.head
-    shown = done
+    latest = done
+    noteShown()
+  }
+
+  internal fun holdBack(hold: Boolean, shownBlock: TabId?) {
+    endOn(shownBlock)
+    if (hold == isHeldBack) return
+    if (hold) clear()
+    isHeldBack = hold
+    noteShown()
+  }
+
+  private fun noteShown() {
+    pending?.let(everShown::add)
   }
 
   internal fun end(done: LeavingBlock.Done) {
-    if (shown == done) shown = null
+    if (latest == done) clear()
+  }
+
+  internal fun endOn(shownBlock: TabId?) {
+    if (shownBlock != null && shownOrWaiting == shownBlock) clear()
+  }
+
+  internal fun endUnlessOpen(open: List<TabState>) {
+    val head = shownOrWaiting ?: return
+    if (open.none { it.id == head }) clear()
+  }
+
+  internal fun withdrawUnshown() {
+    if (isHeldBack) clear()
   }
 
   internal fun clear() {
-    shown = null
+    latest = null
   }
 
   fun take(controller: TabsController, messages: Messages): Boolean {
@@ -64,7 +97,16 @@ class BlockOffer {
     return true
   }
 
-  private fun takeHead(): TabId? = pending.also { shown = null }
+  private fun takeHead(): TabId? = pending.also { clear() }
+}
+
+internal fun BlockOffer.waitUnder(card: UpNextCard?, isFindLineDue: Boolean?, shownBlock: TabId?) {
+  val givesWay = when (card) {
+    is UpNextCard.Found -> true
+    is UpNextCard.AtEnd -> null
+    null -> isFindLineDue
+  }
+  holdBack(givesWay ?: (pending == null), shownBlock)
 }
 
 @Composable
@@ -99,7 +141,7 @@ fun LeavingBlockMessages(
       is LeavingBlock.Done -> offer.show(said)
     }
   }
-  OfferLifetime(offer, controller, blockFinds = null)
+  OfferLifetime(offer, controller)
   val shown = offer.shown ?: return
   LaunchedEffect(shown) {
     if (shownOn.showSnackbar(doneWithVisuals(shown)) == SnackbarResult.ActionPerformed &&
@@ -121,42 +163,29 @@ fun LeavingBlockOffers(
   offer: BlockOffer,
   quiet: Boolean,
   controller: TabsController = koinInject(),
-  seen: SeenStore = koinInject(),
-  blockFinds: BlockFinds? = blockFindsOrNull(),
 ) {
   val isQuiet by rememberUpdatedState(quiet)
-  OnLeavingBlock(
-    offer,
-    controller,
-    seen,
-    judge = { moved -> leftSource(moved.queueIndex, moved.left, moved.hadKept, moved.nowHead, offer.offered) },
-  ) { said ->
-    if (said is LeavingBlock.Done && !isQuiet) offer.show(said)
+  val active by controller.active.collectAsStateWithLifecycle()
+  DisposableEffect(offer, active) {
+    offer.withdrawUnshown()
+    onDispose {}
   }
-  OfferLifetime(offer, controller, blockFinds)
+  LaunchedEffect(offer, controller, active) {
+    withFrameNanos {}
+    offer.askAfterMove(controller, isQuiet)
+  }
+  LaunchedEffect(offer, controller) { controller.tabs.collect(offer::endUnlessOpen) }
+  OfferLifetime(offer, controller)
 }
 
 @Composable
-private fun OfferLifetime(offer: BlockOffer, controller: TabsController, blockFinds: BlockFinds?) {
+private fun OfferLifetime(offer: BlockOffer, controller: TabsController) {
   val shown = offer.shown ?: return
   LaunchedEffect(shown) {
     val shownOn = controller.active.value
-    if (blockFinds != null) snapshotFlow { blockFinds.offer }.first { it == null }
     merge(flow { delay(OFFER_MILLIS); emit(Unit) }, controller.active.filter { it != shownOn }.map {}).first()
     offer.end(shown)
   }
-}
-
-private fun leftSource(
-  queueIndex: QueueIndex,
-  left: TabId?,
-  hadKept: Boolean,
-  nowHead: TabId?,
-  offered: Set<TabId>,
-): LeavingBlock {
-  val leftBlock = left?.takeIf { hadKept && it != nowHead && it !in offered }
-  val head = leftBlock?.let(queueIndex::tabOf)?.takeIf { it.kind == QueueKind.Source }
-  return head?.let { LeavingBlock.Done(it.id, it.title, seen = 0) } ?: LeavingBlock.None
 }
 
 internal fun leavingBlockFor(
@@ -185,7 +214,6 @@ private fun OnLeavingBlock(
   offer: BlockOffer,
   controller: TabsController,
   seen: SeenStore,
-  judge: (Moved) -> LeavingBlock = { leavingBlockFor(it, offer.offered) },
   said: (LeavingBlock) -> Unit,
 ) {
   val last = remember { Shown() }
@@ -202,13 +230,13 @@ private fun OnLeavingBlock(
     val result = if (quiet) {
       LeavingBlock.None
     } else {
-      judge(Moved(queueIndex, last.head, last.hadKept, last.hadUnviewed, unviewedNow, head, seenNow))
+      val left = last.block
+      val moved = Moved(queueIndex, left.head, left.hadKept, last.hadUnviewed, unviewedNow, head, seenNow)
+      leavingBlockFor(moved, offer.offered)
     }
-    val hasKept = contiguous?.hasKept == true
-    last.hadKept = hasKept || (head == last.head && last.hadKept)
-    last.head = head
+    last.block.moveTo(contiguous)
     last.hadUnviewed = unviewedNow
-    if (head != null && offer.pending == head) offer.clear()
+    offer.endOn(head)
     onSaid(result)
   }
 }
@@ -216,6 +244,6 @@ private fun OnLeavingBlock(
 internal fun queueDoneText(later: Int) =
   if (later > 0) "Queue done · ${grouped(later)} for later" else "Queue done · nothing kept is left"
 
-private class Shown(var head: TabId? = null, var hadKept: Boolean = false, var hadUnviewed: Boolean = false)
+private class Shown(val block: BlockShown = BlockShown(), var hadUnviewed: Boolean = false)
 
 internal const val OFFER_MILLIS = 15_000L

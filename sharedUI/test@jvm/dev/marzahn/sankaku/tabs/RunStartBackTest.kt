@@ -8,6 +8,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
+import dev.marzahn.sankaku.data.StartOn
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
@@ -60,6 +61,12 @@ class RunStartBackTest {
     tabs.startKeptRun(kept.map { it.id }, kept.first().id)
     start.closePage()
     upNext.itemShown(tabs.activeTab.id, tabs.activeTab.top)
+  }
+
+  private fun startAgain() {
+    start.left()
+    time += 6.minutes
+    start.returned()
   }
 
   private fun pressBack() {
@@ -120,17 +127,31 @@ class RunStartBackTest {
 
   @Test
   @Tag("heavy")
-  fun aStartForgetsTheEndCardTheRunStartedOn() = runComposeUiTest {
+  fun aStartOnBrowseEndsTheRunAndForgetsTheEndCardItStartedOn() = runComposeUiTest {
+    privacy.setStartOn(StartOn.Browse)
     keptPosts()
     onTheEndCard()
     tap("2 kept posts not seen")
 
-    start.left()
-    time += 6.minutes
-    start.returned()
+    startAgain()
 
     assertNull(tabs.keptPlace())
     assertNull(tabs.runEndCard())
+  }
+
+  @Test
+  @Tag("heavy")
+  fun aStartOnTheQueueKeepsTheRunAndTheEndCardItStartedOn() = runComposeUiTest {
+    privacy.setStartOn(StartOn.Queue)
+    keptPosts()
+    val last = onTheEndCard()
+    tap("2 kept posts not seen")
+    val place = tabs.keptPlace()
+
+    startAgain()
+
+    assertEquals(place, tabs.keptPlace())
+    assertEquals(last.id, tabs.runEndCard())
   }
 
   @Test

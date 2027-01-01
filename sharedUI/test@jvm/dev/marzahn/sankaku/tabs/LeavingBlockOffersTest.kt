@@ -24,7 +24,6 @@ import dev.marzahn.sankaku.auth.AuthState
 import dev.marzahn.sankaku.data.AccessibilitySettings
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.features.auth.SignInController
-import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.shell.rememberSessionExpiry
 import dev.marzahn.sankaku.ui.Messages
 import dev.marzahn.sankaku.ui.Tips
@@ -39,8 +38,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
 import org.junit.jupiter.api.Tag
 
 @OptIn(ExperimentalTestApi::class)
@@ -49,9 +46,6 @@ import org.junit.jupiter.api.Tag
 class LeavingBlockOffersTest {
   private val tabs = TabsController()
 
-  private val seen = SeenStore(InMemoryTextFile(), object : Clock {
-    override fun now() = Clock.System.now() + 1.hours
-  })
   private val gestures = UserGestures()
   private val undo = ClosedTabUndo(tabs, gestures = gestures)
   private val offer = BlockOffer()
@@ -79,7 +73,7 @@ class LeavingBlockOffersTest {
       SankakuTheme {
         LaunchedEffect(tabs) { tabs.wayBacks.collect { messages.show(wayBackText(it)) } }
         MessagesEffect(toasts, gestures, rememberSessionExpiry(auth), messages, SignInController(), afterAction = {})
-        LeavingBlockOffers(offer, quiet = quiet, controller = tabs, seen = seen, blockFinds = null)
+        LeavingBlockOffers(offer, quiet = quiet, controller = tabs)
         Box(Modifier.size(412.dp, 300.dp)) {
           AppSnackbarHost(toasts, swipeable = true, Modifier.align(Alignment.TopCenter))
           QueueBar(
@@ -90,7 +84,6 @@ class LeavingBlockOffersTest {
             settings = AccessibilitySettings(InMemoryTextFile()),
             tips = Tips(InMemoryTextFile(), touch = false),
             upNext = noUpNext(tabs),
-            blockFinds = null,
             blockOffer = offer,
             modifier = Modifier.align(Alignment.BottomCenter),
           )
@@ -150,7 +143,6 @@ class LeavingBlockOffersTest {
 
   @Test
   fun droppingTheBlocksLastKeptPostOffersItsSource() = runComposeUiTest {
-    seen.record("l1", null)
     showShell()
     tabs.activate(id("l1"))
     waitForIdle()

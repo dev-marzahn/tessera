@@ -88,6 +88,7 @@ import dev.marzahn.sankaku.features.post.postOriginLabel
 import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.shell.LocalChromePadding
 import dev.marzahn.sankaku.ui.components.BlockEndLine
+import dev.marzahn.sankaku.ui.components.PlaceText
 import dev.marzahn.sankaku.ui.components.spatialSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -147,8 +148,8 @@ data class SwipeWays(val back: Boolean, val forward: Boolean) {
 
 internal data class QueueExit(val from: TabId, val ways: SwipeWays = SwipeWays.Both)
 
-internal fun swipeWays(cardUp: Boolean, previous: Boolean, ahead: Ahead): SwipeWays =
-  if (cardUp) SwipeWays(back = true, forward = false) else SwipeWays(back = previous, forward = ahead != Ahead.Nothing)
+internal fun swipeWays(behind: Behind?, ahead: Ahead): SwipeWays =
+  SwipeWays(back = behind != null, forward = ahead != Ahead.Nothing)
 
 internal enum class QueueBack { Previous, Close, Return, RunStart, Tab, Deck }
 
@@ -209,7 +210,15 @@ class QueueSwipeState internal constructor(
 
   internal fun offsetFor(id: TabId): Float = if (leaving != null && leaving != id) 0f else offset
 
+  internal var waysThroughFinds by mutableStateOf(SwipeWays.None)
+
+  internal var isUnderAPillThatStays: () -> Boolean by mutableStateOf({ false })
+
+  internal var isBackGesture = false
+    private set
+
   internal fun start(closingMove: QueueMove? = null) {
+    isBackGesture = closingMove != null
     job?.cancel()
     val pending = pendingCommit
     pendingCommit = null
@@ -335,18 +344,8 @@ internal fun rememberQueueSwipeState(
   return remember(tabs) {
     QueueSwipeState(scope, spec) { move ->
       when (move) {
-        QueueMove.Previous -> if (upNext.card != null) {
-          upNext.dismiss()
-          false
-        } else {
-          tabs.previous()
-        }
-        QueueMove.Back -> if (upNext.card != null) {
-          upNext.dismiss()
-          false
-        } else {
-          tabs.backToPrevious()
-        }
+        QueueMove.Previous -> upNext.back()
+        QueueMove.Back -> if (upNext.card != null) upNext.back() else tabs.backToPrevious()
         QueueMove.Next -> upNext.forward()
         QueueMove.Stay -> false
         QueueMove.Close -> closeUndo.closeBack(tabs.activeTab.id)
@@ -366,7 +365,7 @@ val LocalQueueSwipe = staticCompositionLocalOf<QueueSwipeState?> { null }
 
 val LocalQueueActions = compositionLocalOf<List<CustomAccessibilityAction>> { emptyList() }
 
-data class PicturePeek(val title: String, val kind: String, val picture: LoadedNeighbour?, val leaving: String? = null)
+data class PicturePeek(val words: PeekWords, val picture: LoadedNeighbour?)
 
 @Stable
 class QueuePictureSwipe internal constructor(
@@ -396,12 +395,46 @@ val LocalQueuePictureSwipe = compositionLocalOf<QueuePictureSwipe?> { null }
 val LocalQueueClosePeek = compositionLocalOf<ClosePeek?> { null }
 
 @Stable
-class ClosePeek internal constructor(val next: String, val behind: @Composable () -> Unit) {
+class ClosePeek internal constructor(
+  private val next: String,
+  val isSaidByThePill: Boolean,
+  val behind: @Composable () -> Unit,
+) {
   @Composable
   fun Line(modifier: Modifier = Modifier) {
-    BlockEndLine(nextLine(next), modifier.semantics { hideFromAccessibility() }.padding(horizontal = 16.dp))
+    if (isSaidByThePill) return
+    val line = PlaceText(next).comingNext()
+    BlockEndLine(line, modifier.semantics { hideFromAccessibility() }.padding(horizontal = 16.dp))
   }
 }
+
+internal fun QueueSwipeState.goesThroughFinds(from: TabId): Boolean {
+  val offset = offsetFor(from)
+  val goesThrough = if (offset > 0f) waysThroughFinds.back else offset < 0f && waysThroughFinds.forward
+  return goesThrough && !isBackGesture
+}
+
+@Composable
+internal fun isSwipedThroughFinds(swipe: QueueSwipeState?, from: TabId?): Boolean {
+  val isThrough by remember(swipe, from) {
+    derivedStateOf { from != null && swipe?.goesThroughFinds(from) == true }
+  }
+  return isThrough
+}
+
+@Composable
+internal fun Modifier.staysPutThroughFinds(from: TabId?): Modifier {
+  val swipe = LocalQueueSwipe.current
+  val pictureSwipe = LocalQueuePictureSwipe.current
+  if (swipe == null || from == null) return this
+  return graphicsLayer {
+    val screenOffset = swipe.offsetFor(from) - (pictureSwipe?.offset() ?: 0f)
+    translationX = if (swipe.goesThroughFinds(from)) -screenOffset * swipe.direction else 0f
+  }
+}
+
+internal fun Modifier.hiddenUnderAPillThatStays(swipe: QueueSwipeState?): Modifier =
+  if (swipe == null) this else graphicsLayer { alpha = if (swipe.isUnderAPillThatStays()) 0f else 1f }
 
 internal class CoordinatesSlot {
   var coordinates: LayoutCoordinates? = null
@@ -582,14 +615,15 @@ fun QueueSwipeHost(
   val gOnly by upNext.gOnly.collectAsStateWithLifecycle()
   val queueIndex = tabs.queueIndex()
   val index = queueIndex.indexOf(active.id)
-  val previous = tabs.neighbour(forward = false)
   val opener = tabs.openerOf(active)
   val returnTo = tabs.backReturnOf(active)
   val card = upNext.card
+  val behind = upNext.behind()
+  val previous = behind?.item
   val ahead = upNext.ahead()
-  val next = (ahead as? Ahead.Item)?.next
+  val next = (ahead as? Ahead.Item)?.item
   val pane = ahead as? Ahead.Pane
-  val ways = swipeWays(cardUp = card != null, previous = previous != null, ahead = ahead)
+  val ways = swipeWays(behind, ahead)
   val overscroll = rememberOverscrollEffect()
   val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
   SideEffect {
@@ -598,10 +632,7 @@ fun QueueSwipeHost(
     state.direction = direction
   }
   LaunchedEffect(active.id) { if (state.leaving != null && state.leaving != active.id) state.landed() }
-  val loaded = preload(
-    active,
-    if (card != null) listOf(active) else listOfNotNull(previous, next),
-  )
+  val loaded = preload(active, listOfNotNull(previous, next))
   val back = queueBack(
     cardUp = card != null,
     lonePost = active.backsLikeALonePost,
@@ -633,45 +664,60 @@ fun QueueSwipeHost(
     },
   )
 
-  val cardBackLabel = if (card != null) backToLabel(active.title) else null
-  val hasPrevious = previous != null
-  val actions = remember(cardBackLabel, hasPrevious, ahead, upNext, tabs) {
-    if (cardBackLabel != null) {
-      listOf(CustomAccessibilityAction(cardBackLabel) { upNext.dismiss(); true })
-    } else {
-      listOfNotNull(
-        if (hasPrevious) CustomAccessibilityAction(PREVIOUS_ITEM) { tabs.previous() } else null,
-        aheadAction(ahead, upNext),
-      )
-    }
+  val backAction = behind?.action
+  val actions = remember(backAction, ahead, upNext) {
+    listOfNotNull(
+      backAction?.let { CustomAccessibilityAction(it) { upNext.back(); true } },
+      aheadAction(ahead) { upNext.forward() },
+    )
   }
   val place = tabs.blockPlace(index)
-  fun leavingFor(tab: TabState?): String? = if (tab != null && tab.head != active.head) leavingLabel(place) else null
-  fun picturePeek(tab: TabState?): PicturePeek? {
+  val findWords = if (card == null) tabs.findWords(upNext, ahead) else null
+  val waysThroughFinds = SwipeWays(
+    back = findWords?.passesFinds(forward = false) == true,
+    forward = findWords?.passesFinds(forward = true) == true,
+  )
+  SideEffect { state.waysThroughFinds = waysThroughFinds }
+  fun peekWords(tab: TabState, forward: Boolean): PeekWords {
+    val source = tabs.sourceOf(tab)
+    return when (card) {
+      is UpNextCard.AtEnd -> PeekWords.of(tab, source)
+      is UpNextCard.Found ->
+        if (forward) PeekWords.onlyKind(tab) else PeekWords.of(tab, source, said = setOf(card.offer.name))
+      null ->
+        (if (forward) findWords?.peekOn(tab) else findWords?.peekBack(tab))
+          ?: PeekWords.of(tab, source, leaving = leavingLabel(place).takeIf { tab.head != active.head })
+    }
+  }
+  fun cardWords(title: String): PeekWords =
+    if (waysThroughFinds.forward) PeekWords.EmptyCard else PeekWords(kind = null, title, leavingLabel(place))
+  fun picturePeek(tab: TabState?, forward: Boolean): PicturePeek? {
     val route = tab?.top as? Route.Post ?: return null
     val picture = loaded[route.id]?.takeIf { !(gOnly && Rating.ofCode(it.post.rating) != Rating.G) }
-    return PicturePeek(tab.title, kindLabel(tab, tabs.sourceOf(tab)), picture, leavingFor(tab))
+    return PicturePeek(peekWords(tab, forward), picture)
   }
-  val previousPeek = picturePeek(previous.takeIf { card == null && active.top is Route.Post })
-  val nextPeek = picturePeek(next.takeIf { active.top is Route.Post })
+  val showsPost = card == null && active.top is Route.Post
+  val previousPeek = picturePeek(previous.takeIf { showsPost }, forward = false)
+  val nextPeek = picturePeek(next.takeIf { showsPost }, forward = true)
   val barInsets = rememberBarInsets()
   val closeLoaded = (next?.top as? Route.Post)?.let { loaded[it.id] }
   val closePeek = when {
-    next != null -> ClosePeek(next.title) {
+    next != null -> ClosePeek(next.title, isSaidByThePill = waysThroughFinds.forward) {
       QueuePeek(
         next,
-        source = tabs.sourceOf(next),
         loaded = closeLoaded,
         origin = null,
         gOnly = gOnly,
         barInsets = barInsets,
-        leaving = leavingFor(next),
+        words = peekWords(next, forward = true),
         forward = true,
         modifier = Modifier,
       )
     }
     else -> ahead.closePane(previous != null)?.let { closing ->
-      ClosePeek(closing.title) { CardPeek(closing.title, leavingLabel(place), Modifier) }
+      ClosePeek(closing.title, isSaidByThePill = waysThroughFinds.forward) {
+        CardPeek(cardWords(closing.title), Modifier)
+      }
     }
   }
   val drawnBy = remember(state, active.id) { mutableStateOf(0) }
@@ -710,7 +756,7 @@ fun QueueSwipeHost(
       ((showing > 0f && previousPeek != null) || (showing < 0f && nextPeek != null))
     val neighbour = when {
       pictureSide -> null
-      showing > 0f -> if (card != null) active else if (state.closing && backTo != null) backTo else previous
+      showing > 0f -> if (state.closing && backTo != null) backTo else previous
       showing < 0f -> next
       else -> null
     }
@@ -722,19 +768,18 @@ fun QueueSwipeHost(
       val route = neighbour.top as? Route.Post
       QueuePeek(
         neighbour,
-        source = tabs.sourceOf(neighbour),
         loaded = route?.let { loaded[it.id] },
         origin = route?.let { postOriginLabel(neighbour, it, tabs) },
         gOnly = gOnly,
         barInsets = barInsets,
-        leaving = if (card == null) leavingFor(neighbour) else null,
+        words = peekWords(neighbour, forward = showing < 0f),
         forward = showing < 0f,
         modifier = peekLayer,
       )
     } else if (!pictureSide && showing < 0f && pane != null) {
-      CardPeek(pane.title, leavingLabel(place), peekLayer)
+      CardPeek(cardWords(pane.title), peekLayer)
     }
-    val description = queueItemDescription(
+    val description = findWords?.paneTitle(active) ?: queueItemDescription(
       queueIndex.countedPosition(index),
       queueIndex.countedItems,
       active,
@@ -763,10 +808,12 @@ fun QueueSwipeHost(
         LocalQueueClosePeek provides closePeek,
         LocalBarInsets provides barInsets,
       ) {
-        if (card != null) {
-          CardPage(active.id, upNext)
-        } else {
-          content()
+        when (card) {
+          is UpNextCard.AtEnd -> CardPage(active.id) { UpNextCardView(state = upNext) }
+          is UpNextCard.Found -> CardPage(active.id) {
+            BlockFindsCard(upNext, contentPadding = LocalChromePadding.current)
+          }
+          null -> content()
         }
       }
     }
@@ -774,8 +821,8 @@ fun QueueSwipeHost(
 }
 
 @Composable
-private fun CardPage(from: TabId, upNext: UpNextState) {
-  Box(Modifier.fillMaxSize().queueSwipe(enabled = true, from = from)) { UpNextCardView(state = upNext) }
+private fun CardPage(from: TabId, card: @Composable () -> Unit) {
+  Box(Modifier.fillMaxSize().queueSwipe(enabled = true, from = from)) { card() }
 }
 
 internal const val PREVIOUS_ITEM = "Previous queue item"
@@ -786,12 +833,11 @@ internal fun backToLabel(title: String) = "Back to $title"
 @Composable
 private fun QueuePeek(
   tab: TabState,
-  source: TabState?,
   loaded: LoadedNeighbour?,
   origin: String?,
   gOnly: Boolean,
   barInsets: BarInsets,
-  leaving: String?,
+  words: PeekWords,
   forward: Boolean,
   modifier: Modifier,
 ) {
@@ -804,9 +850,9 @@ private fun QueuePeek(
         barInsets,
       )
     } else {
-      TextPeek(tab, source, Modifier)
+      TextPeek(isPost = tab.top is Route.Post, words)
     }
-    if (leaving != null) LeavingEdge(leaving, forward)
+    if (words.leaving != null) LeavingEdge(words.leaving, forward)
   }
 }
 
@@ -846,25 +892,32 @@ internal fun BoxScope.LeavingEdge(label: String, forward: Boolean) {
 private const val LEAVING_LABEL_TOP = 0.33f
 
 @Composable
-private fun TextPeek(tab: TabState, source: TabState?, modifier: Modifier) {
-  val post = tab.top is Route.Post
+private fun TextPeek(isPost: Boolean, words: PeekWords) {
   Box(
-    modifier
+    Modifier
       .fillMaxSize()
-      .background(if (post) Color.Black else MaterialTheme.colorScheme.surface)
-      .then(if (post) Modifier else Modifier.padding(LocalChromePadding.current))
+      .background(if (isPost) Color.Black else MaterialTheme.colorScheme.surface)
+      .then(if (isPost) Modifier else Modifier.padding(LocalChromePadding.current))
       .semantics { hideFromAccessibility() },
     contentAlignment = Alignment.Center,
   ) {
-    val color = if (post) Color.White else MaterialTheme.colorScheme.onSurface
-    Column(
-      Modifier.padding(horizontal = 32.dp),
-      verticalArrangement = Arrangement.spacedBy(4.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-      Text(kindLabel(tab, source), style = MaterialTheme.typography.labelLarge, color = color.copy(alpha = 0.7f))
+    PeekText(words, color = if (isPost) Color.White else MaterialTheme.colorScheme.onSurface)
+  }
+}
+
+@Composable
+internal fun PeekText(words: PeekWords, color: Color) {
+  Column(
+    Modifier.padding(horizontal = 32.dp),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    if (words.kind != null) {
+      Text(words.kind, style = MaterialTheme.typography.labelLarge, color = color.copy(alpha = 0.7f))
+    }
+    if (words.title != null) {
       Text(
-        tab.title,
+        words.title,
         style = MaterialTheme.typography.titleLarge,
         color = color,
         textAlign = TextAlign.Center,
@@ -876,19 +929,10 @@ private fun TextPeek(tab: TabState, source: TabState?, modifier: Modifier) {
 }
 
 @Composable
-private fun CardPeek(title: String, leaving: String?, modifier: Modifier) {
+private fun CardPeek(words: PeekWords, modifier: Modifier) {
   Box(modifier.fillMaxSize()) {
-    Box(
-      Modifier
-        .fillMaxSize()
-        .background(MaterialTheme.colorScheme.surface)
-        .padding(LocalChromePadding.current)
-        .semantics { hideFromAccessibility() },
-      contentAlignment = Alignment.Center,
-    ) {
-      Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-    }
-    if (leaving != null) LeavingEdge(leaving, forward = true)
+    TextPeek(isPost = false, words)
+    if (words.leaving != null) LeavingEdge(words.leaving, forward = true)
   }
 }
 

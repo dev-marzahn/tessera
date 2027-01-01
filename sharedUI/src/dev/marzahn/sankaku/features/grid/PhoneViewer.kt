@@ -10,6 +10,7 @@ import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.Rem
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.scaleToBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
@@ -53,6 +54,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -102,7 +104,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -148,7 +149,11 @@ import dev.marzahn.sankaku.tabs.LeavingEdge
 import dev.marzahn.sankaku.tabs.LocalQueueClosePeek
 import dev.marzahn.sankaku.tabs.LocalQueueActions
 import dev.marzahn.sankaku.tabs.LocalQueuePictureSwipe
+import dev.marzahn.sankaku.tabs.LocalQueueSwipe
+import dev.marzahn.sankaku.tabs.PeekText
 import dev.marzahn.sankaku.tabs.PicturePeek
+import dev.marzahn.sankaku.tabs.isSwipedThroughFinds
+import dev.marzahn.sankaku.tabs.staysPutThroughFinds
 import dev.marzahn.sankaku.tabs.SwipeWays
 import dev.marzahn.sankaku.tabs.TabId
 import dev.marzahn.sankaku.tabs.queueSwipe
@@ -171,6 +176,8 @@ import dev.marzahn.sankaku.features.post.PlayerPreferences
 import dev.marzahn.sankaku.features.post.PostActions
 import dev.marzahn.sankaku.features.post.PostDetails
 import dev.marzahn.sankaku.features.post.PostImageView
+import dev.marzahn.sankaku.features.post.PostPicture
+import dev.marzahn.sankaku.features.post.loadedPost
 import dev.marzahn.sankaku.features.post.PostSaver
 import dev.marzahn.sankaku.features.post.PostStats
 import dev.marzahn.sankaku.features.post.PostZoom
@@ -278,7 +285,7 @@ sealed interface ViewerOpening {
 @Composable
 internal fun SharedTransitionScope.PhoneViewer(
   index: Int,
-  postAt: (Int) -> PostDto?,
+  pictureAt: (Int) -> PostPicture?,
   pageKey: ((Int) -> Any)? = null,
   loadedCount: Int,
   hasMore: Boolean,
@@ -317,7 +324,7 @@ internal fun SharedTransitionScope.PhoneViewer(
   val leaving = card.leaving
   val closeSpec = spatialSpec<Float>()
   val shownAt = if (mode.steps) index else 0
-  val shownId = sharedId ?: postAt(shownAt)?.id
+  val shownId = sharedId ?: pictureAt(shownAt)?.post?.id
   val movement = rememberViewerMovement(card, opening, shownId, closeSpec) { transition.isGoing }
   val dismiss = movement.dismiss
   val sheet = movement.sheet
@@ -383,19 +390,24 @@ internal fun SharedTransitionScope.PhoneViewer(
   CoverChrome(enabled = !handBack)
 
   val minFling = with(density) { MIN_FLING.toPx() }
-  val zoom = remember { PostZoom() }
+  val zoom = remember(opening) { PostZoom() }
   var tapHidden by remember(opening) { mutableStateOf(false) }
   var onEndPage by remember { mutableStateOf(false) }
   val chromeShown = !tapHidden && !zoom.zoomed && !onEndPage
-  val chromeLayout by animateFloatAsState(if (chromeShown && !handoffLeaving) 1f else 0f, spatialSpec())
-  var zoomRoom by remember { mutableStateOf(false) }
-  LaunchedEffect(zoom.zoomed, zoom.settled) { zoomRoom = zoom.zoomed && (zoomRoom || zoom.settled) }
-  val imageSpring = animateFloatAsState(
+  val chromeLayout by animateUnlessLandingRaised(
+    sheet,
+    if (chromeShown && !handoffLeaving) 1f else 0f,
+    spatialSpec(),
+  )
+  var zoomRoom by remember(zoom) { mutableStateOf(false) }
+  LaunchedEffect(zoom, zoom.zoomed, zoom.settled) { zoomRoom = zoom.zoomed && (zoomRoom || zoom.settled) }
+  val imageSpring = animateUnlessLandingRaised(
+    sheet,
     if (tapHidden || zoomRoom) 0f else 1f,
     if (zoom.zoomed) snap() else spatialSpec(),
   )
-  val imageLayout by remember { derivedStateOf { imageSpring.value.coerceIn(0f, 1f) } }
-  val chromeAlpha by animateFloatAsState(if (chromeShown && controlsShown) 1f else 0f, fadeSpec)
+  val imageLayout by remember(imageSpring) { derivedStateOf { imageSpring.value.coerceIn(0f, 1f) } }
+  val chromeAlpha by animateUnlessLandingRaised(sheet, if (chromeShown && controlsShown) 1f else 0f, fadeSpec)
 
   val pager = rememberPagerState(initialPage = shownAt) { if (mode.steps) loadedCount + 1 else 1 }
   val swipeFling = rememberSwipeFling(pager)
@@ -413,7 +425,7 @@ internal fun SharedTransitionScope.PhoneViewer(
       },
     )
   }
-  val post = sameWhileEqual(postAt(shownAt))
+  val post = sameWhileEqual(pictureAt(shownAt)?.loadedPost)
   val viewing = rememberViewing(post, isDecided)
   val keep = onKeep?.let(viewing::keepingFrom)
 
@@ -457,7 +469,7 @@ internal fun SharedTransitionScope.PhoneViewer(
   }
 
   val darkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-  val (halfFraction, fullFraction) = sheetFractions(sheet.lift, sheet.stops)
+  val (halfFraction, fullFraction) = sheet.fractions
   val windowCompact = with(density) { isCompactHeight(LocalWindowInfo.current.containerSize.height.toDp()) }
   val videoFullScreen = windowCompact && post?.let(::isVideo) == true && sheet.atPeek
   PlatformSystemBars(
@@ -530,38 +542,22 @@ internal fun SharedTransitionScope.PhoneViewer(
       ),
   ) {
     val height = constraints.maxHeight.toFloat()
-    val seenBars = LocalBarInsets.current
-    var maxStatusTop by remember { mutableIntStateOf(seenBars?.statusTop ?: 0) }
-    var maxNavBottom by remember { mutableIntStateOf(seenBars?.navBottom ?: 0) }
-    val currentStatusTop = WindowInsets.statusBars.getTop(density)
-    val currentNavBottom = WindowInsets.navigationBars.getBottom(density)
-    val statusTop = max(maxStatusTop, currentStatusTop)
-    val navBottom = max(maxNavBottom, currentNavBottom)
-    SideEffect {
-      windowHeight = height
-      maxStatusTop = statusTop
-      maxNavBottom = navBottom
-      if (seenBars != null && chromeShown) {
-        if (currentStatusTop > 0) seenBars.statusTop = currentStatusTop
-        if (currentNavBottom > 0) seenBars.navBottom = currentNavBottom
-      }
-      if (seenBars != null && seenBars.statusTop == 0 && seenBars.navBottom == 0) {
-        seenBars.statusTop = statusTop
-        seenBars.navBottom = navBottom
-      }
-    }
+    SideEffect { windowHeight = height }
+    val insetsWithBars = rememberInsetsWithBars(barsShown = chromeShown)
+    val statusTop = insetsWithBars.statusTop
+    val navBottom = insetsWithBars.navBottom
     val compactHeight = isCompactHeight(maxHeight)
-    val videoLandscape by animateFloatAsState(
+    val videoLandscape by animateUnlessLandingRaised(
+      sheet,
       if (compactHeight && post?.let(::isVideo) == true) 1f else 0f,
       spatialSpec(),
     )
     val peekTop = height - (with(density) { PEEK_HEADER.toPx() } + navBottom) * (1f - videoLandscape)
     val gridLine = height - navBottom - with(density) { BottomRowLayout.CentreLine.toPx() }
-    LaunchedEffect(sheet, peekTop, height) { sheet.update(sheetStops(peekTop, height)) }
+    SideEffect { sheet.update(sheetStops(peekTop, height)) }
     val topRow = statusTop + with(density) { TOP_ROW.toPx() }
     val pictureTop = density.pictureTop(statusTop, compactHeight) * (1f - videoLandscape)
     fun sheetTop(shown: Float = chromeLayout) = peekTop - sheet.lift + (1f - shown) * (height - peekTop + sheet.lift)
-    fun barBase() = sheetTop()
     val dismissRange = height / 2f
     fun dismissFraction() = dismiss.fraction(dismissRange)
 
@@ -714,8 +710,13 @@ internal fun SharedTransitionScope.PhoneViewer(
             }
             return@HorizontalPager
           }
-          val shown = sameWhileEqual(postAt(if (mode.steps) page else 0)) ?: return@HorizontalPager
-          val inset = fittedPictureInset(seekRoom = if (isVideo(shown)) SEEK_ROOM else 0.dp, compactHeight)
+          val picture = sameWhileEqual(pictureAt(if (mode.steps) page else 0)) ?: return@HorizontalPager
+          val shown = picture.post
+          val postLoaded = picture is PostPicture.Loaded
+          val seekRoom by key(shown.id) {
+            animateDpAsState(if (isVideo(shown)) SEEK_ROOM else 0.dp, spatialSpec())
+          }
+          val inset = fittedPictureInset(seekRoom, compactHeight)
           val fullInsetPx = with(density) { inset.toPx() }
           val insetPx = { fullInsetPx * imageLayout * cardShare[0] }
           Box(Modifier.fillMaxSize()) {
@@ -778,8 +779,9 @@ internal fun SharedTransitionScope.PhoneViewer(
                 } else {
                   Modifier
                 },
-                showSample = settled || sampleKept,
+                showSample = (settled || sampleKept) && postLoaded,
                 playing = settled,
+                loadingPost = settled && !postLoaded,
                 onTap = toggleChrome,
                 onLongPress = {
                   tips.used(Tip.LongPressFavourite)
@@ -805,7 +807,6 @@ internal fun SharedTransitionScope.PhoneViewer(
       }
     }
 
-    if (post == null) return@BoxWithConstraints
     val chromeFade = { chromeAlpha * dragFade(dismissFraction()) }
     val chromeHidden = if (chromeShown && !closing && dismiss.atRest) {
       Modifier
@@ -817,6 +818,24 @@ internal fun SharedTransitionScope.PhoneViewer(
       .then(aboveImage)
       .graphicsLayer { alpha = chromeFade() }
       .then(chromeHidden)
+    val sheetGround = Modifier
+      .offset { IntOffset(0, sheetTop().roundToInt()) }
+      .onGloballyPositioned { coords.sheet = it }
+      .then(chrome)
+      .fillMaxWidth()
+      .height(with(density) { height.toDp() })
+      .clip(
+        RoundedCornerShape(
+          topStart = lerp(SHEET_CORNER, 0.dp, fullFraction),
+          topEnd = lerp(SHEET_CORNER, 0.dp, fullFraction),
+        ),
+      )
+      .background(MaterialTheme.colorScheme.surfaceContainerLow)
+
+    if (post == null) {
+      if (!sheet.atPeek) Box(sheetGround.testTag(DETAILS_TO_COME))
+      return@BoxWithConstraints
+    }
 
     val landscapeScrubFade by animateFloatAsState(if (compactHeight && video.draggedTo != null) 0f else 1f, fadeSpec)
 
@@ -886,7 +905,7 @@ internal fun SharedTransitionScope.PhoneViewer(
         modifier = Modifier
           .offset {
             val room = VIDEO_SEEK_ROW_HEIGHT.toPx() + SEEK_ROW_GAP.toPx() * (1f - videoLandscape)
-            IntOffset(0, (barBase() - room * chromeLayout).roundToInt())
+            IntOffset(0, (sheetTop() - room * chromeLayout).roundToInt())
           }
           .then(chrome)
           .graphicsLayer {
@@ -938,7 +957,7 @@ internal fun SharedTransitionScope.PhoneViewer(
       rememberSaveable(saver = ScrollState.Saver, key = viewerDetailsKey(post.id)) { ScrollState(0) }
     }
     var detailsReady by remember(post.id) { mutableStateOf(false) }
-    val sheetLifted by remember(sheet) { derivedStateOf { sheet.lift > 0f } }
+    val sheetLifted by remember(sheet) { derivedStateOf { !sheet.atPeek } }
     LaunchedEffect(post.id, settled, sheetLifted) {
       if (sheetLifted) {
         detailsReady = true
@@ -949,20 +968,8 @@ internal fun SharedTransitionScope.PhoneViewer(
     }
     val composeDetails = detailsReady || sheetLifted
     Column(
-      Modifier
-        .offset { IntOffset(0, sheetTop().roundToInt()) }
-        .onGloballyPositioned { coords.sheet = it }
-        .then(chrome)
+      sheetGround
         .then(if (videoLandscape == 1f && sheet.atPeek) Modifier.semantics { hideFromAccessibility() } else Modifier)
-        .fillMaxWidth()
-        .height(with(density) { height.toDp() })
-        .clip(
-          RoundedCornerShape(
-            topStart = lerp(SHEET_CORNER, 0.dp, fullFraction),
-            topEnd = lerp(SHEET_CORNER, 0.dp, fullFraction),
-          ),
-        )
-        .background(MaterialTheme.colorScheme.surfaceContainerLow)
         .viewerSheet(sheet),
     ) {
       SheetHeader(
@@ -1021,7 +1028,24 @@ internal fun SharedTransitionScope.PhoneViewer(
     val pillAlpha by animateFloatAsState(if (scrubbing) 0f else 1f, fadeSpec)
     val rowHalf = with(density) { (BottomRowLayout.Height / 2).toPx() }
     val pillAbove = { with(density) { PILL_LINE.toPx() } + seekRoom }
-    val pillLine = { barBase() - pillAbove() * chromeLayout + rowHalf * (1f - chromeLayout) }
+    val queueSwipe = LocalQueueSwipe.current
+    val pillSaysTheClose = closePeek?.isSaidByThePill == true
+    val pillBroughtIn by animateFloatAsState(
+      if (!chromeShown && (isSwipedThroughFinds(queueSwipe, queueFrom) || pillSaysTheClose)) 1f else 0f,
+      fadeSpec,
+    )
+    val besidePillAlpha = {
+      when {
+        !floatingBar -> chromeFade()
+        pillBroughtIn > 0f -> chromeAlpha
+        else -> 1f
+      }
+    }
+    val pillFade = { max(if (pillSaysTheClose) chromeAlpha else besidePillAlpha(), pillBroughtIn) }
+    val pillLine = {
+      val layout = if (pillBroughtIn > 0f) 1f else chromeLayout
+      sheetTop(layout) - pillAbove() * layout + rowHalf * (1f - layout)
+    }
     val pillRoom = {
       pillShown(
         room = pillLine() - rowHalf - topRow,
@@ -1045,17 +1069,22 @@ internal fun SharedTransitionScope.PhoneViewer(
         .then(if (scrubbing || pillAway) Modifier.semantics { hideFromAccessibility() } else chromeHidden)
         .graphicsLayer {
           val line = if (floatingBar) {
-            alpha = (if (handedBack) 0f else 1f) * pillAlpha * (if (closing) 1f else pillRoom())
+            alpha = (if (handedBack) 0f else pillFade()) * pillAlpha * (if (closing) 1f else pillRoom())
             val from = gridLine + if (closing) 0f else slideFrom
             from + (pillLine() - from) * docked()
           } else {
-            alpha = chromeFade() * pillAlpha * pillRoom()
+            alpha = pillFade() * pillAlpha * pillRoom()
             pillLine()
           }
           translationY = line - rowHalf
         }
         .onGloballyPositioned { coords.bar = it }
-        .then(if (barSpot == BarSpotTaker.Bar) Modifier.holdsTouches() else Modifier),
+        .then(if (barSpot == BarSpotTaker.Bar) Modifier.holdsTouches() else Modifier)
+        .staysPutThroughFinds(queueFrom),
+      besidePill = Modifier.graphicsLayer {
+        val shown = pillFade()
+        alpha = if (shown > 0f) besidePillAlpha() / shown else 0f
+      },
     )
 
     val currentId by rememberUpdatedState(post.id)
@@ -1094,6 +1123,8 @@ internal fun pictureFavouriteAction(post: PostDto, favourite: () -> Unit): List<
   if (post.isFavorited) emptyList() else listOf(CustomAccessibilityAction(FAVOURITE_ACTION) { favourite(); true })
 
 internal const val FAVOURITE_ACTION = "Favourite"
+
+internal const val DETAILS_TO_COME = "Details to come"
 
 internal fun favouriteWithHaptic(haptics: HapticFeedback, favourite: () -> Unit) {
   haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -1610,24 +1641,10 @@ private fun NeighbourPicture(peek: PicturePeek, forward: Boolean, insetPx: () ->
           )
         }
       } else {
-        Column(
-          Modifier.padding(horizontal = 32.dp),
-          verticalArrangement = Arrangement.spacedBy(4.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-          Text(peek.kind, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.7f))
-          Text(
-            peek.title,
-            style = MaterialTheme.typography.titleLarge,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
+        PeekText(peek.words, Color.White)
       }
     }
-    peek.leaving?.let { LeavingEdge(it, forward) }
+    peek.words.leaving?.let { LeavingEdge(it, forward) }
   }
 }
 
@@ -1645,6 +1662,31 @@ val LocalBarInsets = staticCompositionLocalOf<BarInsets?> { null }
 fun rememberBarInsets(): BarInsets {
   val size = LocalWindowInfo.current.containerSize
   return remember(size) { BarInsets() }
+}
+
+@Composable
+internal fun rememberInsetsWithBars(barsShown: Boolean): BarInsets {
+  val density = LocalDensity.current
+  val seenBars = LocalBarInsets.current
+  val windowSize = LocalWindowInfo.current.containerSize
+  val before = remember(windowSize) { BarInsets(seenBars?.statusTop ?: 0, seenBars?.navBottom ?: 0) }
+  val currentStatusTop = WindowInsets.statusBars.getTop(density)
+  val currentNavBottom = WindowInsets.navigationBars.getBottom(density)
+  val most = BarInsets(max(before.statusTop, currentStatusTop), max(before.navBottom, currentNavBottom))
+  SideEffect {
+    before.statusTop = most.statusTop
+    before.navBottom = most.navBottom
+    if (seenBars == null) return@SideEffect
+    if (barsShown) {
+      if (currentStatusTop > 0) seenBars.statusTop = currentStatusTop
+      if (currentNavBottom > 0) seenBars.navBottom = currentNavBottom
+    }
+    if (seenBars.statusTop == 0 && seenBars.navBottom == 0) {
+      seenBars.statusTop = most.statusTop
+      seenBars.navBottom = most.navBottom
+    }
+  }
+  return most
 }
 
 @Composable

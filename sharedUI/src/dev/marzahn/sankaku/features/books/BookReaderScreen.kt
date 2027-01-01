@@ -58,6 +58,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusState
@@ -117,6 +118,7 @@ import dev.marzahn.sankaku.data.BookPlace
 import dev.marzahn.sankaku.data.ReadingProgress
 import dev.marzahn.sankaku.data.Variant
 import dev.marzahn.sankaku.features.auth.SignInController
+import dev.marzahn.sankaku.features.grid.rememberInsetsWithBars
 import dev.marzahn.sankaku.features.post.AnimatedSample
 import dev.marzahn.sankaku.features.post.PostVideo
 import dev.marzahn.sankaku.features.post.VideoPlayback
@@ -139,6 +141,9 @@ import dev.marzahn.sankaku.features.tag.TagPages
 import dev.marzahn.sankaku.features.tag.rememberTagPageShown
 import dev.marzahn.sankaku.tabs.BarSwipe
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
+import dev.marzahn.sankaku.tabs.LocalQueueSwipe
+import dev.marzahn.sankaku.tabs.isSwipedThroughFinds
+import dev.marzahn.sankaku.tabs.staysPutThroughFinds
 import dev.marzahn.sankaku.tabs.QueueBar
 import dev.marzahn.sankaku.tabs.QueueExit
 import dev.marzahn.sankaku.tabs.SwipeWays
@@ -176,6 +181,7 @@ import kotlin.math.sqrt
 internal fun BookReaderScreen(
   open: OpenBook,
   onClose: () -> Unit,
+  modifier: Modifier = Modifier,
   onPlace: (BookPlace) -> Unit = {},
   active: Boolean = true,
   end: BookEnd = BookEnd(),
@@ -267,7 +273,7 @@ internal fun BookReaderScreen(
   val appDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
   SankakuTheme(isDark = true) {
     Box(
-      Modifier
+      modifier
         .fillMaxSize()
         .graphicsLayer { translationY = dragClose.offset }
         .background(Color.Black)
@@ -343,7 +349,9 @@ internal fun BookReaderScreen(
         }
       }
       val openQueuePage = LocalOpenTabList.current
-      val pillShown = touch && chromeShown
+      val swipe = LocalQueueSwipe.current
+      val pillShown = touch && (chromeShown || isSwipedThroughFinds(swipe, queueExit?.from))
+      val navBottom = rememberInsetsWithBars(chromeShown).navBottom
       Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
         AnimatedVisibility(savedIndex > 0 && !moved, enter = fadeIn(), exit = fadeOut()) {
           ResumeChip(
@@ -356,15 +364,18 @@ internal fun BookReaderScreen(
           )
         }
         AnimatedVisibility(pillShown, enter = fadeIn(), exit = fadeOut()) {
+          val isPillAlone = remember { !chromeShown } && !chromeShown
           QueueBar(
             onOpenQueue = {
               if (tab == null) onClose()
               openQueuePage()
             },
-            bottom = BottomRowLayout.WindowRoom,
+            bottom = BottomRowLayout.roomAbove(with(density) { navBottom.toDp() }),
             openOnly = tab == null,
             swipe = BarSwipe.LeftToThePage,
             overPicture = true,
+            modifier = Modifier.staysPutThroughFinds(queueExit?.from),
+            besidePill = if (isPillAlone) Modifier.alpha(0f) else Modifier,
           )
         }
         if (!pillShown) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))

@@ -21,8 +21,8 @@ class StartEndsOffersTest {
   private val privacy = PrivacySettings(InMemoryTextFile())
   private val deck = SortDeck(tabs, ClosedTabUndo(tabs))
   private val finds = BlockFinds(tabs, deck)
-  private val upNext = noUpNext(tabs, privacy, deck)
-  private val start = queueStart(tabs, privacy, time, deck = deck, upNext = upNext, finds = finds)
+  private val upNext = noUpNext(tabs, privacy, deck, finds = finds)
+  private val start = queueStart(tabs, privacy, time, deck = deck, upNext = upNext)
 
   private val artistX = Route.Grid(listOf("artist_x"))
 

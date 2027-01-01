@@ -1,7 +1,6 @@
 package dev.marzahn.sankaku.tabs
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -27,15 +26,34 @@ import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.ui.theme.color
 
 @Composable
-internal fun QueueWallDivider(divider: WallDivider, largeFont: Boolean, onShow: (TabState) -> Unit) {
+internal fun QueueWallDivider(
+  divider: WallDivider,
+  largeFont: Boolean,
+  actions: WallActions,
+  modifier: Modifier,
+) {
+  val ground = modifier.groundToTheEdges(MaterialTheme.colorScheme.surfaceContainerLow)
+  val source = divider.source
+  if (source == null) {
+    DividerFace(divider, largeFont, ground)
+  } else {
+    SwipeToCloseRow(actions.canClose(source), onClose = { actions.onClose(source.tab) }, ground) {
+      val opens = Modifier.wallItem(actions.holdOf(source), actions) { actions.onShow(source.tab) }
+      DividerFace(divider, largeFont, opens)
+    }
+  }
+}
+
+@Composable
+private fun DividerFace(divider: WallDivider, largeFont: Boolean, modifier: Modifier) {
   val colors = MaterialTheme.colorScheme
   val source = divider.source
   Box(
     Modifier
       .fillMaxWidth()
-      .heightIn(min = 48.dp)
+      .heightIn(min = WALL_LINE_HEIGHT)
       .groundToTheEdges(if (source?.current == true) colors.secondaryContainer else colors.surfaceContainerLow)
-      .then(if (source == null) Modifier else Modifier.clickable(onClickLabel = "Show") { onShow(source.tab) })
+      .then(modifier)
       .semantics(mergeDescendants = true) { heading() },
     contentAlignment = Alignment.CenterStart,
   ) {

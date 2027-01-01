@@ -11,6 +11,8 @@ import dev.marzahn.sankaku.testing.CompositionWithoutUi
 import dev.marzahn.sankaku.testing.runCompositionWithoutUi
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
 
 class ClosedViewerSheetTest {
   private val stops = SheetStops(half = 800f, full = 1600f)
@@ -30,12 +32,32 @@ class ClosedViewerSheetTest {
     sheet = rememberViewerSheetState(scope, snap(), flingThreshold = 1200f, isClosing = { false }, postId = postId)
   }
 
-  private fun CompositionWithoutUi.raiseTheSheet() {
+  private fun CompositionWithoutUi.raiseTheSheet(to: SheetStop = SheetStop.Full) {
     setContent { Queue() }
     change { sheet.update(stops) }
-    change { sheet.animateTo(stops.full) }
-    assertEquals(SheetStop.Full, sheet.stop)
+    change { sheet.animateTo(stops.at(to)) }
+    assertEquals(to, sheet.stop)
   }
+
+  private fun assertTheSheetComesBackAt(stop: SheetStop) = runCompositionWithoutUi {
+    raiseTheSheet(to = stop)
+    val left = sheet
+
+    change { item = null }
+    change { item = "first" }
+
+    assertNotSame(left, sheet)
+    assertEquals(stop, sheet.stop)
+    assertFalse(sheet.atPeek)
+    sheet.update(stops)
+    assertEquals(stops.at(stop), sheet.lift)
+  }
+
+  @Test
+  fun aSheetLeftAtHalfIsAtHalfBeforeTheWindowIsMeasured() = assertTheSheetComesBackAt(SheetStop.Half)
+
+  @Test
+  fun aSheetLeftAtFullIsAtFullBeforeTheWindowIsMeasured() = assertTheSheetComesBackAt(SheetStop.Full)
 
   private fun CompositionWithoutUi.assertTheNextViewerStartsAtPeek() {
     change { sheet.update(stops) }

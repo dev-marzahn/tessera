@@ -58,10 +58,10 @@ internal data class SheetStops(val half: Float, val full: Float) {
   }
 }
 
-internal enum class SheetStop(val spoken: String) {
-  Peek("Collapsed"),
-  Half("Half expanded"),
-  Full("Expanded"),
+internal enum class SheetStop(val spoken: String, val fractions: Pair<Float, Float>) {
+  Peek("Collapsed", fractions = 0f to 0f),
+  Half("Half expanded", fractions = 1f to 0f),
+  Full("Expanded", fractions = 1f to 1f),
 }
 
 internal fun settleLift(lift: Float, velocity: Float, stops: SheetStops, flingThreshold: Float): Float {
@@ -90,16 +90,25 @@ internal class ViewerSheetState(
   private val spec: AnimationSpec<Float>,
   private val flingThreshold: Float,
   private val isClosing: () -> Boolean,
-  private val initial: SheetStop = SheetStop.Peek,
+  initial: SheetStop = SheetStop.Peek,
 ) {
-  var measured by mutableStateOf(false)
-    private set
+  val landedRaised = initial != SheetStop.Peek
 
-  var lift by mutableFloatStateOf(0f)
-    private set
+  private var restingAt by mutableStateOf<SheetStop?>(initial)
+
+  private var movedTo by mutableFloatStateOf(0f)
 
   var stops by mutableStateOf(SheetStops(0f, 0f))
     private set
+
+  var lift: Float
+    get() = restingAt?.let(stops::at) ?: movedTo.coerceAtMost(stops.full)
+    private set(value) {
+      movedTo = value
+      restingAt = null
+    }
+
+  val fractions: Pair<Float, Float> get() = restingAt?.fractions ?: sheetFractions(lift, stops)
 
   private var job: Job? = null
 
@@ -110,17 +119,19 @@ internal class ViewerSheetState(
   private var stepped = false
   private var quiet: Job? = null
 
-  val atPeek: Boolean get() = lift <= STOP_SLOP
+  private val stopHere: SheetStop?
+    get() = restingAt ?: SheetStop.entries.firstOrNull { abs(stops.at(it) - lift) <= STOP_SLOP }
+
+  val atPeek: Boolean get() = stopHere == SheetStop.Peek
 
   val headedForPeek: Boolean get() = atPeek || springTarget == 0f
 
-  private val atStop: Boolean get() = stops.all.any { abs(it - lift) <= STOP_SLOP }
+  private val atStop: Boolean get() = stopHere != null
 
   private val heading: Float get() = springTarget ?: lift
 
   val stop: SheetStop by derivedStateOf {
-    val all = stops.all
-    SheetStop.entries[all.indices.minBy { abs(all[it] - heading) }]
+    restingAt.takeIf { springTarget == null } ?: SheetStop.entries.minBy { abs(stops.at(it) - heading) }
   }
 
   private fun stopAbove(): Float? = stops.all.firstOrNull { it > heading + STOP_SLOP }
@@ -129,17 +140,8 @@ internal class ViewerSheetState(
 
   fun update(new: SheetStops) {
     if (new == stops) return
-    val first = !measured
-    val index = stops.all.indexOfFirst { abs(it - lift) <= STOP_SLOP }
-    measured = true
+    if (job?.isActive != true) restingAt = stopHere
     stops = new
-    if (job?.isActive != true) {
-      lift = when {
-        first -> new.at(initial)
-        index >= 0 -> new.all[index]
-        else -> lift.coerceIn(0f, new.full)
-      }
-    }
   }
 
   fun closeStarted() {
@@ -248,9 +250,7 @@ internal fun rememberViewerSheetState(
       initial = SheetStop.entries.firstOrNull { it.name == saved } ?: SheetStop.Peek,
     )
   }
-  LaunchedEffect(sheet) {
-    snapshotFlow { sheet.stop.takeIf { sheet.measured } }.collect { if (it != null) saved = it.name }
-  }
+  LaunchedEffect(sheet) { snapshotFlow { sheet.stop }.collect { saved = it.name } }
   return sheet
 }
 

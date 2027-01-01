@@ -2,12 +2,18 @@ package dev.marzahn.sankaku.tabs
 
 import dev.marzahn.sankaku.queue.QueueKind
 import dev.marzahn.sankaku.ui.components.CountPillText
+import dev.marzahn.sankaku.ui.components.NEXT
+import dev.marzahn.sankaku.ui.components.PlaceText
 import dev.marzahn.sankaku.ui.components.ShortSource
 
 sealed interface BlockPlace {
   val source: String
 
   val short: ShortSource?
+
+  val figures: String
+
+  val text: PlaceText get() = PlaceText(source, figures)
 
   data class Kept(
     override val source: String,
@@ -20,13 +26,17 @@ sealed interface BlockPlace {
   ) : BlockPlace {
     val last: Boolean get() = position == count
 
-    val spoken: String get() = "${if (kind == QueueKind.KeptBook) "kept book" else "kept post"} $position of $count"
+    override val figures: String get() = placeFigures(position, count)
+
+    val spoken: String get() = "${if (kind == QueueKind.KeptBook) "kept book" else "kept post"} $figures"
 
     val closedSuffix: String get() = if (closed) ", closed" else ""
   }
 
   data class Head(override val source: String, val kept: Int, override val short: ShortSource? = null) : BlockPlace {
-    val follow: String get() = "$kept kept ${if (kept == 1) "item follows" else "items follow"}"
+    override val figures: String get() = "$kept kept"
+
+    val follow: String get() = "$figures ${if (kept == 1) "item follows" else "items follow"}"
   }
 }
 
@@ -66,7 +76,7 @@ internal fun blockEndLine(place: BlockPlace?, next: String?): String? {
   return nextLine(next)
 }
 
-internal fun nextLine(next: String): String = "Next: $next"
+internal fun nextLine(next: String): String = NEXT + next
 
 internal fun blockEndSpoken(place: BlockPlace?, next: String?): String =
   if (place is BlockPlace.Kept && place.last && next != null) ", last, next $next" else ""
@@ -80,10 +90,11 @@ internal fun pillText(
   position: Int,
   count: Int,
   feed: String?,
-  card: UpNextCard?,
+  card: UpNextCard.AtEnd?,
   next: String? = null,
   run: KeptRunKind? = null,
   tapHint: String = OPEN_QUEUE,
+  nextSpoken: String = blockEndSpoken(place, next),
 ): CountPillText {
   if (card == UpNextCard.KeptEnd) {
     val kind = run ?: KeptRunKind.Kept
@@ -100,23 +111,22 @@ internal fun pillText(
   return when (place) {
     is BlockPlace.Kept -> keptPillText(
       place.source,
-      place.position,
-      place.count,
+      place.figures,
       place.decisions,
       tapHint = tapHint,
-      block = BlockPillDetails(place.closedSuffix, blockEndSpoken(place, next), place.short),
+      block = BlockPillDetails(place.closedSuffix, nextSpoken, place.short),
     )
     is BlockPlace.Head ->
       CountPillText(
         place.source,
-        "${place.kept} kept",
-        "Queue, ${place.source}, ${place.follow}, $where",
+        place.figures,
+        "Queue, ${place.source}, ${place.follow}, $where$nextSpoken",
         short = place.short,
       )
     null -> if (feed != null) {
-      CountPillText(null, feed, "Queue, $feed, $where")
+      CountPillText(null, feed, "Queue, $feed, $where$nextSpoken")
     } else {
-      CountPillText(null, "$position / $count", "Queue, $where")
+      CountPillText(null, "$position / $count", "Queue, $where$nextSpoken")
     }
   }
 }

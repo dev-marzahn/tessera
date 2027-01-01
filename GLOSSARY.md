@@ -94,7 +94,8 @@ or more than one source.
 _Avoid_: Tab list
 
 **Count pill**:
-The button on a phone that shows your place in the queue or block and opens the queue page.
+The button on a phone that shows your place in the queue or block and opens the queue page. In something you
+opened or kept on the way, it also shows your place there and the item you return to.
 _Avoid_: Tab bar
 
 **Start**:

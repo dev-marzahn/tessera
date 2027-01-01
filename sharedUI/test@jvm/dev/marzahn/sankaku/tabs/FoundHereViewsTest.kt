@@ -30,6 +30,7 @@ class FoundHereViewsTest {
   private val navigator = TabsNavigator(tabs)
   private val deck = SortDeck(tabs, ClosedTabUndo(tabs))
   private val finds = BlockFinds(tabs, deck)
+  private val upNext = noUpNext(tabs, deck = deck, finds = finds)
   private val artistX = Route.Grid(listOf("artist_x"))
   private val landscape = Route.Grid(listOf("landscape"))
 
@@ -100,7 +101,7 @@ class FoundHereViewsTest {
   @Test
   fun theCardsButtonsSortOrGoOn() = runComposeUiTest {
     runOnIdle { tabs.next() }
-    setContent { SankakuTheme { BlockFindsCard(finds, privacy = null, tabs = tabs) } }
+    setContent { SankakuTheme { BlockFindsCard(upNext, privacy = null) } }
 
     onNodeWithText("LEAVING ARTIST X").assertIsDisplayed()
     onNodeWithText("2 found on Artist X").assertIsDisplayed()
@@ -116,7 +117,7 @@ class FoundHereViewsTest {
   @Test
   fun sortThemNowStartsTheDeckGoingOnToTheNextItem() = runComposeUiTest {
     runOnIdle { tabs.next() }
-    setContent { SankakuTheme { BlockFindsCard(finds, privacy = null, tabs = tabs) } }
+    setContent { SankakuTheme { BlockFindsCard(upNext, privacy = null) } }
 
     onNodeWithText(SORT_THEM_NOW).performClick()
 
@@ -137,16 +138,16 @@ class FoundHereViewsTest {
       tabs.activate(x.id)
       tabs.next()
     }
-    setContent { SankakuTheme { BlockFindsCard(finds, privacy = null, tabs = tabs) } }
+    setContent { SankakuTheme { BlockFindsCard(upNext, privacy = null) } }
 
     onNodeWithText("4 found on Artist X").assertIsDisplayed()
     onNodeWithText("and 1 more").assertIsDisplayed()
   }
 
   @Test
-  fun talkBackHearsAPaneWhoseHeadingHasBothAnswers() = runComposeUiTest {
+  fun talkBackHearsAPaneWhoseHeadingHasBothAnswersAndTheWayBack() = runComposeUiTest {
     runOnIdle { tabs.next() }
-    setContent { SankakuTheme { BlockFindsCard(finds, privacy = null, tabs = tabs) } }
+    setContent { SankakuTheme { BlockFindsCard(upNext, privacy = null) } }
 
     val pane = onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "2 found on Artist X"))
     pane.assertExists()
@@ -154,10 +155,13 @@ class FoundHereViewsTest {
     val config = heading.fetchSemanticsNode().config
     assertTrue(config.contains(SemanticsProperties.Heading))
     val actions = config.getOrNull(SemanticsActions.CustomActions).orEmpty()
-    assertEquals(listOf(SORT_THEM_NOW, "$NOT_NOW · next: Landscape"), actions.map { it.label })
+    assertEquals(listOf(SORT_THEM_NOW, "$NOT_NOW · next: Landscape", PREVIOUS_ITEM), actions.map { it.label })
 
     runOnIdle { actions.last().action() }
-    runOnIdle { assertNull(finds.offer) }
+    runOnIdle {
+      assertNull(finds.offer)
+      assertEquals(x, tabs.activeTab)
+    }
   }
 
   private fun skyWithCloudAndSun(): Pair<TabsController, BlockFinds> {
@@ -175,7 +179,7 @@ class FoundHereViewsTest {
   }
 
   private fun assertSkyFindsCardLeavesCloudOut(controller: TabsController, blockFinds: BlockFinds) = runComposeUiTest {
-    setContent { SankakuTheme { BlockFindsCard(blockFinds, privacy = null, tabs = controller) } }
+    setContent { SankakuTheme { BlockFindsCard(noUpNext(controller, finds = blockFinds), privacy = null) } }
 
     onNodeWithText("1 found on Sky").assertIsDisplayed()
     onNodeWithText("Sun").assertIsDisplayed()
@@ -187,7 +191,7 @@ class FoundHereViewsTest {
   fun neverShownLaterOpensStayOnTheFindsCard() = runComposeUiTest {
     val (controller, blockFinds) = skyWithCloudAndSun()
     runOnIdle { controller.next() }
-    setContent { SankakuTheme { BlockFindsCard(blockFinds, privacy = null, tabs = controller) } }
+    setContent { SankakuTheme { BlockFindsCard(noUpNext(controller, finds = blockFinds), privacy = null) } }
 
     onNodeWithText("2 found on Sky").assertIsDisplayed()
     onNodeWithText("Cloud").assertIsDisplayed()
@@ -208,7 +212,7 @@ class FoundHereViewsTest {
       controller.activate(sky)
       controller.next()
     }
-    setContent { SankakuTheme { BlockFindsCard(blockFinds, privacy = null, tabs = controller) } }
+    setContent { SankakuTheme { BlockFindsCard(noUpNext(controller, finds = blockFinds), privacy = null) } }
 
     onNodeWithText("1 found on Sky").assertIsDisplayed()
     onNodeWithText("Sun").assertIsDisplayed()

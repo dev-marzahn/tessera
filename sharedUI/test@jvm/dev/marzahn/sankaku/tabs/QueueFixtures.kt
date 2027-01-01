@@ -32,7 +32,13 @@ internal fun noUpNext(
   privacy: PrivacySettings = PrivacySettings(InMemoryTextFile()),
   deck: SortDeck = SortDeck(tabs, ClosedTabUndo(tabs)),
   tips: Tips = noTips(),
-) = UpNextState(tabs, privacy, deck, tips)
+  finds: BlockFinds = findsNeverOffered(tabs, deck),
+) = UpNextState(tabs, privacy, deck, tips, finds)
+
+private fun findsNeverOffered(tabs: TabsController, deck: SortDeck): BlockFinds {
+  val listener = tabs.onBlockLeft
+  return BlockFinds(tabs, deck).also { tabs.onBlockLeft = listener }
+}
 
 internal fun queueStart(
   tabs: TabsController,
@@ -40,8 +46,7 @@ internal fun queueStart(
   time: TimeSource.WithComparableMarks = TimeSource.Monotonic,
   deck: SortDeck = SortDeck(tabs, ClosedTabUndo(tabs)),
   upNext: UpNextState = noUpNext(tabs, privacy, deck),
-  finds: BlockFinds = BlockFinds(tabs, deck),
-) = QueueStart(tabs, privacy, time, upNext, deck, finds)
+) = QueueStart(tabs, privacy, time, upNext, deck)
 
 internal fun keptPost(id: String, rating: String = "s") =
   Route.Post(id, md5 = "m$id", originTags = emptyList(), label = id, rating = rating)

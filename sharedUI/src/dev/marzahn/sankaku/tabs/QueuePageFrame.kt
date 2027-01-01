@@ -21,8 +21,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import dev.marzahn.sankaku.shell.MenuBadge
 import dev.marzahn.sankaku.shell.MenuButton
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 @Composable
@@ -78,10 +81,27 @@ internal fun QueuePageFrame(
 }
 
 @Composable
-internal fun <T> heldWhile(holding: Boolean, live: T): T {
-  val held = remember { arrayListOf(live) }
-  SideEffect { if (!holding) held[0] = live }
-  return if (holding) held[0] else live
+internal fun rememberPassingAnnouncement(): MutableState<String> {
+  val announcement = remember { mutableStateOf("") }
+  LaunchedEffect(announcement.value) {
+    if (announcement.value.isNotEmpty()) {
+      delay(ANNOUNCEMENT_MILLIS)
+      announcement.value = ""
+    }
+  }
+  return announcement
+}
+
+@Composable
+internal fun <T> heldWhile(holding: Boolean, live: @Composable () -> T): T {
+  val held = remember { mutableListOf<T>() }
+  if (holding && held.isNotEmpty()) return held.single()
+  val now = live()
+  SideEffect {
+    held.clear()
+    held += now
+  }
+  return now
 }
 
 @Composable
@@ -178,5 +198,7 @@ private fun HeaderLayout(
     }
   }
 }
+
+private const val ANNOUNCEMENT_MILLIS = 3_000L
 
 internal const val ROWS_ABOVE_CURRENT = 2
