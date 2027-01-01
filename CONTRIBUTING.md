@@ -563,14 +563,15 @@ It leaves the rest to CI:
 
 | Left to CI | Runs in |
 | --- | --- |
-| The other fast tests, Android host tests, detekt on whole modules, the [copy-paste check](#copy-paste-check), the crash report script's tests, the check that [no shipped app contains `:demo`](#module-boundaries), and compiling the walk | **check / Run fastCheck**, on every PR, and the nightly |
+| The other fast tests, Android host tests, the [copy-paste check](#copy-paste-check), the crash report script's tests, the check that [no shipped app contains `:demo`](#module-boundaries), and compiling the walk | **check / Run fastCheck**, on every PR, and the nightly |
 | The size of the PR | **pr-size / Count changed lines**, on every PR |
 | [The release variant](#the-release-variant) with its Android Lint, compiling the smoke build, and [the walk](#the-walk) | Canary and nightly |
-| `detektNonDebug`, heavy tests, Android Lint in every module, and building and checking the [DMGs](#canary-and-nightly) | Nightly |
+| [Detekt on whole modules](#detekt-on-whole-modules), `detektNonDebug`, heavy tests, Android Lint in every module, and building and checking the [DMGs](#canary-and-nightly) | Nightly |
 
 `affectedCheck` can't link every change to the tests it breaks, for example when code finds a class by reflection.
 [What it can't see](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#what-it-cant-see) lists these
-changes. After one, run `./gradlew fastCheck`, which the PR's check runs too. It needs `jq` and the SDK package
+changes. After one, run `./gradlew fastCheck`, which the PR's check runs too. Like `affectedCheck`, it needs `origin`'s
+default branch in your clone, with the history back to where your branch left it. It also needs `jq` and the SDK package
 `cmdline-tools;latest`, with the SDK path in `ANDROID_HOME` or `local.properties`. If you change the walk, compile it
 with `./gradlew :smoke-test:compileSmokeSources`.
 
@@ -586,9 +587,10 @@ To run one fast test class, use its module's test task, such as
 Detekt's `NewApi` rule flags unguarded calls and fields that require a higher API level than the
 [Android minimum](README.md#android). Kotlin warnings count as errors in every compilation.
 
-Detekt's `UnresolvedCode` rule fails on code that detekt can't resolve. `fastCheck`, `check` and `detektNonDebug` run it.
-`affectedCheck` doesn't, so code that passes there can still fail on the PR. For a `@Serializable` class `X` in the same
-module, write `serializer<X>()` instead of `X.serializer()`, which detekt can't resolve.
+Detekt's `UnresolvedCode` rule fails on code that detekt can't resolve. `detektWholeModule`, `check` and `detektNonDebug`
+run it. `affectedCheck` and `fastCheck` don't, so code that passes there can still fail the nightly. For a
+`@Serializable` class `X` in the same module, write `serializer<X>()` instead of `X.serializer()`, which detekt can't
+resolve.
 [The rule's documentation](https://github.com/dev-marzahn/conventions/blob/main/docs/rules.md#conventions--unresolvedcode)
 covers other causes.
 
@@ -611,7 +613,9 @@ with any design change.
 
 Two checks run on every PR:
 
-- **check / Run fastCheck** (`check.yml`) runs `./gradlew fastCheck`. It also runs on every push to `main`.
+- **check / Run fastCheck** (`check.yml`) runs `./gradlew fastCheck`. It also runs on every push to `main`. Its detekt
+  reads only the Kotlin files the PR changes, and none on a push to `main`. The nightly runs
+  [detekt on whole modules](#detekt-on-whole-modules).
 - **pr-size / Count changed lines** (`size.yml`) fails a PR with more than 1,500 changed lines of code.
   [Pull request size](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#pull-request-size) lists
   what it leaves out of the count. Split a PR that is over the limit. The `oversize` label turns the limit off. It is
@@ -660,11 +664,25 @@ release app variants and the shared modules' Android targets. Look for existing 
 `nightly.yml` runs `lint` and `detektNonDebug`. Both tasks must pass before it builds the APK or the DMGs. A finding in
 a shared module can show there first.
 
+### Detekt on whole modules
+
+`affectedCheck` and `fastCheck` run detekt only on the Kotlin files you changed. They can
+[miss a finding](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#detekt-on-the-changed-files),
+such as one that your change causes in another file. The nightly finds it with `nightlyFastCheck`, which runs the checks
+of `fastCheck` with detekt on whole modules. To see such a finding before you push, run that detekt alone:
+
+```sh
+./gradlew detektWholeModule
+```
+
+Run it too after a change to a detekt baseline or to the conventions' version. Either can cause findings in files you
+didn't change, which the PR's check doesn't read.
+
 ### Detekt outside the debug variant
 
-`fastCheck` leaves out detekt on `:androidApp`'s release and smoke variants, on `:smoke-test` and on the Android device
-tests. `detektNonDebug` covers them all. If you change release-only or smoke-only code, the walk or a device test, run
-it before you push:
+`fastCheck` and `detektWholeModule` leave out detekt on `:androidApp`'s release and smoke variants, on `:smoke-test` and
+on the Android device tests. `detektNonDebug` covers them all. If you change release-only or smoke-only code, the walk
+or a device test, run it before you push:
 
 ```sh
 ./gradlew detektNonDebug
@@ -708,9 +726,10 @@ lists the errors and what to do.
   often short of Apple silicon runners, so a change that breaks the DMGs first fails in the nightly. The conventions'
   [Canary and nightly](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#canary-and-nightly)
   explains why some commits get no canary of their own.
-- **Nightly (`nightly.yml`):** runs every night, and when you start it by hand on `main`. It first runs `fastCheck`,
-  `heavyTest`, `lint`, `detektNonDebug` and, on emulators, `connectedAndroidDeviceTest`. Then it sends the app random
-  events after the walk. If any of these fails, the last nightly stays in place. The device tests also fail when
+- **Nightly (`nightly.yml`):** runs every night, and when you start it by hand on `main`. It first runs
+  [`nightlyFastCheck`](#detekt-on-whole-modules), `heavyTest`, `lint`, `detektNonDebug` and, on emulators,
+  `connectedAndroidDeviceTest`. Then it sends the app random events after the walk. If any of these fails, the last
+  nightly stays in place. The device tests also fail when
   [no test ran](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-the-reports-fail-a-device-test-job)
   or when they reach
   [their time limit](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#the-time-limit-of-a-device-test-run).
