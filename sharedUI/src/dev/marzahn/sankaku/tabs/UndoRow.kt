@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -28,7 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.fonts.icons.undo
 import dev.marzahn.sankaku.ui.components.FocusOnFirstShow
-import dev.marzahn.sankaku.ui.components.rememberFocusOnFirstShow
+import dev.marzahn.sankaku.ui.components.focusOnFirstShow
 
 @Composable
 internal fun UndoRow(
@@ -39,7 +38,6 @@ internal fun UndoRow(
 ) {
   val colors = MaterialTheme.colorScheme
   val words = Closing.OnQueuePage.words(closedTab)
-  val focus = rememberFocusOnFirstShow(FocusOnFirstShow(closedTab.key) { firstShow(closedTab.key) })
   Row(
     modifier
       .fillMaxWidth()
@@ -51,7 +49,7 @@ internal fun UndoRow(
   ) {
     Column(
       Modifier.weight(1f).padding(vertical = 8.dp).semantics(mergeDescendants = true) {
-        contentDescription = words.spoken
+        contentDescription = words.spokenWithUndo
         liveRegion = LiveRegionMode.Polite
       },
     ) {
@@ -73,7 +71,7 @@ internal fun UndoRow(
     TextButton(
       onClick = onUndo,
       colors = ButtonDefaults.textButtonColors(contentColor = colors.inversePrimary),
-      modifier = Modifier.focusRequester(focus),
+      modifier = Modifier.focusOnFirstShow(FocusOnFirstShow(closedTab.key) { firstShow(closedTab.key) }),
     ) {
       Icon(undo, contentDescription = null, modifier = Modifier.size(20.dp))
       Spacer(Modifier.width(6.dp))

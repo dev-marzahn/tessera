@@ -1,1 +1,2 @@
+sharedUI/src@android/dev/marzahn/sankaku/ui/components/ScreenReaderFocus.android.kt	// Compose has no public call for accessibility focus (1.13.1)
 kotlin	*

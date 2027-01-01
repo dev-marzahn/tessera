@@ -41,45 +41,78 @@ internal fun TabScrubber(
   modifier: Modifier = Modifier,
 ) {
   val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
-  val thumbPx = with(LocalDensity.current) { THUMB_HEIGHT.toPx() }
-  val rows by rememberUpdatedState(rowCount)
-  var track by remember { mutableIntStateOf(0) }
-  val perScreen by remember(rowPx) {
-    derivedStateOf { (list.layoutInfo.viewportSize.height / rowPx).toInt().coerceAtLeast(1) }
-  }
-  val long by remember { derivedStateOf { rows > perScreen * SCREENS } }
-  val items by remember { derivedStateOf { list.layoutInfo.totalItemsCount.coerceAtLeast(1) } }
-  val scrolled by remember(rowPx) {
-    derivedStateOf {
-      val first = list.firstVisibleItemIndex + list.firstVisibleItemScrollOffset / rowPx
-      (first / (items - perScreen).coerceAtLeast(1)).coerceIn(0f, 1f)
+  val rows = rememberUpdatedState(rowCount)
+  val scrubbed = remember(list, rowPx) { ScrubbedRows(list, rowPx, rows::value) }
+  Scrubber(scrubbed, modifier) { fraction ->
+    Box(
+      Modifier
+        .height(BUBBLE_HEIGHT)
+        .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(BUBBLE_HEIGHT / 2))
+        .padding(horizontal = 14.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        label(scrubbed.rowAt(fraction)),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+      )
     }
   }
+}
+
+private class ScrubbedRows(
+  private val list: LazyListState,
+  private val rowPx: Float,
+  private val rowCount: () -> Int,
+) : Scrubbed {
+  private val perScreen by derivedStateOf {
+    (list.layoutInfo.viewportSize.height / rowPx).toInt().coerceAtLeast(1)
+  }
+  private val items by derivedStateOf { list.layoutInfo.totalItemsCount.coerceAtLeast(1) }
+
+  override val isLong by derivedStateOf { rowCount() > perScreen * SCREENS }
+
+  override val fraction by derivedStateOf {
+    val first = list.firstVisibleItemIndex + list.firstVisibleItemScrollOffset / rowPx
+    (first / (items - perScreen).coerceAtLeast(1)).coerceIn(0f, 1f)
+  }
+
+  fun rowAt(fraction: Float): Int = (fraction * (items - 1)).roundToInt()
+
+  override fun scrollTo(fraction: Float) {
+    val above = (fraction * (perScreen - 1)).roundToInt()
+    list.requestScrollToItem((rowAt(fraction) - above).coerceIn(0, items - 1))
+  }
+}
+
+@Composable
+internal fun Scrubber(
+  scrubbed: Scrubbed,
+  modifier: Modifier = Modifier,
+  onDragStart: () -> Unit = {},
+  bubble: @Composable (fraction: Float) -> Unit,
+) {
+  val thumbPx = with(LocalDensity.current) { THUMB_HEIGHT.toPx() }
+  val content by rememberUpdatedState(scrubbed)
+  val dragStarted by rememberUpdatedState(onDragStart)
+  var track by remember { mutableIntStateOf(0) }
   var dragged by remember { mutableStateOf<Float?>(null) }
   Box(modifier.onSizeChanged { track = it.height }) {
-    if (!long || track == 0) return@Box
+    if (!scrubbed.isLong || track == 0) return@Box
     val room = (track - thumbPx).coerceAtLeast(1f)
-    val top = dragged ?: (scrolled * room)
-    val fraction = top / room
-    val row = (fraction * (items - 1)).roundToInt()
+    val top = dragged ?: (scrubbed.fraction * room)
     if (dragged != null) {
+      Box(Modifier.align(endCentredOn(top + thumbPx / 2)).padding(end = SCRUBBER_WIDTH + 12.dp)) { bubble(top / room) }
+    }
+    scrubbed.mark?.let { mark ->
       Box(
         Modifier
           .align(Alignment.TopEnd)
-          .offset { IntOffset(0, (top + thumbPx / 2).roundToInt()) }
-          .offset(y = -BUBBLE_HEIGHT / 2)
-          .padding(end = SCRUBBER_WIDTH + 12.dp)
-          .height(BUBBLE_HEIGHT)
-          .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(BUBBLE_HEIGHT / 2))
-          .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-      ) {
-        Text(
-          label(row),
-          style = MaterialTheme.typography.titleSmall,
-          color = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-      }
+          .offset { IntOffset(0, (mark * room + (thumbPx - MARK_HEIGHT.toPx()) / 2).roundToInt()) }
+          .size(width = MARK_WIDTH, height = MARK_HEIGHT)
+          .background(MaterialTheme.colorScheme.onSurface)
+          .testTag(SCRUBBER_MARK_TAG),
+      )
     }
     Box(
       Modifier
@@ -90,16 +123,17 @@ internal fun TabScrubber(
         .platformGestureExclusion()
         .pointerInput(room) {
           detectVerticalDragGestures(
-            onDragStart = { dragged = scrolled * room },
+            onDragStart = {
+              dragged = content.fraction * room
+              dragStarted()
+            },
             onDragEnd = { dragged = null },
             onDragCancel = { dragged = null },
             onVerticalDrag = { change, dy ->
               change.consume()
               val now = ((dragged ?: 0f) + dy).coerceIn(0f, room)
               dragged = now
-              val at = now / room
-              val target = (at * (items - 1)).roundToInt()
-              list.requestScrollToItem((target - (at * (perScreen - 1)).roundToInt()).coerceIn(0, items - 1))
+              content.scrollTo(now / room)
             },
           )
         },
@@ -116,11 +150,19 @@ internal fun TabScrubber(
   }
 }
 
+private fun endCentredOn(y: Float) = Alignment { size, space, _ ->
+  val lowest = (space.height - size.height).coerceAtLeast(0)
+  IntOffset(space.width - size.width, (y - size.height / 2f).roundToInt().coerceIn(0, lowest))
+}
+
 internal const val SCRUBBER_TAG = "tab-scrubber"
+internal const val SCRUBBER_MARK_TAG = "tab-scrubber-mark"
 
 private val THUMB_HEIGHT = 48.dp
+private val MARK_WIDTH = 14.dp
+private val MARK_HEIGHT = 2.dp
 
 internal val SCRUBBER_WIDTH = 24.dp
 private val BUBBLE_HEIGHT = 44.dp
 
-private const val SCREENS = 2
+internal const val SCREENS = 2

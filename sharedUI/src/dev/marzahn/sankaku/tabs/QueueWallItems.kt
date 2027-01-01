@@ -19,17 +19,27 @@ internal sealed interface WallItem {
 internal class WallDivider(
   val key: String,
   val title: String,
-  val counts: List<String>,
+  val number: Int?,
+  val listed: String?,
+  private val placeWords: String? = null,
   val source: WallSource? = null,
-)
+) {
+  val counts: List<String>
+    get() = listOfNotNull(YOURE_HERE.takeIf { source?.current == true }, listed, placeWords)
+
+  fun ofAFind() = WallDivider(key, title, number, listed, placeWords)
+}
 
 internal class WallSource(
   val tab: TabState,
   val tagType: TagType?,
   val isNew: Boolean,
   val current: Boolean,
-  val progress: Float?,
-)
+  private val place: SourceProgress,
+) {
+  val progress: Float? get() = progressFraction(place)
+  val line: QueueSubtitle get() = QueueSubtitle.Plain(sourceLine(tab, place, current, rating = null))
+}
 
 internal enum class WallMark { None, Later, Seen }
 
@@ -44,12 +54,14 @@ internal class WallTile(
   override val tab: TabState get() = row.tab
   val adult: Boolean get() = row.adult
   override val key: String get() = tab.id.value
+  val number: Int? get() = row.number
+  val line: QueueSubtitle get() = lineWith(next = null)
 
   override val spoken: String
-    get() {
-      val subtitle = queueRowSubtitle(tab, current, seen = mark == WallMark.Seen, rating, row.from, next)
-      return listOfNotNull(tab.title, type?.let(::postTypeName), subtitle.spoken).joinToString(", ")
-    }
+    get() = listOfNotNull(tab.title, type?.let(::postTypeName), lineWith(next).spoken).joinToString(", ")
+
+  private fun lineWith(next: String?) =
+    queueRowSubtitle(tab, current, seen = mark == WallMark.Seen, rating, row.from, next)
 }
 
 internal class WayBack(val tab: TabState, post: TabPost?) {
@@ -83,7 +95,7 @@ internal fun queueWall(
         if (!joinsLast) blocks += WallDraft(sourceless = true) { noSourceDivider(it, counted(it)) }
         blocks.last().tiles += facts.tile(row)
       } else {
-        blocks += WallDraft(source = row.tab.id) { facts.sourceDivider(row.tab, counted(it)) }
+        blocks += WallDraft(source = row.tab.id) { facts.sourceDivider(row, counted(it)) }
       }
       is QueueRow.Inline, is QueueRow.HiddenByGOnly -> Unit
     }
@@ -100,7 +112,7 @@ internal class WallDraft(
 
   fun finished(items: List<WallItem>, isAFind: Boolean = false): WallBlock {
     val divider = divider(items)
-    return WallBlock(if (isAFind) WallDivider(divider.key, divider.title, divider.counts) else divider, items)
+    return WallBlock(if (isAFind) divider.ofAFind() else divider, items)
   }
 }
 
@@ -115,25 +127,29 @@ private fun QueueFilter.counted(posts: Int): String? {
   return if (posts == 0) null else "${grouped(posts)} $word"
 }
 
-private fun closedDivider(row: QueueRow.ClosedBlock, kept: String?) =
-  WallDivider("closed-${row.head.value}", row.source, listOfNotNull(kept))
+private fun closedDivider(row: QueueRow.ClosedBlock, listed: String?) =
+  WallDivider("closed-${row.head.value}", row.source, row.number, listed)
 
-private fun noSourceDivider(items: List<WallItem>, kept: String?) =
-  WallDivider("no-source-${items.first().key}", "No source", listOfNotNull(kept))
+private fun noSourceDivider(items: List<WallItem>, listed: String?): WallDivider {
+  val number = items.firstNotNullOfOrNull { (it as? WallTile)?.number }
+  return WallDivider("no-source-${items.first().key}", "No source", number, listed)
+}
 
-private fun WallFacts.sourceDivider(tab: TabState, kept: String?): WallDivider {
-  val isCurrent = tab.id == current
-  val progress = tab.progressIn(size(tab))
+private fun WallFacts.sourceDivider(row: QueueRow.Item, listed: String?): WallDivider {
+  val tab = row.tab
+  val place = tab.progressIn(size(tab))
   return WallDivider(
     key = tab.id.value,
     title = tab.title,
-    counts = listOfNotNull(YOURE_HERE.takeIf { isCurrent }, kept, placeWords(tab, progress)),
+    number = row.number,
+    listed = listed,
+    placeWords = placeWords(tab, place),
     source = WallSource(
       tab,
       tagType = tab.oneTagKey()?.let(tagType),
       isNew = isNewSource(tab),
-      current = isCurrent,
-      progress = progressFraction(progress),
+      current = tab.id == current,
+      place = place,
     ),
   )
 }
@@ -162,18 +178,41 @@ internal fun WallFacts.tile(row: QueueRow.Item, next: String? = null): WallTile 
   )
 }
 
-private class WallRow(val firstItem: Int, val current: Boolean)
+internal data class WallColumns(val count: Int, val largeFont: Boolean) {
+  fun isALine(item: WallItem): Boolean = largeFont && item is WallSearchToCome
 
-internal fun openingItem(wall: List<WallBlock>, columns: Int): Int {
+  fun spanOf(item: WallItem): Int = if (isALine(item)) count else 1
+
+  fun rowsOf(items: List<WallItem>): List<List<WallItem>> = buildList<MutableList<WallItem>> {
+    var room = 0
+    for (item in items) {
+      if (spanOf(item) > room) {
+        add(mutableListOf())
+        room = count
+      }
+      last() += item
+      room -= spanOf(item)
+    }
+  }
+}
+
+internal class WallRow(val firstItem: Int, val block: WallBlock, val isALine: Boolean, val current: Boolean)
+
+internal fun wallRows(wall: List<WallBlock>, columns: WallColumns): List<WallRow> {
   val rows = mutableListOf<WallRow>()
   var item = 0
   for (block in wall) {
-    rows += WallRow(item++, block.divider.source?.current == true)
-    for (tiles in block.tiles.chunked(columns)) {
-      rows += WallRow(item, tiles.any { it.current })
+    rows += WallRow(item++, block, isALine = true, block.divider.source?.current == true)
+    for (tiles in columns.rowsOf(block.tiles)) {
+      rows += WallRow(item, block, columns.isALine(tiles.first()), tiles.any { it.current })
       item += tiles.size
     }
   }
+  return rows
+}
+
+internal fun openingItem(wall: List<WallBlock>, columns: WallColumns): Int {
+  val rows = wallRows(wall, columns)
   val opensAt = rows.indexOfFirst { it.current } - ROWS_ABOVE_CURRENT
   return if (opensAt > 0) rows[opensAt].firstItem else 0
 }

@@ -475,6 +475,46 @@ class QueueWallFindsTest {
     )
   }
 
+  private fun PhoneUser.holds(find: String, undo: ClosedTabUndo = ClosedTabUndo(tabs)): WallHold {
+    fun close(tab: TabState) {
+      undo.close(tab.id, Closing.OnQueuePage)
+    }
+    val actions = WallActions(tabs, announce = {}, onShow = {}, onShowFind = {}, onClose = ::close)
+    val post = finds(QueueFilter.All).filterIsInstance<WallFoundPost>().single { nameOf(it.tab) == find }
+    return actions.holdOf(post.tile, blurAdult = false)
+  }
+
+  @Test
+  fun theSheetOfAFindHasTheLineAndEntriesOfAnyOtherTile() {
+    val user = user()
+    user.keeps("r1")
+    val sheet = user.holds("r1")
+    assertEquals("from S", sheet.line.text)
+    assertEquals(listOf("Close"), sheet.entries.map { it.label })
+
+    user.item("r1").markLater()
+    assertEquals(listOf("Mark unseen", "Close"), user.holds("r1").entries.map { it.label })
+  }
+
+  @Test
+  fun aFindClosedFromItsSheetLeavesTheNumbersWithoutAGapAndUndoPutsItBackWithItsOwn() {
+    for (find in listOf("a1", "b1", "b2", "a2")) {
+      val user = user()
+      user.findsTwoDeepLeftWithBack()
+      val before = user.lists()
+      val undo = ClosedTabUndo(user.tabs)
+
+      user.holds(find, undo).entries.single { it.label == "Close" }.choose()
+
+      val left = user.finds(QueueFilter.All)
+      assertFalse(find in left.map { user.nameOf(it.tab) })
+      assertEquals(listOf(1, 2, 3), left.map { it.place.number }.sorted(), "without $find")
+
+      undo.undo()
+      assertEquals(before, user.lists(), "$find is back")
+    }
+  }
+
   private fun TabsController.keptRunKindUnderWay(): KeptRunKind? =
     saved().path?.run?.kind
 }

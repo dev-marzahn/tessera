@@ -165,7 +165,7 @@ fun QueueBar(
         interactionSource = undoPresses,
         modifier = slide.barSwipe(swipe, from = active),
       )
-      LiveAnnouncement(undoWords?.let { "${it.spoken}. Undo available" }.orEmpty())
+      LiveAnnouncement(undoWords?.spokenWithUndo.orEmpty())
       LiveAnnouncement(doneWith?.let { "Done with $it? Close available" }.orEmpty())
     },
     pill = {

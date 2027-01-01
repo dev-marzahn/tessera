@@ -61,6 +61,7 @@ import dev.marzahn.sankaku.data.PostSizes
 import dev.marzahn.sankaku.features.auth.SignInController
 import dev.marzahn.sankaku.features.post.FakeVideoPlayers
 import dev.marzahn.sankaku.features.post.LocalVideoPlayback
+import dev.marzahn.sankaku.features.post.PostPicture
 import dev.marzahn.sankaku.features.post.voteState
 import dev.marzahn.sankaku.tabs.COUNT_PILL
 import dev.marzahn.sankaku.tabs.ClosedTabUndo
@@ -377,7 +378,7 @@ internal class PhoneViewerScreen(
         val content = card.content(viewer, posts.size) { posts[it].id } ?: return@ViewerVisibility
         PhoneViewer(
           index = content.post.index,
-          postAt = { posts.getOrNull(it) },
+          pictureAt = { posts.getOrNull(it)?.let(PostPicture::Loaded) },
           loadedCount = posts.size,
           hasMore = false,
           sharedId = if (grid == null) null else content.post.id,

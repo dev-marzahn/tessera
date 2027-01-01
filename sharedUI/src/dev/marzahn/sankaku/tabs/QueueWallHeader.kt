@@ -44,11 +44,12 @@ private fun WayBackButton(wayBack: WayBack, blurAdult: Boolean, onBack: () -> Un
       role = Role.Button
     }
   Box(button, Alignment.Center) {
-    Box(Modifier.size(40.dp).clip(WALL_PICTURE_SHAPE).border(2.dp, colors.primary, WALL_PICTURE_SHAPE)) {
-      QueueWallPicture(wayBack.picture, blurred = blurAdult && wayBack.adult) {
-        TabIcon(wayBack.tab.top, size = 24.dp, decorative = true, picture = false)
-      }
-    }
+    WallThumb(
+      wayBack.tab,
+      wayBack.picture,
+      blurred = blurAdult && wayBack.adult,
+      Modifier.size(40.dp).border(2.dp, colors.primary, WALL_PICTURE_SHAPE),
+    )
     CircleBadge(arrow_back, null, colors.primary, colors.onPrimary, Modifier.align(Alignment.BottomEnd).rotate(180f))
   }
 }

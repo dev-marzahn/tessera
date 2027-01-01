@@ -58,6 +58,7 @@ import dev.marzahn.sankaku.api.dto.PostDto
 import dev.marzahn.sankaku.data.merge
 import dev.marzahn.sankaku.features.auth.SignInController
 import dev.marzahn.sankaku.features.post.PostActions
+import dev.marzahn.sankaku.features.post.PostPicture
 import dev.marzahn.sankaku.features.settings.FollowedTagsPage
 import dev.marzahn.sankaku.queue.FeedHeading
 import dev.marzahn.sankaku.queue.FeedReading
@@ -680,7 +681,9 @@ fun GridScreen(
           if (platformIsTouch) {
             PhoneViewer(
               index = order.positionOf(shown.index),
-              postAt = { page -> items.getOrNull(order.indexAt(page))?.let { it.merge(overrides[it.id]) } },
+              pictureAt = { page ->
+                items.getOrNull(order.indexAt(page))?.let { PostPicture.Loaded(it.merge(overrides[it.id])) }
+              },
               pageKey = { page -> items.viewerPageKey(page, order) },
               loadedCount = items.itemCount,
               hasMore = hasMore,
