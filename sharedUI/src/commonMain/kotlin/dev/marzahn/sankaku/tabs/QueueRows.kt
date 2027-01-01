@@ -34,14 +34,16 @@ internal sealed interface QueueRow {
 
   class ClosedBlock(
     val head: TabId,
-    val title: String,
+    val source: String,
     val count: Int,
     val fold: Fold? = null,
     val lastKept: Instant? = null,
     val number: Int? = null,
   ) : QueueRow {
+    val title: String get() = "from $source"
+
     fun copy(fold: Fold? = this.fold, lastKept: Instant? = this.lastKept) =
-      ClosedBlock(head, title, count, fold, lastKept, number)
+      ClosedBlock(head, source, count, fold, lastKept, number)
   }
 
   class Inline(val closed: ClosedTab) : QueueRow
@@ -351,7 +353,7 @@ private class RowBuilder(
     val adult = facts.adult
     if (facts.startsClosedBlock && closedSource != null) {
       val count = closedBlockSize(tabs, facts.index, tabBlock)
-      closedRow = QueueRow.ClosedBlock(facts.head, closedBlockTitle(closedSource, tab.tagNames), count, number = number)
+      closedRow = QueueRow.ClosedBlock(facts.head, closedSourceName(closedSource, tab.tagNames), count, number = number)
       closedRowListed = false
     } else if (!member) {
       headListed = false
@@ -752,11 +754,11 @@ internal fun sourceLine(tab: TabState, progress: SourceProgress?, current: Boole
   val tags = (tab.top as? Route.Grid)?.tags.orEmpty()
   parts += orderLead(tags)
   parts += notesButOrder(tags)
-  val position = progress?.position
   val size = progress?.size
+  val positionInSize = progress?.positionInSize()
   when {
-    position != null && size != null -> parts += "${grouped(position)} of ${sizeWords(size, alone = false)}"
-    position != null || tab.place != null -> {
+    positionInSize != null -> parts += positionInSize
+    progress?.position != null || tab.place != null -> {
       size?.let { parts += sizeWords(it, alone = true) }
       parts += "place kept"
     }
@@ -767,6 +769,11 @@ internal fun sourceLine(tab: TabState, progress: SourceProgress?, current: Boole
   if (rating != null && rating != Rating.G) parts += rating.badge
   if (current) parts += "current"
   return parts.joinToString(" · ")
+}
+
+internal fun SourceProgress.positionInSize(): String? {
+  if (position == null || size == null) return null
+  return "${grouped(position)} of ${sizeWords(size, alone = false)}"
 }
 
 internal fun originText(tab: TabState): String? =
