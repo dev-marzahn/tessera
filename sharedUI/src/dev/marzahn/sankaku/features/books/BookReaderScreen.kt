@@ -139,6 +139,8 @@ import dev.marzahn.sankaku.platformIsTouch
 import dev.marzahn.sankaku.shell.RetryWhenBack
 import dev.marzahn.sankaku.features.tag.TagPages
 import dev.marzahn.sankaku.features.tag.rememberTagPageShown
+import dev.marzahn.sankaku.tabs.BarBackdrop
+import dev.marzahn.sankaku.tabs.BarStandsOver
 import dev.marzahn.sankaku.tabs.BarSwipe
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
 import dev.marzahn.sankaku.tabs.LocalQueueSwipe
@@ -353,6 +355,8 @@ internal fun BookReaderScreen(
       val swipe = LocalQueueSwipe.current
       val pillShown = touch && (chromeShown || isSwiped(swipe, queueExit?.from))
       PillHiddenWhile({ !chromeShown }, swipe, on = queueExit?.from)
+      val backdrop = if (tab == null) BarBackdrop.ListedBook else BarBackdrop.Picture
+      BarStandsOver(backdrop, swipe, on = queueExit?.from)
       val navBottom = rememberInsetsWithBars(chromeShown).navBottom
       Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
         AnimatedVisibility(savedIndex > 0 && !moved, enter = fadeIn(), exit = fadeOut()) {
@@ -373,9 +377,8 @@ internal fun BookReaderScreen(
               openQueuePage()
             },
             bottom = BottomRowLayout.roomAbove(with(density) { navBottom.toDp() }),
-            openOnly = tab == null,
             swipe = BarSwipe.LeftToThePage,
-            overPicture = true,
+            backdrop = backdrop,
             modifier = Modifier.staysPutInSwipes(queueExit?.from),
             besidePill = if (isPillAlone) Modifier.alpha(0f) else Modifier,
           )

@@ -32,6 +32,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
@@ -208,6 +209,8 @@ class QueueSwipeState internal constructor(
   internal var isUnderAPillThatStays: () -> Boolean by mutableStateOf({ false })
 
   internal val itemsWithHiddenPill = mutableStateSetOf<TabId>()
+
+  internal val barBackdrops = mutableStateListOf<ItemBackdrop>()
 
   internal var isBackGesture by mutableStateOf(false)
     private set
@@ -418,10 +421,34 @@ internal fun PillHiddenWhile(isHidden: () -> Boolean, swipe: QueueSwipeState?, o
   val currentIsHidden by rememberUpdatedState(isHidden)
   val isPillHidden by remember { derivedStateOf { currentIsHidden() } }
   if (!isPillHidden || swipe == null || on == null) return
-  DisposableEffect(swipe, on) {
-    swipe.itemsWithHiddenPill += on
-    onDispose { swipe.itemsWithHiddenPill -= on }
+  ListedWhileShown(on, swipe.itemsWithHiddenPill)
+}
+
+internal data class ItemBackdrop(val item: TabId, val backdrop: BarBackdrop)
+
+internal fun QueueSwipeState.barBackdropOf(item: TabId): BarBackdrop =
+  barBackdrops.lastOrNull { it.item == item }?.backdrop ?: BarBackdrop.Page
+
+@Composable
+internal fun BarStandsOver(backdrop: BarBackdrop, swipe: QueueSwipeState?, on: TabId?) {
+  if (swipe == null || on == null) return
+  ListedWhileShown(ItemBackdrop(on, backdrop), swipe.barBackdrops)
+}
+
+@Composable
+private fun <T> ListedWhileShown(entry: T, entries: MutableCollection<T>) {
+  DisposableEffect(entries, entry) {
+    entries += entry
+    onDispose { entries -= entry }
   }
+}
+
+@Composable
+internal fun QueueSwipeState.barSeenFrom(item: TabId, upNext: UpNextState, blockOffer: BlockOffer?): BarSeen {
+  val overPill by remember(this, item, upNext, blockOffer) {
+    derivedStateOf { upNext.overPill(blockOffer, barBackdropOf(item)) }
+  }
+  return barSeenFrom(item, overPill.barAtRest)
 }
 
 @Composable
@@ -685,17 +712,17 @@ fun QueueSwipeHost(
   }
   val place = tabs.blockPlace(index)
   val findWords = if (card == null) tabs.findWords(upNext, ahead) else null
-  val barSeen = state.barSeenFrom(active.id, upNext.barAtRest(blockOffer))
+  val barSeen = state.barSeenFrom(active.id, upNext, blockOffer)
   val said = upNext.saidByBar(barSeen, findWords)
-  fun peekWords(tab: TabState, forward: Boolean): PeekWords = if (forward) said.peekOn(ahead) else said.peekBack(tab)
-  fun picturePeek(tab: TabState?, forward: Boolean): PicturePeek? {
-    val route = tab?.top as? Route.Post ?: return null
+  val wordsAhead = said.peekOn(ahead)
+  fun picturePeek(tab: TabState, words: PeekWords): PicturePeek? {
+    val route = tab.top as? Route.Post ?: return null
     val picture = loaded[route.id]?.takeIf { !(gOnly && Rating.ofCode(it.post.rating) != Rating.G) }
-    return PicturePeek(peekWords(tab, forward), picture)
+    return PicturePeek(words, picture)
   }
   val showsPost = card == null && active.top is Route.Post
-  val previousPeek = picturePeek(previous.takeIf { showsPost }, forward = false)
-  val nextPeek = picturePeek(next.takeIf { showsPost }, forward = true)
+  val previousPeek = previous?.takeIf { showsPost }?.let { picturePeek(it, said.peekBack(it)) }
+  val nextPeek = next?.takeIf { showsPost }?.let { picturePeek(it, wordsAhead) }
   val barInsets = rememberBarInsets()
   val closeLoaded = (next?.top as? Route.Post)?.let { loaded[it.id] }
   val barSaysTheClose = findWords?.saysTheClose(barSeen) == true
@@ -707,7 +734,7 @@ fun QueueSwipeHost(
         origin = null,
         gOnly = gOnly,
         barInsets = barInsets,
-        words = if (barSaysTheClose) said.peekOn(ahead) else PeekWords.onlyKind(next),
+        words = if (barSaysTheClose) wordsAhead else PeekWords.onlyKind(next),
         modifier = Modifier,
       )
     }
@@ -767,11 +794,11 @@ fun QueueSwipeHost(
         origin = route?.let { postOriginLabel(neighbour, it, tabs) },
         gOnly = gOnly,
         barInsets = barInsets,
-        words = peekWords(neighbour, forward = showing < 0f),
+        words = if (showing < 0f) wordsAhead else said.peekBack(neighbour),
         modifier = peekLayer,
       )
     } else if (!pictureSide && showing < 0f && pane != null) {
-      Box(peekLayer) { TextPeek(isPost = false, said.peekOn(pane)) }
+      Box(peekLayer) { TextPeek(isPost = false, wordsAhead) }
     }
     val description = findWords?.paneTitle(active) ?: queueItemDescription(
       queueIndex.countedPosition(index),

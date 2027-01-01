@@ -5,7 +5,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.testing.runCompositionWithoutUi
+import dev.marzahn.sankaku.ui.Tip
+import dev.marzahn.sankaku.ui.Tips
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -80,6 +83,59 @@ class PillInSwipesTest {
     assertFalse(here in swipe.itemsWithHiddenPill)
 
     assertEquals(atRest, compositions)
+  }
+
+  @Test
+  fun anItemIsOverAPictureUntilTheLastOfItsPictureScreensGoes() = runCompositionWithoutUi {
+    var isOldViewerShown by mutableStateOf(true)
+    var isNewViewerShown by mutableStateOf(true)
+    setContent {
+      if (isOldViewerShown) BarStandsOver(BarBackdrop.Picture, swipe, on = here)
+      if (isNewViewerShown) BarStandsOver(BarBackdrop.Picture, swipe, on = here)
+    }
+
+    change { isOldViewerShown = false }
+    assertEquals(BarBackdrop.Picture, swipe.barBackdropOf(here))
+
+    change { isNewViewerShown = false }
+    assertEquals(BarBackdrop.Page, swipe.barBackdropOf(here))
+  }
+
+  @Test
+  fun aSwipeOverAPictureWithThePillHiddenAndATipWaitingBringsInThePillAndTheLine() = runCompositionWithoutUi {
+    val tips = Tips(InMemoryTextFile(), touch = true)
+    assertTrue(tips.offer(Tip.TabList))
+    val upNext = noUpNext(TabsController(), tips = tips)
+    lateinit var seen: BarSeen
+    setContent {
+      PillHiddenWhile({ true }, swipe, on = here)
+      BarStandsOver(BarBackdrop.Picture, swipe, on = here)
+      seen = swipe.barSeenFrom(here, upNext, blockOffer = null)
+    }
+
+    change {
+      swipe.start()
+      swipe.dragBy(-40f)
+    }
+
+    assertEquals(BarSeen.PillAndLine, seen)
+  }
+
+  @Test
+  fun overABookFromAListTheSwipeLeavesDoneWithOutAsTheBarDoes() = runCompositionWithoutUi {
+    val upNext = noUpNext(TabsController())
+    val offer = BlockOffer().apply { show(LeavingBlock.Done(TabId("left"), "Left", seen = 0)) }
+    var isBookShown by mutableStateOf(false)
+    lateinit var seen: BarSeen
+    setContent {
+      if (isBookShown) BarStandsOver(BarBackdrop.ListedBook, swipe, on = here)
+      seen = swipe.barSeenFrom(here, upNext, offer)
+    }
+    assertEquals(BarSeen.OnlyPill, seen)
+
+    change { isBookShown = true }
+
+    assertEquals(BarSeen.PillAndLine, seen)
   }
 
   @Test

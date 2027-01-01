@@ -1,5 +1,7 @@
 package dev.marzahn.sankaku.tabs
 
+import dev.marzahn.sankaku.ui.Tip
+
 data class PeekWords(val kind: String?, val title: String?) {
   companion object {
     internal val None = PeekWords(kind = null, title = null)
@@ -8,10 +10,32 @@ data class PeekWords(val kind: String?, val title: String?) {
   }
 }
 
-internal enum class BarSeen { PillAndLine, OnlyPill, Nothing }
+internal sealed interface OverPill {
+  val barAtRest: BarSeen
 
-internal fun UpNextState.barAtRest(blockOffer: BlockOffer?): BarSeen =
-  if (isTipOverPill || blockOffer?.titleOverPill(this) != null) BarSeen.OnlyPill else BarSeen.PillAndLine
+  data class OfATip(val tip: Tip) : OverPill {
+    override val barAtRest = BarSeen.OnlyPill
+  }
+
+  data class DoneWith(val source: LeavingBlock.Done) : OverPill {
+    override val barAtRest = BarSeen.OnlyPill
+  }
+
+  data object Line : OverPill {
+    override val barAtRest = BarSeen.PillAndLine
+  }
+}
+
+enum class BarBackdrop { Page, Picture, ListedBook }
+
+internal fun UpNextState.overPill(blockOffer: BlockOffer?, backdrop: BarBackdrop): OverPill {
+  val tip = tips.current?.takeIf { it.isOverPill && backdrop == BarBackdrop.Page }
+  if (tip != null) return OverPill.OfATip(tip)
+  val source = if (backdrop == BarBackdrop.ListedBook) null else blockOffer?.sourceToOffer(this)
+  return source?.let(OverPill::DoneWith) ?: OverPill.Line
+}
+
+internal enum class BarSeen { PillAndLine, OnlyPill, Nothing }
 
 internal fun UpNextState.saidByBar(seen: BarSeen, findWords: FindWords?): SaidByBar = when (val card = card) {
   is UpNextCard.Found -> SaidByBar(tabs, names = setOf(card.offer.name), isNextNamed = true)

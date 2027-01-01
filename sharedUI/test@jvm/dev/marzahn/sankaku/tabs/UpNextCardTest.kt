@@ -40,7 +40,6 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.TabsNavigator
 import dev.marzahn.sankaku.data.AccessibilitySettings
 import dev.marzahn.sankaku.data.InMemoryTextFile
-import dev.marzahn.sankaku.ui.Tips
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -252,7 +251,6 @@ class UpNextCardTest {
       controller = tabs,
       undo = undo,
       settings = remember { AccessibilitySettings(InMemoryTextFile()).apply { setShowQueueButtons(buttons) } },
-      tips = remember { Tips(InMemoryTextFile(), touch = false) },
       upNext = upNext,
     )
   }

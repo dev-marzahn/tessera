@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.width
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.AccessibilitySettings
 import dev.marzahn.sankaku.data.InMemoryTextFile
-import dev.marzahn.sankaku.ui.Tips
 import dev.marzahn.sankaku.ui.components.BottomRowLayout
 import dev.marzahn.sankaku.ui.components.ScrollToTopButton
 import dev.marzahn.sankaku.ui.theme.SankakuTheme
@@ -82,7 +81,6 @@ class BottomRowSizesTest {
               controller = tabs,
               undo = undo,
               settings = settings,
-              tips = Tips(InMemoryTextFile(), touch = false),
               upNext = noUpNext(tabs),
               modifier = Modifier.align(Alignment.BottomCenter),
             )

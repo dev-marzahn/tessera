@@ -49,6 +49,7 @@ import dev.marzahn.sankaku.features.grid.PostViewer
 import dev.marzahn.sankaku.features.grid.PhoneViewer
 import dev.marzahn.sankaku.features.grid.holdsTouches
 import dev.marzahn.sankaku.platformIsTouch
+import dev.marzahn.sankaku.tabs.BarBackdrop
 import dev.marzahn.sankaku.tabs.QueueBar
 import dev.marzahn.sankaku.tabs.LocalOpenTabList
 import dev.marzahn.sankaku.tabs.staysPutInSwipes
@@ -277,7 +278,7 @@ fun PostScreen(
 @Composable
 private fun LoadingOverPreview(modifier: Modifier, from: TabId?) {
   Box(modifier.semantics { contentDescription = LoadingPostDescription }) {
-    if (!underQueuePageMoving()) BarWithoutAPost(from, overPicture = true)
+    if (!underQueuePageMoving()) BarWithoutAPost(from, BarBackdrop.Picture)
   }
 }
 
@@ -286,16 +287,16 @@ private fun LoadingOrFailed(modifier: Modifier, barShown: Boolean, from: TabId?,
   Box(modifier, contentAlignment = Alignment.Center) {
     KeyFocusHolder()
     content()
-    if (barShown) BarWithoutAPost(from, overPicture = false)
+    if (barShown) BarWithoutAPost(from, BarBackdrop.Page)
   }
 }
 
 @Composable
-private fun BoxScope.BarWithoutAPost(from: TabId?, overPicture: Boolean) {
+private fun BoxScope.BarWithoutAPost(from: TabId?, backdrop: BarBackdrop) {
   QueueBar(
     onOpenQueue = LocalOpenTabList.current,
     bottom = BottomRowLayout.WindowRoom,
-    overPicture = overPicture,
+    backdrop = backdrop,
     modifier = Modifier.align(Alignment.BottomCenter).staysPutInSwipes(from),
   )
 }

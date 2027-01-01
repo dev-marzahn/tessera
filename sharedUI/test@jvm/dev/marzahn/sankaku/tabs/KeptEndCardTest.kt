@@ -152,12 +152,11 @@ class KeptEndCardTest {
     )
     val undo = ClosedTabUndo(tabs)
     val settings = AccessibilitySettings(InMemoryTextFile())
-    val tips = noTips()
     setContent {
       SankakuTheme {
         Box(Modifier.size(PHONE, 640.dp)) {
           if (upNext.card != null) UpNextCardView(state = upNext, leftovers = null)
-          QueueBar(onOpenQueue = {}, undo = undo, settings = settings, tips = tips, upNext = upNext)
+          QueueBar(onOpenQueue = {}, undo = undo, settings = settings, upNext = upNext)
         }
       }
     }
