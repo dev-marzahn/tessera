@@ -31,14 +31,15 @@ internal fun WallScrubber(
   modifier: Modifier = Modifier,
 ) {
   val density = LocalDensity.current
+  val height = remember { ScrubberHeight() }
   val scrubbed = remember(scroll, rows, columns, width, density) {
     val track = with(density) {
       val tile = (width - WALL_START - WALL_END - WALL_GAP * (columns.count - 1)) / columns.count
       WallTrack(rows, (WALL_LINE_HEIGHT + WALL_GAP).toPx(), (tile + WALL_GAP).toPx())
     }
-    ScrubbedWall(scroll, track)
+    ScrubbedWall(scroll, track, height)
   }
-  Scrubber(scrubbed, modifier, onDragStart) { PartBubble(scrubbed.topPart, count, blurAdult) }
+  Scrubber(scrubbed, modifier, height, onDragStart) { PartBubble(scrubbed.topPart, count, blurAdult) }
 }
 
 internal class WallTrack(private val rows: List<WallRow>, leastLineHeight: Float, tileHeight: Float) {
@@ -73,10 +74,14 @@ internal class WallTrack(private val rows: List<WallRow>, leastLineHeight: Float
   }
 }
 
-private class ScrubbedWall(private val scroll: WallScroll, private val track: WallTrack) : Scrubbed {
-  private val range: Float get() = track.range(scroll.viewport)
+private class ScrubbedWall(
+  private val scroll: WallScroll,
+  private val track: WallTrack,
+  private val viewport: ScrubberHeight,
+) : Scrubbed {
+  private val range: Float get() = track.range(viewport.px)
 
-  override val isLong: Boolean get() = track.height > scroll.viewport * SCREENS
+  override val isLong: Boolean get() = track.height > viewport.px * SCREENS
 
   override val fraction by derivedStateOf {
     val grid = scroll.grid
@@ -86,12 +91,12 @@ private class ScrubbedWall(private val scroll: WallScroll, private val track: Wa
   }
 
   override val mark: Float?
-    get() = track.currentCentre?.let { ((it - scroll.viewport / 2f) / range).coerceIn(0f, 1f) }
+    get() = track.currentCentre?.let { ((it - viewport.px / 2f) / range).coerceIn(0f, 1f) }
 
   val topPart: WallPart by derivedStateOf { track.partOf(scroll.grid.firstVisibleItemIndex) }
 
   override fun scrollTo(fraction: Float) {
-    val place = track.placeAt(fraction, scroll.viewport)
+    val place = track.placeAt(fraction, viewport.px)
     scroll.jumpTo(place.item, place.offset.roundToInt())
   }
 }

@@ -34,13 +34,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.marzahn.sankaku.PlatformBackHandler
+import dev.marzahn.sankaku.auth.AuthState
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.features.settings.ClearEverythingConfirm
 import dev.marzahn.sankaku.platformUses24HourClock
@@ -81,12 +81,12 @@ internal fun QueueWall(
   PlatformBackHandler(!leaving, dismiss)
   val gOnly by privacy.gOnly.collectAsStateWithLifecycle()
   val page = remember { WallPage() }
-  val wall = heldWhile(leaving) { rememberWall(controller, posts, seen, previews, gOnly, filter, page.query) }
+  val wall = rememberWall(leaving, controller, posts, seen, previews, gOnly, filter, page.query)
   val choose = { choice: QueueFilter ->
     onFilter(choice)
     page.showListed()
   }
-  val blurAdult = heldWhile(leaving) { gOnly || !interacted }
+  val blurAdult = heldWhile(leaving, gOnly || !interacted)
   val active by controller.active.collectAsStateWithLifecycle()
   val largeFont = LocalDensity.current.fontScale > LARGE_FONT_SCALE
   var announcement by rememberPassingAnnouncement()
@@ -222,8 +222,53 @@ internal class Wall(
   val blocks: List<WallBlock> = parts.filterIsInstance<WallBlock>()
 }
 
+private data class WallQueue(
+  val active: TabId,
+  val tabs: List<TabState>,
+  val revision: Long,
+  val tagNames: Long,
+  val closed: List<ClosedTab>,
+  val known: Map<String, TabPost>,
+  val auth: AuthState,
+  val seen: SeenStore?,
+  val seenRevision: Int,
+  val gOnly: Boolean,
+  val hours24: Boolean,
+) {
+  fun facts(controller: TabsController, previews: SourcePreviews): WallFacts {
+    val now = Clock.System.now()
+    val zone = TimeZoneContext.System.currentTimeZone()
+    val size = { tab: TabState -> previews.shown(tab, gOnly)?.size }
+    return WallFacts(active, known, seen, size, controller.tagType) { keptTime(it, now, zone, hours24) }
+  }
+}
+
+private data class WallContent(val queue: WallQueue, val filter: QueueFilter, val query: String?) {
+  fun wall(facts: WallFacts, finds: WallFinds?): Wall {
+    val known = queue.known
+    val staysListed = finds?.staysListed.orEmpty()
+    val listing = queueListing(
+      queue.tabs, emptyList(), inline = null, query = null, queue.gOnly, filter,
+      seen = queue.seen, known = known, staysListed = staysListed,
+    )
+    val found = WallPosts(listing, filter, query?.takeIf { it.isNotBlank() }, facts)
+    val recent = closedRows(queue.closed, queue.gOnly) { known[it.id] }
+    val viewed = listing.clearStatus?.count ?: 0
+    val current = queue.tabs.firstOrNull { it.id == queue.active }
+    return Wall(
+      found,
+      wallParts(found, queueWall(found, facts, finds), facts, recent),
+      WallCounts(listing.counted, listing.newSources, viewed, recent.rows.size),
+      known,
+      wayBack = current?.let { WayBack(it, known.postOf(it)) },
+      staysListed,
+    )
+  }
+}
+
 @Composable
-private fun rememberWall(
+internal fun rememberWall(
+  leaving: Boolean,
   controller: TabsController,
   posts: TabPosts,
   seen: SeenStore,
@@ -242,38 +287,17 @@ private fun rememberWall(
   val auth by previews.auth.collectAsStateWithLifecycle()
   val active by controller.active.collectAsStateWithLifecycle()
   val hours24 = platformUses24HourClock()
-  val (facts, finds) = remember(
-    tabs, closed, active, revision, tagNames, auth, known, knownSeen, seenRevision, gOnly, hours24,
-  ) {
+  val live = WallQueue(
+    active, tabs, revision, tagNames, closed, known, auth, knownSeen, seenRevision, gOnly, hours24,
+  )
+  val content = heldWhile(leaving, WallContent(live, filter, query))
+  val (facts, finds) = remember(content.queue) {
     Snapshot.withoutReadObservation {
-      val now = Clock.System.now()
-      val zone = TimeZoneContext.System.currentTimeZone()
-      val size = { tab: TabState -> previews.shown(tab, gOnly)?.size }
-      val facts = WallFacts(active, known, knownSeen, size, controller.tagType) { keptTime(it, now, zone, hours24) }
-      facts to controller.moves.pathNow?.let { WallFinds(it, controller.queueIndex()) }
+      val finds = controller.moves.pathNow?.let { WallFinds(it, controller.queueIndex()) }
+      content.queue.facts(controller, previews) to finds
     }
   }
-  return remember(facts, filter, query) {
-    Snapshot.withoutReadObservation {
-      val staysListed = finds?.staysListed.orEmpty()
-      val listing = queueListing(
-        tabs, emptyList(), inline = null, query = null, gOnly, filter,
-        seen = knownSeen, known = known, staysListed = staysListed,
-      )
-      val found = WallPosts(listing, filter, query?.takeIf { it.isNotBlank() }, facts)
-      val recent = closedRows(closed, gOnly) { known[it.id] }
-      val viewed = listing.clearStatus?.count ?: 0
-      val current = tabs.firstOrNull { it.id == active }
-      Wall(
-        found,
-        wallParts(found, queueWall(found, facts, finds), facts, recent),
-        WallCounts(listing.counted, listing.newSources, viewed, recent.rows.size),
-        known,
-        wayBack = current?.let { WayBack(it, known.postOf(it)) },
-        staysListed,
-      )
-    }
-  }
+  return remember(content) { Snapshot.withoutReadObservation { content.wall(facts, finds) } }
 }
 
 @Composable
@@ -284,7 +308,7 @@ private fun WallGrid(
   items: LazyGridScope.() -> Unit,
 ) = LazyVerticalGrid(
   GridCells.Fixed(columns.count),
-  Modifier.fillMaxSize().testTag(QUEUE_WALL_TAG).reportTop(onListTop).onSizeChanged { scroll.viewport = it.height },
+  Modifier.fillMaxSize().testTag(QUEUE_WALL_TAG).reportTop(onListTop),
   scroll.grid,
   PaddingValues(start = WALL_START, end = WALL_END, bottom = WALL_END),
   verticalArrangement = Arrangement.spacedBy(WALL_GAP),

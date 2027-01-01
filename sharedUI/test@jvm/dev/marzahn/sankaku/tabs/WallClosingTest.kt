@@ -12,7 +12,7 @@ class WallClosingTest {
   private val tabs = TabsController()
   private val undo = ClosedTabUndo(tabs)
   private var interactions = 0
-  private val closing = WallClosing(undo, WallScroll(firstItem = 0),onInteract = { interactions++ })
+  private val closing = WallClosing(undo, WallScroll(firstItem = 0), onInteract = { interactions++ })
 
   private fun lineTitle() = closing.onLine(undo.pending.value)?.closed?.title
 

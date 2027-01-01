@@ -3,8 +3,10 @@ package dev.marzahn.sankaku.tabs
 import org.junit.jupiter.api.Tag
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 @Tag("queue")
 class WallScrollTest {
@@ -27,5 +29,17 @@ class WallScrollTest {
 
     assertSame(opened, scroll.grid)
     assertEquals(2100 to 20, place())
+  }
+
+  @Test
+  fun aJumpUpOfAScreenOrLessIsNotMoreThanAScreenAbove() {
+    for (item in listOf(1099, 1064)) {
+      assertFalse(isMoreThanAScreenAbove(item, firstVisibleItem = 1100, visibleItems = 36), "$item")
+    }
+  }
+
+  @Test
+  fun aJumpUpPastAScreenIsMoreThanAScreenAbove() {
+    assertTrue(isMoreThanAScreenAbove(item = 1063, firstVisibleItem = 1100, visibleItems = 36))
   }
 }

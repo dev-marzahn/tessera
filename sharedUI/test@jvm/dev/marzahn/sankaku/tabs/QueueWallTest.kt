@@ -1,14 +1,6 @@
 package dev.marzahn.sankaku.tabs
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -28,15 +20,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.test.v2.runDesktopComposeUiTest
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.ComponentRegistry
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -47,43 +34,15 @@ import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
 import coil3.request.ErrorResult
 import dev.marzahn.sankaku.Route
-import dev.marzahn.sankaku.api.AuthApi
-import dev.marzahn.sankaku.api.PostsApi
-import dev.marzahn.sankaku.api.RateLimiter
-import dev.marzahn.sankaku.api.createAuthClient
-import dev.marzahn.sankaku.api.createMainClient
-import dev.marzahn.sankaku.auth.AuthSession
-import dev.marzahn.sankaku.auth.InMemoryTokenStore
-import dev.marzahn.sankaku.data.InMemoryTextFile
-import dev.marzahn.sankaku.data.PostStateStore
-import dev.marzahn.sankaku.data.PostsRepository
-import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.features.settings.ClearEverything
 import dev.marzahn.sankaku.images.PostImage
-import dev.marzahn.sankaku.log.RequestLog
-import dev.marzahn.sankaku.net.ConnectivityState
-import dev.marzahn.sankaku.queue.SeenStore
-import dev.marzahn.sankaku.shell.MenuBadge
 import dev.marzahn.sankaku.testing.ResumedLifecycle
 import dev.marzahn.sankaku.testing.TestKoin
-import dev.marzahn.sankaku.ui.Messages
-import dev.marzahn.sankaku.ui.UserGestures
-import dev.marzahn.sankaku.ui.observeGestures
-import dev.marzahn.sankaku.ui.theme.SankakuTheme
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respondError
-import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.Bitmap
 import org.junit.jupiter.api.Tag
 import java.io.IOException
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -91,48 +50,9 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
 @Tag("heavy")
 @Tag("queue")
-class QueueWallTest {
-  private val tabs = TabsController()
-  private val privacy = PrivacySettings(InMemoryTextFile())
-  private val seen = SeenStore(InMemoryTextFile())
-  private val scope = CoroutineScope(SupervisorJob())
-  private val requests = AtomicInteger()
-  private val dismissals = AtomicInteger()
-  private val sorts = AtomicInteger()
-  private var filter by mutableStateOf(QueueFilter.All)
-  private val gestures = UserGestures()
-  private val undo = ClosedTabUndo(tabs, gestures = gestures)
-  private val messages = Messages()
-  private val said = CopyOnWriteArrayList<String>()
-
-  private val previews = run {
-    val engine = MockEngine {
-      requests.incrementAndGet()
-      respondError(HttpStatusCode.InternalServerError)
-    }
-    val log = RequestLog()
-    val limiter = RateLimiter(limits = emptyMap())
-    val connectivity = ConnectivityState()
-    val session = AuthSession(AuthApi(createAuthClient(engine, log, limiter, connectivity)), InMemoryTokenStore())
-    runBlocking { session.restore() }
-    val posts = PostsApi(createMainClient(engine, log, limiter, connectivity, session))
-    SourcePreviews(PostsRepository(posts, PostStateStore(), session, scope), session, privacy)
-  }
-
+class QueueWallTest : QueueWallOnAPhone() {
   @AfterTest
-  fun tearDown() {
-    scope.cancel()
-    SingletonImageLoader.reset()
-  }
-
-  private fun sourceWithPosts(search: String, posts: Int) {
-    tabs.open(Route.Grid(listOf(search)), background = false)
-    repeat(posts) { index ->
-      val id = "$search-$index"
-      val post = Route.Post(id, md5 = null, originTags = emptyList(), label = id, rating = "s")
-      tabs.openInBlock(listOf(Route.Grid(listOf(search), at = id), post))
-    }
-  }
+  fun resetTheImages() = SingletonImageLoader.reset()
 
   private fun tab(title: String) = tabs.tabs.value.single { it.title == title }
 
@@ -153,56 +73,6 @@ class QueueWallTest {
 
   private fun ComposeUiTest.blurred() =
     onAllNodesWithTag(BLURRED_TAG, useUnmergedTree = true).fetchSemanticsNodes().size
-
-  private class Phone(val fontScale: Float = 1f, val width: Int = 427, val height: Int = 900)
-
-  private fun onPhone(
-    phone: Phone = Phone(),
-    interacted: Boolean = true,
-    controller: TabsController = tabs,
-    lifecycle: LifecycleOwner = ResumedLifecycle(),
-    test: ComposeUiTest.() -> Unit,
-  ) =
-    runDesktopComposeUiTest(phone.width, phone.height) {
-      setContent {
-        LaunchedEffect(messages) { messages.messages.collect { said += it.text } }
-        SankakuTheme {
-          CompositionLocalProvider(
-            LocalDensity provides Density(1f, phone.fontScale),
-            LocalLifecycleOwner provides lifecycle,
-          ) {
-            EndUndoAtNextAction(undo, controller)
-            UndoHiddenWhile(true, undo)
-            Box(Modifier.observeGestures(gestures)) {
-              QueueWall(
-                leaving = false,
-                onDismiss = { dismissals.incrementAndGet() },
-                interacted = interacted,
-                onInteract = {},
-                onListTop = {},
-                onMenu = {},
-                menuBadge = MenuBadge.None,
-                filter = filter,
-                onFilter = { filter = it },
-                onSort = { sorts.incrementAndGet() },
-                controller = controller,
-                privacy = privacy,
-                posts = TabPosts.None,
-                previews = previews,
-                seen = seen,
-                clearViewed = ClearViewed(tabs, seen, ClearedUndo { undo.opened(it, Closing.Cleared) }),
-                undo = undo,
-                gestures = gestures,
-              )
-            }
-          }
-        }
-      }
-      waitForIdle()
-      test()
-    }
-
-  private fun ComposeUiTest.divider(title: String) = onNode(isHeading() and hasText(title))
 
   private fun ComposeUiTest.topOf(description: String) =
     onNodeWithContentDescription(description, substring = true).getBoundsInRoot().top
@@ -382,13 +252,6 @@ class QueueWallTest {
     }
   }
 
-  private fun ComposeUiTest.closeByItsAction(description: String) {
-    val tile = onNodeWithContentDescription(description, substring = true).fetchSemanticsNode()
-    val actions = tile.config[SemanticsActions.CustomActions]
-    runOnIdle { actions.single { it.label == "Close" }.action() }
-    waitForIdle()
-  }
-
   @Test
   fun closingTheCurrentItemLeavesThePageOpen() {
     sourceWithPosts("artist_x", posts = 3)
@@ -420,68 +283,6 @@ class QueueWallTest {
       assertEquals(listOf("Browse", "Artist X", "artist_x-1"), titles())
       onNodeWithText("Closed “artist_x-0”").assertIsDisplayed()
     }
-  }
-
-  @Test
-  fun draggingTheScrollbarToItsEndNamesAndShowsTheLastSourceAndBackUpShowsTheFirst() {
-    repeat(12) { sourceWithPosts("artist_$it", posts = 6) }
-    tabs.activate(tabs.tabs.value.first().id)
-
-    onPhone {
-      onNodeWithTag(SCRUBBER_MARK_TAG).assertExists()
-      dragTheScrollbarToItsEnd()
-
-      onNodeWithText("of 13 · 6 kept", substring = true).assertIsDisplayed()
-      onNodeWithContentDescription("artist_11-5", substring = true).assertIsDisplayed()
-
-      onNodeWithTag(SCRUBBER_TAG).performTouchInput { moveBy(Offset(0f, -2000f)) }
-      onNodeWithContentDescription("artist_0-5", substring = true).assertIsDisplayed()
-      onNodeWithContentDescription("artist_11-5", substring = true).assertDoesNotExist()
-
-      onNodeWithTag(SCRUBBER_TAG).performTouchInput { up() }
-      onNodeWithText("of 13", substring = true).assertDoesNotExist()
-    }
-  }
-
-  @Test
-  fun theUndoLineGoesWhileTheScrollbarIsStillHeld() {
-    repeat(12) { sourceWithPosts("artist_$it", posts = 6) }
-    tabs.activate(tabs.tabs.value.first().id)
-
-    onPhone {
-      closeByItsAction("artist_0-0")
-      onNodeWithText("Closed “artist_0-0”").assertExists()
-
-      dragTheScrollbarToItsEnd()
-
-      onNodeWithText("Closed “artist_0-0”").assertDoesNotExist()
-      assertEquals("artist_0-0", undo.pending.value?.closed?.title)
-    }
-  }
-
-  @Test
-  fun theScrollbarReachesTheLastDividerAtALargeFont() {
-    repeat(60) { sourceWithPosts("artist_$it", posts = 0) }
-    tabs.activate(tabs.tabs.value.first().id)
-
-    onPhone(Phone(fontScale = 2f)) {
-      dragTheScrollbarToItsEnd()
-      onNodeWithTag(SCRUBBER_TAG).performTouchInput { up() }
-
-      divider("Artist 59").assertIsDisplayed()
-    }
-  }
-
-  private fun ComposeUiTest.dragTheScrollbarToItsEnd() {
-    onNodeWithTag(SCRUBBER_TAG).performTouchInput { down(center) }
-    moveTheHeldScrollbar(step = 100f)
-  }
-
-  private fun ComposeUiTest.moveTheHeldScrollbar(step: Float) {
-    onNodeWithTag(SCRUBBER_TAG).performTouchInput {
-      repeat(20) { moveBy(Offset(0f, step), delayMillis = 16) }
-    }
-    waitForIdle()
   }
 
   @Test
@@ -538,12 +339,6 @@ class QueueWallTest {
     }
   }
 
-  private fun ComposeUiTest.searchFor(text: String) {
-    onNodeWithContentDescription("Find in queue").performClick()
-    onNodeWithText("Find by title or tag").performTextInput(text)
-    waitForIdle()
-  }
-
   private fun ComposeUiTest.changeFilter(from: String, to: String) {
     onNodeWithContentDescription("Filter, $from").performClick()
     waitForIdle()
@@ -586,29 +381,6 @@ class QueueWallTest {
         waitForIdle()
         assertEquals(before, titles())
         onNodeWithContentDescription("Go through 3 unseen posts").assertExists()
-      }
-    }
-  }
-
-  @Test
-  fun theScrollbarNamesAndReachesTheFirstAndLastPartOfASearchUnderAFilterAndOnItsSide() {
-    repeat(11) { sourceWithPosts("artist_$it", posts = 1) }
-    sourceWithPosts("artist_11", posts = 60)
-    tabs.activate(tabs.tabs.value.first().id)
-    val firstPart = mapOf(QueueFilter.All to "2 of 13", QueueFilter.Unseen to "2 of 13 · 1 found")
-
-    for (phone in listOf(Phone(), Phone(width = 915, height = 388))) {
-      for ((choice, first) in firstPart) {
-        filter = choice
-        onPhone(phone) {
-          searchFor("artist")
-          dragTheScrollbarToItsEnd()
-          onNodeWithText("13 of 13 · 60 found").assertIsDisplayed()
-          onNodeWithContentDescription("artist_11-59", substring = true).assertIsDisplayed()
-
-          moveTheHeldScrollbar(step = -100f)
-          onNodeWithText(first).assertIsDisplayed()
-        }
       }
     }
   }
