@@ -66,6 +66,8 @@ private fun QueuePath.returnsAhead(): Sequence<Spot> = finds.outward(here.spot)
   .map { it.on }
   .filter { spot -> finds[spot]?.let { !it.left } ?: (spot.id == here.baseItem) }
 
+internal fun QueuePath.shownOrReturnedTo(): Set<TabId> = returnsAhead().mapTo(hashSetOf(shown)) { it.id }
+
 private fun QueuePath.foundHereAhead(): Int = retraced.takeWhile { visit ->
   finds[visit.spot]?.let { it.isToCome && it.on == here.spot && it.kind != FindKind.ForLater } == true
 }.size

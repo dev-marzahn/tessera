@@ -50,7 +50,7 @@ private fun queueOf(at: String, clock: TestClock, blocks: List<Pair<String, List
   return SavedTabs(items.indexOfFirst { it.id == at }, items)
 }
 
-private class PhoneUser(
+internal class PhoneUser(
   saved: SavedTabs,
   private val clock: TestClock = TestClock(),
   background: TabsBackground? = null,
@@ -90,7 +90,7 @@ private class PhoneUser(
 
   val shown: String get() = nameOf(tabs.activeTab)
 
-  private fun nameOf(tab: TabState): String = when (val top = tab.top) {
+  fun nameOf(tab: TabState): String = when (val top = tab.top) {
     is Route.Post -> top.id
     is Route.Grid -> top.tags.singleOrNull() ?: BROWSE
     else -> error("Not in these queues: $top")
@@ -100,7 +100,7 @@ private class PhoneUser(
 
   fun names(): Set<String> = tabs.tabs.value.mapTo(mutableSetOf(), ::nameOf)
 
-  private fun ids(names: List<String>) = names.map { item(it).id }
+  fun ids(names: List<String>) = names.map { item(it).id }
 
   fun opens(tag: String) = navigator.goTo(Route.Grid(listOf(tag)))
 

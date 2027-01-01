@@ -19,6 +19,8 @@ internal sealed class BaseOrder {
 
   protected abstract fun slotOf(id: TabId): Int?
 
+  fun all(): Sequence<PathItem> = slots.asSequence().flatMap(::slot)
+
   fun after(id: TabId): Sequence<PathItem> = sequence {
     val start = slotOf(id) ?: return@sequence
     yieldAll(slot(start).dropWhile { it.id != id }.drop(1))
@@ -82,6 +84,4 @@ internal class QueueOrder(
     val anchor = if (id in anchors) anchors[id] else id
     return if (anchor == null) slots.first else queue.positionOf(anchor)?.plus(1)
   }
-
-  fun all(): Sequence<PathItem> = slots.asSequence().flatMap(::slot)
 }
