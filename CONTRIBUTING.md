@@ -181,16 +181,12 @@ adb shell am start -S -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity --
 `module.yaml`, and `common.module-template.yaml` holds the settings they share. The script downloads the toolchain and
 JDK 25, which compiles the code and runs the tests and the desktop app. Gradle uses JDK 27 instead.
 
-**Before the first build,** create two files that Git ignores. `./kotlin` generates neither:
+**Before the first build,** create a file that Git ignores. `./kotlin` doesn't generate it:
 
 ```sh
-mkdir -p sharedLogic/appVersion/src sharedUI/composeResources@jvm/files sharedUI/composeResources@android/files
+mkdir -p sharedLogic/appVersion/src
 printf '%s\n' 'package dev.marzahn.sankaku' '' 'const val UNVERSIONED_APP_VERSION: String = "dev"' \
   'const val APP_VERSION: String = "dev"' > sharedLogic/appVersion/src/AppVersion.kt
-./gradlew :sharedUI:exportLibraryDefinitions
-for platform in jvm android; do
-  cp sharedUI/build/generated/aboutLibraries/aboutlibraries.json "sharedUI/composeResources@$platform/files/"
-done
 ```
 
 **Build:** `./kotlin build` builds every module, with Android's debug variant. `-v` chooses the variants:
@@ -204,11 +200,17 @@ The APKs are `build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk` an
 **Test:** this runs the fast tests, Android host tests included:
 
 ```sh
-./kotlin test --exclude-tag=heavy -m sharedLogic -m sharedUI -m demo -m desktopApp -m androidApp
+./kotlin test --exclude-tag=heavy -m sharedLogic -m sharedUI -m demo -m desktopApp -m androidApp -m licenceList
 ```
 
-Add `--include-classes` with a full class name to run one class. Keep `--exclude-tag=heavy` on every local run, also
-with `--include-classes`: [heavy tests](#checks) run only in the nightly. The
+To run one class, give its full name, its module and a platform its folder is for (`jvm` or `android`). The run fails if
+it includes a module or platform without that class:
+
+```sh
+./kotlin test --exclude-tag=heavy -m sharedUI -p jvm --include-classes dev.marzahn.sankaku.features.settings.AboutTest
+```
+
+Keep `--exclude-tag=heavy` on every local run, also for one class: [heavy tests](#checks) run only in the nightly. The
 [2-minute limit](#time-limits-on-fast-tests) applies to every test here, and the 10-second limit to none.
 
 **Demo mode:** this starts the desktop app in [demo mode](#demo-mode), with the heap limit of the installed app. Add
@@ -224,6 +226,16 @@ for `startKoin`, because it can't follow the computed list of `appModules`, so i
 
 **No demo in a shipped app:** the build of the Android release variant fails if it contains `:demo`, also through
 another module. For the desktop app, `./kotlin check noDemo` fails, with the plugin in `desktopApp/noDemo`.
+
+**The open-source licences:** the plugin in `sharedUI/licenceList` makes the list that Settings → About shows, from the
+output of `./kotlin show dependencies`. The build fails if that output has a line the plugin can't read. The plugin makes
+the list again when a file in `sharedUI/licences/` or one of the `dependencyFiles` in its `plugin.yaml` changes. If
+`:sharedUI` starts to use another module of this project, add that module's `module.yaml` to `dependencyFiles`, or the
+build fails. If `:sharedUI` or a module it uses applies another template, add the template there too. The build doesn't
+fail without it, but a change in the template then doesn't update the list.
+
+`AboutTest` fails when a library has no licence text. Add the text to `sharedUI/licences/licenses/`, or, if the list has
+no licence for the library, name it in `sharedUI/licences/libraries/`, as in `guava.json`. Gradle reads both folders too.
 
 ## Baseline profile
 
