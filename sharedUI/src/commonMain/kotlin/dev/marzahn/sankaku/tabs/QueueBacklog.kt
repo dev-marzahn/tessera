@@ -53,7 +53,6 @@ import coil3.compose.AsyncImage
 import com.google.fonts.icons.check
 import androidx.compose.ui.draw.rotate
 import com.google.fonts.icons.expand_more
-import com.google.fonts.icons.visibility_off
 import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.Variant
 import dev.marzahn.sankaku.images.PostImage
@@ -302,16 +301,6 @@ internal fun FoldLine(fold: Fold, blurAdult: Boolean, onToggle: () -> Unit, modi
     )
     Icon(expand_more, contentDescription = null, tint = colors.onSurfaceVariant,
       modifier = Modifier.size(20.dp).rotate(if (fold.open) 180f else 0f))
-  }
-}
-
-@Composable
-private fun BlurredMark() {
-  Box(
-    Modifier.size(20.dp).background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f), CircleShape),
-    contentAlignment = Alignment.Center,
-  ) {
-    Icon(visibility_off, contentDescription = "Blurred", tint = Color.White, modifier = Modifier.size(14.dp))
   }
 }
 

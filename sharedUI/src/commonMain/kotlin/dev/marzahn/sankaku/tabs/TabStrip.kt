@@ -578,12 +578,8 @@ internal const val FAVOURITED_TAB = "Favourited"
 @Composable
 internal fun TabIcon(route: Route?, size: Dp = 18.dp, decorative: Boolean = false, picture: Boolean = true) {
   val iconModifier = Modifier.size(size)
-  val picture = if (!picture) null else when (route) {
-    is Route.Post -> route.md5?.let { PostImage(route.id, it, Variant.Preview, null) }
-    is Route.Book -> route.cover?.let { PostImage(route.id, it, Variant.Preview, null) }
-    else -> null
-  }
-  val thumbnail = picture?.let { rememberAsyncImagePainter(cachedPostImageRequest(LocalPlatformContext.current, it)) }
+  val preview = if (picture) lonePicture(route) else null
+  val thumbnail = preview?.let { rememberAsyncImagePainter(cachedPostImageRequest(LocalPlatformContext.current, it)) }
   val failed = thumbnail?.state?.collectAsState()?.value is AsyncImagePainter.State.Error
   when {
     thumbnail != null && !failed -> Image(
@@ -597,6 +593,12 @@ internal fun TabIcon(route: Route?, size: Dp = 18.dp, decorative: Boolean = fals
       Icon(menu_book, contentDescription = BOOKS_TITLE.takeUnless { decorative }, modifier = iconModifier)
     else -> Icon(grid_view, contentDescription = "Grid".takeUnless { decorative }, modifier = iconModifier)
   }
+}
+
+internal fun lonePicture(route: Route?): PostImage? = when (route) {
+  is Route.Post -> route.md5?.let { PostImage(route.id, it, Variant.Preview, null) }
+  is Route.Book -> route.cover?.let { PostImage(route.id, it, Variant.Preview, null) }
+  else -> null
 }
 
 private val PREVIEW_DELAY = 600.milliseconds
