@@ -7,7 +7,7 @@ receiver="$app/androidx.profileinstaller.ProfileInstallReceiver"
 module="$(cd "$(dirname "$0")" && pwd)"
 debug_apk="$module/build/outputs/apk/debug/androidApp-debug.apk"
 recording_apk="$module/build/outputs/apk/release/androidApp-release.apk"
-profile="$module/src/release/baselineProfiles/cold-start.txt"
+profile="$module/baselineProfiles/cold-start.txt"
 cold_starts=5
 
 fail() {

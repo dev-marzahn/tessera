@@ -78,7 +78,7 @@ empty, and favouriting a book fails.
 
 To regenerate the bundled media, run `demo/generate-media.sh` with the path to an OFL font such as Noto Sans as its
 argument. You need FFmpeg with the `drawtext` filter and the `libx264` and `aac` encoders. The script deletes the
-contents of `demo/src/media/demo/` before generating the files.
+contents of `demo/resources/demo/` before generating the files.
 
 To start the desktop app with a large queue, set `sankaku.debug.seedQueue` to the number of kept posts:
 
@@ -159,7 +159,7 @@ adb shell am start -S -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity --
 
 The release APK contains a baseline profile, so Android can compile the code of a cold start to the queue page ahead
 of time. The profile is recorded in
-[`cold-start.txt`](androidApp/src/release/baselineProfiles/cold-start.txt). Record it again when you change, rename
+[`cold-start.txt`](androidApp/baselineProfiles/cold-start.txt). Record it again when you change, rename
 or move code that runs between launch and the queue page. The build ignores entries that no longer match the code
 and doesn't tell you what the profile misses.
 
@@ -194,19 +194,22 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
 
 ## Module boundaries
 
+- In `:sharedLogic`, `:sharedUI` and `:demo`, code for both platforms is in `src` and its tests in `test`. Code for one
+  platform is in `src@jvm` or `src@android`, and its tests in `test@jvm` or `test@android`. The root `build.gradle.kts`
+  maps these folders to Gradle's source sets, and `config/detekt/detekt.yml` lists the test folders.
 - Keep `:sharedLogic` free of Compose dependencies.
 - Put shared screens in `:sharedUI`. Only `ui/theme` and `ui/components` may opt in to
   `ExperimentalMaterial3ExpressiveApi`; use those components in screens to isolate changes to the experimental API.
 - `:desktopApp` and `:androidApp` host the UI and start Koin: they call `startKoin` with `:sharedUI`'s
   `appModules`. Both apps enable the Koin compiler's `strictSafety` graph checks. `:sharedUI` leaves `strictSafety`
   off and never starts Koin outside its tests.
-- [The smoke build](#the-smoke-build) (`androidApp/src/smoke`) and `:desktopApp:runDemo` are always in demo mode. The
-  debug APK (`androidApp/src/debug`) starts in it only with `--ez demo true`. The release APK and the DMG never do:
-  `fastCheck` fails if the classpath of either contains `:demo`. Desktop tests also use the `demoLauncher` source set.
+- [The smoke build](#the-smoke-build) (`androidApp/src@smoke`) and `:desktopApp:runDemo` are always in demo mode. The
+  debug APK (`androidApp/src@debug`) starts in it only with `--ez demo true`. The release APK and the DMG never do:
+  `fastCheck` fails if the classpath of either contains `:demo`. Desktop tests also use `desktopApp/demoLauncher`.
 
 ## API rules
 
-- Set endpoint-specific Sankaku headers in [`apiRequest`](sharedLogic/src/commonMain/kotlin/dev/marzahn/sankaku/api/Request.kt).
+- Set endpoint-specific Sankaku headers in [`apiRequest`](sharedLogic/src/dev/marzahn/sankaku/api/Request.kt).
 - Use `HeaderSet.POSTS` when fetching posts. The V2 header set can strip `file_url` and `sample_url` from
   responses. Voting uses `HeaderSet.V2`.
 - Bearer tokens go only to `sankakuapi.com`. Auth calls (login, exchange, refresh) use the auth client, which has no
@@ -329,14 +332,14 @@ based on, or to any older version on a Mac, and that build has to read the file.
 it doesn't know.
 
 Read a saved file with `readSaved<T>()` from
-[`SavedFile.kt`](sharedLogic/src/commonMain/kotlin/dev/marzahn/sankaku/data/SavedFile.kt). It returns null if the file
+[`SavedFile.kt`](sharedLogic/src/dev/marzahn/sankaku/data/SavedFile.kt). It returns null if the file
 is damaged and leaves [an entry in the platform's log](README.md#privacy). It also returns null, without an entry, if
 the file is missing or the system can't read it. Don't catch a decoding error yourself: the damage would go unlogged.
 
 - If decoding takes more than one call, as in `SeenStore`, put all of it in `nullIfDamaged { … }`, which logs any
   exception from the block.
 - If the file holds something the user would lose, such as unsent changes, keep the damaged text in a
-  [`KeptCopy`](sharedLogic/src/commonMain/kotlin/dev/marzahn/sankaku/data/KeptCopy.kt), as `Outbox` does: pass its
+  [`KeptCopy`](sharedLogic/src/dev/marzahn/sankaku/data/KeptCopy.kt), as `Outbox` does: pass its
   `keep` as `whenDamaged`, and call `flush` before each save, so that the damaged file isn't overwritten before its
   copy is written. Delete the copy whenever the user clears the data it came from.
 
@@ -578,12 +581,12 @@ on every PR. Never tag by release.
 - **Only some tests are heavy:** put the feature tag on the class and `@Tag("heavy")` on each heavy test, as in
   `TabStripAccessTest`. The other tests stay in the fast tier.
 
-Android device tests live in `src/androidDeviceTest` and need no tag. `connectedAndroidDeviceTest` runs them.
+Android device tests live in `sharedLogic/deviceTest/src` and need no tag. `connectedAndroidDeviceTest` runs them.
 
 ### The walk
 
 The walk opens the smoke build on an emulator and uses its main screens as a user would. Its steps are in
-[`AppWalk.kt`](smoke-test/src/main/kotlin/dev/marzahn/tessera/walk/AppWalk.kt) in `:smoke-test`. It runs in the `smoke`
+[`AppWalk.kt`](smoke-test/src/dev/marzahn/tessera/walk/AppWalk.kt) in `:smoke-test`. It runs in the `smoke`
 job of `canary.yml` and `nightly.yml`. A PR compiles it but doesn't run it.
 
 The steps find things by the generated posts' names and by labels in the app, such as “Kept · 40” and “Details”. If
@@ -630,7 +633,7 @@ the repository holds it, so a release needs no version bump. The release notes a
 The version follows epoch semantic versioning: the first number is EPOCH × 100 + MAJOR, then MINOR and PATCH. MINOR and
 PATCH stay below 100, or the APK doesn't build.
 
-1. Set `CHROME_MAJOR_VERSION` in [BrowserFingerprint.kt](sharedLogic/src/commonMain/kotlin/dev/marzahn/sankaku/api/BrowserFingerprint.kt)
+1. Set `CHROME_MAJOR_VERSION` in [BrowserFingerprint.kt](sharedLogic/src/dev/marzahn/sankaku/api/BrowserFingerprint.kt)
    to the [stable Chrome major version](https://chromiumdash.appspot.com/schedule).
 2. [Check for dependency updates](#versions).
 3. Merge both to `main` and wait for a green `Nightly` run that has them, or start one with

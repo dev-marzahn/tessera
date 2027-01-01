@@ -19,9 +19,6 @@ kotlin {
       implementation(conventions.ktor.client.mock)
       implementation(libs.okio)
     }
-    getByName("jvmSharedMain") {
-      resources.srcDir("src/media")
-    }
     androidMain.dependencies {
       implementation(libs.androidx.media3.exoplayer)
     }

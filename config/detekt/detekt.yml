@@ -1,0 +1,39 @@
+complexity:
+  TooManyFunctions:
+    excludes: &hostTests ['**/test/**', '**/test@*/**']
+
+exceptions:
+  InstanceOfCheckForException:
+    excludes: *hostTests
+  ThrowingExceptionsWithoutMessageOrCause:
+    excludes: *hostTests
+  TooGenericExceptionCaught:
+    excludes: *hostTests
+
+naming:
+  FunctionNaming:
+    excludes: *hostTests
+
+performance:
+  SpreadOperator:
+    excludes: *hostTests
+
+potential-bugs:
+  UnsafeCallOnNullableType:
+    excludes: *hostTests
+
+standard-library:
+  ForEachOnRange:
+    excludes: *hostTests
+
+style:
+  ForbiddenMethodCall:
+    excludes: &allTests ['**/test/**', '**/test@*/**', '**/deviceTest/**']
+  MagicNumber:
+    excludes: ['**/test/**', '**/test@*/**', '**/*.kts']
+
+conventions:
+  MigrationCallsLiveCode:
+    excludes: *allTests
+  RunBlockingOutsideMain:
+    excludes: *allTests

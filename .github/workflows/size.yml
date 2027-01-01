@@ -11,3 +11,7 @@ jobs:
     permissions:
       contents: read
     uses: dev-marzahn/conventions/.github/workflows/pr-size.yml@109.1.0
+    with:
+      exclude: |
+        **/test@*/**
+        **/testResources@*/**
