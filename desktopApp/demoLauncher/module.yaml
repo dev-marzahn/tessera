@@ -1,0 +1,20 @@
+product: jvm/app
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //demo
+  - //desktopApp
+  - //sharedUI
+
+settings:
+  kotlin:
+    compileIncrementally: false
+    compilerPlugins:
+      - id: io.insert-koin.compiler.plugin
+        dependency: $conventions.koin.compiler.plugin
+        options:
+          moduleId: ":demoLauncher"
+  jvm:
+    mainClass: dev.marzahn.sankaku.DemoMainKt

@@ -1,0 +1,36 @@
+product:
+  type: kmp/lib
+  platforms: [ jvm, android ]
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //sharedUI
+  - $libs.androidx.navigation3.runtime
+  - $conventions.coil.compose
+  - $ktor.client.mock
+  - $libs.okio
+
+dependencies@android:
+  - $libs.androidx.media3.exoplayer
+
+test-dependencies@jvm:
+  - $libs.androidx.paging.testing
+  - $conventions.java.keyring
+  - $conventions.jetbrains.lifecycle.viewmodel.compose
+
+plugins:
+  copy-paste: enabled
+
+settings:
+  ktor: enabled
+  android:
+    namespace: dev.marzahn.sankaku.demo
+    lint:
+      baseline: lint-baseline.xml
+  jvm:
+    test:
+      systemProperties:
+        sankaku.debug.safeOnly: true
+        sankaku.debug.dataDir: ../build/tasks/_demo_testJvm/app-data

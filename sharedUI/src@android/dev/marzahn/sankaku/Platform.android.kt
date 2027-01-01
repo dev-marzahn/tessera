@@ -109,13 +109,13 @@ actual fun platformUses24HourClock(): Boolean =
 
 actual fun platformOpenUrl(url: String): OpenUrlResult {
   val context = KoinPlatform.getKoin().get<Context>()
-  return launchUrl(url, context::startActivity)
+  return openUrlResultOf {
+    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+  }
 }
 
-internal fun launchUrl(url: String, start: (Intent) -> Unit): OpenUrlResult = try {
-  val intent = Intent(Intent.ACTION_VIEW, url.toUri())
-  intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-  start(intent)
+internal fun openUrlResultOf(start: () -> Unit): OpenUrlResult = try {
+  start()
   OpenUrlResult.Opened
 } catch (_: ActivityNotFoundException) {
   OpenUrlResult.Failed

@@ -49,6 +49,7 @@ private fun skipsUpdate(candidate: ModuleComponentIdentifier, currentVersion: St
 
 versionCatalogUpdate {
   sortByKey = false
+  keep { keepUnusedVersions = true }
   versionSelector(
     object : nl.littlerobots.vcu.plugin.resolver.ModuleVersionSelector {
       override fun select(candidate: nl.littlerobots.vcu.plugin.resolver.ModuleVersionCandidate) =
@@ -146,8 +147,15 @@ val modulesWithOnlyNonDebugDetekt = setOf(projects.smokeTest.path)
 
 val kotlinAnalysisApiIsThreadSafe = false
 
-fun Project.detektBaseline(analysis: String): RegularFile =
-  layout.projectDirectory.file("detekt-baseline-${analysis.replaceFirstChar { it.lowercase() }}.xml")
+val baselinesInKotlinToolchainModules = mapOf(
+  "deviceTestAndroid" to "deviceTest/detekt-baseline-main.xml",
+  "demoLauncher" to "demoLauncher/detekt-baseline-main.xml",
+)
+
+fun Project.detektBaseline(analysis: String): RegularFile {
+  val name = analysis.replaceFirstChar { it.lowercase() }
+  return layout.projectDirectory.file(baselinesInKotlinToolchainModules[name] ?: "detekt-baseline-$name.xml")
+}
 
 val versionChecksLeftToRenovate = setOf("NewerVersionAvailable", "GradleDependency", "AndroidGradlePluginVersion")
 

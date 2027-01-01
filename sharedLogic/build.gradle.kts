@@ -4,19 +4,18 @@ plugins {
 }
 
 val generateAppVersion = tasks.register("generateAppVersion") {
-  val unversioned = "dev"
-  val version = providers.gradleProperty("conventionsVersion").orElse(unversioned)
-  val outDir = layout.buildDirectory.dir("generated/appVersion/kotlin")
-  inputs.property("unversioned", unversioned)
+  val version = providers.gradleProperty("conventionsVersion").orElse("0.0.0")
+  val outDir = layout.buildDirectory.dir("generated/conventionsVersion/kotlin")
   inputs.property("version", version)
   outputs.dir(outDir)
   doLast {
-    val file = outDir.get().file("dev/marzahn/sankaku/AppVersion.kt").asFile
+    val file = outDir.get().file("dev/marzahn/conventions/version/AppVersion.kt").asFile
     file.parentFile.mkdirs()
     file.writeText(
-      "package dev.marzahn.sankaku\n\n" +
-        "internal const val UNVERSIONED_APP_VERSION: String = \"$unversioned\"\n" +
-        "const val APP_VERSION: String = \"${version.get()}\"\n",
+      "package dev.marzahn.conventions.version\n\n" +
+        "object AppVersion {\n" +
+        "  const val NAME: String = \"${version.get()}\"\n" +
+        "}\n",
     )
   }
 }
