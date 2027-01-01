@@ -32,6 +32,13 @@ settings:
   compose: enabled
   jvm:
     mainClass: dev.marzahn.sankaku.MainKt
+    desktopApp:
+      name: Tessera
+      jvmArgs: [ -Xmx512m ]
+      jdkModules: [ java.instrument, java.management, java.naming, jdk.unsupported ]
+      macos:
+        bundleId: dev.marzahn.tessera
+        icon: src/main/resources/icon.icns
     test:
       systemProperties:
         sankaku.debug.dataDir: ../build/tasks/_desktopApp_testJvm/app-data

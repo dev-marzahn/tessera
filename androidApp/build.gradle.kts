@@ -48,7 +48,7 @@ android {
     named("debug") { kotlin.setSrcDirs(listOf("src@debug")) }
     named("release") {
       kotlin.setSrcDirs(listOf("src@release"))
-      baselineProfiles.setSrcDirs(listOf("baselineProfiles"))
+      baselineProfiles.setSrcDirs(listOf("baselineProfiles@release"))
     }
     named("smoke") {
       manifest.srcFile("src@smoke/AndroidManifest.xml")
@@ -106,7 +106,7 @@ abstract class CheckApkProfile : DefaultTask() {
 
     val appClassWithKeptName = "L${appPackage.get().replace('.', '/')}/"
     check(shipped.useLines { rules -> rules.any { it.startsWith(appClassWithKeptName) } }) {
-      "The baseline profile in ${apk.name} has none of the app's own classes: check baselineProfiles"
+      "The baseline profile in ${apk.name} has none of the app's own classes: check baselineProfiles@release"
     }
   }
 }

@@ -12,4 +12,6 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: dev-marzahn/conventions/.github/workflows/gradle-check.yml@111.0.0
+    uses: dev-marzahn/conventions/.github/workflows/kotlin-check.yml@111.2.0
+    with:
+      detekt-on-changed-files: true
