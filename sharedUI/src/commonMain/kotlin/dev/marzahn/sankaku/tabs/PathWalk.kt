@@ -28,8 +28,11 @@ internal class PathWalk(private val path: QueuePath, private val queue: PathQueu
   }
 
   fun toCome(find: Find): FindToCome {
-    val from = finds.outward(find.on).first { finds[it] == null || canShowAgain(it) }
-    return FindToCome(find.id, from.id, find.on.id.takeIf { find.kind == FindKind.ForLater })
+    val asFound = path.finds.byKey.getValue(find.key).on
+    val foundOn = (finds.outward(find.on) + path.finds.outward(asFound))
+      .filter { finds[it] == null || canShowAgain(it) }
+      .map { it.id }
+    return FindToCome(find.id, foundOn.distinct().toList(), find.on.id.takeIf { find.kind == FindKind.ForLater })
   }
 
   private fun landOn(visit: Visit): Landing {
@@ -41,11 +44,14 @@ internal class PathWalk(private val path: QueuePath, private val queue: PathQueu
   private fun leave(spot: Spot): Spot? {
     val find = finds[spot] ?: return baseGoesOn()
     return finds.firstWaitingFor(spot) ?: when (find.kind) {
-      FindKind.ForLater -> leave(find.on)
+      FindKind.ForLater -> foundOnLastOf(find.on) ?: leave(find.on)
       FindKind.KeptInSource -> finds.firstFoundOn(find.on) ?: leave(find.on)
       else -> finds.firstFoundOn(find.on) ?: find.on.takeIf(::canShowAgain) ?: leave(find.on)
     }
   }
+
+  private fun foundOnLastOf(source: Spot): Spot? =
+    if (source.find == null) finds.firstFoundOn(Spot(base.item)) else null
 
   private fun canShowAgain(spot: Spot): Boolean {
     val find = finds[spot]

@@ -28,8 +28,9 @@ internal class PathQueueMoves(
       return (last ?: ReadQueue(index, hidden).also { read = it }).items
     }
 
-  private val fromShown: QueuePath
-    get() = if (path.standsOnTheRunsClosedLastPost(queue)) path.placeChosen(open.shown, PathBase.Queue) else path
+  private val fromShown: QueuePath get() = path.standingOn(open.shown, queue)
+
+  override val pathNow: PathNow get() = PathNow(fromShown, queue)
 
   private val steppedBack: QueuePath? get() = (fromShown.back(queue) as? PathBack.GoesTo)?.path
 
@@ -101,6 +102,9 @@ private fun PathBase.isRunWithoutPostsIn(queue: PathQueue): Boolean =
 private fun QueuePath.standsOnTheRunsClosedLastPost(queue: PathQueue): Boolean =
   base is PathBase.Run && shown !in queue
 
+private fun QueuePath.standingOn(item: TabId, queue: PathQueue): QueuePath =
+  if (standsOnTheRunsClosedLastPost(queue)) placeChosen(item, PathBase.Queue) else this
+
 private fun QueuePath.searchLeftFor(next: QueuePath, queue: PathQueue): TabId? {
   val outward = finds.outward(here.spot).toList()
   val returnsAt = outward.indexOf(next.here.spot)
@@ -120,12 +124,16 @@ private fun QueuePath.arrivedAt(tab: TabState, arrival: Arrival, queue: PathQueu
   }
 }
 
+internal inline fun <reified Left : PathBase> QueuePath.leaving(active: TabId): QueuePath =
+  if (base is Left) placeChosen(active, PathBase.Queue) else this
+
 private fun QueuePath.changedBy(change: QueueChange, queue: PathQueue, active: TabId): QueuePath = when (change) {
   is QueueChange.OfWayBack -> this
   is QueueChange.RunStarted -> placeChosen(change.first, PathBase.Run(change.ids))
-  QueueChange.RunEnded -> if (base is PathBase.Run) placeChosen(active, PathBase.Queue) else this
+  QueueChange.RunEnded -> leaving<PathBase.Run>(active)
+  is QueueChange.FindChosen -> standingOn(active, queue).findChosen(change, queue)
   is QueueChange.SourceEntered -> placeChosen(active, PathBase.Source(change.source))
-  QueueChange.SourceExited -> if (base is PathBase.Source) placeChosen(active, PathBase.Queue) else this
+  QueueChange.SourceExited -> leaving<PathBase.Source>(active)
   is QueueChange.Kept -> kept(change.id, queue)
   is QueueChange.KeptAnew -> undecided(change.id)
   is QueueChange.OpenedForLater -> openedForLater(change.id, queue)

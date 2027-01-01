@@ -36,6 +36,11 @@ internal class PathWalker(items: List<PathItem>, base: PathBase, at: String) {
 
   fun chooses(id: String, base: PathBase = path.base) = moves { it.placeChosen(TabId(id), base) }
 
+  fun choosesFind(id: String) = moves { path ->
+    val listed = path.toCome(queue).map { it.id }
+    path.findChosen(QueueChange.FindChosen(TabId(id), listed, AfterFind.BaseGoesOn()), queue)
+  }
+
   fun swipesOn(): String? = path.forward(queue)?.let {
     path = it
     shown

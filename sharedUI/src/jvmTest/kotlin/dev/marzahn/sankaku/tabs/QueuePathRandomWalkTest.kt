@@ -11,6 +11,31 @@ class QueuePathRandomWalkTest {
     repeat(300, ::checkWalk)
   }
 
+  @Test
+  fun aFindChosenFromTheListLeavesTheOthersToComeAndBackPutsItInTheListAgain() {
+    repeat(300) { seed ->
+      val random = Random(seed)
+      val user = RandomWalk(random).walked()
+      val listed = user.toCome() - user.shown
+      val find = listed.randomOrNull(random) ?: return@repeat
+      val start = user.path
+      user.choosesFind(find)
+      assertEquals(find, user.shown)
+      val chosen = user.path
+      val on = user.swipesOnToTheEnd()
+      assertTrue(on.size < 200, "seed $seed goes on without end")
+      val others = on.filter { it in listed && it != find }.distinct()
+      assertEquals(listed.toSet() - find, others.toSet(), "seed $seed loses a find")
+      val kept = start.finds.all.filter { it.isToCome && it.kind != FindKind.ForLater }
+      val keptOn = kept.associate { it.id.value to it.on }
+      val ofTheSameItem = { other: String -> other in keptOn && keptOn[other] == keptOn[find] }
+      assertEquals((listed - find).filter(ofTheSameItem), others.filter(ofTheSameItem), "seed $seed")
+      user.path = chosen
+      assertEquals(start.shown.value, user.goesBack(), "seed $seed")
+      assertEquals(listed.toSet(), user.toCome().toSet() - user.shown, "seed $seed after Back")
+    }
+  }
+
   private fun checkWalk(seed: Int) {
     val user = RandomWalk(Random(seed)).walked()
     val listed = user.toCome()

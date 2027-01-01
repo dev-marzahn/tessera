@@ -46,7 +46,7 @@ class TabTitleTest {
     assertEquals("K-Suwabe", tabTitle(Route.Grid(listOf("k-suwabe", "order:popularity")), names = names::get))
     assertEquals("Jien (Nikke)", tabTitle(Route.Grid(listOf("jien_(nikke)")), names = names::get))
     assertEquals("K-Suwabe -Smiling", tabTitle(Route.Grid(listOf("K-suwabe", "-smile")), names = names::get))
-    assertEquals("from K-Suwabe (closed)", closedBlockTitle(listOf("k-suwabe"), names::get))
+    assertEquals("K-Suwabe (closed)", closedSourceName(listOf("k-suwabe"), names::get))
   }
 
   @Test

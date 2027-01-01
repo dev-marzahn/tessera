@@ -614,7 +614,9 @@ class QueuePathTest {
       moving("choosing a place") { path.placeChosen(TabId("p4000")) }
       moving("keeping") { path.kept(TabId("p7"), queue) }
       moving("choosing a place") { path.placeChosen(TabId("p1000")) }
-      reading("listing the finds") { path.toCome(queue) }
+      val listed = reading("listing the finds") { path.toCome(queue) }.map { it.id }
+      val tap = QueueChange.FindChosen(TabId("p7"), listed, AfterFind.BaseGoesOn())
+      moving("choosing a find") { path.findChosen(tap, queue) }
       moving("swiping back") { path.swipeBack(queue) }
       moving("restoring") {
         reading("saving") { path.saved(queue, reopenable = emptySet(), later = path.swipedPast) }

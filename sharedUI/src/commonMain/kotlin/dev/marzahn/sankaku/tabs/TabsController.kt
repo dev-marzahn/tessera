@@ -122,9 +122,6 @@ internal fun headsKeptPosts(kind: QueueKind): Boolean = kind == QueueKind.Source
 internal fun closeLabel(tab: TabState, keptStay: Int): String =
   if (keptStay > 0 && headsKeptPosts(tab.kind)) "Close ${tab.title}${keptStaySuffix(keptStay)}" else CLOSE_LABEL
 
-internal fun closedBlockTitle(source: List<String>, names: TagNameLookup = NoTagNames): String =
-  "from ${closedSourceName(source, names)}"
-
 internal fun closedSourceName(source: List<String>, names: TagNameLookup = NoTagNames): String =
   "${tabTitle(searchSource(source), names = names)} (closed)"
 
@@ -206,10 +203,7 @@ class TabsController @Suppress("LongParameterList") constructor(
   val evicted: SharedFlow<TabId> = _evicted.asSharedFlow()
 
   fun startKeptRun(ids: List<TabId>, at: TabId, endCard: TabId? = null) {
-    if (ids.isEmpty()) return
-    val members = ids.toSet()
-    val later = _tabs.value.asSequence().filter { it.later && it.id in members }.map { it.id }.toSet()
-    start(KeptRun(KeptRunKind.Kept, ids, at, clock.now(), decided = later, endCard = endCard))
+    if (ids.isNotEmpty()) start(ListedRun(KeptRunKind.Kept, ids).startedAt(at, endCard))
   }
 
   fun startUnseenRun(ids: List<TabId>, at: TabId? = null) =
@@ -220,7 +214,31 @@ class TabsController @Suppress("LongParameterList") constructor(
 
   private fun startFilteredRun(kind: KeptRunKind, ids: List<TabId>, at: TabId?, endCard: TabId?) {
     val first = at?.takeIf { it in ids } ?: ids.firstOrNull() ?: return
-    start(KeptRun(kind, ids, first, clock.now(), endCard = endCard))
+    start(ListedRun(kind, ids).startedAt(first, endCard))
+  }
+
+  private fun ListedRun.startedAt(post: TabId, endCard: TabId? = null): KeptRun {
+    val members = if (kind == KeptRunKind.Kept) ids.toSet() else emptySet()
+    val decided = _tabs.value.filter { it.id in members && it.later }.mapTo(HashSet()) { it.id }
+    return KeptRun(kind, ids, post, clock.now(), decided, endCard = endCard)
+  }
+
+  internal fun showFind(find: WallFind, page: List<WallBlock>, listed: ListedRun?) = mutate {
+    val id = find.tab.id
+    val start = find.place.runStart
+    val then = when {
+      listed != null && start != null && liveRun?.kind != listed.kind -> {
+        keptRun = listed.startedAt(start.post)
+        AfterFind.RunStarts(listed.ids, start)
+      }
+      liveRun != null && (listed != null || moves.pathNow?.leadsToTheBase(id) == true) -> AfterFind.BaseGoesOn(start)
+      else -> {
+        keptRun = null
+        AfterFind.RunEnds
+      }
+    }
+    moves.changed(QueueChange.FindChosen(id, page.findsInOrder(), then))
+    show(find.tab, Arrival.Back)
   }
 
   private fun start(run: KeptRun) {

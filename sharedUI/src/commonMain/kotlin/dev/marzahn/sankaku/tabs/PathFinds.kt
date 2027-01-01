@@ -134,4 +134,6 @@ internal data class Finds(val all: List<Find> = emptyList()) : FindIndex {
   }
 }
 
-internal data class FindToCome(val id: TabId, val from: TabId, val waitsFor: TabId? = null)
+internal data class FindToCome(val id: TabId, val foundOn: List<TabId>, val waitsFor: TabId? = null) {
+  val from: TabId get() = foundOn.first()
+}

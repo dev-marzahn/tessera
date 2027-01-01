@@ -41,10 +41,10 @@ class QueueWallItemsTest {
   private fun tab(title: String) = tabs.tabs.value.single { it.title == title }
 
   private fun wall(filter: QueueFilter = QueueFilter.All, gOnly: Boolean = false): List<WallBlock> {
-    val rows = queueListing(
+    val listing = queueListing(
       tabs.tabs.value, emptyList(), inline = null, query = null, gOnly, filter, seen = seen, known = known,
-    ).rows
-    return queueWall(rows, filter, WallFacts(tabs.active.value, known, seen, { sizes[it.id] }, tabs.tagType))
+    )
+    return queueWall(listing,filter, WallFacts(tabs.active.value, known, seen, { sizes[it.id] }, tabs.tagType))
   }
 
   private fun List<WallBlock>.described() = map { block ->
@@ -145,7 +145,7 @@ class QueueWallItemsTest {
     tab("p2").markLater()
     tabs.activate(tab("p3").id)
 
-    val tiles = wall().flatMap { it.tiles }
+    val tiles = wall().flatMap { it.tiles }.filterIsInstance<WallTile>()
 
     assertEquals(
       listOf(
