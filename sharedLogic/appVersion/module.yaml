@@ -1,0 +1,10 @@
+product:
+  type: kmp/lib
+  platforms: [ jvm, android ]
+
+apply:
+  - //common.module-template.yaml
+
+settings:
+  android:
+    namespace: dev.marzahn.sankaku.version

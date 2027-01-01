@@ -57,9 +57,7 @@ kotlin {
     androidResources {
       enable = true
     }
-    withHostTest {
-      isReturnDefaultValues = true
-    }
+    withHostTest {}
   }
 
   sourceSets {

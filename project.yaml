@@ -1,0 +1,14 @@
+modules:
+  - androidApp
+  - demo
+  - desktopApp
+  - desktopApp/demoLauncher
+  - desktopApp/noDemo
+  - sharedLogic
+  - sharedLogic/appVersion
+  - sharedLogic/deviceTest
+  - sharedUI
+  - smoke-test
+
+plugins:
+  - ./desktopApp/noDemo

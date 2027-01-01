@@ -155,6 +155,57 @@ adb install -r androidApp/build/outputs/apk/smoke/androidApp-smoke.apk
 adb shell am start -S -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity --ei seedQueue 40
 ```
 
+## Building with the Kotlin Toolchain
+
+`./kotlin` builds both apps without Gradle, with [a fork of the Kotlin Toolchain](https://github.com/dev-marzahn/kotlin-toolchain).
+[Releases](#releases), canaries and nightlies use Gradle. The modules are listed in `project.yaml`. Each has a
+`module.yaml`, and `common.module-template.yaml` holds the settings they share. The script downloads the toolchain and
+JDK 25, which compiles the code and runs the tests and the desktop app. Gradle uses JDK 27 instead.
+
+**Before the first build,** create two files that Git ignores. `./kotlin` generates neither:
+
+```sh
+mkdir -p sharedLogic/appVersion/src sharedUI/composeResources@jvm/files sharedUI/composeResources@android/files
+printf '%s\n' 'package dev.marzahn.sankaku' '' 'const val UNVERSIONED_APP_VERSION: String = "dev"' \
+  'const val APP_VERSION: String = "dev"' > sharedLogic/appVersion/src/AppVersion.kt
+./gradlew :sharedUI:exportLibraryDefinitions
+for platform in jvm android; do
+  cp sharedUI/build/generated/aboutLibraries/aboutlibraries.json "sharedUI/composeResources@$platform/files/"
+done
+```
+
+**Build:** `./kotlin build` builds every module, with Android's debug variant. `-v` chooses the variants:
+
+```sh
+./kotlin build -v debug -v release -v smoke
+```
+
+The APKs are `build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk` and the same for `Release` and `Smoke`.
+
+**Test:** this runs the fast tests, Android host tests included:
+
+```sh
+./kotlin test --exclude-tag=heavy -m sharedLogic -m sharedUI -m demo -m desktopApp -m androidApp
+```
+
+Add `--include-classes` with a full class name to run one class. Keep `--exclude-tag=heavy` on every local run, also
+with `--include-classes`: [heavy tests](#checks) run only in the nightly. The
+[2-minute limit](#time-limits-on-fast-tests) applies to every test here, and the 10-second limit to none.
+
+**Demo mode:** this starts the desktop app in [demo mode](#demo-mode), with the heap limit of the installed app. Add
+`-Dsankaku.debug.` flags inside the quotes:
+
+```sh
+./kotlin run -m demoLauncher --jvm-args="-Xmx512m -Dsankaku.debug.safeOnly=true"
+```
+
+**Koin:** `compileIncrementally: false` in both apps and `demoLauncher` stands in for Gradle's `strictSafety`: after a
+change in one of them or a module it uses, the Koin compiler sees every file of that module again. It reports `KOIN-W003`
+for `startKoin`, because it can't follow the computed list of `appModules`, so it doesn't check the whole app's graph.
+
+**No demo in a shipped app:** the build of the Android release variant fails if it contains `:demo`, also through
+another module. For the desktop app, `./kotlin check noDemo` fails, with the plugin in `desktopApp/noDemo`.
+
 ## Baseline profile
 
 The release APK contains a baseline profile, so Android can compile the code of a cold start to the queue page ahead

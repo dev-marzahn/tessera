@@ -1,0 +1,30 @@
+product:
+  type: kmp/lib
+  platforms: [ jvm, android ]
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //sharedUI
+  - $libs.androidx.navigation3.runtime
+  - io.coil-kt.coil3:coil-compose
+  - io.ktor:ktor-client-mock
+  - $libs.okio
+
+dependencies@android:
+  - $libs.androidx.media3.exoplayer
+
+test-dependencies@jvm:
+  - $libs.androidx.paging.testing
+  - com.github.javakeyring:java-keyring:1.0.4
+  - org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0
+
+settings:
+  android:
+    namespace: dev.marzahn.sankaku.demo
+  jvm:
+    test:
+      systemProperties:
+        sankaku.debug.safeOnly: true
+        sankaku.debug.dataDir: ../build/tasks/_demo_testJvm/app-data

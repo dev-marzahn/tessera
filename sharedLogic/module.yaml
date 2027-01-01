@@ -1,0 +1,38 @@
+product:
+  type: kmp/lib
+  platforms: [ jvm, android ]
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //sharedLogic/appVersion: exported
+  - io.ktor:ktor-client-core: exported
+  - io.ktor:ktor-client-auth: exported
+  - io.ktor:ktor-client-content-negotiation
+  - io.ktor:ktor-serialization-kotlinx-json
+  - $kotlin.serialization.json: exported
+  - org.jetbrains.kotlinx:kotlinx-coroutines-core: exported
+  - $libs.kotlinx.datetime
+  - $libs.androidx.paging.common: exported
+
+dependencies@jvm:
+  - io.ktor:ktor-client-okhttp
+  - com.github.javakeyring:java-keyring:1.0.4
+
+dependencies@android:
+  - io.ktor:ktor-client-okhttp
+  - $libs.androidx.datastore.preferences
+  - com.google.crypto.tink:tink-android:1.24.0
+
+test-dependencies:
+  - io.ktor:ktor-client-mock
+  - $libs.turbine
+  - $libs.androidx.paging.testing
+  - $libs.kotest.property
+
+settings:
+  kotlin:
+    serialization: enabled
+  android:
+    namespace: dev.marzahn.sankaku.logic

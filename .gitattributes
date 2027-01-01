@@ -1,1 +1,3 @@
 androidApp/baselineProfiles/cold-start.txt linguist-generated
+/kotlin text eol=lf
+/kotlin.bat text eol=crlf

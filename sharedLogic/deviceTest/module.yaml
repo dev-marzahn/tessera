@@ -1,0 +1,15 @@
+product: android/test
+
+apply:
+  - //common.module-template.yaml
+
+dependencies:
+  - //sharedLogic
+  - $libs.androidx.datastore.preferences
+  - org.jetbrains.kotlin:kotlin-test:2.5.0
+  - androidx.test:runner:1.7.0
+  - androidx.test.ext:junit:1.3.0
+
+settings:
+  android:
+    namespace: dev.marzahn.sankaku.logic.test

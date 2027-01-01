@@ -3,6 +3,8 @@
 .gradle
 **/build/
 !src/**/build/
+/sharedLogic/appVersion/src/
+/sharedUI/composeResources@*/files/aboutlibraries.json
 local.properties
 .idea
 .DS_Store
