@@ -1,1 +1,1 @@
-QUEUE_WALL = []
+QUEUE_WALL = ["canary", "nightly"]
