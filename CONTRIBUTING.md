@@ -219,6 +219,19 @@ of the build tools:
   build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk
 ```
 
+**DMG:** on a Mac, check that the app doesn't contain `:demo`, then package it. `package` doesn't run that check itself:
+
+```sh
+./kotlin check noDemo -m desktopApp
+CONVENTIONS_VERSION=100.4.1 ./kotlin package -m desktopApp --format=dmg
+```
+
+The second command prints the path of the DMG, here `build/tasks/_desktopApp_dmgJvm/Tessera-100.4.1.dmg`. The DMG is for
+the processor of the Mac that makes it. Its version is the `X.Y.Z` of `CONVENTIONS_VERSION`, and 1.0.0 without one. The
+app's name, bundle ID, icon, heap limit and Java modules are under `desktopApp` in
+[`desktopApp/module.yaml`](desktopApp/module.yaml) for `./kotlin`, and in `desktopApp/build.gradle.kts` for Gradle.
+Change them in both.
+
 **Check a change:** run these two commands in place of [`./gradlew affectedCheck`](#checks):
 
 ```sh
@@ -298,20 +311,35 @@ or move code that runs between launch and the queue page. The build ignores entr
 and doesn't tell you what the profile misses.
 
 You need `adb` on your `PATH` and a running emulator with Android 13 or newer, without Tessera installed. If more
-than one device is connected, set `ANDROID_SERIAL` to the emulator's serial. Then run:
+than one device is connected, set `ANDROID_SERIAL` to the emulator's serial. Then build the app and record it, with
+Gradle or with [`./kotlin`](#building-with-the-kotlin-toolchain).
+
+**With Gradle**, which builds the releases:
 
 ```sh
 ./gradlew :androidApp:assembleDebug :androidApp:assembleRelease -Ptessera.recordProfile=true
-androidApp/record-profile.sh
+androidApp/record-profile.sh gradle
 ```
 
 `tessera.recordProfile` builds the release APK without R8 and signs it with the debug key, so that the script can
 install it over the debug APK and record the original names. Use the property only for recording: nothing
 stops a local release build while it's set.
 
+**With `./kotlin`**, the script records the debug APK itself. It has the original names, and the features of a release
+as long as `CONVENTIONS_CHANNEL` isn't set:
+
+```sh
+env -u CONVENTIONS_CHANNEL ./kotlin build -m androidApp
+androidApp/record-profile.sh kotlin
+```
+
 The script turns on airplane mode, [seeds heavy use](#demo-mode), starts the app cold several times and rewrites
-`cold-start.txt`. It then uninstalls Tessera and turns airplane mode off. Check that a release build accepts the new
-profile, then commit the file:
+`cold-start.txt`. It then uninstalls Tessera and turns airplane mode off. It fails and leaves `cold-start.txt` as it was
+if the starts were too slow for Android to record most methods as part of the startup. Run it again when the computer is
+less busy.
+
+Check that a release build accepts the new profile, then commit the file. `./kotlin` puts no baseline profile into an
+APK, so use Gradle:
 
 ```sh
 ./gradlew :androidApp:assembleRelease

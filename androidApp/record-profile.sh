@@ -5,8 +5,6 @@ app=dev.marzahn.tessera
 activity="$app/dev.marzahn.sankaku.MainActivity"
 receiver="$app/androidx.profileinstaller.ProfileInstallReceiver"
 module="$(cd "$(dirname "$0")" && pwd)"
-debug_apk="$module/build/outputs/apk/debug/androidApp-debug.apk"
-recording_apk="$module/build/outputs/apk/release/androidApp-release.apk"
 profile="$module/baselineProfiles/cold-start.txt"
 cold_starts=5
 
@@ -14,6 +12,20 @@ fail() {
   echo "record-profile: $1" >&2
   exit 1
 }
+
+case "${1-}" in
+  kotlin)
+    build_command="env -u CONVENTIONS_CHANNEL ./kotlin build -m androidApp"
+    debug_apk="$module/../build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk"
+    recording_apk="$debug_apk"
+    ;;
+  gradle)
+    build_command="./gradlew :androidApp:assembleDebug :androidApp:assembleRelease -Ptessera.recordProfile=true"
+    debug_apk="$module/build/outputs/apk/debug/androidApp-debug.apk"
+    recording_apk="$module/build/outputs/apk/release/androidApp-release.apk"
+    ;;
+  *) fail "name the build that made the APKs: record-profile.sh kotlin|gradle" ;;
+esac
 
 wait_for_seed() {
   for _ in {1..90}; do
@@ -30,8 +42,8 @@ tell_profile_installer() {
     fail "the app's profile installer refused: $*"
 }
 
-[[ -f "$debug_apk" && -f "$recording_apk" ]] || fail "build both APKs first:
-  ./gradlew :androidApp:assembleDebug :androidApp:assembleRelease -Ptessera.recordProfile=true"
+[[ -f "$debug_apk" && -f "$recording_apk" ]] || fail "build the app first:
+  $build_command"
 [[ "$(adb shell getprop ro.boot.qemu)" == 1 ]] || fail "this only runs on an emulator"
 [[ -z "$(adb shell pm list packages "$app")" ]] || fail "uninstall $app from the emulator first: this replaces its data"
 
@@ -68,10 +80,15 @@ adb shell am force-stop "$app"
 
 without_receiver_types() { sed 's/+.*//'; }
 
+mostly_startup_methods() {
+  awk '/->/ { methods++; if (/^H?S/) startup++ } END { exit !(startup * 2 > methods) }' "$1"
+}
+
 recorded="$(mktemp)"
 adb shell pm dump-profiles --dump-classes-and-methods "$app"
 adb exec-out cat "/data/misc/profman/$app-primary.prof.txt" | without_receiver_types | LC_ALL=C sort -u > "$recorded"
 grep -q 'Ldev/marzahn/sankaku/.*/QueuePageKt;' "$recorded" || fail "the cold starts never reached the queue page"
+mostly_startup_methods "$recorded" || fail "the emulator was too slow to record the startup: run this again with less load"
 mkdir -p "$(dirname "$profile")"
 mv "$recorded" "$profile"
 wc -l "$profile"
