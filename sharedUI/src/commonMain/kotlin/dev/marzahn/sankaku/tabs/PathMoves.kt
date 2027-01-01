@@ -8,6 +8,8 @@ internal fun QueuePath.forward(queue: PathQueue): QueuePath? {
 
 internal fun QueuePath.movedOnToTheEnd(): QueuePath = copy(swipedPast = swipedPast + shown)
 
+internal fun QueuePath.undecided(id: TabId): QueuePath = copy(swipedPast = swipedPast - id)
+
 internal fun QueuePath.steppedForward(queue: PathQueue): QueuePath? {
   val walk = PathWalk(this, queue)
   val visit = walk.landings().firstOrNull()?.visit ?: return null

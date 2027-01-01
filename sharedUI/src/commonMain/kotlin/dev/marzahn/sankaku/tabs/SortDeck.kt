@@ -243,6 +243,7 @@ class SortDeck(
     lastLater = null
     shown = false
     tabs.activate(source.id)
+    tabs.moves.changed(QueueChange.SourceEntered(source.id))
   }
 
   fun later() {
@@ -323,8 +324,13 @@ class SortDeck(
   private fun leaveSource() {
     if (goneIn == null) return
     likedInside[position] = likedInside[position].orEmpty() + (liked() - likedAtGoIn)
+    exitSource()
+  }
+
+  private fun exitSource() {
     goneIn = null
     inKept = false
+    tabs.moves.changed(QueueChange.SourceExited)
   }
 
   fun closeAndNext() {
@@ -353,11 +359,11 @@ class SortDeck(
     backOnTheNextCard()
   }
 
-  fun itemShown(id: TabId) {
+  fun itemShown() {
     val source = goneIn ?: return
     if (tabs.keptRunKind() != null) return endAtStart()
     if (inKept) {
-      if (leavesGoneIn(source, id)) backOnTheNextCard()
+      if (tabs.moves.hasLeft(source)) backOnTheNextCard()
       return
     }
     if (open(source) == null) {
@@ -366,20 +372,10 @@ class SortDeck(
       backOnTheNextCard()
       return
     }
-    if (leavesGoneIn(source, id)) backToDeck()
+    if (tabs.moves.hasLeft(source)) backToDeck()
   }
 
-  fun goneInEndsAt(next: TabId?): Boolean {
-    val source = goneIn ?: return false
-    return next == null || leavesGoneIn(source, next)
-  }
-
-  private fun leavesGoneIn(source: TabId, id: TabId): Boolean {
-    val all = tabs.tabs.value
-    if (tabs.wayBackPath.returnsToBlock(all, id, source)) return false
-    val end = all.indexOfLast { it.id == source || it.block == source }
-    return end < 0 || all.indexOfFirst { it.id == id } > end
-  }
+  fun isNext(): Boolean = goneIn?.let(tabs.moves::nextLeaves) == true
 
   fun stop() {
     stopped = true
@@ -404,7 +400,7 @@ class SortDeck(
     back?.takeIf { it != tabs.active.value && open(it) != null }?.let(tabs::activate)
     if (run?.goneIn == null) return
     restore(run)
-    if (open(run.goneIn) == null) itemShown(tabs.active.value)
+    if (open(run.goneIn) == null) itemShown()
   }
 
   private class SavedSortRun(
@@ -440,6 +436,7 @@ class SortDeck(
     likedInside.putAll(run.likedInside)
     likedAtGoIn = run.likedAtGoIn
     goneIn = run.goneIn
+    run.goneIn?.let { tabs.moves.changed(QueueChange.SourceEntered(it)) }
     inKept = run.inKept
     posts.putAll(run.posts)
     lastDone = run.lastDone
@@ -454,8 +451,7 @@ class SortDeck(
     running = false
     shown = false
     stopped = false
-    goneIn = null
-    inKept = false
+    exitSource()
     cards.clear()
     posts.clear()
     answers.clear()

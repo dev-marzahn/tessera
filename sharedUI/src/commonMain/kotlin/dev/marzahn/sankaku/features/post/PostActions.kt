@@ -68,9 +68,12 @@ class PostActions(
   refusals: Flow<OutboxSender.Refusal> = emptyFlow(),
   private val store: PostStateStore,
   private val nextAction: suspend () -> Unit = { awaitCancellation() },
+  private val onOpenedFrom: (PostDto) -> Unit = onActed,
 ) {
 
   fun actedOn(post: PostDto) = onActed(post)
+
+  fun openedFrom(post: PostDto) = onOpenedFrom(post)
 
   private val shown = MutableStateFlow<String?>(null)
 

@@ -423,7 +423,7 @@ class SortDeckTest {
     deck.goIn()
 
     tabs.next()
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
 
     assertEquals(b.id, tabs.active.value)
     assertTrue(deck.shown)
@@ -443,10 +443,10 @@ class SortDeckTest {
     assertEquals(listOf("browse", "artist a", "post 1", "tag t", "artist b"), titles().map { it.lowercase() })
 
     tabs.next()
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
     assertFalse(deck.shown)
     tabs.next()
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
 
     assertEquals("tag t", tabs.activeTab.title.lowercase())
     assertTrue(deck.shown)
@@ -463,7 +463,7 @@ class SortDeckTest {
     a.markTouched(a.top as Route.Grid)
 
     tabs.search(Route.Grid(listOf("tag_t")))
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
 
     assertFalse(deck.shown)
     assertEquals(a.id, deck.goneIn)
@@ -493,7 +493,7 @@ class SortDeckTest {
     deck.goIn()
 
     undo.close(a.id)
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
 
     assertTrue(deck.shown)
     assertEquals(b, deck.card)
@@ -549,13 +549,13 @@ class SortDeckTest {
     deck.goIn()
 
     tabs.previous()
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
 
     assertFalse(deck.shown)
     assertEquals(b.id, deck.goneIn)
     tabs.activate(b.id)
     tabs.next()
-    deck.itemShown(tabs.active.value)
+    deck.itemShown()
     assertEquals(a.id, tabs.active.value)
     assertTrue(deck.shown)
   }

@@ -36,6 +36,7 @@ import dev.marzahn.sankaku.features.settings.ClearCache
 import dev.marzahn.sankaku.features.settings.ClearEverything
 import dev.marzahn.sankaku.features.settings.ClearSavedTabs
 import dev.marzahn.sankaku.features.post.actedOn
+import dev.marzahn.sankaku.features.post.openedFrom
 import dev.marzahn.sankaku.features.settings.SettingsController
 import dev.marzahn.sankaku.shell.ShortcutSheetController
 import dev.marzahn.sankaku.features.grid.GridCursorRequest
@@ -237,6 +238,7 @@ val postModule = module {
       get<OutboxSender>().refusals,
       get(),
       tabs::awaitNextAction,
+      openedFrom(tabs, actedOn(get(), tabs)),
     )
   }
   single { OriginalFiles(get(MAIN_CLIENT), get(), get(), get()) }
