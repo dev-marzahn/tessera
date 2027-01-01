@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,21 +86,29 @@ private class ScrubbedRows(
   }
 }
 
+@Stable
+internal class ScrubberHeight {
+  var px by mutableIntStateOf(0)
+    private set
+
+  val measured: Modifier = Modifier.onSizeChanged { px = it.height }
+}
+
 @Composable
 internal fun Scrubber(
   scrubbed: Scrubbed,
   modifier: Modifier = Modifier,
+  height: ScrubberHeight = remember { ScrubberHeight() },
   onDragStart: () -> Unit = {},
   bubble: @Composable (fraction: Float) -> Unit,
 ) {
   val thumbPx = with(LocalDensity.current) { THUMB_HEIGHT.toPx() }
   val content by rememberUpdatedState(scrubbed)
   val dragStarted by rememberUpdatedState(onDragStart)
-  var track by remember { mutableIntStateOf(0) }
   var dragged by remember { mutableStateOf<Float?>(null) }
-  Box(modifier.onSizeChanged { track = it.height }) {
-    if (!scrubbed.isLong || track == 0) return@Box
-    val room = (track - thumbPx).coerceAtLeast(1f)
+  Box(modifier.then(height.measured)) {
+    if (!scrubbed.isLong || height.px == 0) return@Box
+    val room = (height.px - thumbPx).coerceAtLeast(1f)
     val top = dragged ?: (scrubbed.fraction * room)
     if (dragged != null) {
       Box(Modifier.align(endCentredOn(top + thumbPx / 2)).padding(end = SCRUBBER_WIDTH + 12.dp)) { bubble(top / room) }
