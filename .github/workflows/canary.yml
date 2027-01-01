@@ -5,20 +5,19 @@ on:
 concurrency:
   group: canary
   cancel-in-progress: false
-env:
-  ORG_GRADLE_PROJECT_conventionsChannel: canary
 jobs:
   version:
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@111.0.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@111.2.0
   apk:
     needs: version
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/android-apk.yml@111.0.0
+    uses: dev-marzahn/conventions/.github/workflows/kotlin-android-apk.yml@111.2.0
     with:
       app-name: Tessera
+      module: androidApp
       version: ${{ needs.version.outputs.version }}
       channel: canary
       attach-mapping: true
@@ -30,17 +29,18 @@ jobs:
   smoke:
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@111.0.0
+    uses: dev-marzahn/conventions/.github/workflows/kotlin-smoke.yml@111.2.0
     with:
       channel: canary
       application-id: dev.marzahn.tessera
-      smoke-task: ':smoke-test:connectedSmokeAndroidTest'
+      module: androidApp
+      walk-module: smoke-test
   publish:
     needs: [version, apk, smoke]
     if: needs.apk.outputs.built == 'true'
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@111.0.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@111.2.0
     with:
       channel: canary
       built-version: ${{ needs.version.outputs.version }}

@@ -6,31 +6,45 @@ on:
 concurrency:
   group: nightly
   cancel-in-progress: false
-env:
-  ORG_GRADLE_PROJECT_conventionsChannel: nightly
 jobs:
   tests:
     permissions:
       actions: read
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/nightly.yml@111.0.0
+    uses: dev-marzahn/conventions/.github/workflows/kotlin-nightly.yml@111.2.0
     with:
-      device-test-task: connectedAndroidDeviceTest
-      fast-check-task: nightlyFastCheck
+      device-test-module: deviceTest
       device-api-levels: '[31, "37.0"]'
+  release-lint:
+    name: Run Android Lint on the release variant
+    needs: tests
+    if: needs.tests.outputs.tested == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      CONVENTIONS_CHANNEL: nightly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: dev-marzahn/conventions/.github/kotlin-setup@111.2.0
+      - run: ./kotlin check lint -m androidApp -v release
   version:
     needs: tests
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@111.0.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@111.2.0
   apk:
     needs: version
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/android-apk.yml@111.0.0
+    uses: dev-marzahn/conventions/.github/workflows/kotlin-android-apk.yml@111.2.0
     with:
       app-name: Tessera
+      module: androidApp
       version: ${{ needs.version.outputs.version }}
       channel: nightly
       attach-mapping: true
@@ -44,28 +58,30 @@ jobs:
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/smoke.yml@111.0.0
+    uses: dev-marzahn/conventions/.github/workflows/kotlin-smoke.yml@111.2.0
     with:
       channel: nightly
       application-id: dev.marzahn.tessera
-      smoke-task: ':smoke-test:connectedSmokeAndroidTest'
+      module: androidApp
+      walk-module: smoke-test
       monkey-events: 500
   installers:
     needs: version
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/desktop-installers.yml@111.0.0
+    uses: dev-marzahn/conventions/.github/workflows/kotlin-desktop-installers.yml@111.2.0
     with:
       app-name: Tessera
+      module: desktopApp
       version: ${{ needs.version.outputs.version }}
       channel: nightly
-      macos-app-task: ':desktopApp:createDistributable'
+      checks: noDemo
   publish:
-    needs: [version, apk, smoke, installers]
+    needs: [release-lint, version, apk, smoke, installers]
     if: needs.apk.outputs.built == 'true'
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@111.0.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@111.2.0
     with:
       channel: nightly
       built-version: ${{ needs.version.outputs.version }}

@@ -5,7 +5,7 @@ app=dev.marzahn.tessera
 activity="$app/dev.marzahn.sankaku.MainActivity"
 receiver="$app/androidx.profileinstaller.ProfileInstallReceiver"
 module="$(cd "$(dirname "$0")" && pwd)"
-profile="$module/baselineProfiles/cold-start.txt"
+profile="$module/baselineProfiles@release/cold-start.txt"
 cold_starts=5
 
 fail() {

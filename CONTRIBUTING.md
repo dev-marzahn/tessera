@@ -74,15 +74,15 @@ delete its flag and the code it replaces.
 - **`QUEUE_WALL`**, the wall: on a phone, the queue page shows the kept posts as pictures under their sources. Without
   it, the page lists them in rows.
 
-With Gradle, a build gets its features as follows. [`./kotlin`](#building-with-the-kotlin-toolchain) takes the channel
-from a variable instead, for debug APKs too.
+CI sets the channel: a canary or nightly, and the smoke build [the walk](#the-walk) runs on, have the features that list
+theirs, and a release has none. On your machine, [`./kotlin`](#building-with-the-kotlin-toolchain) takes the channel from a
+variable, for debug APKs too. With Gradle, a build gets its features as follows:
 
 | Build | Channel | Features it has |
 | --- | --- | --- |
 | A debug APK, also in [demo mode](#demo-mode) | None needed | All |
-| The canary and nightly APKs, and the smoke build [the walk](#the-walk) runs on | Set by CI | Those that list the channel |
-| A release APK, in CI or from `assembleRelease` | `release`, the default | None |
-| A smoke build made by hand | `release`, the default | None. With `-PconventionsChannel=canary`, those that list `canary` |
+| A release APK | `release`, the default | None |
+| A smoke build | `release`, the default | None. With `-PconventionsChannel=canary`, those that list `canary` |
 
 The desktop app has no phone queue page, so it has no flag for it.
 
@@ -181,10 +181,11 @@ adb shell am start -S -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity --
 ## Building with the Kotlin Toolchain
 
 `./kotlin` builds both apps without Gradle, with [a fork of the Kotlin Toolchain](https://github.com/dev-marzahn/kotlin-toolchain).
-[Releases](#releases), canaries and nightlies use Gradle. The modules are listed in `project.yaml`. Each has a
-`module.yaml`. `base.module-template.yaml` holds the settings that all modules share. `common.module-template.yaml` adds
-those that all modules except `fastTestTimeout` and this repo's own build plugins share. The script downloads the
-toolchain and JDK 25, which compiles the code and runs the tests and the desktop app. Gradle uses JDK 27 instead.
+[The checks on PRs](#pull-request-checks), [canaries, nightlies](#canary-and-nightly) and [releases](#releases) use it.
+The modules are listed in `project.yaml`. Each has a `module.yaml`. `base.module-template.yaml` holds the settings that
+all modules share. `common.module-template.yaml` adds those that all modules except `fastTestTimeout` and this repo's own
+build plugins share. The script downloads the toolchain and JDK 25, which compiles the code and runs the tests and the
+desktop app. Gradle uses JDK 27 instead.
 
 **Build:** `./kotlin build` builds every module, with Android's debug variant. `-v` chooses the variants:
 
@@ -233,21 +234,19 @@ app's name, bundle ID, icon, heap limit and Java modules are under `desktopApp` 
 [`desktopApp/module.yaml`](desktopApp/module.yaml) for `./kotlin`, and in `desktopApp/build.gradle.kts` for Gradle.
 Change them in both.
 
-**Check a change:** run these two commands in place of [`./gradlew affectedCheck`](#checks):
+**Check a change:** run this in place of [`./gradlew affectedCheck`](#checks):
 
 ```sh
 ./kotlin do affected-check
-./kotlin check detekt
 ```
 
-- `affected-check` compiles every module except the Android app's release and smoke variants, and runs the fast tests your
-  change can reach, Android host tests included. The conventions'
-  [Test tiers on the Kotlin Toolchain fork](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/test-tiers.md)
-  explains how it picks them.
-- `check detekt` reports the findings in whole modules, not only in the files you changed. It skips a module that hasn't
-  changed since it last passed.
+It compiles every module except the Android app's release and smoke variants, runs the fast tests your change can reach,
+Android host tests included, and runs detekt on the Kotlin files you changed. The conventions'
+[Test tiers on the Kotlin Toolchain fork](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/test-tiers.md)
+explains how it picks the tests.
 
 `./kotlin do fast-check` runs every fast test and every check listed under **Checks** below, except `lint`.
+`./kotlin do pull-request-check` does the same with detekt on the changed files only.
 
 **Test:** this runs one fast test class. Name its module and a platform its folder is for (`jvm` or `android`). The run
 fails if it includes a module or platform without that class:
@@ -291,7 +290,8 @@ change in one of them or a module it uses, the Koin compiler sees every file of 
 for `startKoin`, because it can't follow the computed list of `appModules`, so it doesn't check the whole app's graph.
 
 **No demo in a shipped app:** the build of the Android release variant fails if it contains `:demo`, also through
-another module. For the desktop app, `./kotlin check noDemo` fails, with the plugin in `desktopApp/noDemo`.
+another module. For the desktop app, `./kotlin check noDemo` fails, with the plugin in `desktopApp/noDemo`. CI runs it on
+every PR, and before it makes a DMG.
 
 **The open-source licences:** the plugin in `sharedUI/licenceList` makes the list that Settings → About shows, from the
 output of `./kotlin show dependencies`. The build fails if that output has a line the plugin can't read. The plugin makes
@@ -307,15 +307,23 @@ no licence for the library, name it in `sharedUI/licences/libraries/`, as in `gu
 
 The release APK contains a baseline profile, so Android can compile the code of a cold start to the queue page ahead
 of time. The profile is recorded in
-[`cold-start.txt`](androidApp/baselineProfiles/cold-start.txt). Record it again when you change, rename
+[`cold-start.txt`](androidApp/baselineProfiles@release/cold-start.txt). Record it again when you change, rename
 or move code that runs between launch and the queue page. The build ignores entries that no longer match the code
 and doesn't tell you what the profile misses.
 
 You need `adb` on your `PATH` and a running emulator with Android 13 or newer, without Tessera installed. If more
 than one device is connected, set `ANDROID_SERIAL` to the emulator's serial. Then build the app and record it, with
-Gradle or with [`./kotlin`](#building-with-the-kotlin-toolchain).
+[`./kotlin`](#building-with-the-kotlin-toolchain) or with Gradle.
 
-**With Gradle**, which builds the releases:
+**With `./kotlin`**, which builds the releases, the script records the debug APK. It has the original names, and the
+features of a release as long as `CONVENTIONS_CHANNEL` isn't set:
+
+```sh
+env -u CONVENTIONS_CHANNEL ./kotlin build -m androidApp
+androidApp/record-profile.sh kotlin
+```
+
+**With Gradle**, it records a release APK:
 
 ```sh
 ./gradlew :androidApp:assembleDebug :androidApp:assembleRelease -Ptessera.recordProfile=true
@@ -326,27 +334,20 @@ androidApp/record-profile.sh gradle
 install it over the debug APK and record the original names. Use the property only for recording: nothing
 stops a local release build while it's set.
 
-**With `./kotlin`**, the script records the debug APK itself. It has the original names, and the features of a release
-as long as `CONVENTIONS_CHANNEL` isn't set:
-
-```sh
-env -u CONVENTIONS_CHANNEL ./kotlin build -m androidApp
-androidApp/record-profile.sh kotlin
-```
-
 The script turns on airplane mode, [seeds heavy use](#demo-mode), starts the app cold several times and rewrites
 `cold-start.txt`. It then uninstalls Tessera and turns airplane mode off. It fails and leaves `cold-start.txt` as it was
 if the starts were too slow for Android to record most methods as part of the startup. Run it again when the computer is
 less busy.
 
-Check that a release build accepts the new profile, then commit the file. `./kotlin` puts no baseline profile into an
-APK, so use Gradle:
+Check that a release build accepts the new profile, then commit the file:
 
 ```sh
-./gradlew :androidApp:assembleRelease
+./kotlin build -m androidApp -v release
 ```
 
-This build fails if the APK's profile has none of the app's own classes.
+This build fails if it can't read an entry, or if the APK's profile has none of the app's own classes. Gradle's
+`:androidApp:assembleRelease` fails for the second reason too. The file is in `baselineProfiles@release/`, so only the
+release APK gets its entries: [the smoke build](#the-smoke-build) has none of them.
 [No check on a PR builds the release APK](#the-release-variant).
 
 ## No live checks
@@ -368,7 +369,8 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
   off and never starts Koin outside its tests.
 - [The smoke build](#the-smoke-build) (`androidApp/src@smoke`) and `:desktopApp:runDemo` are always in demo mode. The
   debug APK (`androidApp/src@debug`) starts in it only with `--ez demo true`. The release APK and the DMG never do:
-  `fastCheck` fails if the classpath of either contains `:demo`. Desktop tests also use `desktopApp/demoLauncher`.
+  CI makes neither if it contains [`:demo`](#building-with-the-kotlin-toolchain). Desktop tests also use
+  `desktopApp/demoLauncher`.
 
 ## API rules
 
@@ -514,7 +516,7 @@ the file is missing or the system can't read it. Don't catch a decoding error yo
 
 Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins
 in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins, the pins
-[for the Kotlin Toolchain](#versions-for-the-kotlin-toolchain) and all shared workflow references in
+[for the Kotlin Toolchain](#versions-for-the-kotlin-toolchain) and all references to shared workflows and actions in
 `.github/workflows/` on the same release. The Renovate preset in
 `renovate.json` groups those updates and the Gradle wrapper bump in one PR.
 
@@ -551,7 +553,14 @@ and minor version. Tessera gets the change when you pin the conventions release 
 For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in two files: the catalog and the
 plugins in [`project.yaml`](project.yaml), and the test library in
 [`fastTestTimeout/module.yaml`](fastTestTimeout/module.yaml), which exports it to every module that has `fastTestTimeout`
-in its `test-dependencies`. A plugin works only with the version of the fork that it was built with.
+in its `test-dependencies`.
+
+The version of the fork is in the scripts `kotlin` and `kotlin.bat`. A plugin works only with the version of the fork
+that it was built with.
+[The version of the fork](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/plugins.md#the-version-of-the-fork)
+lists the one for each conventions release and the command that changes both scripts. Renovate opens one PR for the
+conventions and one for the fork. If a conventions release needs another version of the fork, put both in one PR, or
+neither builds.
 
 Write no version of any other library in a module file or a template. Use the first of these that has the library:
 
@@ -585,24 +594,23 @@ A pass proves that:
   variant only.
 - detekt with type resolution finds nothing in the Kotlin files you changed, apart from
   [what it can miss there](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#detekt-on-the-changed-files)
-  and the code that only [`detektNonDebug`](#detekt-outside-the-debug-variant) covers.
+  and the code that it [never reads](#detekt-on-whole-modules).
 - the fast tests that `affectedCheck` finds for your change pass.
 
 It leaves the rest to CI:
 
 | Left to CI | Runs in |
 | --- | --- |
-| The other fast tests, Android host tests, the [copy-paste check](#copy-paste-check), the crash report script's tests, the check that [no shipped app contains `:demo`](#module-boundaries), and compiling the walk | **check / Run fastCheck**, on every PR, and the nightly |
+| The other fast tests, Android host tests, the [copy-paste check](#copy-paste-check), the crash report script's tests, the check that the desktop app doesn't contain [`:demo`](#module-boundaries), and compiling the walk | **check / Run fastCheck**, on every PR, and the nightly |
 | The size of the PR | **pr-size / Count changed lines**, on every PR |
-| [The release variant](#the-release-variant) with its Android Lint, compiling the smoke build, and [the walk](#the-walk) | Canary and nightly |
-| [Detekt on whole modules](#detekt-on-whole-modules), `detektNonDebug`, heavy tests, Android Lint in every module, and building and checking the [DMGs](#canary-and-nightly) | Nightly |
+| [The release variant](#the-release-variant), compiling the smoke build, and [the walk](#the-walk) | Canary and nightly |
+| [Detekt on whole modules](#detekt-on-whole-modules), heavy tests, Android device tests, [Android Lint](#android-lint) in every module, and building and checking the [DMGs](#canary-and-nightly) | Nightly |
 
 `affectedCheck` can't link every change to the tests it breaks, for example when code finds a class by reflection.
 [What it can't see](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#what-it-cant-see) lists these
-changes. After one, run `./gradlew fastCheck`, which the PR's check runs too. Like `affectedCheck`, it needs `origin`'s
-default branch in your clone, with the history back to where your branch left it. It also needs `jq` and the SDK package
-`cmdline-tools;latest`, with the SDK path in `ANDROID_HOME` or `local.properties`. If you change the walk, compile it
-with `./gradlew :smoke-test:compileSmokeSources`.
+changes. After one, run `./kotlin do fast-check`, which has every test of the PR's check. It needs `jq` and the SDK
+package `cmdline-tools;latest`, with the SDK path in `ANDROID_HOME` or `local.properties`. If you change the walk,
+compile it with `./kotlin build -m smoke-test -v smoke`.
 
 `affectedCheck` prints how long its tests took in your latest runs and names the slowest test classes when that is too
 long, without failing.
@@ -616,10 +624,9 @@ To run one fast test class, use its module's test task, such as
 Detekt's `NewApi` rule flags unguarded calls and fields that require a higher API level than the
 [Android minimum](README.md#android). Kotlin warnings count as errors in every compilation.
 
-Detekt's `UnresolvedCode` rule fails on code that detekt can't resolve. `detektWholeModule`, `check` and `detektNonDebug`
-run it. `affectedCheck` and `fastCheck` don't, so code that passes there can still fail the nightly. For a
-`@Serializable` class `X` in the same module, write `serializer<X>()` instead of `X.serializer()`, which detekt can't
-resolve.
+Detekt's `UnresolvedCode` rule fails on code that detekt can't resolve. `affectedCheck` and the PR's check don't run it,
+so code that passes there can still fail the nightly. For a `@Serializable` class `X` in the same module, write
+`serializer<X>()` instead of `X.serializer()`, which detekt can't resolve.
 [The rule's documentation](https://github.com/dev-marzahn/conventions/blob/main/docs/rules.md#conventions--unresolvedcode)
 covers other causes.
 
@@ -627,8 +634,7 @@ covers other causes.
 `style` and `potential-bugs` only. If an icon fails a rule of another set, give that set the same `excludes` there.
 
 The fast tier excludes heavy tests: tests tagged `heavy`, and Android device tests. Don't run the heavy tier locally,
-not even one class: the nightly runs `heavyTest` and `connectedAndroidDeviceTest`, and a heavy test you write or change
-is checked there.
+not even one class: the nightly runs it, and a heavy test you write or change is checked there.
 
 A test that draws Compose UI, directly or through a helper, is a heavy test. PRs and canaries don't run heavy tests; the
 nightly does. A change that breaks a screen can therefore reach a canary before a test catches it.
@@ -642,8 +648,9 @@ with any design change.
 
 Two checks run on every PR:
 
-- **check / Run fastCheck** (`check.yml`) runs `./gradlew fastCheck`. It also runs on every push to `main`. Its detekt
-  reads only the Kotlin files the PR changes, and none on a push to `main`. The nightly runs
+- **check / Run fastCheck** (`check.yml`) runs
+  [`./kotlin do pull-request-check`](#building-with-the-kotlin-toolchain). It also runs on every push to `main`. Its
+  detekt reads only the Kotlin files the PR changes, and none on a push to `main`. The nightly runs
   [detekt on whole modules](#detekt-on-whole-modules).
 - **pr-size / Count changed lines** (`size.yml`) fails a PR with more than 1,500 changed lines of code.
   [Pull request size](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#pull-request-size) lists
@@ -652,9 +659,8 @@ Two checks run on every PR:
   why.
 
 If a fast test that your change can't reach fails, **check / Run fastCheck** passes and opens a `flaky-test` issue for
-it. The test's failures count again in that check only once you close the issue. This doesn't apply to Android host
-tests, and [Flaky tests](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#flaky-tests) has the other
-exceptions.
+it. The test's failures count again in that check only once you close the issue.
+[Flaky tests](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#flaky-tests) has the exceptions.
 
 In a [nightly](#canary-and-nightly), every failed fast test counts, even one with an open `flaky-test` issue. If a flaky
 test fails a nightly, fix the test, or open the run and choose **Re-run failed jobs**.
@@ -665,57 +671,52 @@ GitHub counts as passed.
 
 ### The release variant
 
-No check on a PR builds the release variant or runs [`detektNonDebug`](#detekt-outside-the-debug-variant). These
-findings show after the merge, and the run that finds one publishes nothing:
+No check on a PR builds the release variant. These findings show after the merge, and the run that finds one publishes
+nothing:
 
 | Finding | Shows in |
 | --- | --- |
 | An R8 error | The `apk` job of the next canary |
-| An Android Lint finding in the app's release variant | The `apk` job of the next canary |
+| `:demo` in the release APK | The `apk` job of the next canary |
 | A [baseline profile](#baseline-profile) with none of the app's own classes | The `apk` job of the next canary |
-| A `detektNonDebug` finding | The `tests` job of the next nightly |
+| An Android Lint finding in the app's release variant | The `release-lint` job of the next nightly |
 
 To see them before you merge, run:
 
 ```sh
-./gradlew :androidApp:assembleRelease detektNonDebug --continue
+./kotlin build -m androidApp -v release
+./kotlin check lint -m androidApp -v release
 ```
 
 The APK is unsigned unless you set the [signing variables](#signing).
 
 ### Android Lint
 
-Neither `affectedCheck` nor `fastCheck` runs Android Lint, so no check on a PR does. `:androidApp:assembleRelease` runs
-it on [the app's release variant](#the-release-variant). To run all of it, use `./gradlew lint`. It checks the debug and
-release app variants and the shared modules' Android targets. Look for existing findings in each Android module's
-`lint-baseline.xml`.
+No check on a PR runs Android Lint, and neither does `affectedCheck`. `nightly.yml` runs both of these commands, and both
+have to pass before it publishes:
 
-`nightly.yml` runs `lint` and `detektNonDebug`. Both tasks must pass before it builds the APK or the DMGs. A finding in
-a shared module can show there first.
+```sh
+./kotlin check lint
+./kotlin check lint -m androidApp -v release
+```
+
+The first checks the app's debug variant and the shared modules, the second the app's release variant. Look for existing
+findings in each Android module's `lint-baseline.xml`.
 
 ### Detekt on whole modules
 
-`affectedCheck` and `fastCheck` run detekt only on the Kotlin files you changed. They can
+`affectedCheck` and the PR's check run detekt only on the Kotlin files you changed. They can
 [miss a finding](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#detekt-on-the-changed-files),
-such as one that your change causes in another file. The nightly finds it with `nightlyFastCheck`, which runs the checks
-of `fastCheck` with detekt on whole modules. To see such a finding before you push, run that detekt alone:
+such as one that your change causes in another file. `affectedCheck` also never reads the code of `:androidApp`'s release
+and smoke variants, the walk or the Android device tests. The nightly runs detekt on all of this, in whole modules. To
+see its findings before you push, run:
 
 ```sh
-./gradlew detektWholeModule
+./kotlin check detekt
 ```
 
-Run it too after a change to a detekt baseline or to the conventions' version. Either can cause findings in files you
-didn't change, which the PR's check doesn't read.
-
-### Detekt outside the debug variant
-
-`fastCheck` and `detektWholeModule` leave out detekt on `:androidApp`'s release and smoke variants, on `:smoke-test` and
-on the Android device tests. `detektNonDebug` covers them all. If you change release-only or smoke-only code, the walk
-or a device test, run it before you push:
-
-```sh
-./gradlew detektNonDebug
-```
+It skips a module that hasn't changed since it last passed. Run it too after a change to a detekt baseline or to the
+conventions' version. Either can cause findings in files you didn't change.
 
 Look for existing detekt findings in per-task files such as `sharedLogic/detekt-baseline-mainAndroid.xml`. Those of the
 device tests and the demo launcher are in `detekt-baseline-main.xml` in `sharedLogic/deviceTest` and
@@ -723,22 +724,21 @@ device tests and the demo launcher are in `detekt-baseline-main.xml` in `sharedL
 
 ### Time limits on fast tests
 
-**10 seconds, on your machine:** `affectedCheck` and `fastCheck` fail if a fast test takes longer.
+**10 seconds, on your machine:** `affectedCheck` and every `./kotlin` command with fast tests fail if one takes longer.
 [The time limit on fast tests](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#the-time-limit-on-fast-tests)
 says what counts, where the limit is off and what to do if a test goes over. For an example of `@TimeLimit`,
 see `DemoQueueSeedTest`.
 
 **2 minutes, everywhere:** a fast test that hangs fails with a `TimeoutException` once it, or one of its setup or
 teardown methods, has run for 2 minutes. `@TimeLimit` doesn't change this limit.
-Above the test's `FAILED` line, the log has a dump of all threads under the test's name (for `@BeforeAll`, only the
-class's) and `STANDARD_OUT`. The dump's first line names the test's thread, such as `junit-timeout-thread-1`. That
-thread's stack shows the line where the test is stuck, or the line that calls `runTest` if a coroutine inside it is
-suspended. The limit is off under a debugger. It doesn't cover heavy tests, or a hang in a test class's constructor or
-static initializer.
+In the log, a dump of all threads stands above the line with the test's name and `Failed`, or `FAILED` with Gradle. The
+dump's first line names the test's thread, such as `junit-timeout-thread-1`. That thread's stack shows
+the line where the test is stuck, or the line that calls `runTest` if a coroutine inside it is suspended. The limit is
+off under a debugger. It doesn't cover heavy tests, or a hang in a test class's constructor or static initializer.
 
 ### Copy-paste check
 
-`fastCheck` fails on new copies of code, as the conventions'
+The PR's check fails on new copies of code, as the conventions'
 [Copy-paste check](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#copy-paste-check) explains.
 
 ### Canary and nightly
@@ -746,6 +746,9 @@ static initializer.
 Canary and nightly publish only after the APK is built and [the walk](#the-walk) has passed on
 [the smoke build](#the-smoke-build). A nightly also needs both DMGs, and each must pass
 [its checks](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#what-is-checked-in-each-installer).
+The job that makes a DMG first runs `./kotlin check noDemo`, and makes none if the app contains
+[`:demo`](#building-with-the-kotlin-toolchain).
+
 If a build, a check of a DMG or the walk fails, or the app crashes or stops responding during the walk, the channel stays
 on its last published build. For a DMG,
 [When an installer fails a check](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-an-installer-fails-a-check)
@@ -755,10 +758,10 @@ lists the errors and what to do.
   often short of Apple silicon runners, so a change that breaks the DMGs first fails in the nightly. The conventions'
   [Canary and nightly](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#canary-and-nightly)
   explains why some commits get no canary of their own.
-- **Nightly (`nightly.yml`):** runs every night, and when you start it by hand on `main`. It first runs
-  [`nightlyFastCheck`](#detekt-on-whole-modules), `heavyTest`, `lint`, `detektNonDebug` and, on emulators,
-  `connectedAndroidDeviceTest`. Then it sends the app random events after the walk. If any of these fails, the last
-  nightly stays in place. The device tests also fail when
+- **Nightly (`nightly.yml`):** runs every night, and when you start it by hand on `main`. It first runs the PR's check
+  with [detekt on whole modules](#detekt-on-whole-modules), the heavy tests, [Android Lint](#android-lint) and, on
+  emulators with Android 12 and 17, the device tests. Once they pass, it checks the app's release variant with Android
+  Lint, and sends the app random events after the walk. If any of these fails, the last nightly stays in place. The device tests also fail when
   [no test ran](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-the-reports-fail-a-device-test-job)
   or when they reach
   [their time limit](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#the-time-limit-of-a-device-test-run).
@@ -803,7 +806,7 @@ on every PR. Never tag by release.
 - **Only some tests are heavy:** put the feature tag on the class and `@Tag("heavy")` on each heavy test, as in
   `TabStripAccessTest`. The other tests stay in the fast tier.
 
-Android device tests live in `sharedLogic/deviceTest/src` and need no tag. `connectedAndroidDeviceTest` runs them.
+Android device tests live in `sharedLogic/deviceTest/src` and need no tag. The nightly runs them.
 
 ### The walk
 
@@ -817,8 +820,9 @@ fails if you forget. The canary after the merge then fails instead.
 
 If the job fails, its summary shows the failed step, such as “Open a kept post”, or the crash's stack trace. Follow
 [When the smoke job fails](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-the-smoke-job-fails),
-with `androidApp` in place of `app` in the mapping's path. For how the smoke build and the walk are set up, see
-[The smoke build](https://github.com/dev-marzahn/conventions/blob/main/docs/plugins.md#the-smoke-build).
+with the commands for `kotlin-smoke.yml` and `androidApp` in place of `app` in the mapping's path. For how the smoke build
+and the walk are set up, see
+[A smoke job with the Kotlin Toolchain](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#a-smoke-job-with-the-kotlin-toolchain).
 
 ### Reading a crash report
 
@@ -879,7 +883,7 @@ PATCH stay below 100, or the APK doesn't build.
    - **The version**, `X.Y.Z`. It must be higher than the last stable release in the nightly's history.
    - **The nightly's commit.** Empty takes the current nightly. You can name an older one that passed.
 
-5. The run checks both values and builds the signed APK and the DMGs. If a DMG fails
+5. The run checks both values and builds the signed APK and the DMGs. If the desktop app or a DMG fails
    [the checks that a nightly's DMGs go through](#canary-and-nightly), the run stops before it asks for approval.
    Once everything is built and checked, git-cliff writes the notes with `cliff.toml` from the commits between the last
    stable release and the nightly. The run then waits for
@@ -923,9 +927,9 @@ PR jobs use neither environment. Each `apk` job passes the four secrets by name 
 environments and store the key.
 
 To build a signed APK locally, export `ANDROID_KEYSTORE_FILE` with the absolute path to the keystore, and the two
-passwords and the alias under the same names as in CI. Then run `./gradlew :androidApp:assembleRelease` with
-[a version](#the-version-of-a-local-build). The APK is
-`androidApp/build/outputs/apk/release/androidApp-release.apk`. If only some of the four variables are set, the build
-fails and names the missing ones.
+passwords and the alias under the same names as in CI. Then run `./kotlin build -m androidApp -v release` with
+[a version](#building-with-the-kotlin-toolchain). The APK is
+`build/tasks/_androidApp_buildAndroidRelease/androidApp-release.apk`. If only some of the four variables are set, the
+build fails and names the missing ones.
 
 The DMGs aren't signed with an Apple developer certificate or notarized.
