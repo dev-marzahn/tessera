@@ -158,11 +158,11 @@ class QueueWallTest {
     tabs.activate(tabs.tabs.value.first().id)
 
     onPhone {
-      divider("Artist x").assertExists()
+      divider("Artist X").assertExists()
       onNodeWithTag(QUEUE_WALL_TAG).performScrollToIndex(40)
       waitForIdle()
       divider("Following").assertExists()
-      divider("Artist y").assertExists()
+      divider("Artist Y").assertExists()
       assertEquals(0, requests.get())
     }
   }
@@ -176,8 +176,8 @@ class QueueWallTest {
       onNodeWithContentDescription("artist_x-1", substring = true).performClick()
       assertEquals(tab("artist_x-1").id, tabs.active.value)
 
-      divider("Artist x").performClick()
-      assertEquals(tab("Artist x").id, tabs.active.value)
+      divider("Artist X").performClick()
+      assertEquals(tab("Artist X").id, tabs.active.value)
       assertEquals(2, dismissals.get())
     }
   }
@@ -202,16 +202,16 @@ class QueueWallTest {
       val wall = onNodeWithTag(QUEUE_WALL_TAG)
       wall.performScrollToIndex(40)
       waitForIdle()
-      assertEquals(wall.getBoundsInRoot().top, divider("Artist x").getBoundsInRoot().top)
+      assertEquals(wall.getBoundsInRoot().top, divider("Artist X").getBoundsInRoot().top)
     }
   }
 
   @Test
   fun aClosedSourcesDividerCannotBeTapped() {
     sourceWithPosts("artist_x", posts = 2)
-    tabs.close(tab("Artist x").id)
+    tabs.close(tab("Artist X").id)
 
-    onPhone { divider("Artist x (closed)").assertHasNoClickAction() }
+    onPhone { divider("Artist X (closed)").assertHasNoClickAction() }
   }
 
   @Test
