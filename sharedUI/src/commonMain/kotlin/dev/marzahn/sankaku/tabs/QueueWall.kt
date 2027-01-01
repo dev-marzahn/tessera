@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -68,10 +69,23 @@ fun QueueWall(
           controller.showAtStart(tab.id)
           dismiss()
         }
+        val showFind = { find: WallFind ->
+          controller.showFind(find, wall.blocks, wall.run)
+          dismiss()
+        }
         for (block in wall.blocks) {
-          stickyHeader(block.divider.key, WallContent.Divider) { QueueWallDivider(block.divider, largeFont, show) }
-          items(block.tiles, key = { it.key }, contentType = { WallContent.Tile }) {
-            QueueWallTile(it, blurAdult, show)
+          stickyHeader(block.divider.key, WallDivider::class) { QueueWallDivider(block.divider, largeFont, show) }
+          items(
+            block.tiles,
+            key = { it.key },
+            span = { GridItemSpan(if (largeFont && it is WallSearchToCome) maxLineSpan else 1) },
+            contentType = { it::class },
+          ) {
+            when (it) {
+              is WallTile -> QueueWallTile(it, blurAdult, show)
+              is WallFoundPost -> QueueWallFoundPost(it, blurAdult) { showFind(it) }
+              is WallSearchToCome -> QueueWallSearchToCome(it, largeFont) { showFind(it) }
+            }
           }
         }
       }
@@ -79,7 +93,7 @@ fun QueueWall(
   }
 }
 
-private class Wall(val blocks: List<WallBlock>, val count: Int, val wayBack: WayBack?)
+private class Wall(val blocks: List<WallBlock>, val count: Int, val wayBack: WayBack?, val run: ListedRun?)
 
 @Composable
 private fun rememberWall(
@@ -99,19 +113,23 @@ private fun rememberWall(
   val active by controller.active.collectAsStateWithLifecycle()
   return remember(tabs, active, revision, tagNames, auth, known, knownSeen, seenRevision, gOnly) {
     Snapshot.withoutReadObservation {
-      val listing = queueListing(tabs, emptyList(), inline = null, query = null, gOnly, seen = knownSeen, known = known)
+      val filter = QueueFilter.All
+      val path = controller.moves.pathNow
+      val listing = queueListing(
+        tabs, emptyList(), inline = null, query = null, gOnly, filter,
+        seen = knownSeen, known = known, staysListed = path?.staysListed().orEmpty(),
+      )
       val facts = WallFacts(active, known, knownSeen, { previews.shown(it, gOnly)?.size }, controller.tagType)
       val current = tabs.firstOrNull { it.id == active }
       Wall(
-        blocks = queueWall(listing.rows, QueueFilter.All, facts),
+        blocks = queueWall(listing, filter, facts, path?.let { WallFinds(it, controller.queueIndex()) }),
         count = listing.counted,
         wayBack = current?.let { WayBack(it, known.postOf(it)) },
+        run = listing.runOf(filter),
       )
     }
   }
 }
-
-private enum class WallContent { Divider, Tile }
 
 private fun wallColumns(width: Dp, largeFont: Boolean): Int {
   val tile = if (largeFont) 112.dp else 80.dp

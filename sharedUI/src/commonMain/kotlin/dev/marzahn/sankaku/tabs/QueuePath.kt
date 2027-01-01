@@ -49,10 +49,7 @@ internal data class QueuePath(
   fun headOf(id: TabId, queue: PathQueue): TabId =
     (queue.find(id) ?: gone.firstOrNull { it.item.id == id }?.item)?.head ?: id
 
-  fun toCome(queue: PathQueue): List<FindToCome> {
-    val walk = PathWalk(this, queue)
-    return walk.landings().mapNotNull { it.find }.map(walk::toCome).toList()
-  }
+  fun toCome(queue: PathQueue): List<FindToCome> = PathWalk(this, queue).toCome()
 
   fun withAhead(ahead: Int, visits: List<Visit>): List<Visit> {
     val at = position + 1 + ahead

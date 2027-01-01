@@ -1,10 +1,12 @@
 package dev.marzahn.sankaku.tabs
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import coil3.ImageLoader
@@ -111,7 +114,12 @@ class QueueWallTest {
   private fun ComposeUiTest.blurred() =
     onAllNodesWithTag(BLURRED_TAG, useUnmergedTree = true).fetchSemanticsNodes().size
 
-  private fun onPhone(fontScale: Float = 1f, interacted: Boolean = true, test: ComposeUiTest.() -> Unit) =
+  private fun onPhone(
+    fontScale: Float = 1f,
+    interacted: Boolean = true,
+    controller: TabsController = tabs,
+    test: ComposeUiTest.() -> Unit,
+  ) =
     runDesktopComposeUiTest(width = 427, height = 900) {
       setContent {
         SankakuTheme {
@@ -124,7 +132,7 @@ class QueueWallTest {
               onListTop = {},
               onMenu = {},
               menuBadge = MenuBadge.None,
-              controller = tabs,
+              controller = controller,
               privacy = privacy,
               posts = TabPosts.None,
               previews = previews,
@@ -171,6 +179,17 @@ class QueueWallTest {
       divider("Artist x").performClick()
       assertEquals(tab("Artist x").id, tabs.active.value)
       assertEquals(2, dismissals.get())
+    }
+  }
+
+  @Test
+  fun aTapOnTheNumberOfAFindShowsTheFind() {
+    val user = PhoneUser("U1", "S" to listOf("U1", "U2"))
+    user.keeps("r1")
+
+    onPhone(controller = user.tabs) {
+      onNodeWithContentDescription("found on U1", substring = true).performTouchInput { click(Offset(16f, 14f)) }
+      assertEquals("r1", user.shown)
     }
   }
 

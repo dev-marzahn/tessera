@@ -80,6 +80,8 @@ internal class Fold(
 
 internal enum class QueueFilter { All, Kept, Unseen, Later }
 
+internal class ListedRun(val kind: KeptRunKind, val ids: List<TabId>)
+
 internal fun isStartedSource(tab: TabState): Boolean = hasPreview(tab.top) && !isNewSource(tab)
 
 internal class QueueListing(
@@ -95,7 +97,24 @@ internal class QueueListing(
   val clearStatus: ClearViewedStatus?,
   val keptSeenToday: Int,
   val postIds: Set<String>,
-)
+) {
+  fun postsOf(filter: QueueFilter): List<TabState>? = when (filter) {
+    QueueFilter.All -> null
+    QueueFilter.Kept -> keptPosts
+    QueueFilter.Unseen -> unseenKept
+    QueueFilter.Later -> later
+  }
+
+  fun runOf(filter: QueueFilter): ListedRun? {
+    val kind = when (filter) {
+      QueueFilter.All -> return null
+      QueueFilter.Kept -> KeptRunKind.Kept
+      QueueFilter.Unseen -> KeptRunKind.Unseen
+      QueueFilter.Later -> KeptRunKind.Later
+    }
+    return postsOf(filter)?.takeUnless { it.isEmpty() }?.let { posts -> ListedRun(kind, posts.map { it.id }) }
+  }
+}
 
 private class TabFacts(
   val index: Int,
@@ -512,6 +531,7 @@ internal fun queueListing(
   seen: SeenStore? = null,
   startOfToday: Instant? = null,
   known: Map<String, TabPost> = emptyMap(),
+  staysListed: Set<TabId> = emptySet(),
 ): QueueListing = buildQueueListing(
   tabs = tabs,
   closed = closed,
@@ -527,6 +547,7 @@ internal fun queueListing(
     null
   },
   postLookup = { _, top -> if (known.isEmpty()) null else (top as? Route.Post)?.let { known[it.id] } },
+  staysListed = staysListed,
 )
 
 internal fun queueRows(
@@ -550,6 +571,7 @@ internal fun queueRows(
   seenCheck = { tab, _ -> seen(tab) },
   seenToday = null,
   postLookup = { tab, _ -> post(tab) },
+  staysListed = emptySet(),
 ).rows
 
 private fun buildQueueListing(
@@ -560,6 +582,7 @@ private fun buildQueueListing(
   gOnly: Boolean,
   filter: QueueFilter,
   open: Set<TabId>?,
+  staysListed: Set<TabId>,
   seenCheck: ((TabState, Route?) -> Boolean)?,
   seenToday: ((TabState, Route?) -> Boolean)?,
   postLookup: (TabState, Route?) -> TabPost?,
@@ -602,6 +625,7 @@ private fun buildQueueListing(
     }
   }
 
+  val alsoListed = if (staysListed.isEmpty()) emptyList() else tabs.filter { it.id in staysListed }
   val unseenKept = if (marksKnown) kept.unseenPosts else emptyList()
   val rows = inlineBuilder?.finish() ?: buildFilteredRows(
     tabs = tabs,
@@ -611,9 +635,9 @@ private fun buildQueueListing(
     query = query,
     listing = when (filter) {
       QueueFilter.All -> Listing.Everything
-      QueueFilter.Kept -> Listing.KeptBlocks(kept.lastKeptByBlock())
-      QueueFilter.Unseen -> Listing.OnlyPosts(unseenKept)
-      QueueFilter.Later -> Listing.OnlyPosts(later.posts)
+      QueueFilter.Kept -> Listing.KeptBlocks(kept.lastKeptByBlock(), staysListed)
+      QueueFilter.Unseen -> Listing.OnlyPosts(unseenKept + alsoListed)
+      QueueFilter.Later -> Listing.OnlyPosts(later.posts + alsoListed)
     },
     open = open,
     marksKnown = marksKnown,
@@ -675,8 +699,9 @@ private sealed interface Listing {
     override fun lists(tab: TabState, block: TabId?, member: Boolean) = true
   }
 
-  class KeptBlocks(val lastKept: Map<TabId, Instant>) : Listing {
-    override fun lists(tab: TabState, block: TabId?, member: Boolean) = block != null && block in lastKept
+  class KeptBlocks(val lastKept: Map<TabId, Instant>, private val staysListed: Set<TabId>) : Listing {
+    override fun lists(tab: TabState, block: TabId?, member: Boolean) =
+      block != null && (block in lastKept || block in staysListed)
   }
 
   class OnlyPosts(posts: List<TabState>) : Listing {

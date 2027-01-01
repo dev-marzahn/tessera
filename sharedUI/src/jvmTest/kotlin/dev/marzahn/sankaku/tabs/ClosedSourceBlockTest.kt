@@ -46,7 +46,7 @@ class ClosedSourceBlockTest {
     assertEquals(listOf("artist_x"), tab("p2").closedSource)
     assertNull(tab("p3").closedSource)
     assertEquals(head.id, tab("p1").head)
-    assertEquals("from Artist X (closed)", closedBlockTitle(tab("p1").closedSource!!))
+    assertEquals("Artist X (closed)", closedSourceName(tab("p1").closedSource!!))
   }
 
   @Test
