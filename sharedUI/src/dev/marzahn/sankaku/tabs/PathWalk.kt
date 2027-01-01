@@ -1,5 +1,8 @@
 package dev.marzahn.sankaku.tabs
 
+internal fun PathNow.blocksAhead(): Sequence<TabId> =
+  PathWalk(path, queue).landings().mapNotNull { queue.find(it.visit.id)?.head }
+
 internal class PathWalk(private val path: QueuePath, private val queue: PathQueue) {
   class Landing(val visit: Visit, val find: Find?)
 
