@@ -1,5 +1,7 @@
 package dev.marzahn.sankaku.testing
 
+import dev.marzahn.conventions.testing.toolchain.RequestedTests
+import dev.marzahn.conventions.testing.toolchain.TESTS_VARIABLE
 import org.junit.platform.launcher.LauncherSession
 import org.junit.platform.launcher.LauncherSessionListener
 import kotlin.time.Duration.Companion.minutes
@@ -17,7 +19,7 @@ private val timeoutProperties = mapOf(
 
 class FastTestTimeout : LauncherSessionListener {
   override fun launcherSessionOpened(session: LauncherSession) {
-    val runsHeavyTests = System.getenv("CONVENTIONS_TESTS") == "heavy"
+    val runsHeavyTests = System.getenv(TESTS_VARIABLE) == RequestedTests.HEAVY.value
     if (!runsHeavyTests) timeoutProperties.forEach(System::setProperty)
   }
 }

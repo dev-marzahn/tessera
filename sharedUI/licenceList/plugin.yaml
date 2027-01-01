@@ -1,10 +1,11 @@
 tasks:
   list:
-    action: !dev.marzahn.sankaku.build.listLicences
+    action: !dev.marzahn.sankaku.toolchain.listLicences
       moduleName: ${module.name}
       dependencyFiles:
         - ${project.rootDir}/kotlin
         - ${project.rootDir}/project.yaml
+        - ${project.rootDir}/base.module-template.yaml
         - ${project.rootDir}/common.module-template.yaml
         - ${project.rootDir}/gradle/libs.versions.toml
         - ${project.rootDir}/sharedLogic/module.yaml

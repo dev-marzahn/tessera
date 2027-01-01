@@ -1,4 +1,4 @@
-package dev.marzahn.sankaku.build
+package dev.marzahn.sankaku.toolchain
 
 internal data class LibraryVersion(val group: String, val artifact: String, val version: String)
 
@@ -56,10 +56,13 @@ private sealed interface Node {
   data object Constraint : Node
 }
 
-private fun parseNode(text: String): Node {
-  ModuleNode.matchEntire(text)?.let { return Node.Module(it.groupValues[1]) }
-  if (DeclarationNode.matches(text)) return Node.Declaration
-  if (ConstraintNode.matches(text)) return Node.Constraint
+private fun parseNode(text: String): Node = when {
+  DeclarationNode.matches(text) -> Node.Declaration
+  ConstraintNode.matches(text) -> Node.Constraint
+  else -> ModuleNode.matchEntire(text)?.let { Node.Module(it.groupValues[1]) } ?: parseLibrary(text)
+}
+
+private fun parseLibrary(text: String): Node.Library {
   val (group, artifact, requested, resolved) = requireKnown(LibraryNode.matchEntire(text), text).destructured
   return Node.Library(LibraryVersion(group, artifact, resolved.ifEmpty { requested }))
 }

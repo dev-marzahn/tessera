@@ -1,3 +1,6 @@
+apply:
+  - //base.module-template.yaml
+
 repositories:
   - https://dev-marzahn.github.io/conventions/maven
 
@@ -7,13 +10,8 @@ test-dependencies:
   - //fastTestTimeout
   - $conventions.kotlinx.coroutines.test
 
-plugins:
-  detekt: enabled
-
 settings:
   kotlin:
-    version: $conventions.versions.kotlin
-    allWarningsAsErrors: true
     serialization:
       version: $conventions.versions.kotlinx.serialization
   compose:
@@ -21,9 +19,6 @@ settings:
   ktor:
     version: $conventions.versions.ktor
   jvm:
-    jdk:
-      version: 25
-    release: 17
     test:
       junitPlatformVersion: $libs.versions.junit.platform
       freeJvmArgs: [ -Xmx768m ]

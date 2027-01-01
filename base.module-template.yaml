@@ -1,0 +1,11 @@
+plugins:
+  detekt: enabled
+
+settings:
+  kotlin:
+    version: $conventions.versions.kotlin
+    allWarningsAsErrors: true
+  jvm:
+    jdk:
+      version: 25
+    release: 17

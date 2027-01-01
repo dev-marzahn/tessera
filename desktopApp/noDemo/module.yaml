@@ -2,6 +2,5 @@ product: jvm/amper-plugin
 
 description: Fails the check noDemo if the app it is enabled in contains the demo module.
 
-settings:
-  kotlin:
-    allWarningsAsErrors: true
+apply:
+  - //base.module-template.yaml

@@ -1,6 +1,6 @@
 tasks:
   noDemo:
-    action: !dev.marzahn.sankaku.build.failOnDemoClasses
+    action: !dev.marzahn.sankaku.toolchain.failOnDemoClasses
       appClasspath: ${module.runtimeClasspath}
       demo:
         from: ../../demo

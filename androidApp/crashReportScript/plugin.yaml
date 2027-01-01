@@ -1,6 +1,6 @@
 tasks:
   testCrashReportScript:
-    action: !dev.marzahn.sankaku.build.runScriptTest
+    action: !dev.marzahn.sankaku.toolchain.runScriptTest
       scriptTest: ../../.github/test-read-crash-report.sh
 
 checks:

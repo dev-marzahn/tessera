@@ -1,4 +1,4 @@
-package dev.marzahn.sankaku.build
+package dev.marzahn.sankaku.toolchain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,7 +26,7 @@ class ResolvedDependenciesTest {
       "coordinates" to KNOWN_OUTPUT.replace("io:1.1", "io:1.1:linux"),
       "a tree's header" to KNOWN_OUTPUT.replace("- scope = RUNTIME", "- scope = runtime"),
       "the title" to KNOWN_OUTPUT.replace("Dependencies of module", "Libraries of module"),
-      "a line between trees" to KNOWN_OUTPUT.replace("\n\nModule app", "\nmore\n\nModule app"),
+      "a line between trees" to KNOWN_OUTPUT.replace("\nModule app", "\nmore\nModule app"),
     )
 
     unknown.forEach { (change, output) ->

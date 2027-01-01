@@ -181,8 +181,9 @@ adb shell am start -S -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity --
 
 `./kotlin` builds both apps without Gradle, with [a fork of the Kotlin Toolchain](https://github.com/dev-marzahn/kotlin-toolchain).
 [Releases](#releases), canaries and nightlies use Gradle. The modules are listed in `project.yaml`. Each has a
-`module.yaml`, and `common.module-template.yaml` holds the settings they share. The script downloads the toolchain and
-JDK 25, which compiles the code and runs the tests and the desktop app. Gradle uses JDK 27 instead.
+`module.yaml`. `base.module-template.yaml` holds the settings that all modules share. `common.module-template.yaml` adds
+those that all modules except `fastTestTimeout` and this repo's own build plugins share. The script downloads the
+toolchain and JDK 25, which compiles the code and runs the tests and the desktop app. Gradle uses JDK 27 instead.
 
 **Build:** `./kotlin build` builds every module, with Android's debug variant. `-v` chooses the variants:
 
@@ -241,9 +242,10 @@ fails if it includes a module or platform without that class:
 ./kotlin test -m sharedUI --platform jvm --include-classes '*QueueRowsTest'
 ```
 
-Every command here leaves out [heavy tests](#checks) except `./kotlin do heavy-tests`, which runs only those. Don't run it
-locally. Both [time limits](#time-limits-on-fast-tests) apply to fast tests, also in `./kotlin test`. The module
-`fastTestTimeout` sets the 2-minute limit.
+Every command here leaves out [heavy tests](#checks) except `./kotlin do heavy-tests`, which runs only the tests tagged
+`heavy`, and no device test. Don't run it locally. Both [time limits](#time-limits-on-fast-tests) apply to fast tests,
+also in `./kotlin test`. The module `fastTestTimeout` sets the 2-minute limit. After a change to its code, run
+`./kotlin do fast-check`: `affected-check` picks no test for it.
 
 **Demo mode:** this starts the desktop app in [demo mode](#demo-mode), with the heap limit of the installed app. Add
 `-Dsankaku.debug.` flags inside the quotes:
@@ -518,10 +520,11 @@ and minor version. Tessera gets the change when you pin the conventions release 
 
 ### Versions for the Kotlin Toolchain
 
-For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in three files: the catalog and the
+For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in four files: the catalog and the
 plugins in [`project.yaml`](project.yaml), and the test library in
-[`common.module-template.yaml`](common.module-template.yaml) and
-[`sharedUI/licenceList/module.yaml`](sharedUI/licenceList/module.yaml), which doesn't apply the template. A plugin works
+[`common.module-template.yaml`](common.module-template.yaml) and in
+[`fastTestTimeout/module.yaml`](fastTestTimeout/module.yaml) and
+[`sharedUI/licenceList/module.yaml`](sharedUI/licenceList/module.yaml), which don't apply that template. A plugin works
 only with the version of the fork that it was built with.
 
 Write no version of any other library in a module file or the template. Use the first of these that has the library:
@@ -604,6 +607,9 @@ Detekt's `UnresolvedCode` rule fails on code that detekt can't resolve. `fastChe
 module, write `serializer<X>()` instead of `X.serializer()`, which detekt can't resolve.
 [The rule's documentation](https://github.com/dev-marzahn/conventions/blob/main/docs/rules.md#conventions--unresolvedcode)
 covers other causes.
+
+**Adding an icon:** `config/detekt/detekt.yml` leaves the icons in `sharedUI/src/com/google/fonts` out of the rule sets
+`style` and `potential-bugs` only. If an icon fails a rule of another set, give that set the same `excludes` there.
 
 The fast tier excludes heavy tests: tests tagged `heavy`, and Android device tests. Don't run the heavy tier locally,
 not even one class: the nightly runs `heavyTest` and `connectedAndroidDeviceTest`, and a heavy test you write or change

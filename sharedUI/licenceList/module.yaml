@@ -2,6 +2,9 @@ product: jvm/amper-plugin
 
 description: Lists the open-source libraries that the apps contain, with their licences.
 
+apply:
+  - //base.module-template.yaml
+
 repositories:
   - https://plugins.gradle.org/m2/
   - https://dev-marzahn.github.io/conventions/maven
@@ -9,7 +12,7 @@ repositories:
 dependencies:
   - $libs.aboutlibraries.plugin
   - $libs.maven.model
-  - $kotlin.serialization.json
+  - $conventions.kotlinx.serialization.json
 
 test-dependencies:
   - bom: $conventions.junit.bom
@@ -18,5 +21,4 @@ test-dependencies:
 
 settings:
   kotlin:
-    allWarningsAsErrors: true
     serialization: enabled

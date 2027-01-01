@@ -1,4 +1,4 @@
-package dev.marzahn.sankaku.build
+package dev.marzahn.sankaku.toolchain
 
 import org.jetbrains.amper.plugins.Classpath
 import org.jetbrains.amper.plugins.CompilationArtifact

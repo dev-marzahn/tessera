@@ -1,4 +1,4 @@
-package dev.marzahn.sankaku.build
+package dev.marzahn.sankaku.toolchain
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

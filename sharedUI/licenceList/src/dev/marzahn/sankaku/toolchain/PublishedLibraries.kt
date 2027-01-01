@@ -1,4 +1,4 @@
-package dev.marzahn.sankaku.build
+package dev.marzahn.sankaku.toolchain
 
 import com.mikepenz.aboutlibraries.plugin.mapping.License
 import kotlinx.serialization.SerialName
