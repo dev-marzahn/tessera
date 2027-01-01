@@ -65,6 +65,24 @@ it:
 - **`conventionsPackageVersion`** is the version of the macOS app bundle, always `X.Y.Z`. Without it, the bundle has
   version 1.0.0. `createDistributable` leaves the bundle in `desktopApp/build/compose/binaries/main/app/`.
 
+### Features by channel
+
+[`androidApp/features.toml`](androidApp/features.toml) lists the unfinished features and the channels whose builds have
+them. The build turns each into a constant of the generated `Features`. A release never has one: to ship a feature,
+delete its flag and the code it replaces.
+
+- **`QUEUE_WALL`**, the wall: on a phone, the queue page shows the kept posts as pictures under their sources. Without
+  it, the page lists them in rows. It lists no channel yet, so only debug APKs have it.
+
+| Build | Channel | Features it has |
+| --- | --- | --- |
+| A debug APK, also in [demo mode](#demo-mode) | None needed | All |
+| The canary and nightly APKs, and the smoke build [the walk](#the-walk) runs on | Set by CI | Those that list the channel |
+| A release APK, in CI or from `assembleRelease` | `release`, the default | None |
+| A smoke build made by hand | `release`, the default | None. With `-PconventionsChannel=canary`, those that list `canary` |
+
+The desktop app has no phone queue page, so it has no flag for it.
+
 ### Demo mode
 
 `./gradlew :desktopApp:runDemo`, or a debug APK launched with `--ez demo true`, shows generated posts and books for test
@@ -147,6 +165,7 @@ If you install the smoke build by hand, it differs from a debug APK in demo mode
 - Links, “Open in browser” and Share open nothing, and the app has no internet permission.
 - `seedQueue` is the only extra it reads, and only at a cold start. It ignores `seedHeavyUse` and `seedMediaDir`.
 - Each cold start writes the seed again.
+- It doesn't have the wall, which a debug APK has. [Features by channel](#features-by-channel) explains why.
 
 `-S` stops the running app first. Without `seedQueue`, the queue starts empty:
 
@@ -285,11 +304,15 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
     on top loads its post and the image it shows first: the preview, plus the sample (or the file when it has
     none) unless the post is a video, animation or Flash. A book screen on top preloads nothing. If signing in or out,
     or turning G only on or off, changes a grid's search, the grid preloads again.
-  - On the queue page, a source's row on screen loads the first page of its search and the previews it shows, unless
-    the source already has a preview for that search. Rows for Books searches load nothing, nor do rows for searches
-    with nothing besides order, rating and `-fav:` tags, such as Popular, Top or an empty search.
-  - While Following is in the queue, opening the queue page loads Following's first page for the Following line.
-    Turning G only on or off while the page is open loads it again.
+  - The queue page loads something only in a build [without the wall](#features-by-channel):
+    - A source's row on screen loads the first page of its search and the previews it shows, unless the source already
+      has a preview for that search. Rows for Books searches load nothing, nor do rows for searches with nothing
+      besides order, rating and `-fav:` tags, such as Popular, Top or an empty search.
+    - While Following is in the queue, opening the page loads Following's first page for the Following line. Turning
+      G only on or off while the page is open loads it again.
+
+    The wall loads neither a source's search nor Following. A tile without a preview in the image cache shows its
+    title.
   - The “Found here” sheet and the card offered when you leave a block load the same as a source's row for each
     search they list. The sheet lists every search, so it also loads those scrolled out of view. The card lists only
     the first few.
