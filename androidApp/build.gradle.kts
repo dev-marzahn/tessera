@@ -8,6 +8,7 @@ import java.util.zip.ZipFile
 plugins {
   id("conventions.android-app")
   id("conventions.android-smoke")
+  id("conventions.feature-flags")
   alias(conventions.plugins.kotlin.compose)
   alias(conventions.plugins.koin.compiler)
 }
