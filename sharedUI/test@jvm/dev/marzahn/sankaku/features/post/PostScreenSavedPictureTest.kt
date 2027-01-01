@@ -97,7 +97,7 @@ class PostScreenSavedPictureTest {
   }
 
   @Test
-  fun theBarStaysPutOnASwipeThroughFindsWhileThePostLoadsOverItsPreview() = runDesktopComposeUiTest(WIDTH, HEIGHT) {
+  fun theBarStaysPutOnASwipeWhileThePostLoadsOverItsPreview() = runDesktopComposeUiTest(WIDTH, HEIGHT) {
     val tabs = fixture.get<TabsController>()
     tabs.openInBlock(listOf(route))
     val tab = tabs.tabs.value.single { it.top == route }
@@ -105,7 +105,6 @@ class PostScreenSavedPictureTest {
     val swipe = QueueSwipeState(TestScope(), snap()) { true }.apply {
       ways = SwipeWays.Both
       width = WIDTH
-      waysThroughFinds = SwipeWays.Both
     }
     val nextFind = PicturePeek(PeekWords(kind = null, title = "next find"), picture = null)
     val pictureSwipe = QueuePictureSwipe(swipe, tab.id, previous = null, next = nextFind, mutableStateOf(0))
