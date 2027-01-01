@@ -8,7 +8,6 @@ tasks:
         - ${project.rootDir}/common.module-template.yaml
         - ${project.rootDir}/gradle/libs.versions.toml
         - ${project.rootDir}/sharedLogic/module.yaml
-        - ${project.rootDir}/sharedLogic/appVersion/module.yaml
         - ${module.rootDir}/module.yaml
       licences: ${module.rootDir}/licences
       resourcesPackage: ${module.settings.compose.resources.packageName}

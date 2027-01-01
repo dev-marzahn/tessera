@@ -3,7 +3,6 @@
 .gradle
 **/build/
 !src/**/build/
-/sharedLogic/appVersion/src/
 local.properties
 .idea
 .DS_Store

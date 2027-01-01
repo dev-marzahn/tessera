@@ -6,7 +6,6 @@ apply:
   - //common.module-template.yaml
 
 dependencies:
-  - //sharedLogic/appVersion: exported
   - $conventions.ktor.client.core: exported
   - $ktor.client.auth: exported
   - $conventions.ktor.client.content.negotiation
@@ -30,6 +29,9 @@ test-dependencies:
   - $libs.turbine
   - $libs.androidx.paging.testing
   - $libs.kotest.property
+
+plugins:
+  app-version: enabled
 
 settings:
   kotlin:

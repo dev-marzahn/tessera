@@ -74,6 +74,9 @@ delete its flag and the code it replaces.
 - **`QUEUE_WALL`**, the wall: on a phone, the queue page shows the kept posts as pictures under their sources. Without
   it, the page lists them in rows. It lists no channel yet, so only debug APKs have it.
 
+With Gradle, a build gets its features as follows. [`./kotlin`](#building-with-the-kotlin-toolchain) takes the channel
+from a variable instead, for debug APKs too.
+
 | Build | Channel | Features it has |
 | --- | --- | --- |
 | A debug APK, also in [demo mode](#demo-mode) | None needed | All |
@@ -181,14 +184,6 @@ adb shell am start -S -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity --
 `module.yaml`, and `common.module-template.yaml` holds the settings they share. The script downloads the toolchain and
 JDK 25, which compiles the code and runs the tests and the desktop app. Gradle uses JDK 27 instead.
 
-**Before the first build,** create a file that Git ignores. `./kotlin` doesn't generate it:
-
-```sh
-mkdir -p sharedLogic/appVersion/src
-printf '%s\n' 'package dev.marzahn.sankaku' '' 'const val UNVERSIONED_APP_VERSION: String = "dev"' \
-  'const val APP_VERSION: String = "dev"' > sharedLogic/appVersion/src/AppVersion.kt
-```
-
 **Build:** `./kotlin build` builds every module, with Android's debug variant. `-v` chooses the variants:
 
 ```sh
@@ -196,6 +191,32 @@ printf '%s\n' 'package dev.marzahn.sankaku' '' 'const val UNVERSIONED_APP_VERSIO
 ```
 
 The APKs are `build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk` and the same for `Release` and `Smoke`.
+
+**Version:** name it in `CONVENTIONS_VERSION`, which takes the same values as
+[`conventionsVersion`](#the-version-of-a-local-build) and has the same effect on the app and the APK:
+
+```sh
+CONVENTIONS_VERSION=100.4.1 ./kotlin build -m androidApp
+```
+
+**Features:** name the [channel](#features-by-channel) in `CONVENTIONS_CHANNEL`. Without it, every build gets the
+features of `release`, debug APKs too. For a debug APK with all features, run:
+
+```sh
+CONVENTIONS_CHANNEL=debug ./kotlin build -m androidApp
+```
+
+**Signing:** the release APK is signed from [the same four variables](#signing) as with Gradle, and is unsigned if none
+is set. If only some are set, its build fails and names the missing ones. To install a debug APK
+[over a release or prerelease build](#running), build it with the installed build's version, then replace the debug key's
+signature with the release key's. `ANDROID_HOME` has to hold your SDK's path, and `37.0.0` stands for an installed version
+of the build tools:
+
+```sh
+"$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$ANDROID_KEYSTORE_FILE" \
+  --ks-pass env:ANDROID_KEYSTORE_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" --key-pass env:ANDROID_KEY_PASSWORD \
+  build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk
+```
 
 **Test:** this runs the fast tests, Android host tests included:
 
@@ -468,8 +489,8 @@ and minor version. Tessera gets the change when you pin the conventions release 
 
 ### Versions for the Kotlin Toolchain
 
-For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in two files: the catalog in
-[`project.yaml`](project.yaml) and the test library in
+For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in two files: the catalog and the
+plugins in [`project.yaml`](project.yaml), and the test library in
 [`common.module-template.yaml`](common.module-template.yaml).
 
 Write no version of any other library in a module file or the template. Use the first of these that has the library:

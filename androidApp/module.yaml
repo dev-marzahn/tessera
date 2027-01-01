@@ -23,6 +23,12 @@ variants:
     dependencies:
       - //demo
 
+plugins:
+  app-version:
+    enabled: true
+    generateCode: false
+  feature-flags: enabled
+
 settings:
   kotlin:
     compileIncrementally: false
@@ -35,6 +41,12 @@ settings:
   android:
     applicationId: dev.marzahn.tessera
     namespace: dev.marzahn.sankaku
+    signing:
+      environment:
+        storeFile: ANDROID_KEYSTORE_FILE
+        storePassword: ANDROID_KEYSTORE_PASSWORD
+        keyAlias: ANDROID_KEY_ALIAS
+        keyPassword: ANDROID_KEY_PASSWORD
     resourcePackaging:
       excludes:
         - "/META-INF/{AL2.0,LGPL2.1}"
