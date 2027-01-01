@@ -6,9 +6,9 @@ import androidx.compose.ui.layout.ContentScale
 import dev.marzahn.sankaku.images.PostImage
 import dev.marzahn.sankaku.shell.LocalQueuePageVisibility
 import dev.marzahn.sankaku.shell.MenuBadge
+import dev.marzahn.sankaku.shell.rememberArrivals
 import dev.marzahn.sankaku.shell.sharedPicture
 import dev.marzahn.sankaku.shell.sharedMosaicThumb
-import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -118,7 +118,6 @@ import dev.marzahn.sankaku.ui.components.MenuAction
 import dev.marzahn.sankaku.ui.components.MenuGroup
 import dev.marzahn.sankaku.ui.components.PrimaryIconButton
 import dev.marzahn.sankaku.ui.components.TonalToggleIconButton
-import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZoneContext
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -310,13 +309,7 @@ fun QueuePage(
   }
   var bottomRoom by remember { mutableStateOf(if (lineButtons.isNotEmpty()) BOTTOM_LINE_ROOM else 0.dp) }
 
-  var announcement by remember { mutableStateOf("") }
-  LaunchedEffect(announcement) {
-    if (announcement.isNotEmpty()) {
-      delay(ANNOUNCEMENT_MILLIS)
-      announcement = ""
-    }
-  }
+  var announcement by rememberPassingAnnouncement()
 
   QueuePageFrame(leaving, interact) {
     val sideColumn = query == null && maxHeight < SIDE_COLUMN_MAX_HEIGHT && maxWidth >= SIDE_COLUMN_MIN_WIDTH
@@ -806,10 +799,7 @@ private fun QueueItems(
             selected = tab.id == active,
             sharing = tab.id == active && reopened == null,
             seen = tab.kind.isKept && (tab.later || seenSince?.invoke(tab) == true),
-            onMarkUnseen = {
-              controller.keepAgain(tab.id)
-              onAnnounce("${tab.title} marked unseen")
-            },
+            onMarkUnseen = { controller.markUnseen(tab, onAnnounce) },
             rating = rating(tab),
             blurAdult = blurAdult,
             onOpen = {
@@ -1115,14 +1105,7 @@ private fun QueueThumbnail(
   Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
     contentAlignment = Alignment.Center) {
     val rowVisibility = LocalQueuePageVisibility.current
-    val target = rowVisibility?.transition?.targetState
-    val arrivals = remember { intArrayOf(0) }
-    val lastTarget = remember { arrayOfNulls<EnterExitState>(1) }
-    if (target != lastTarget[0]) {
-      if (target == EnterExitState.Visible) arrivals[0]++
-      lastTarget[0] = target
-    }
-    key(arrivals[0]) {
+    key(rememberArrivals(rowVisibility)) {
       if (mosaic.isNullOrEmpty()) {
         val lone = top?.isLone == true
         val blur = lone && blurred(null)
@@ -1270,8 +1253,6 @@ private fun DrawScope.blockLine(line: BlockLine?, color: Color, headBottom: Floa
   drawRect(color, topLeft = Offset(x, top), size = Size(width, bottom - top))
 }
 
-private const val MARK_UNSEEN = "Mark unseen"
-
 internal fun mosaicThumbTag(index: Int) = "mosaic thumb $index"
 
 private val BOTTOM_LINE_ROOM = 72.dp
@@ -1292,7 +1273,6 @@ internal const val QUEUE_ACTIONS_TAG = "queue actions"
 
 private val POSITION_WIDTH = 28.dp
 
-private const val ANNOUNCEMENT_MILLIS = 3_000L
 private const val CLOSED_HEADER = "closed-header"
 private const val CLOSED_HIDDEN = "closed-hidden-by-g-only"
 private const val CLOSED_PREFIX = "closed-"

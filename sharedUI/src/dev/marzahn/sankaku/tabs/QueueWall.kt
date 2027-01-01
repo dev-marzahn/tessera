@@ -1,17 +1,21 @@
 package dev.marzahn.sankaku.tabs
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -23,7 +27,9 @@ import dev.marzahn.sankaku.PlatformBackHandler
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.queue.SeenStore
 import dev.marzahn.sankaku.shell.MenuBadge
+import dev.marzahn.sankaku.ui.UserGestures
 import dev.marzahn.sankaku.ui.components.LARGE_FONT_SCALE
+import dev.marzahn.sankaku.ui.components.LiveAnnouncement
 import org.koin.compose.koinInject
 
 @Composable
@@ -40,6 +46,8 @@ fun QueueWall(
   posts: TabPosts = koinInject(),
   previews: SourcePreviews = koinInject(),
   seen: SeenStore = koinInject(),
+  undo: ClosedTabUndo = koinInject(),
+  gestures: UserGestures = koinInject(),
 ) {
   val dismiss = {
     onInteract()
@@ -51,45 +59,105 @@ fun QueueWall(
   val blurAdult = heldWhile(leaving, gOnly || !interacted)
   val largeFont = LocalDensity.current.fontScale > LARGE_FONT_SCALE
   QueuePageFrame(leaving, onInteract) {
-    val columns = wallColumns(maxWidth, largeFont)
+    val frameWidth = maxWidth
+    val columns = wallColumns(frameWidth, largeFont)
     val grid = rememberLazyGridState(remember { openingItem(wall.blocks, columns) })
     OnFirstScroll(grid, onInteract)
+    PicturesBackInMemory(grid, wall.blocks)
+    val active by controller.active.collectAsStateWithLifecycle()
+    var announcement by rememberPassingAnnouncement()
+    val closing = remember(undo, grid) { WallClosing(undo, grid) }
+    val actions = rememberWallActions(controller, closing, wall, { announcement = it }, onInteract, onLeave = dismiss)
     Column(Modifier.fillMaxSize()) {
       QueueWallHeader(wall.count.takeUnless { largeFont }, wall.wayBack, blurAdult, dismiss, onMenu, menuBadge)
-      LazyVerticalGrid(
-        GridCells.Fixed(columns),
-        Modifier.weight(1f).testTag(QUEUE_WALL_TAG).reportTop(onListTop),
-        grid,
-        PaddingValues(start = WALL_START, end = WALL_END, bottom = WALL_END),
-        verticalArrangement = Arrangement.spacedBy(WALL_GAP),
-        horizontalArrangement = Arrangement.spacedBy(WALL_GAP),
-      ) {
-        val show = { tab: TabState ->
-          controller.endKeptRun()
-          controller.showAtStart(tab.id)
-          dismiss()
+      Box(Modifier.weight(1f)) {
+        LazyVerticalGrid(
+          GridCells.Fixed(columns.count),
+          Modifier.fillMaxSize().testTag(QUEUE_WALL_TAG).reportTop(onListTop),
+          grid,
+          PaddingValues(start = WALL_START, end = WALL_END, bottom = WALL_END),
+          verticalArrangement = Arrangement.spacedBy(WALL_GAP),
+          horizontalArrangement = Arrangement.spacedBy(WALL_GAP),
+        ) {
+          for (block in wall.blocks) wallBlock(block, active, blurAdult, columns, actions)
         }
-        val showFind = { find: WallFind ->
-          controller.showFind(find, wall.blocks, wall.run)
-          dismiss()
-        }
-        for (block in wall.blocks) {
-          stickyHeader(block.divider.key, WallDivider::class) { QueueWallDivider(block.divider, largeFont, show) }
-          items(
-            block.tiles,
-            key = { it.key },
-            span = { GridItemSpan(if (largeFont && it is WallSearchToCome) maxLineSpan else 1) },
-            contentType = { it::class },
-          ) {
-            when (it) {
-              is WallTile -> QueueWallTile(it, blurAdult, show)
-              is WallFoundPost -> QueueWallFoundPost(it, blurAdult) { showFind(it) }
-              is WallSearchToCome -> QueueWallSearchToCome(it, largeFont) { showFind(it) }
-            }
-          }
-        }
+        WallScrubber(
+          grid,
+          wall.blocks,
+          columns,
+          frameWidth,
+          wall.count,
+          blurAdult,
+          onDragStart = closing::endLine,
+          Modifier.matchParentSize(),
+        )
+        WallUndoLine(undo, closing, grid, gestures)
       }
     }
+    LiveAnnouncement(announcement)
+    WallHoldSheet(actions)
+  }
+}
+
+private fun LazyGridScope.wallBlock(
+  block: WallBlock,
+  active: TabId,
+  blurAdult: Boolean,
+  columns: WallColumns,
+  actions: WallActions,
+) {
+  stickyHeader(block.divider.key, WallDivider::class) {
+    QueueWallDivider(block.divider, columns.largeFont, actions, Modifier.animateItem())
+  }
+  items(
+    block.tiles,
+    key = { it.key },
+    span = { GridItemSpan(columns.spanOf(it)) },
+    contentType = { it::class },
+  ) {
+    val sharing = it.tab.id == active
+    val moves = Modifier.animateItem()
+    when (it) {
+      is WallTile -> QueueWallTile(it, blurAdult, sharing, actions, moves) { actions.onShow(it.tab) }
+      is WallFoundPost -> QueueWallFindFrame(it.place, moves) {
+        QueueWallTile(it.tile, blurAdult, sharing, actions, Modifier) { actions.onShowFind(it) }
+      }
+      is WallSearchToCome -> QueueWallSearchToCome(it, columns.isALine(it), moves) { actions.onShowFind(it) }
+    }
+  }
+}
+
+@Composable
+private fun rememberWallActions(
+  controller: TabsController,
+  closing: WallClosing,
+  wall: Wall,
+  announce: (String) -> Unit,
+  onInteract: () -> Unit,
+  onLeave: () -> Unit,
+): WallActions {
+  val shown by rememberUpdatedState(wall)
+  val say by rememberUpdatedState(announce)
+  val interact by rememberUpdatedState(onInteract)
+  val leave by rememberUpdatedState(onLeave)
+  return remember(controller, closing) {
+    WallActions(
+      controller,
+      announce = { say(it) },
+      onShow = {
+        controller.endKeptRun()
+        controller.showAtStart(it.id)
+        leave()
+      },
+      onShowFind = {
+        controller.showFind(it, shown.blocks, shown.run)
+        leave()
+      },
+      onClose = {
+        interact()
+        closing.close(it)
+      },
+    )
   }
 }
 
@@ -131,13 +199,15 @@ private fun rememberWall(
   }
 }
 
-private fun wallColumns(width: Dp, largeFont: Boolean): Int {
+private fun wallColumns(width: Dp, largeFont: Boolean): WallColumns {
   val tile = if (largeFont) 112.dp else 80.dp
-  return ((width - WALL_START - WALL_END + WALL_GAP) / (tile + WALL_GAP)).toInt().coerceAtLeast(1)
+  val count = ((width - WALL_START - WALL_END + WALL_GAP) / (tile + WALL_GAP)).toInt().coerceAtLeast(1)
+  return WallColumns(count, largeFont)
 }
 
 internal val WALL_START = 12.dp
 internal val WALL_END = 16.dp
-private val WALL_GAP = 4.dp
+internal val WALL_GAP = 4.dp
+internal val WALL_LINE_HEIGHT = 48.dp
 
 internal const val QUEUE_WALL_TAG = "queue wall"

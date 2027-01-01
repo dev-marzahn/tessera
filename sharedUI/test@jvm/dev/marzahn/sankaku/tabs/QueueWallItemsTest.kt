@@ -180,7 +180,7 @@ class QueueWallItemsTest {
       tabs.activate(tab(title).id)
       val wall = wall()
       val items = wall.flatMap { block -> listOf(block.divider.title) + block.tiles.map { it.tab.title } }
-      return items[openingItem(wall, columns)]
+      return items[openingItem(wall, WallColumns(columns, largeFont = false))]
     }
 
     assertEquals("a0", opensAt("a8", columns = 4))

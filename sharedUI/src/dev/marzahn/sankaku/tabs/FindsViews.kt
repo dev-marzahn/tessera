@@ -21,14 +21,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,7 +32,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,10 +55,10 @@ import dev.marzahn.sankaku.Route
 import dev.marzahn.sankaku.data.PrivacySettings
 import dev.marzahn.sankaku.platformIsTouch
 import dev.marzahn.sankaku.queue.QueueKind
+import dev.marzahn.sankaku.ui.components.LeavingSheet
 import dev.marzahn.sankaku.ui.components.PrimaryIconButton
 import dev.marzahn.sankaku.ui.components.TextActionButton
 import dev.marzahn.sankaku.ui.theme.color
-import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.mp.KoinPlatform
 
@@ -86,7 +81,7 @@ internal fun FindRow(
     }
   }
   val preview = if (previews != null) previews.shown(tab, gOnly).takeIf { loads >= 0 } else tab.preview
-  val dot = (tab.top as? Route.Grid)?.let { oneTag(it.tags) }?.let { tabs.tagType(it.lowercase()) }?.color
+  val dot = tab.oneTagKey()?.let(tabs.tagType)?.color
   val adult = isAdult(tab.top) { null }
   Column(
     modifier
@@ -181,7 +176,6 @@ internal fun FoundHereButton(count: Int, onClick: () -> Unit) {
   }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FoundHereSheet(
   source: TabState,
@@ -191,33 +185,11 @@ internal fun FoundHereSheet(
   deck: SortDeck? = sortDeckOrNull(),
   privacy: PrivacySettings? = koinOrNull(),
 ) {
-  val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
-  val scope = rememberCoroutineScope()
-  var chosen by remember { mutableStateOf(false) }
-  fun choose(action: () -> Unit) {
-    if (chosen) return
-    chosen = true
-    scope.launch { sheet.hide() }.invokeOnCompletion {
-      onDismiss()
-      action()
-    }
-  }
   val gOnly = privacy?.gOnly?.collectAsStateWithLifecycle()?.value == true
   val list by tabs.tabs.collectAsStateWithLifecycle()
   val name = source.title
-  ModalBottomSheet(
-    onDismissRequest = onDismiss,
-    sheetState = sheet,
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    modifier = Modifier.semantics { paneTitle = "$FOUND_ON $name" },
-  ) {
-    Column(
-      Modifier
-        .fillMaxWidth()
-        .verticalScroll(rememberScrollState())
-        .padding(bottom = 24.dp)
-        .testTag(FOUND_HERE_SHEET),
-    ) {
+  LeavingSheet(onDismiss, Modifier.semantics { paneTitle = "$FOUND_ON $name" }) {
+    Column(Modifier.padding(bottom = 24.dp).testTag(FOUND_HERE_SHEET)) {
       Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
         Text(
           "$FOUND_ON $name",
@@ -234,7 +206,7 @@ internal fun FoundHereSheet(
         PrimaryIconButton(
           sortTheseLabel(finds.size),
           style,
-          onClick = { choose { deck.startFinds(finds, next = null, then = source.id, foundOn = name) } },
+          onClick = { leaveThen { deck.startFinds(finds, next = null, then = source.id, foundOn = name) } },
           modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
       }
@@ -245,7 +217,7 @@ internal fun FoundHereSheet(
             find,
             findLine(find, index.takeIf { it >= 0 }?.let { countedPosition(list, it) }),
             blurAdult = gOnly,
-            onOpen = { choose { tabs.jumpTo(find.id) } },
+            onOpen = { leaveThen { tabs.jumpTo(find.id) } },
             tabs = tabs,
             gOnly = gOnly,
           )

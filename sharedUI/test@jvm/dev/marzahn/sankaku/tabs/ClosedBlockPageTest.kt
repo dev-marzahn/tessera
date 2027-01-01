@@ -113,7 +113,7 @@ class ClosedBlockPageTest {
     onNodeWithText("Closed “A”").assertExists()
     onNodeWithText("2 kept stay").assertExists()
     assertEquals(
-      "Closed “A” · 2 kept stay",
+      "Closed “A” · 2 kept stay. Undo available",
       onNodeWithText("Closed “A”")
         .fetchSemanticsNode()
         .config

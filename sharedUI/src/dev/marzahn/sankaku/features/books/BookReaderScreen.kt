@@ -374,7 +374,7 @@ internal fun BookReaderScreen(
             openOnly = tab == null,
             swipe = BarSwipe.LeftToThePage,
             overPicture = true,
-            modifier = Modifier.staysPutThroughFinds(swipe, queueExit?.from),
+            modifier = Modifier.staysPutThroughFinds(queueExit?.from),
             besidePill = if (isPillAlone) Modifier.alpha(0f) else Modifier,
           )
         }
