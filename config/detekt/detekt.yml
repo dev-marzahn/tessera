@@ -32,4 +32,4 @@ style:
   ForbiddenMethodCall:
     excludes: ['**/test/**', '**/test@*/**', '**/deviceTest/**']
   MagicNumber:
-    excludes: ['**/test/**', '**/test@*/**', '**/*.kts']
+    excludes: *hostTests

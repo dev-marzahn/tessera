@@ -6,26 +6,13 @@ activity="$app/dev.marzahn.sankaku.MainActivity"
 receiver="$app/androidx.profileinstaller.ProfileInstallReceiver"
 module="$(cd "$(dirname "$0")" && pwd)"
 profile="$module/baselineProfiles@release/cold-start.txt"
+apk="$module/../build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk"
 cold_starts=5
 
 fail() {
   echo "record-profile: $1" >&2
   exit 1
 }
-
-case "${1-}" in
-  kotlin)
-    build_command="env -u CONVENTIONS_CHANNEL ./kotlin build -m androidApp"
-    debug_apk="$module/../build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk"
-    recording_apk="$debug_apk"
-    ;;
-  gradle)
-    build_command="./gradlew :androidApp:assembleDebug :androidApp:assembleRelease -Ptessera.recordProfile=true"
-    debug_apk="$module/build/outputs/apk/debug/androidApp-debug.apk"
-    recording_apk="$module/build/outputs/apk/release/androidApp-release.apk"
-    ;;
-  *) fail "name the build that made the APKs: record-profile.sh kotlin|gradle" ;;
-esac
 
 wait_for_seed() {
   for _ in {1..90}; do
@@ -42,8 +29,8 @@ tell_profile_installer() {
     fail "the app's profile installer refused: $*"
 }
 
-[[ -f "$debug_apk" && -f "$recording_apk" ]] || fail "build the app first:
-  $build_command"
+[[ -f "$apk" ]] || fail "build the app first:
+  env -u CONVENTIONS_CHANNEL ./kotlin build -m androidApp"
 [[ "$(adb shell getprop ro.boot.qemu)" == 1 ]] || fail "this only runs on an emulator"
 [[ -z "$(adb shell pm list packages "$app")" ]] || fail "uninstall $app from the emulator first: this replaces its data"
 
@@ -51,7 +38,7 @@ adb shell cmd connectivity airplane-mode enable
 [[ "$(adb shell cmd connectivity airplane-mode)" == enabled ]] || fail "the emulator isn't in airplane mode"
 trap 'adb uninstall "$app" >/dev/null || true; adb shell cmd connectivity airplane-mode disable' EXIT
 
-adb install "$debug_apk"
+adb install "$apk"
 adb shell am start -S -n "$activity" \
   --ez demo true --ez safeOnly true --ei seedQueue 6000 --ez seedHeavyUse true
 wait_for_seed
@@ -62,7 +49,6 @@ adb shell "run-as $app sh -c '
   echo {\\\"accepted\\\":true} > first-launch.json &&
   mkdir -p ../cache && rm -rf ../cache/images && cp -r demo-files/cache/images ../cache/images'"
 
-adb install -r "$recording_apk"
 write_skip_file=10
 tell_profile_installer "$write_skip_file" -a androidx.profileinstaller.action.SKIP_FILE \
   -e EXTRA_SKIP_FILE_OPERATION WRITE_SKIP_FILE

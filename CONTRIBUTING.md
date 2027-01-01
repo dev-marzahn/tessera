@@ -7,30 +7,55 @@ Run commands from the repository root.
 
 ## Prerequisites
 
-- A JDK. The Gradle 9.9.4 wrapper downloads JDK 27 for the daemon if needed (`gradle/gradle-daemon-jvm.properties`).
-  The JVM target is 17.
-- Android SDK Platform 37.1 (`platforms;android-37.1` in `sdkmanager`), with the SDK path in `local.properties`
-  (`sdk.dir=…`). The Android modules compile against API 37.1, and the app targets API 37.
+- Nothing for the build itself. `./kotlin` downloads
+  [the fork of the Kotlin Toolchain](https://github.com/dev-marzahn/kotlin-toolchain) that it names, and JDK 25 if
+  `JAVA_HOME` has none. JDK 25 compiles the code for Java 17 and runs the tests and the desktop app.
+- An Android SDK for the Android modules: the one in `ANDROID_HOME`, or in Android Studio's default folder, such as
+  `~/Library/Android/sdk` on a Mac. A build installs the packages it lacks and asks you to accept their licences. The
+  modules compile against API 37.1, and the app targets API 37.
 
 ## Running
 
-**Android:** `./gradlew :androidApp:assembleDebug` builds `androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
+**Android:** this builds the debug APK, `build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk`:
+
+```sh
+./kotlin build -m androidApp
+```
+
+`-v release` or `-v smoke` builds that variant instead, into the folder with `Release` or `Smoke` in its name. Repeat
+`-v` to build several. Without `-m`, `./kotlin build` builds every module.
+
 The debug and release builds share an application ID but use different signing keys. To switch between them,
-check [what uninstalling removes](README.md#privacy), then uninstall the current build. To install a debug build
-over a release or prerelease build and keep the app's data, export the [local Android signing](#signing)
-environment variables for that build's keystore and build with
-`./gradlew :androidApp:assembleDebug -Ptessera.signedDebug=true -PconventionsVersion=X.Y.Z`, where `X.Y.Z` is the
-installed build's version up to the `+`. That signs the debug APK with the release signing configuration instead of the
-debug key, so `adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk` updates the installed app in
-place. Without [the version](#the-version-of-a-local-build), Android refuses the APK as a downgrade. If the installed
+check [what uninstalling removes](README.md#privacy), then uninstall the current build.
+
+To install a debug build over a release or prerelease build and keep the app's data, sign it with that build's key. Set
+`ANDROID_HOME` to your SDK's path and export the [local Android signing](#signing) variables. Use the installed build's
+version up to the `+` in place of `X.Y.Z`, and a version of the build tools you have in place of `37.0.0`:
+
+```sh
+CONVENTIONS_VERSION=X.Y.Z ./kotlin build -m androidApp
+"$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$ANDROID_KEYSTORE_FILE" \
+  --ks-pass env:ANDROID_KEYSTORE_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" --key-pass env:ANDROID_KEY_PASSWORD \
+  build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk
+adb install -r build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk
+```
+
+Without [the version](#the-version-of-a-local-build), Android refuses the APK as a downgrade. If the installed
 build is the stable release 100.4.0 or older, the debug APK gets a higher version code than the published one, so going
 back to the published APK needs an uninstall, which deletes the app's data.
 [Go back from a canary or nightly](README.md#go-back-from-a-canary-or-nightly) explains the codes.
 
-**macOS:** `./gradlew :desktopApp:run` launches the desktop app. To use a fresh app data folder, run:
+**macOS:** this launches the desktop app with the heap limit of the installed app, which `./kotlin run` doesn't set by
+itself:
 
 ```sh
-./gradlew :desktopApp:run -Dsankaku.debug.dataDir="$(mktemp -d)" -Dsankaku.debug.safeOnly=true
+./kotlin run -m desktopApp --jvm-args="-Xmx512m"
+```
+
+Add launch flags inside the quotes, separated by spaces. To use a fresh app data folder, run:
+
+```sh
+./kotlin run -m desktopApp --jvm-args="-Xmx512m -Dsankaku.debug.dataDir=$(mktemp -d) -Dsankaku.debug.safeOnly=true"
 ```
 
 With `dataDir`, Tessera keeps tokens in memory instead of using your keychain. It still shares the cache and
@@ -50,20 +75,32 @@ Downloads folder with your regular installation. Other launch flags:
 
 ### The version of a local build
 
-CI passes [the version](#releases) to every canary, nightly and release build. A local build has none unless you pass
-it:
+CI passes [the version](#releases) to every canary, nightly and release build. A local build has none unless you name
+it in `CONVENTIONS_VERSION`:
 
 ```sh
-./gradlew :androidApp:assembleDebug -PconventionsVersion=100.4.1
-./gradlew :desktopApp:createDistributable -PconventionsVersion=100.4.1 -PconventionsPackageVersion=100.4.1
+CONVENTIONS_VERSION=100.4.1 ./kotlin build -m androidApp
 ```
 
-- **`conventionsVersion`** is the version that the app and its crash reports show, and Android's `versionName`. Android's
-  `versionCode` is [computed from it](https://github.com/dev-marzahn/conventions/blob/main/docs/plugins.md#how-versioncodes-are-ordered).
-  It also takes the version of a canary or nightly, such as `100.4.0+10.41cebfe`. Without it, the app shows `dev` and
-  offers no updates, and the APK has version `0.0.0` with `versionCode` 10000.
-- **`conventionsPackageVersion`** is the version of the macOS app bundle, always `X.Y.Z`. Without it, the bundle has
-  version 1.0.0. `createDistributable` leaves the bundle in `desktopApp/build/compose/binaries/main/app/`.
+The app and its crash reports show this version, and it is Android's `versionName`. Android's `versionCode` is
+[computed from it](https://github.com/dev-marzahn/conventions/blob/main/docs/plugins.md#how-versioncodes-are-ordered).
+The variable also takes the version of a canary or nightly, such as `100.4.0+10.41cebfe`. Without it, the app shows
+`dev` and offers no updates, and the APK has version `0.0.0` with `versionCode` 10000.
+
+### The DMG
+
+On a Mac, check that the desktop app [doesn't contain `:demo`](#no-demo-in-a-shipped-app), then package it. `package`
+doesn't run that check itself:
+
+```sh
+./kotlin check noDemo -m desktopApp
+CONVENTIONS_VERSION=100.4.1 ./kotlin package -m desktopApp --format=dmg
+```
+
+The second command prints the path of the DMG, here `build/tasks/_desktopApp_dmgJvm/Tessera-100.4.1.dmg`. The DMG is for
+the processor of the Mac that makes it. Its version is the `X.Y.Z` of `CONVENTIONS_VERSION`, and 1.0.0 without one. The
+app's name, bundle ID, icon, heap limit and Java modules are under `desktopApp` in
+[`desktopApp/module.yaml`](desktopApp/module.yaml).
 
 ### Features by channel
 
@@ -75,22 +112,27 @@ delete its flag and the code it replaces.
   it, the page lists them in rows.
 
 CI sets the channel: a canary or nightly, and the smoke build [the walk](#the-walk) runs on, have the features that list
-theirs, and a release has none. On your machine, [`./kotlin`](#building-with-the-kotlin-toolchain) takes the channel from a
-variable, for debug APKs too. With Gradle, a build gets its features as follows:
+theirs, and a release has none. On your machine, name the channel in `CONVENTIONS_CHANNEL`: `canary`, `nightly`,
+`release` or `debug`, which has all features. Without it, every build is for `release`, debug APKs too. For a debug APK
+with all features, run:
 
-| Build | Channel | Features it has |
-| --- | --- | --- |
-| A debug APK, also in [demo mode](#demo-mode) | None needed | All |
-| A release APK | `release`, the default | None |
-| A smoke build | `release`, the default | None. With `-PconventionsChannel=canary`, those that list `canary` |
+```sh
+CONVENTIONS_CHANNEL=debug ./kotlin build -m androidApp
+```
 
 The desktop app has no phone queue page, so it has no flag for it.
 
 ### Demo mode
 
-`./gradlew :desktopApp:runDemo`, or a debug APK launched with `--ez demo true`, shows generated posts and books for test
-runs and screenshots. The `:demo` module answers Sankaku requests inside the app and keeps sign-in, favourites, votes
-and follows in memory until you quit. Save stores nothing, and “Open in browser” opens the real site.
+Demo mode shows generated posts and books for test runs and screenshots. On Android, launch a debug APK with
+`--ez demo true`. On a Mac, run:
+
+```sh
+./kotlin run -m demoLauncher --jvm-args="-Xmx512m -Dsankaku.debug.safeOnly=true"
+```
+
+The `:demo` module answers Sankaku requests inside the app and keeps sign-in, favourites, votes and follows in memory
+until you quit. Save stores nothing, and “Open in browser” opens the real site.
 
 The books are made of the generated images and GIF. A tag search in Books finds each book with a page that has the
 tag: `filler` finds all of them, `animated` only one. The details of a bundled image or GIF have a “From the book”
@@ -104,7 +146,7 @@ contents of `demo/resources/demo/` before generating the files.
 To start the desktop app with a large queue, set `sankaku.debug.seedQueue` to the number of kept posts:
 
 ```sh
-./gradlew :desktopApp:runDemo -Dsankaku.debug.seedQueue=5000
+./kotlin run -m demoLauncher --jvm-args="-Xmx512m -Dsankaku.debug.seedQueue=5000"
 ```
 
 The kept posts use the bundled demo media and are spread over several sources. The seed is gone when you quit the
@@ -117,8 +159,8 @@ debug APK with `seedQueue` and `seedMediaDir`:
 
 ```sh
 demo/generate-real-media.sh /tmp/tessera-real-media
-./gradlew :androidApp:assembleDebug
-adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
+./kotlin build -m androidApp
+adb install -r build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk
 adb push /tmp/tessera-real-media /data/local/tmp/real-media
 adb shell "run-as dev.marzahn.tessera sh -c 'mkdir -p files && rm -rf files/real-media && cp -r /data/local/tmp/real-media files/real-media'"
 adb shell rm -rf /data/local/tmp/real-media
@@ -156,152 +198,71 @@ later launches have none to restore.
 
 ### The smoke build
 
-`./gradlew :androidApp:assembleSmoke` builds `androidApp/build/outputs/apk/smoke/androidApp-smoke.apk`. It is shrunk
-with the release build's R8 rules, signed with the debug key and always in [demo mode](#demo-mode). It doesn't get the
-profile recorded for the [release APK](#baseline-profile). [The walk](#the-walk) runs on it.
+This builds the smoke APK, `build/tasks/_androidApp_buildAndroidSmoke/androidApp-smoke.apk`, with the features of a
+canary:
 
-Like a debug APK, it can't be installed over a stable, nightly or canary build, or over a debug build made with
-`tessera.signedDebug`. Check [what uninstalling removes](README.md#privacy), then uninstall that build first.
+```sh
+CONVENTIONS_CHANNEL=canary ./kotlin build -m androidApp -v smoke
+```
+
+It is shrunk with the release build's R8 rules, signed with the debug key and always in [demo mode](#demo-mode). It
+doesn't get the profile recorded for the [release APK](#baseline-profile). [The walk](#the-walk) runs on it.
+
+Like a debug APK, it can't be installed over a stable, nightly or canary build, or over a debug build that you
+[signed with the release key](#running). Check [what uninstalling removes](README.md#privacy), then uninstall that build
+first.
 
 If you install the smoke build by hand, it differs from a debug APK in demo mode:
 
 - Links, “Open in browser” and Share open nothing, and the app has no internet permission.
 - `seedQueue` is the only extra it reads, and only at a cold start. It ignores `seedHeavyUse` and `seedMediaDir`.
 - Each cold start writes the seed again.
-- It has the [features by channel](#features-by-channel), such as the wall, only when built with
-  `-PconventionsChannel=canary`.
 
 `-S` stops the running app first. Without `seedQueue`, the queue starts empty:
 
 ```sh
-adb install -r androidApp/build/outputs/apk/smoke/androidApp-smoke.apk
+adb install -r build/tasks/_androidApp_buildAndroidSmoke/androidApp-smoke.apk
 adb shell am start -S -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity --ei seedQueue 40
 ```
 
-## Building with the Kotlin Toolchain
+## Build files
 
-`./kotlin` builds both apps without Gradle, with [a fork of the Kotlin Toolchain](https://github.com/dev-marzahn/kotlin-toolchain).
-[The checks on PRs](#pull-request-checks), [canaries, nightlies](#canary-and-nightly) and [releases](#releases) use it.
 The modules are listed in `project.yaml`. Each has a `module.yaml`. `base.module-template.yaml` holds the settings that
 all modules share. `common.module-template.yaml` adds those that all modules except `fastTestTimeout` and this repo's own
-build plugins share. The script downloads the toolchain and JDK 25, which compiles the code and runs the tests and the
-desktop app. Gradle uses JDK 27 instead.
+build plugins share.
 
-**Build:** `./kotlin build` builds every module, with Android's debug variant. `-v` chooses the variants:
+### The Koin graph
 
-```sh
-./kotlin build -v debug -v release -v smoke
-```
+The build of an app fails with `KOIN-D003` if code in a module the app uses, such as `:sharedUI`, asks Koin for a type
+that no Koin module defines. Both apps set `compileIncrementally: false` for this check: after a change in an app or a
+module it uses, the Koin compiler sees every file of the app's own module again.
 
-The APKs are `build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk` and the same for `Release` and `Smoke`.
+The compiler can't follow the list in `appModules` and reports `KOIN-W003` for `startKoin`. The check therefore misses:
 
-**Version:** name it in `CONVENTIONS_VERSION`, which takes the same values as
-[`conventionsVersion`](#the-version-of-a-local-build) and has the same effect on the app and the APK:
+- a type that the app's own code asks for with `koin.get` or `koin.inject`, in `Main.kt` or `SankakuApplication.kt`
+- a Koin module that is missing from the list
 
-```sh
-CONVENTIONS_VERSION=100.4.1 ./kotlin build -m androidApp
-```
+After a change to either, or to the definition of a type that the app's own code asks for, try the app in
+[demo mode](#demo-mode). Open the screens that use the definitions, then quit the desktop app or leave the Android app:
+both ask for `SaveOnClose` only then.
 
-**Features:** name the [channel](#features-by-channel) in `CONVENTIONS_CHANNEL`. Without it, every build gets the
-features of `release`, debug APKs too. For a debug APK with all features, run:
+### No demo in a shipped app
 
-```sh
-CONVENTIONS_CHANNEL=debug ./kotlin build -m androidApp
-```
+The build of the Android release variant fails if it contains `:demo`, also through another module. For the desktop app,
+`./kotlin check noDemo` fails, with the plugin in `desktopApp/noDemo`. CI runs it on every PR, and before it makes a
+DMG.
 
-**Signing:** the release APK is signed from [the same four variables](#signing) as with Gradle, and is unsigned if none
-is set. If only some are set, its build fails and names the missing ones. To install a debug APK
-[over a release or prerelease build](#running), build it with the installed build's version, then replace the debug key's
-signature with the release key's. `ANDROID_HOME` has to hold your SDK's path, and `37.0.0` stands for an installed version
-of the build tools:
+### The open-source licences
 
-```sh
-"$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$ANDROID_KEYSTORE_FILE" \
-  --ks-pass env:ANDROID_KEYSTORE_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" --key-pass env:ANDROID_KEY_PASSWORD \
-  build/tasks/_androidApp_buildAndroidDebug/androidApp-debug.apk
-```
-
-**DMG:** on a Mac, check that the app doesn't contain `:demo`, then package it. `package` doesn't run that check itself:
-
-```sh
-./kotlin check noDemo -m desktopApp
-CONVENTIONS_VERSION=100.4.1 ./kotlin package -m desktopApp --format=dmg
-```
-
-The second command prints the path of the DMG, here `build/tasks/_desktopApp_dmgJvm/Tessera-100.4.1.dmg`. The DMG is for
-the processor of the Mac that makes it. Its version is the `X.Y.Z` of `CONVENTIONS_VERSION`, and 1.0.0 without one. The
-app's name, bundle ID, icon, heap limit and Java modules are under `desktopApp` in
-[`desktopApp/module.yaml`](desktopApp/module.yaml) for `./kotlin`, and in `desktopApp/build.gradle.kts` for Gradle.
-Change them in both.
-
-**Check a change:** run this in place of [`./gradlew affectedCheck`](#checks):
-
-```sh
-./kotlin do affected-check
-```
-
-It compiles every module except the Android app's release and smoke variants, runs the fast tests your change can reach,
-Android host tests included, and runs detekt on the Kotlin files you changed. The conventions'
-[Test tiers on the Kotlin Toolchain fork](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/test-tiers.md)
-explains how it picks the tests.
-
-`./kotlin do fast-check` runs every fast test and every check listed under **Checks** below, except `lint`.
-`./kotlin do pull-request-check` does the same with detekt on the changed files only.
-
-**Test:** this runs one fast test class. Name its module and a platform its folder is for (`jvm` or `android`). The run
-fails if it includes a module or platform without that class:
-
-```sh
-./kotlin test -m sharedUI --platform jvm --include-classes '*QueueRowsTest'
-```
-
-Every command here leaves out [heavy tests](#checks) except `./kotlin do heavy-tests`, which runs only the tests tagged
-`heavy`, and no device test. Don't run it locally. Both [time limits](#time-limits-on-fast-tests) apply to fast tests,
-also in `./kotlin test`. The module `fastTestTimeout` sets the 2-minute limit. After a change to its code, run
-`./kotlin do fast-check`: `affected-check` picks no test for it.
-
-**Demo mode:** this starts the desktop app in [demo mode](#demo-mode), with the heap limit of the installed app. Add
-`-Dsankaku.debug.` flags inside the quotes:
-
-```sh
-./kotlin run -m demoLauncher --jvm-args="-Xmx512m -Dsankaku.debug.safeOnly=true"
-```
-
-**Checks:** this runs every check except the tests:
-
-```sh
-./kotlin check --skip tests
-```
-
-- `detekt` and `copyPaste` are the conventions'
-  [detekt](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/detekt.md) and
-  [copy-paste check](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/copy-paste.md), with the config
-  and the baselines that Gradle uses. `detekt` covers all variants of the Android app.
-- `lint` is [Android Lint](#android-lint) on the app's debug variant and the shared modules, with the baselines that
-  Gradle uses. Check the other variants one at a time, with `./kotlin check lint -v release` and
-  `./kotlin check lint -v smoke`. If you repeat `-v`, only the last variant of the app is checked.
-- `crashReportScript` tests [the crash report script](#reading-a-crash-report), with the plugin in
-  `androidApp/crashReportScript`. It needs `jq` and the SDK package `cmdline-tools;latest`, with the SDK path in
-  `ANDROID_HOME` or `local.properties`.
-- `noDemo` is explained below.
-
-**Koin:** `compileIncrementally: false` in both apps and `demoLauncher` stands in for Gradle's `strictSafety`: after a
-change in one of them or a module it uses, the Koin compiler sees every file of that module again. It reports `KOIN-W003`
-for `startKoin`, because it can't follow the computed list of `appModules`, so it doesn't check the whole app's graph.
-
-**No demo in a shipped app:** the build of the Android release variant fails if it contains `:demo`, also through
-another module. For the desktop app, `./kotlin check noDemo` fails, with the plugin in `desktopApp/noDemo`. CI runs it on
-every PR, and before it makes a DMG.
-
-**The open-source licences:** the plugin in `sharedUI/licenceList` makes the list that Settings → About shows, from the
-output of `./kotlin show dependencies`. The build fails if that output has a line the plugin can't read. The plugin makes
-the list again when a file in `sharedUI/licences/` or one of the `dependencyFiles` in its `plugin.yaml` changes. If
-`:sharedUI` starts to use another module of this project, add that module's `module.yaml` to `dependencyFiles`, or the
-build fails. If `:sharedUI` or a module it uses applies another template, add the template there too. The build doesn't
-fail without it, but a change in the template then doesn't update the list.
+The plugin in `sharedUI/licenceList` makes the list that Settings → About shows, from the output of
+`./kotlin show dependencies`. The build fails if that output has a line the plugin can't read. The plugin makes the list
+again when a file in `sharedUI/licences/` or one of the `dependencyFiles` in its `plugin.yaml` changes. If `:sharedUI`
+starts to use another module of this project, add that module's `module.yaml` to `dependencyFiles`, or the build fails.
+If `:sharedUI` or a module it uses applies another template, add the template there too. The build doesn't fail without
+it, but a change in the template then doesn't update the list.
 
 `AboutTest` fails when a library has no licence text. Add the text to `sharedUI/licences/licenses/`, or, if the list has
-no licence for the library, name it in `sharedUI/licences/libraries/`, as in `guava.json`. Gradle reads both folders too.
+no licence for the library, name it in `sharedUI/licences/libraries/`, as in `guava.json`.
 
 ## Baseline profile
 
@@ -312,27 +273,13 @@ or move code that runs between launch and the queue page. The build ignores entr
 and doesn't tell you what the profile misses.
 
 You need `adb` on your `PATH` and a running emulator with Android 13 or newer, without Tessera installed. If more
-than one device is connected, set `ANDROID_SERIAL` to the emulator's serial. Then build the app and record it, with
-[`./kotlin`](#building-with-the-kotlin-toolchain) or with Gradle.
-
-**With `./kotlin`**, which builds the releases, the script records the debug APK. It has the original names, and the
-features of a release as long as `CONVENTIONS_CHANNEL` isn't set:
+than one device is connected, set `ANDROID_SERIAL` to the emulator's serial. Then build the debug APK and record it. It
+has the original names, and the features of a release as long as `CONVENTIONS_CHANNEL` isn't set:
 
 ```sh
 env -u CONVENTIONS_CHANNEL ./kotlin build -m androidApp
-androidApp/record-profile.sh kotlin
+androidApp/record-profile.sh
 ```
-
-**With Gradle**, it records a release APK:
-
-```sh
-./gradlew :androidApp:assembleDebug :androidApp:assembleRelease -Ptessera.recordProfile=true
-androidApp/record-profile.sh gradle
-```
-
-`tessera.recordProfile` builds the release APK without R8 and signs it with the debug key, so that the script can
-install it over the debug APK and record the original names. Use the property only for recording: nothing
-stops a local release build while it's set.
 
 The script turns on airplane mode, [seeds heavy use](#demo-mode), starts the app cold several times and rewrites
 `cold-start.txt`. It then uninstalls Tessera and turns airplane mode off. It fails and leaves `cold-start.txt` as it was
@@ -345,9 +292,9 @@ Check that a release build accepts the new profile, then commit the file:
 ./kotlin build -m androidApp -v release
 ```
 
-This build fails if it can't read an entry, or if the APK's profile has none of the app's own classes. Gradle's
-`:androidApp:assembleRelease` fails for the second reason too. The file is in `baselineProfiles@release/`, so only the
-release APK gets its entries: [the smoke build](#the-smoke-build) has none of them.
+This build fails if it can't read an entry, or if the APK's profile has none of the app's own classes. The file is in
+`baselineProfiles@release/`, so only the release APK gets its entries: [the smoke build](#the-smoke-build) has none of
+them.
 [No check on a PR builds the release APK](#the-release-variant).
 
 ## No live checks
@@ -359,18 +306,18 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
 ## Module boundaries
 
 - In `:sharedLogic`, `:sharedUI` and `:demo`, code for both platforms is in `src` and its tests in `test`. Code for one
-  platform is in `src@jvm` or `src@android`, and its tests in `test@jvm` or `test@android`. The root `build.gradle.kts`
-  maps these folders to Gradle's source sets, and `config/detekt/detekt.yml` lists the test folders.
+  platform is in `src@jvm` or `src@android`, and its tests in `test@jvm` or `test@android`.
+  `config/detekt/detekt.yml` lists the test folders.
 - Keep `:sharedLogic` free of Compose dependencies.
 - Put shared screens in `:sharedUI`. Only `ui/theme` and `ui/components` may opt in to
   `ExperimentalMaterial3ExpressiveApi`; use those components in screens to isolate changes to the experimental API.
 - `:desktopApp` and `:androidApp` host the UI and start Koin: they call `startKoin` with `:sharedUI`'s
-  `appModules`. Both apps enable the Koin compiler's `strictSafety` graph checks. `:sharedUI` leaves `strictSafety`
-  off and never starts Koin outside its tests.
-- [The smoke build](#the-smoke-build) (`androidApp/src@smoke`) and `:desktopApp:runDemo` are always in demo mode. The
-  debug APK (`androidApp/src@debug`) starts in it only with `--ez demo true`. The release APK and the DMG never do:
-  CI makes neither if it contains [`:demo`](#building-with-the-kotlin-toolchain). Desktop tests also use
-  `desktopApp/demoLauncher`.
+  `appModules`. `:sharedUI` never starts Koin outside its tests, so only the build of an app
+  [checks what `:sharedUI` asks Koin for](#the-koin-graph).
+- [The smoke build](#the-smoke-build) (`androidApp/src@smoke`) and `demoLauncher` (`desktopApp/demoLauncher`) are always
+  in demo mode. The debug APK (`androidApp/src@debug`) starts in it only with `--ez demo true`. The release APK and the
+  DMG never do: CI makes neither if it [contains `:demo`](#no-demo-in-a-shipped-app). Desktop tests also use
+  `demoLauncher`.
 
 ## API rules
 
@@ -514,66 +461,51 @@ the file is missing or the system can't read it. Don't catch a decoding error yo
 
 ## Versions
 
-Pin the [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) catalog and plugins
-in [`settings.gradle.kts`](settings.gradle.kts). Keep both Gradle pins, the pins
-[for the Kotlin Toolchain](#versions-for-the-kotlin-toolchain) and all references to shared workflows and actions in
-`.github/workflows/` on the same release. The Renovate preset in
-`renovate.json` groups those updates and the Gradle wrapper bump in one PR.
+**The conventions:** the release of [dev-marzahn/conventions](https://github.com/dev-marzahn/conventions) is pinned in
+these places. Keep them all on the same one:
 
-The [drift check](https://github.com/dev-marzahn/conventions/blob/main/docs/keeping-up.md#the-drift-check) runs every
-night in its own workflow, `drift.yml`, not on PRs. To start it by hand, run `gh workflow run drift.yml`. It fails
-once the oldest pin has been superseded for more than 7 days.
+- the catalog and the plugins, in [`project.yaml`](project.yaml)
+- the test library, in [`fastTestTimeout/module.yaml`](fastTestTimeout/module.yaml), which exports it to every module
+  that has `fastTestTimeout` in its `test-dependencies`
+- the shared workflows and actions, in `.github/workflows/`
 
-Gradle downloads the conventions from their Maven repository on GitHub Pages and checks their signatures against
-the release key in `gradle/verification-keyring.keys`. If a signature is missing or wrong, the build stops with
-`Dependency verification failed`. [`gradle/verification-metadata.xml`](gradle/verification-metadata.xml) exempts all
-other dependencies from the check. Changing the pinned release needs no edit to either file.
-
-If GitHub Pages is down, use the
-[JitPack fallback](https://github.com/dev-marzahn/conventions/blob/main/docs/catalog.md#jitpack-fallback):
-
-```sh
-./gradlew <tasks> -PconventionsRepo=jitpack --dependency-verification=off
-```
-
-JitPack serves no signatures, so the build needs both flags. The second turns off verification for every dependency
-in that run. Use the fallback only during an outage.
-
-Keep the versions of dependencies that the conventions catalog lacks in `gradle/libs.versions.toml`. Run
-`./gradlew versionCatalogUpdate --interactive`, review the proposed changes, then run
-`./gradlew versionCatalogApplyUpdates`. Use stable releases.
-
-The version of `org.jetbrains.compose.material3:material3` comes from the conventions catalog, not
-`gradle/libs.versions.toml`, so `versionCatalogUpdate` never offers it. Run `./gradlew dependencyUpdates` to check it.
-In the conventions catalog, use its newest version, pre-release or not, that matches Compose Multiplatform's major
-and minor version. Tessera gets the change when you pin the conventions release that contains it.
-
-### Versions for the Kotlin Toolchain
-
-For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in two files: the catalog and the
-plugins in [`project.yaml`](project.yaml), and the test library in
-[`fastTestTimeout/module.yaml`](fastTestTimeout/module.yaml), which exports it to every module that has `fastTestTimeout`
-in its `test-dependencies`.
-
-The version of the fork is in the scripts `kotlin` and `kotlin.bat`. A plugin works only with the version of the fork
-that it was built with.
+**The fork of the Kotlin Toolchain:** its version is in the scripts `kotlin` and `kotlin.bat`. A plugin works only with
+the version of the fork that it was built with.
 [The version of the fork](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/plugins.md#the-version-of-the-fork)
-lists the one for each conventions release and the command that changes both scripts. Renovate opens one PR for the
-conventions and one for the fork. If a conventions release needs another version of the fork, put both in one PR, or
-neither builds.
+lists the one for each conventions release and the command that changes both scripts.
 
-Write no version of any other library in a module file or a template. Use the first of these that has the library:
+**Every other library:** write no version in a module file or a template. Use the first of these that has the library:
 
 | Reference | Where its version comes from |
 | --- | --- |
 | `$conventions.<alias>` | The conventions catalog |
 | `$compose.<name>`, `$ktor.<name>` | The fork's own lists for Compose and Ktor. `common.module-template.yaml` gives them the conventions' versions. |
-| `$libs.<alias>` | `gradle/libs.versions.toml` |
+| `$libs.<alias>` | [`libs.versions.toml`](libs.versions.toml) |
 
-`./kotlin` checks the signature of every file it downloads from the conventions against
-`trusted-keys/com.github.dev-marzahn.conventions.asc`, which holds the same release key as Gradle's keyring. If a file
-was changed, the build stops with `was changed after it was signed`. Changing the pinned release needs no edit to the
-key. [When a build refuses a file](https://github.com/dev-marzahn/conventions/blob/main/docs/catalog.md#when-a-build-refuses-a-file)
+The version of `org.jetbrains.compose.material3:material3` comes from the conventions catalog. There, use its newest
+version, pre-release or not, that matches Compose Multiplatform's major and minor version. Tessera gets the change when
+you pin the conventions release that contains it.
+
+### Updates
+
+Renovate opens one PR for the conventions, one for the fork and one for each library in `libs.versions.toml` or group of
+them. It offers stable releases only. If a conventions release needs another version of the fork, put both in one PR, or
+neither builds.
+
+Renovate looks for libraries on Maven Central and in Google's repository. If a library is only in another one, name that
+repository for it under `packageRules` in `renovate.json`, as for the AboutLibraries plugin.
+
+The [drift check](https://github.com/dev-marzahn/conventions/blob/main/docs/keeping-up.md#the-drift-check) runs every
+night in its own workflow, `drift.yml`, not on PRs. To start it by hand, run `gh workflow run drift.yml`. It fails
+once the oldest pin has been superseded for more than 7 days.
+
+### Signatures
+
+`./kotlin` checks the signature of every file it downloads from the conventions against their release key in
+`trusted-keys/com.github.dev-marzahn.conventions.asc`. If a file was changed, the build stops with
+`was changed after it was signed`. Changing the pinned release needs no edit to the key. The signatures of other
+libraries aren't checked.
+[When a build refuses a file](https://github.com/dev-marzahn/conventions/blob/main/docs/catalog.md#when-a-build-refuses-a-file)
 says what to do.
 
 ## Checks
@@ -581,51 +513,67 @@ says what to do.
 To check your change before you push, run:
 
 ```sh
-./gradlew affectedCheck
+./kotlin do affected-check
 ```
 
 Your change is every file that differs from the commit where your branch left `origin`'s default branch, including
-uncommitted and untracked files. The task reads that branch from your clone and fetches nothing. After a change to a
+uncommitted and untracked files. The command reads that branch from your clone and fetches nothing. After a change to a
 build file, it runs every fast test.
 
 A pass proves that:
 
-- every module except `:smoke-test` compiles, tests and device tests included. For the Android app, that is the debug
-  variant only.
+- every module compiles, with its tests, the device tests and the walk. For the Android app, that is the debug variant
+  only.
 - detekt with type resolution finds nothing in the Kotlin files you changed, apart from
-  [what it can miss there](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#detekt-on-the-changed-files)
-  and the code that it [never reads](#detekt-on-whole-modules).
-- the fast tests that `affectedCheck` finds for your change pass.
+  [what it can miss there](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#detekt-on-the-changed-files).
+- the fast tests that `affected-check` finds for your change pass, those of Android on your machine included.
 
 It leaves the rest to CI:
 
 | Left to CI | Runs in |
 | --- | --- |
-| The other fast tests, Android host tests, the [copy-paste check](#copy-paste-check), the crash report script's tests, the check that the desktop app doesn't contain [`:demo`](#module-boundaries), and compiling the walk | **check / Run fastCheck**, on every PR, and the nightly |
+| The other fast tests, the [copy-paste check](#copy-paste-check), the crash report script's tests, and the check that the desktop app doesn't contain [`:demo`](#no-demo-in-a-shipped-app) | **check / Run fastCheck**, on every PR, and the nightly |
 | The size of the PR | **pr-size / Count changed lines**, on every PR |
 | [The release variant](#the-release-variant), compiling the smoke build, and [the walk](#the-walk) | Canary and nightly |
 | [Detekt on whole modules](#detekt-on-whole-modules), heavy tests, Android device tests, [Android Lint](#android-lint) in every module, and building and checking the [DMGs](#canary-and-nightly) | Nightly |
 
-`affectedCheck` can't link every change to the tests it breaks, for example when code finds a class by reflection.
+`affected-check` can't link every change to the tests it breaks, for example when code finds a class by reflection.
 [What it can't see](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#what-it-cant-see) lists these
-changes. After one, run `./kotlin do fast-check`, which has every test of the PR's check. It needs `jq` and the SDK
-package `cmdline-tools;latest`, with the SDK path in `ANDROID_HOME` or `local.properties`. If you change the walk,
-compile it with `./kotlin build -m smoke-test -v smoke`.
+changes. After one, and after a change to the code of `fastTestTimeout`, run `./kotlin do fast-check`.
 
-`affectedCheck` prints how long its tests took in your latest runs and names the slowest test classes when that is too
+`affected-check` prints how long its tests took in your latest runs and names the slowest test classes when that is too
 long, without failing.
 [The p90 of the test time](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#the-p90-of-the-test-time)
 explains the output and what to do then.
 
-To run one fast test class, use its module's test task, such as
-`./gradlew :sharedUI:jvmTest --tests '*QueueRowsTest'`. Set `BUILD_SLOT_CPUS` to size `:sharedUI`'s parallel test forks
-(up to 3); it defaults to 2 when unset.
+**One test class:** name its module and a platform its folder is for (`jvm` or `android`). The run fails if it includes
+a module or platform without that class:
+
+```sh
+./kotlin test -m sharedUI --platform jvm --include-classes '*QueueRowsTest'
+```
+
+**Other commands:**
+
+| Command | What it runs |
+| --- | --- |
+| `./kotlin do fast-check` | Every fast test and every check in the next row, except `lint` |
+| `./kotlin check --skip tests` | `detekt`, `copyPaste`, `lint`, `crashReportScript` and `noDemo`. To run one of them, name it, as in `./kotlin check detekt`. |
+| `./kotlin do pull-request-check` | The same as `fast-check`, with detekt on the changed files only |
+
+- `detekt` runs on [whole modules](#detekt-on-whole-modules).
+- `copyPaste` is the [copy-paste check](#copy-paste-check).
+- `lint` is [Android Lint](#android-lint).
+- `crashReportScript` tests [the crash report script](#reading-a-crash-report), with the plugin in
+  `androidApp/crashReportScript`. It needs `jq` and the SDK package `cmdline-tools;latest`, with the SDK path in
+  `ANDROID_HOME` or in `local.properties`, as `sdk.dir=…`.
+- `noDemo` is the check for [`:demo`](#no-demo-in-a-shipped-app) in the desktop app.
 
 Detekt's `NewApi` rule flags unguarded calls and fields that require a higher API level than the
 [Android minimum](README.md#android). Kotlin warnings count as errors in every compilation.
 
-Detekt's `UnresolvedCode` rule fails on code that detekt can't resolve. `affectedCheck` and the PR's check don't run it,
-so code that passes there can still fail the nightly. For a `@Serializable` class `X` in the same module, write
+Detekt's `UnresolvedCode` rule fails on code that detekt can't resolve. `affected-check` and the PR's check don't run
+it, so code that passes there can still fail the nightly. For a `@Serializable` class `X` in the same module, write
 `serializer<X>()` instead of `X.serializer()`, which detekt can't resolve.
 [The rule's documentation](https://github.com/dev-marzahn/conventions/blob/main/docs/rules.md#conventions--unresolvedcode)
 covers other causes.
@@ -649,7 +597,7 @@ with any design change.
 Two checks run on every PR:
 
 - **check / Run fastCheck** (`check.yml`) runs
-  [`./kotlin do pull-request-check`](#building-with-the-kotlin-toolchain). It also runs on every push to `main`. Its
+  [`./kotlin do pull-request-check`](#checks). It also runs on every push to `main`. Its
   detekt reads only the Kotlin files the PR changes, and none on a push to `main`. The nightly runs
   [detekt on whole modules](#detekt-on-whole-modules).
 - **pr-size / Count changed lines** (`size.yml`) fails a PR with more than 1,500 changed lines of code.
@@ -692,24 +640,24 @@ The APK is unsigned unless you set the [signing variables](#signing).
 
 ### Android Lint
 
-No check on a PR runs Android Lint, and neither does `affectedCheck`. `nightly.yml` runs both of these commands, and both
-have to pass before it publishes:
+No check on a PR runs Android Lint, and neither does `affected-check`. `nightly.yml` runs both of these commands, and
+both have to pass before it publishes:
 
 ```sh
 ./kotlin check lint
 ./kotlin check lint -m androidApp -v release
 ```
 
-The first checks the app's debug variant and the shared modules, the second the app's release variant. Look for existing
-findings in each Android module's `lint-baseline.xml`.
+The first checks the app's debug variant and the shared modules, the second the app's release variant. Check the smoke
+variant with `-v smoke`. If you repeat `-v`, only the last variant of the app is checked. Look for existing findings in
+each Android module's `lint-baseline.xml`.
 
 ### Detekt on whole modules
 
-`affectedCheck` and the PR's check run detekt only on the Kotlin files you changed. They can
+`affected-check` and the PR's check run detekt only on the Kotlin files you changed. They can
 [miss a finding](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#detekt-on-the-changed-files),
-such as one that your change causes in another file. `affectedCheck` also never reads the code of `:androidApp`'s release
-and smoke variants, the walk or the Android device tests. The nightly runs detekt on all of this, in whole modules. To
-see its findings before you push, run:
+such as one that your change causes in another file. The nightly runs detekt on whole modules, with all variants of the
+Android app. To see its findings before you push, run:
 
 ```sh
 ./kotlin check detekt
@@ -724,22 +672,22 @@ device tests and the demo launcher are in `detekt-baseline-main.xml` in `sharedL
 
 ### Time limits on fast tests
 
-**10 seconds, on your machine:** `affectedCheck` and every `./kotlin` command with fast tests fail if one takes longer.
+**10 seconds, on your machine:** every `./kotlin` command with fast tests fails if one takes longer.
 [The time limit on fast tests](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#the-time-limit-on-fast-tests)
 says what counts, where the limit is off and what to do if a test goes over. For an example of `@TimeLimit`,
 see `DemoQueueSeedTest`.
 
 **2 minutes, everywhere:** a fast test that hangs fails with a `TimeoutException` once it, or one of its setup or
-teardown methods, has run for 2 minutes. `@TimeLimit` doesn't change this limit.
-In the log, a dump of all threads stands above the line with the test's name and `Failed`, or `FAILED` with Gradle. The
-dump's first line names the test's thread, such as `junit-timeout-thread-1`. That thread's stack shows
-the line where the test is stuck, or the line that calls `runTest` if a coroutine inside it is suspended. The limit is
-off under a debugger. It doesn't cover heavy tests, or a hang in a test class's constructor or static initializer.
+teardown methods, has run for 2 minutes. The module `fastTestTimeout` sets this limit, and `@TimeLimit` doesn't change
+it. In the log, a dump of all threads stands above the line with the test's name and `Failed`. The dump's first line
+names the test's thread, such as `junit-timeout-thread-1`. That thread's stack shows the line where the test is stuck,
+or the line that calls `runTest` if a coroutine inside it is suspended. The limit is off under a debugger. It doesn't
+cover heavy tests, or a hang in a test class's constructor or static initializer.
 
 ### Copy-paste check
 
 The PR's check fails on new copies of code, as the conventions'
-[Copy-paste check](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#copy-paste-check) explains.
+[Copy-paste check](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/copy-paste.md) explains.
 
 ### Canary and nightly
 
@@ -747,7 +695,7 @@ Canary and nightly publish only after the APK is built and [the walk](#the-walk)
 [the smoke build](#the-smoke-build). A nightly also needs both DMGs, and each must pass
 [its checks](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#what-is-checked-in-each-installer).
 The job that makes a DMG first runs `./kotlin check noDemo`, and makes none if the app contains
-[`:demo`](#building-with-the-kotlin-toolchain).
+[`:demo`](#no-demo-in-a-shipped-app).
 
 If a build, a check of a DMG or the walk fails, or the app crashes or stops responding during the walk, the channel stays
 on its last published build. For a DMG,
@@ -761,7 +709,8 @@ lists the errors and what to do.
 - **Nightly (`nightly.yml`):** runs every night, and when you start it by hand on `main`. It first runs the PR's check
   with [detekt on whole modules](#detekt-on-whole-modules), the heavy tests, [Android Lint](#android-lint) and, on
   emulators with Android 12 and 17, the device tests. Once they pass, it checks the app's release variant with Android
-  Lint, and sends the app random events after the walk. If any of these fails, the last nightly stays in place. The device tests also fail when
+  Lint, and sends the app random events after the walk. If any of these fails, the last nightly stays in place. The
+  device tests also fail when
   [no test ran](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-the-reports-fail-a-device-test-job)
   or when they reach
   [their time limit](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#the-time-limit-of-a-device-test-run).
@@ -861,7 +810,7 @@ PATCH stay below 100, or the APK doesn't build.
 
 1. Set `CHROME_MAJOR_VERSION` in [BrowserFingerprint.kt](sharedLogic/src/dev/marzahn/sankaku/api/BrowserFingerprint.kt)
    to the [stable Chrome major version](https://chromiumdash.appspot.com/schedule).
-2. [Check for dependency updates](#versions).
+2. Check the [dependency updates](#updates) that Renovate offers.
 3. Merge both to `main` and wait for a green `Nightly` run that has them, or start one with
    `gh workflow run nightly.yml`. Check which commit the current nightly is built from:
 
@@ -928,7 +877,7 @@ environments and store the key.
 
 To build a signed APK locally, export `ANDROID_KEYSTORE_FILE` with the absolute path to the keystore, and the two
 passwords and the alias under the same names as in CI. Then run `./kotlin build -m androidApp -v release` with
-[a version](#building-with-the-kotlin-toolchain). The APK is
+[a version](#the-version-of-a-local-build). The APK is
 `build/tasks/_androidApp_buildAndroidRelease/androidApp-release.apk`. If only some of the four variables are set, the
 build fails and names the missing ones.
 
