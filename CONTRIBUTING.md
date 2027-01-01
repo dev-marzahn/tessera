@@ -96,7 +96,7 @@ empty, and favouriting a book fails.
 
 To regenerate the bundled media, run `demo/generate-media.sh` with the path to an OFL font such as Noto Sans as its
 argument. You need FFmpeg with the `drawtext` filter and the `libx264` and `aac` encoders. The script deletes the
-contents of `demo/src/media/demo/` before generating the files.
+contents of `demo/resources/demo/` before generating the files.
 
 To start the desktop app with a large queue, set `sankaku.debug.seedQueue` to the number of kept posts:
 
@@ -178,7 +178,7 @@ adb shell am start -S -n dev.marzahn.tessera/dev.marzahn.sankaku.MainActivity --
 
 The release APK contains a baseline profile, so Android can compile the code of a cold start to the queue page ahead
 of time. The profile is recorded in
-[`cold-start.txt`](androidApp/src/release/baselineProfiles/cold-start.txt). Record it again when you change, rename
+[`cold-start.txt`](androidApp/baselineProfiles/cold-start.txt). Record it again when you change, rename
 or move code that runs between launch and the queue page. The build ignores entries that no longer match the code
 and doesn't tell you what the profile misses.
 
@@ -202,8 +202,8 @@ profile, then commit the file:
 ./gradlew :androidApp:assembleRelease
 ```
 
-This build fails if the APK's profile has none of the app's own classes. The [release build](#the-release-build) on a
-PR fails then too.
+This build fails if the APK's profile has none of the app's own classes.
+[No check on a PR builds the release APK](#the-release-variant).
 
 ## No live checks
 
@@ -213,19 +213,22 @@ change with tests on Ktor's `MockEngine`, and check the app itself in demo mode.
 
 ## Module boundaries
 
+- In `:sharedLogic`, `:sharedUI` and `:demo`, code for both platforms is in `src` and its tests in `test`. Code for one
+  platform is in `src@jvm` or `src@android`, and its tests in `test@jvm` or `test@android`. The root `build.gradle.kts`
+  maps these folders to Gradle's source sets, and `config/detekt/detekt.yml` lists the test folders.
 - Keep `:sharedLogic` free of Compose dependencies.
 - Put shared screens in `:sharedUI`. Only `ui/theme` and `ui/components` may opt in to
   `ExperimentalMaterial3ExpressiveApi`; use those components in screens to isolate changes to the experimental API.
 - `:desktopApp` and `:androidApp` host the UI and start Koin: they call `startKoin` with `:sharedUI`'s
   `appModules`. Both apps enable the Koin compiler's `strictSafety` graph checks. `:sharedUI` leaves `strictSafety`
   off and never starts Koin outside its tests.
-- [The smoke build](#the-smoke-build) (`androidApp/src/smoke`) and `:desktopApp:runDemo` are always in demo mode. The
-  debug APK (`androidApp/src/debug`) starts in it only with `--ez demo true`. The release APK and the DMG never do:
-  `fastCheck` fails if the classpath of either contains `:demo`. Desktop tests also use the `demoLauncher` source set.
+- [The smoke build](#the-smoke-build) (`androidApp/src@smoke`) and `:desktopApp:runDemo` are always in demo mode. The
+  debug APK (`androidApp/src@debug`) starts in it only with `--ez demo true`. The release APK and the DMG never do:
+  `fastCheck` fails if the classpath of either contains `:demo`. Desktop tests also use `desktopApp/demoLauncher`.
 
 ## API rules
 
-- Set endpoint-specific Sankaku headers in [`apiRequest`](sharedLogic/src/commonMain/kotlin/dev/marzahn/sankaku/api/Request.kt).
+- Set endpoint-specific Sankaku headers in [`apiRequest`](sharedLogic/src/dev/marzahn/sankaku/api/Request.kt).
 - Use `HeaderSet.POSTS` when fetching posts. The V2 header set can strip `file_url` and `sample_url` from
   responses. Voting uses `HeaderSet.V2`.
 - Bearer tokens go only to `sankakuapi.com`. Auth calls (login, exchange, refresh) use the auth client, which has no
@@ -352,14 +355,14 @@ based on, or to any older version on a Mac, and that build has to read the file.
 it doesn't know.
 
 Read a saved file with `readSaved<T>()` from
-[`SavedFile.kt`](sharedLogic/src/commonMain/kotlin/dev/marzahn/sankaku/data/SavedFile.kt). It returns null if the file
+[`SavedFile.kt`](sharedLogic/src/dev/marzahn/sankaku/data/SavedFile.kt). It returns null if the file
 is damaged and leaves [an entry in the platform's log](README.md#privacy). It also returns null, without an entry, if
 the file is missing or the system can't read it. Don't catch a decoding error yourself: the damage would go unlogged.
 
 - If decoding takes more than one call, as in `SeenStore`, put all of it in `nullIfDamaged { … }`, which logs any
   exception from the block.
 - If the file holds something the user would lose, such as unsent changes, keep the damaged text in a
-  [`KeptCopy`](sharedLogic/src/commonMain/kotlin/dev/marzahn/sankaku/data/KeptCopy.kt), as `Outbox` does: pass its
+  [`KeptCopy`](sharedLogic/src/dev/marzahn/sankaku/data/KeptCopy.kt), as `Outbox` does: pass its
   `keep` as `whenDamaged`, and call `flush` before each save, so that the damaged file isn't overwritten before its
   copy is written. Delete the copy whenever the user clears the data it came from.
 
@@ -425,10 +428,8 @@ It leaves the rest to CI:
 | --- | --- |
 | The other fast tests, Android host tests, detekt on whole modules, the [copy-paste check](#copy-paste-check), the crash report script's tests, the check that [no shipped app contains `:demo`](#module-boundaries), and compiling the walk | **check / Run fastCheck**, on every PR, and the nightly |
 | The size of the PR | **pr-size / Count changed lines**, on every PR |
-| The release variant with its Android Lint, and compiling the smoke build | **release / Build the release variant**, on every PR, and canary and nightly |
-| `detektNonDebug` | **release / Build the release variant**, on every PR, and the nightly |
-| [The walk](#the-walk) | Canary and nightly |
-| Heavy tests, Android Lint in every module, and building and checking the [DMGs](#canary-and-nightly) | Nightly |
+| [The release variant](#the-release-variant) with its Android Lint, compiling the smoke build, and [the walk](#the-walk) | Canary and nightly |
+| `detektNonDebug`, heavy tests, Android Lint in every module, and building and checking the [DMGs](#canary-and-nightly) | Nightly |
 
 `affectedCheck` can't link every change to the tests it breaks, for example when code finds a class by reflection.
 [What it can't see](https://github.com/dev-marzahn/conventions/blob/main/docs/quality.md#what-it-cant-see) lists these
@@ -445,7 +446,7 @@ To run one fast test class, use its module's test task, such as
 `./gradlew :sharedUI:jvmTest --tests '*QueueRowsTest'`. Set `BUILD_SLOT_CPUS` to size `:sharedUI`'s parallel test forks
 (up to 3); it defaults to 2 when unset.
 
-Detekt's `NewApi` rule flags unguarded calls that require a higher API level than the
+Detekt's `NewApi` rule flags unguarded calls and fields that require a higher API level than the
 [Android minimum](README.md#android). Kotlin warnings count as errors in every compilation.
 
 Detekt's `UnresolvedCode` rule fails on code that detekt can't resolve. `fastCheck`, `check` and `detektNonDebug` run it.
@@ -468,7 +469,7 @@ with any design change.
 
 ### Pull request checks
 
-Three checks run on every PR:
+Two checks run on every PR:
 
 - **check / Run fastCheck** (`check.yml`) runs `./gradlew fastCheck`. It also runs on every push to `main`.
 - **pr-size / Count changed lines** (`size.yml`) fails a PR with more than 1,500 changed lines of code.
@@ -476,7 +477,6 @@ Three checks run on every PR:
   what it leaves out of the count. Split a PR that is over the limit. The `oversize` label turns the limit off. It is
   only for a mechanical change (a rename, a move, a generated migration), with a line in the PR's description saying
   why.
-- **release / Build the release variant** (`release-build.yml`) is [the release build](#the-release-build).
 
 If a fast test that your change can't reach fails, **check / Run fastCheck** passes and opens a `flaky-test` issue for
 it. The test's failures count again in that check only once you close the issue. This doesn't apply to Android host
@@ -486,24 +486,36 @@ exceptions.
 In a [nightly](#canary-and-nightly), every failed fast test counts, even one with an open `flaky-test` issue. If a flaky
 test fails a nightly, fix the test, or open the run and choose **Re-run failed jobs**.
 
-PRs merge through GitHub's merge queue. Queue a PR only when all three checks are green on it. GitHub merges it once
+PRs merge through GitHub's merge queue. Queue a PR only when both checks are green on it. GitHub merges it once
 they also pass on `main` plus that PR and any PRs ahead of it in the queue. The size check is skipped there, which
 GitHub counts as passed.
 
-### The release build
+### The release variant
 
-**release / Build the release variant** builds the release APK with `assembleRelease`, then runs `detektNonDebug`.
-[Release build](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#release-build) lists what it fails
-on. In Tessera it also fails on a [baseline profile](#baseline-profile) with none of the app's own classes.
+No check on a PR builds the release variant or runs [`detektNonDebug`](#detekt-outside-the-debug-variant). These
+findings show after the merge, and the run that finds one publishes nothing:
 
-To build the same variant locally, run `./gradlew :androidApp:assembleRelease`. The APK is unsigned unless you set the
-[signing variables](#signing).
+| Finding | Shows in |
+| --- | --- |
+| An R8 error | The `apk` job of the next canary |
+| An Android Lint finding in the app's release variant | The `apk` job of the next canary |
+| A [baseline profile](#baseline-profile) with none of the app's own classes | The `apk` job of the next canary |
+| A `detektNonDebug` finding | The `tests` job of the next nightly |
+
+To see them before you merge, run:
+
+```sh
+./gradlew :androidApp:assembleRelease detektNonDebug --continue
+```
+
+The APK is unsigned unless you set the [signing variables](#signing).
 
 ### Android Lint
 
-Neither `affectedCheck` nor `fastCheck` runs Android Lint. On a PR, the [release build](#the-release-build) runs it on
-the app's release variant. To run it yourself, use `./gradlew lint`. It checks the debug and release app variants and the
-shared modules' Android targets. Look for existing findings in each Android module's `lint-baseline.xml`.
+Neither `affectedCheck` nor `fastCheck` runs Android Lint, so no check on a PR does. `:androidApp:assembleRelease` runs
+it on [the app's release variant](#the-release-variant). To run all of it, use `./gradlew lint`. It checks the debug and
+release app variants and the shared modules' Android targets. Look for existing findings in each Android module's
+`lint-baseline.xml`.
 
 `nightly.yml` runs `lint` and `detektNonDebug`. Both tasks must pass before it builds the APK or the DMGs. A finding in
 a shared module can show there first.
@@ -601,12 +613,12 @@ on every PR. Never tag by release.
 - **Only some tests are heavy:** put the feature tag on the class and `@Tag("heavy")` on each heavy test, as in
   `TabStripAccessTest`. The other tests stay in the fast tier.
 
-Android device tests live in `src/androidDeviceTest` and need no tag. `connectedAndroidDeviceTest` runs them.
+Android device tests live in `sharedLogic/deviceTest/src` and need no tag. `connectedAndroidDeviceTest` runs them.
 
 ### The walk
 
 The walk opens the smoke build on an emulator and uses its main screens as a user would. Its steps are in
-[`AppWalk.kt`](smoke-test/src/main/kotlin/dev/marzahn/tessera/walk/AppWalk.kt) in `:smoke-test`. It runs in the `smoke`
+[`AppWalk.kt`](smoke-test/src/dev/marzahn/tessera/walk/AppWalk.kt) in `:smoke-test`. It runs in the `smoke`
 job of `canary.yml` and `nightly.yml`. A PR compiles it but doesn't run it.
 
 The steps find things by the generated posts' names and by labels in the app, such as “Kept · 40” and “Details”. If
@@ -653,7 +665,7 @@ the repository holds it, so a release needs no version bump. The release notes a
 The version follows epoch semantic versioning: the first number is EPOCH × 100 + MAJOR, then MINOR and PATCH. MINOR and
 PATCH stay below 100, or the APK doesn't build.
 
-1. Set `CHROME_MAJOR_VERSION` in [BrowserFingerprint.kt](sharedLogic/src/commonMain/kotlin/dev/marzahn/sankaku/api/BrowserFingerprint.kt)
+1. Set `CHROME_MAJOR_VERSION` in [BrowserFingerprint.kt](sharedLogic/src/dev/marzahn/sankaku/api/BrowserFingerprint.kt)
    to the [stable Chrome major version](https://chromiumdash.appspot.com/schedule).
 2. [Check for dependency updates](#versions).
 3. Merge both to `main` and wait for a green `Nightly` run that has them, or start one with
