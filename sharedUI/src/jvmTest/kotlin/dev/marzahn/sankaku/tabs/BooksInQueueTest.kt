@@ -132,7 +132,7 @@ class BooksInQueueTest {
 
     assertEquals(1, closed?.keptStay)
     assertEquals(listOf(BOOKS_SEARCH, "maid"), tab("Book 1").closedSource)
-    assertEquals("from Books · Maid (closed)", closedBlockTitle(tab("Book 1").closedSource!!))
+    assertEquals("Books · Maid (closed)", closedSourceName(tab("Book 1").closedSource!!))
     assertTrue(tabs.closedBlock(listOf("maid")).isEmpty())
 
     navigator.openInNewTab(Route.Books(listOf("maid", "order:date")))

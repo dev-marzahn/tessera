@@ -45,10 +45,22 @@ internal class Departure(
   val landing: TabState? get() = step?.landing
 }
 
+internal data class RunStart(val post: TabId, val comesNext: Boolean = false)
+
+internal sealed interface AfterFind {
+  data class BaseGoesOn(val start: RunStart? = null) : AfterFind
+
+  data object RunEnds : AfterFind
+
+  data class RunStarts(val ids: List<TabId>, val start: RunStart) : AfterFind
+}
+
 internal sealed interface QueueChange {
   data class RunStarted(val ids: List<TabId>, val first: TabId) : QueueChange
 
   data object RunEnded : QueueChange
+
+  data class FindChosen(val id: TabId, val listed: List<TabId>, val then: AfterFind) : QueueChange
 
   data class SourceEntered(val source: TabId) : QueueChange
 

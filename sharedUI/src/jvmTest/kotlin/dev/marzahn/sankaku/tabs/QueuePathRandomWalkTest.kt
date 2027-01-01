@@ -11,6 +11,31 @@ class QueuePathRandomWalkTest {
     repeat(300, ::checkWalk)
   }
 
+  @Test
+  fun aFindChosenFromTheListLeavesTheOthersToComeAndBackPutsItInTheListAgain() {
+    repeat(300) { seed ->
+      val random = Random(seed)
+      val user = RandomWalk(random).walked()
+      val listed = user.toCome() - user.shown
+      val find = listed.randomOrNull(random) ?: return@repeat
+      val start = user.path
+      user.choosesFind(find)
+      assertEquals(find, user.shown)
+      val chosen = user.path
+      val on = user.swipesOnToTheEnd()
+      assertTrue(on.size < 200, "seed $seed goes on without end")
+      val others = on.filter { it in listed && it != find }.distinct()
+      assertEquals(listed.toSet() - find, others.toSet(), "seed $seed loses a find")
+      val kept = start.finds.all.filter { it.isToCome && it.kind != FindKind.ForLater }
+      val keptOn = kept.associate { it.id.value to it.on }
+      val ofTheSameItem = { other: String -> other in keptOn && keptOn[other] == keptOn[find] }
+      assertEquals((listed - find).filter(ofTheSameItem), others.filter(ofTheSameItem), "seed $seed")
+      user.path = chosen
+      assertEquals(start.shown.value, user.goesBack(), "seed $seed")
+      assertEquals(listed.toSet(), user.toCome().toSet() - user.shown, "seed $seed after Back")
+    }
+  }
+
   private fun checkWalk(seed: Int) {
     val user = RandomWalk(Random(seed)).walked()
     val listed = user.toCome()
@@ -20,6 +45,15 @@ class QueuePathRandomWalkTest {
     assertEquals(listed, on.filter { it in listed }.distinct(), "seed $seed")
     user.path = start
     val shown = listOf(user.shown) + on
+    val sourcesOfTheBase = start.finds.all.map { it.on }.filter { it.find == null }.map { it.id }
+    val searches = start.toCome(user.queue).map { it.foundOn.first() }.filter(user.queue::isSource) - sourcesOfTheBase
+    val done = searches.map { it.value } - shown
+    assertEquals(emptyList(), done, "seed $seed lists finds under searches that no swipe shows")
+    val keptInWhatIsShown = start.finds.all
+      .filter { it.isToCome && it.kind == FindKind.KeptInSource && it.on.id == start.shown }
+      .map { it.id }
+    val elsewhere = start.toCome(user.queue).filter { it.id in keptInWhatIsShown && it.foundOn.first() != start.shown }
+    assertEquals(emptyList(), elsewhere, "seed $seed lists finds of the search shown under another item")
     assertTrue(shown.zipWithNext().none { (item, next) -> item == next }, "seed $seed shows an item twice in a row")
     if (start.base == PathBase.Queue) {
       val toCome = start.finds.all.filter { it.isToCome && user.queue.shows(it.id) }.map { it.id.value }
