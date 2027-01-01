@@ -152,8 +152,15 @@ fun Test.failHangingTests() {
 
 val kotlinAnalysisApiIsThreadSafe = false
 
-fun Project.detektBaseline(analysis: String): RegularFile =
-  layout.projectDirectory.file("detekt-baseline-${analysis.replaceFirstChar { it.lowercase() }}.xml")
+val baselinesInKotlinToolchainModules = mapOf(
+  "deviceTestAndroid" to "deviceTest/detekt-baseline-main.xml",
+  "demoLauncher" to "demoLauncher/detekt-baseline-main.xml",
+)
+
+fun Project.detektBaseline(analysis: String): RegularFile {
+  val name = analysis.replaceFirstChar { it.lowercase() }
+  return layout.projectDirectory.file(baselinesInKotlinToolchainModules[name] ?: "detekt-baseline-$name.xml")
+}
 
 val versionChecksLeftToRenovate = setOf("NewerVersionAvailable", "GradleDependency", "AndroidGradlePluginVersion")
 

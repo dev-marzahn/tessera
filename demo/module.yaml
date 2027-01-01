@@ -20,10 +20,15 @@ test-dependencies@jvm:
   - $conventions.java.keyring
   - $conventions.jetbrains.lifecycle.viewmodel.compose
 
+plugins:
+  copy-paste: enabled
+
 settings:
   ktor: enabled
   android:
     namespace: dev.marzahn.sankaku.demo
+    lint:
+      baseline: lint-baseline.xml
   jvm:
     test:
       systemProperties:

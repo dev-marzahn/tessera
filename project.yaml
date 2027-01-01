@@ -1,5 +1,6 @@
 modules:
   - androidApp
+  - androidApp/crashReportScript
   - demo
   - desktopApp
   - desktopApp/demoLauncher
@@ -16,11 +17,16 @@ catalogs:
     repository: https://dev-marzahn.github.io/conventions/maven
 
 plugins:
+  - ./androidApp/crashReportScript
   - ./desktopApp/noDemo
   - ./sharedUI/licenceList
 
 publishedPlugins:
   - from: com.github.dev-marzahn.conventions:app-version:111.0.0
+    repository: https://dev-marzahn.github.io/conventions/maven
+  - from: com.github.dev-marzahn.conventions:copy-paste:111.0.0
+    repository: https://dev-marzahn.github.io/conventions/maven
+  - from: com.github.dev-marzahn.conventions:detekt:111.0.0
     repository: https://dev-marzahn.github.io/conventions/maven
   - from: com.github.dev-marzahn.conventions:feature-flags:111.0.0
     repository: https://dev-marzahn.github.io/conventions/maven

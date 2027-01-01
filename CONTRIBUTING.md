@@ -241,6 +241,24 @@ Keep `--exclude-tag=heavy` on every local run, also for one class: [heavy tests]
 ./kotlin run -m demoLauncher --jvm-args="-Xmx512m -Dsankaku.debug.safeOnly=true"
 ```
 
+**Checks:** this runs every check except the tests:
+
+```sh
+./kotlin check --skip tests
+```
+
+- `detekt` and `copyPaste` are the conventions'
+  [detekt](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/detekt.md) and
+  [copy-paste check](https://github.com/dev-marzahn/conventions/blob/main/docs/toolchain/copy-paste.md), with the config
+  and the baselines that Gradle uses. `detekt` covers all variants of the Android app.
+- `lint` is [Android Lint](#android-lint) on the app's debug variant and the shared modules, with the baselines that
+  Gradle uses. Check the other variants one at a time, with `./kotlin check lint -v release` and
+  `./kotlin check lint -v smoke`. If you repeat `-v`, only the last variant of the app is checked.
+- `crashReportScript` tests [the crash report script](#reading-a-crash-report), with the plugin in
+  `androidApp/crashReportScript`. It needs `jq` and the SDK package `cmdline-tools;latest`, with the SDK path in
+  `ANDROID_HOME` or `local.properties`.
+- `noDemo` is explained below.
+
 **Koin:** `compileIncrementally: false` in both apps and `demoLauncher` stands in for Gradle's `strictSafety`: after a
 change in one of them or a module it uses, the Koin compiler sees every file of that module again. It reports `KOIN-W003`
 for `startKoin`, because it can't follow the computed list of `appModules`, so it doesn't check the whole app's graph.
@@ -489,9 +507,10 @@ and minor version. Tessera gets the change when you pin the conventions release 
 
 ### Versions for the Kotlin Toolchain
 
-For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in two files: the catalog and the
-plugins in [`project.yaml`](project.yaml), and the test library in
-[`common.module-template.yaml`](common.module-template.yaml).
+For [`./kotlin`](#building-with-the-kotlin-toolchain), the conventions are pinned in two files: the catalog and the plugins
+in [`project.yaml`](project.yaml), and the test library in
+[`common.module-template.yaml`](common.module-template.yaml). A plugin works only with the version of the fork that it
+was built with.
 
 Write no version of any other library in a module file or the template. Use the first of these that has the library:
 
@@ -640,7 +659,9 @@ it before you push:
 ./gradlew detektNonDebug
 ```
 
-Look for existing detekt findings in per-task files such as `sharedLogic/detekt-baseline-mainAndroid.xml`.
+Look for existing detekt findings in per-task files such as `sharedLogic/detekt-baseline-mainAndroid.xml`. Those of the
+device tests and the demo launcher are in `detekt-baseline-main.xml` in `sharedLogic/deviceTest` and
+`desktopApp/demoLauncher`.
 
 ### Time limits on fast tests
 

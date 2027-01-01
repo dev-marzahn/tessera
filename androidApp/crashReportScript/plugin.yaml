@@ -1,0 +1,8 @@
+tasks:
+  testCrashReportScript:
+    action: !dev.marzahn.sankaku.build.runScriptTest
+      scriptTest: ../../.github/test-read-crash-report.sh
+
+checks:
+  - name: crashReportScript
+    performedBy: testCrashReportScript

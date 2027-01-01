@@ -6,6 +6,9 @@ test-dependencies:
   - com.github.dev-marzahn.conventions:testing:109.1.0
   - $conventions.kotlinx.coroutines.test
 
+plugins:
+  detekt: enabled
+
 settings:
   kotlin:
     version: $conventions.versions.kotlin
@@ -35,3 +38,5 @@ settings:
     compileSdk:
       apiLevel: 37
       minorApiLevel: 1
+    lint:
+      warningsAsErrors: true

@@ -18,6 +18,7 @@ plugins:
   app-version:
     enabled: true
     generateCode: false
+  copy-paste: enabled
   noDemo: enabled
 
 settings:

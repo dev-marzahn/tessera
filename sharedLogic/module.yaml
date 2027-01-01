@@ -32,6 +32,7 @@ test-dependencies:
 
 plugins:
   app-version: enabled
+  copy-paste: enabled
 
 settings:
   kotlin:
@@ -39,3 +40,5 @@ settings:
   ktor: enabled
   android:
     namespace: dev.marzahn.sankaku.logic
+    lint:
+      baseline: lint-baseline.xml

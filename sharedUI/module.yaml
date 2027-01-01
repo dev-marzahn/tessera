@@ -55,6 +55,7 @@ test-dependencies@jvm:
   - $conventions.compose.ui.test
 
 plugins:
+  copy-paste: enabled
   licenceList: enabled
 
 settings:
@@ -72,6 +73,8 @@ settings:
   ktor: enabled
   android:
     namespace: dev.marzahn.sankaku.ui
+    lint:
+      baseline: lint-baseline.xml
   jvm:
     test:
       systemProperties:
