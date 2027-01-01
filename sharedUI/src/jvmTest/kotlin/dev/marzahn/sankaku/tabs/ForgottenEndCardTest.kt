@@ -5,6 +5,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.marzahn.sankaku.EndCardOr
 import dev.marzahn.sankaku.data.InMemoryTextFile
 import dev.marzahn.sankaku.data.PrivacySettings
+import dev.marzahn.sankaku.data.StartOn
 import dev.marzahn.sankaku.shell.BackOverrides
 import dev.marzahn.sankaku.testing.ResumedLifecycle
 import dev.marzahn.sankaku.testing.runCompositionWithoutUi
@@ -70,7 +71,8 @@ class ForgottenEndCardTest {
   }
 
   @Test
-  fun aStartForgetsTheKeptRunAndItsEndCard() {
+  fun aStartOnBrowseForgetsTheKeptRunAndItsEndCard() {
+    privacy.setStartOn(StartOn.Browse)
     goThroughKeptPostsFromTheEndCard()
 
     startAgain()

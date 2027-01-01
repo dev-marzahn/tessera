@@ -288,7 +288,7 @@ private class BlockStepper {
     prevHead = currentHead
 
     val knownPost = postLookup(tab, top)
-    val adult = isAdult(top) { knownPost }
+    val adult = isAdult(top) { knownPost?.rating }
     val hiddenByGOnly = gOnly && adult
     val isLater = kind.isKept && tab.isLaterFor(top)
     val isSeen = kind.isKept && !isLater && seenCheck?.invoke(tab, top) == true
@@ -717,7 +717,7 @@ internal data class ClosedRows(val rows: List<ClosedRow>, val hidden: Int)
 internal fun closedRows(closed: List<ClosedTab>, gOnly: Boolean, post: (Route.Post) -> TabPost?): ClosedRows {
   var hidden = 0
   val rows = closed.asReversed().mapNotNull { entry ->
-    val adult = { member: ClosedTab.Member -> isAdult(member.top, post) }
+    val adult = { member: ClosedTab.Member -> isAdult(member.top) { post(it)?.rating } }
     val shown = if (gOnly) entry.members.firstOrNull { !adult(it) } else entry.members.first()
     if (shown == null) {
       hidden++
@@ -729,10 +729,10 @@ internal fun closedRows(closed: List<ClosedTab>, gOnly: Boolean, post: (Route.Po
   return ClosedRows(rows, hidden)
 }
 
-internal fun isAdult(tab: TabState, post: TabPost?): Boolean = isAdult(tab.top) { post }
+internal fun isAdult(tab: TabState, post: TabPost?): Boolean = isAdult(tab.top) { post?.rating }
 
-internal fun isAdult(top: Route?, post: (Route.Post) -> TabPost?): Boolean = when (top) {
-  is Route.Post -> postRating(top, post(top)) != Rating.G
+internal fun isAdult(top: Route?, knownRating: (Route.Post) -> String?): Boolean = when (top) {
+  is Route.Post -> postRating(top, knownRating(top)) != Rating.G
   is Route.Grid -> Rating.G !in searchRatings(top.tags)
   is Route.Books -> Rating.G !in searchRatings(top.tags)
   is Route.BookSeries -> Rating.G !in searchRatings(top.tags)
@@ -740,9 +740,10 @@ internal fun isAdult(top: Route?, post: (Route.Post) -> TabPost?): Boolean = whe
   null -> false
 }
 
-internal fun postRating(tab: TabState, post: TabPost?): Rating? = (tab.top as? Route.Post)?.let { postRating(it, post) }
+internal fun postRating(tab: TabState, post: TabPost?): Rating? =
+  (tab.top as? Route.Post)?.let { postRating(it, post?.rating) }
 
-private fun postRating(top: Route.Post, post: TabPost?): Rating? = Rating.ofCode(top.rating ?: post?.rating)
+private fun postRating(top: Route.Post, knownRating: String?): Rating? = Rating.ofCode(top.rating ?: knownRating)
 
 internal fun searchRatings(tags: List<String>): Set<Rating> =
   tags.fold(Rating.entries.toSet()) { ratings, tag -> Rating.of(tag)?.let(ratings::intersect) ?: ratings }

@@ -8,11 +8,17 @@ internal fun block(source: String, vararg kept: String): List<PathItem> =
 
 internal class PathWalker(items: List<PathItem>, base: PathBase, at: String) {
   private var items = items
+    set(value) {
+      field = value
+      queue = PathQueue(value)
+    }
   private var itemsWithClosed = items
+  private val later = mutableSetOf<TabId>()
 
   var path = QueuePath(base, TabId(at))
 
-  val queue: PathQueue get() = PathQueue(items)
+  var queue = PathQueue(items)
+    private set
 
   val shown: String get() = path.shown.value
 
@@ -78,10 +84,11 @@ internal class PathWalker(items: List<PathItem>, base: PathBase, at: String) {
     items = items.map { it.copy(hidden = it.id.value in ids) }
   }
 
-  fun relaunchesWithout(vararg ids: String) {
-    val saved = SavedJson.encodeToString(path.saved(queue))
-    items = items.filter { it.id.value !in ids }
-    path = SavedJson.decodeFromString<SavedPath>(saved).restored(queue)
+  fun relaunches() {
+    later += path.swipedPast
+    val reopenable = itemsWithClosed.map { it.id }.filterNotTo(HashSet()) { it in queue }
+    val saved = SavedJson.encodeToString(path.saved(queue, reopenable, later))
+    path = SavedJson.decodeFromString<SavedPath>(saved).restored(queue, later)
   }
 
   private fun moves(move: (QueuePath) -> QueuePath) {

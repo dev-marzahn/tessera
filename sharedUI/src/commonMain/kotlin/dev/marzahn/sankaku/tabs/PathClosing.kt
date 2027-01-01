@@ -1,7 +1,7 @@
 package dev.marzahn.sankaku.tabs
 
 internal fun QueuePath.itemsLeft(before: PathQueue, after: PathQueue): QueuePath {
-  val path = copy(gone = goneFrom(QueueOrder(before, gone).all(), heldInBase(), itemBefore = null, after))
+  val path = copy(gone = goneStillHeld(before, after))
   return if (shown in after) path else path.landedAfterClose(after) ?: path
 }
 
@@ -11,16 +11,12 @@ private fun QueuePath.landedAfterClose(queue: PathQueue): QueuePath? {
   return if (isAdded) landed.copy(trail = trail + landed.here.copy(addedByClose = true)) else landed
 }
 
-internal fun goneFrom(
-  order: Sequence<PathItem>,
-  held: Set<TabId>,
-  itemBefore: TabId?,
-  queue: PathQueue,
-): List<GoneItem> {
-  var previous = itemBefore
+internal fun QueuePath.goneStillHeld(before: PathQueue, after: PathQueue = before): List<GoneItem> {
+  val held = heldInBase()
+  var previous: TabId? = null
   return buildList {
-    for (item in order) {
-      val isGone = item.id !in queue
+    for (item in QueueOrder(before, gone).all()) {
+      val isGone = item.id !in after
       if (isGone && item.id !in held) continue
       if (isGone) add(GoneItem(item.copy(hidden = true), previous))
       previous = item.id
@@ -28,7 +24,7 @@ internal fun goneFrom(
   }
 }
 
-internal fun QueuePath.heldInBase(): Set<TabId> {
+private fun QueuePath.heldInBase(): Set<TabId> {
   val held = trail.mapTo(HashSet()) { it.baseItem }
   finds.all.filter { it.on.find == null }.forEach { held += listOf(it.on.id, it.baseItem) }
   return held

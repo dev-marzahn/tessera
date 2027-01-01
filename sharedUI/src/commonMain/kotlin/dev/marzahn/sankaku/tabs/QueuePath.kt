@@ -5,7 +5,7 @@ package dev.marzahn.sankaku.tabs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 
-private const val REMEMBERED_STEPS = 50
+internal const val REMEMBERED_STEPS = 50
 
 @Serializable
 internal data class QueuePath(
@@ -27,7 +27,7 @@ internal data class QueuePath(
 
   val retraced: List<Visit> get() = trail.drop(position + 1)
 
-  val placeIndex: Int get() = trail.indexOfLast { it.placeChosenAt != null }
+  val placeIndex: Int get() = trail.indexOfLast { it.isPlace }
 
   val historyFromHere: List<Int> get() = (history + here.step).takeLast(REMEMBERED_STEPS)
 

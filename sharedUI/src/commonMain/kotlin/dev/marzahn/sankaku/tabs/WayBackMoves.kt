@@ -8,6 +8,8 @@ internal class WayBackMoves(
   private val jumps: JumpHistory,
   private val wayBackPath: WayBackPath,
 ) : QueueMoves {
+  override val path: QueuePath? = null
+
   private val stepsBack = StepsBack(jumps, queue, isJustOpened)
 
   override fun step(forward: Boolean): Step? {
@@ -94,11 +96,7 @@ internal class WayBackMoves(
   override fun changed(change: QueueChange) {
     when (change) {
       is QueueChange.OfWayBack -> wayBackPath.changedBy(change, queue.items)
-      is QueueChange.Reopened -> {
-        wayBackPath.renamed(change.newIds)
-        jumps.renamed(change.newIds)
-        change.closed.handedOver?.let(jumps::withdraw)
-      }
+      is QueueChange.Reopened -> wayBackPath.renamed(change.newIds)
       else -> Unit
     }
   }
