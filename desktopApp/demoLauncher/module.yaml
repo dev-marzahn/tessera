@@ -10,7 +10,6 @@ dependencies:
 
 settings:
   kotlin:
-    compileIncrementally: false
     compilerPlugins:
       - id: io.insert-koin.compiler.plugin
         dependency: $conventions.koin.compiler.plugin

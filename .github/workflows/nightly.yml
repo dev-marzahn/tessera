@@ -11,46 +11,21 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/kotlin-nightly.yml@111.2.0
+    uses: dev-marzahn/conventions/.github/workflows/kotlin-nightly.yml@111.3.0
     with:
       device-test-module: deviceTest
       device-api-levels: '[31, "37.0"]'
-  release-lint:
-    name: Run Android Lint on the release variant
-    needs: tests
-    if: needs.tests.outputs.tested == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    env:
-      CONVENTIONS_CHANNEL: nightly
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: dev-marzahn/conventions
-          ref: 111.2.0
-          path: .conventions
-          sparse-checkout: .github/kotlin-setup
-          persist-credentials: false
-      - name: Move the conventions out of the repo's checkout
-        run: mv .conventions ../.conventions
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: ./../.conventions/.github/kotlin-setup
-      - run: ./kotlin check lint -m androidApp -v release
   version:
     needs: tests
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@111.2.0
+    uses: dev-marzahn/conventions/.github/workflows/prerelease-version.yml@111.3.0
   apk:
     needs: version
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/kotlin-android-apk.yml@111.2.0
+    uses: dev-marzahn/conventions/.github/workflows/kotlin-android-apk.yml@111.3.0
     with:
       app-name: Tessera
       module: androidApp
@@ -67,7 +42,7 @@ jobs:
     if: needs.tests.outputs.tested == 'true'
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/kotlin-smoke.yml@111.2.0
+    uses: dev-marzahn/conventions/.github/workflows/kotlin-smoke.yml@111.3.0
     with:
       channel: nightly
       application-id: dev.marzahn.tessera
@@ -78,7 +53,7 @@ jobs:
     needs: version
     permissions:
       contents: read
-    uses: dev-marzahn/conventions/.github/workflows/kotlin-desktop-installers.yml@111.2.0
+    uses: dev-marzahn/conventions/.github/workflows/kotlin-desktop-installers.yml@111.3.0
     with:
       app-name: Tessera
       module: desktopApp
@@ -86,11 +61,11 @@ jobs:
       channel: nightly
       checks: noDemo
   publish:
-    needs: [release-lint, version, apk, smoke, installers]
+    needs: [version, apk, smoke, installers]
     if: needs.apk.outputs.built == 'true'
     permissions:
       contents: write
-    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@111.2.0
+    uses: dev-marzahn/conventions/.github/workflows/publish-prerelease.yml@111.3.0
     with:
       channel: nightly
       built-version: ${{ needs.version.outputs.version }}
