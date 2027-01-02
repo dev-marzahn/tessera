@@ -467,7 +467,7 @@ these places. Keep them all on the same one:
 - the catalog and the plugins, in [`project.yaml`](project.yaml)
 - the test library, in [`fastTestTimeout/module.yaml`](fastTestTimeout/module.yaml), which exports it to every module
   that has `fastTestTimeout` in its `test-dependencies`
-- the shared workflows and actions, in `.github/workflows/`
+- the shared workflows, in `.github/workflows/`
 
 **The fork of the Kotlin Toolchain:** its version is in the scripts `kotlin` and `kotlin.bat`. A plugin works only with
 the version of the fork that it was built with.
@@ -627,7 +627,7 @@ nothing:
 | An R8 error | The `apk` job of the next canary |
 | `:demo` in the release APK | The `apk` job of the next canary |
 | A [baseline profile](#baseline-profile) with none of the app's own classes | The `apk` job of the next canary |
-| An Android Lint finding in the app's release variant | The `release-lint` job of the next nightly |
+| An [Android Lint](#android-lint) finding in the release variant | The job **tests / Run Android Lint** of the next nightly |
 
 To see them before you merge, run:
 
@@ -640,17 +640,17 @@ The APK is unsigned unless you set the [signing variables](#signing).
 
 ### Android Lint
 
-No check on a PR runs Android Lint, and neither does `affected-check`. `nightly.yml` runs both of these commands, and
-both have to pass before it publishes:
+No check on a PR runs Android Lint, and neither does `affected-check`. The nightly runs both of these commands, and
+both have to pass before it builds the APK and the DMGs:
 
 ```sh
-./kotlin check lint
-./kotlin check lint -m androidApp -v release
+./kotlin check lint -v debug
+./kotlin check lint -v release
 ```
 
-The first checks the app's debug variant and the shared modules, the second the app's release variant. Check the smoke
-variant with `-v smoke`. If you repeat `-v`, only the last variant of the app is checked. Look for existing findings in
-each Android module's `lint-baseline.xml`.
+Each checks the named variant of the app and the modules that variant uses. Check the smoke variant with `-v smoke`. If
+you repeat `-v`, only the last variant of the app is checked. Look for existing findings in each Android module's
+`lint-baseline.xml`.
 
 ### Detekt on whole modules
 
@@ -708,9 +708,8 @@ lists the errors and what to do.
   explains why some commits get no canary of their own.
 - **Nightly (`nightly.yml`):** runs every night, and when you start it by hand on `main`. It first runs the PR's check
   with [detekt on whole modules](#detekt-on-whole-modules), the heavy tests, [Android Lint](#android-lint) and, on
-  emulators with Android 12 and 17, the device tests. Once they pass, it checks the app's release variant with Android
-  Lint, and sends the app random events after the walk. If any of these fails, the last nightly stays in place. The
-  device tests also fail when
+  emulators with Android 12 and 17, the device tests. Once they pass, it sends the app random events after the
+  walk. If any of these fails, the last nightly stays in place. The device tests also fail when
   [no test ran](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#when-the-reports-fail-a-device-test-job)
   or when they reach
   [their time limit](https://github.com/dev-marzahn/conventions/blob/main/docs/workflows.md#the-time-limit-of-a-device-test-run).
